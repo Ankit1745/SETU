@@ -40,6 +40,7 @@ import {
   getMainCategoryById,
 } from '../data/serviceCatalog';
 import { CascadingCategoryDropdowns } from '../components/CascadingCategoryDropdowns';
+import { pushBackHandler } from '../utils/webBackHandler';
 
 interface CustomerHomeProps {
   contractors: Contractor[];
@@ -53,6 +54,24 @@ interface CustomerHomeProps {
   showEstimatorDirectly?: boolean;
   onCloseEstimatorDirectly?: () => void;
   language?: Language;
+  currentUser?: any;
+  onRequestLogin?: () => void;
+}
+
+function safeSessionGet(key: string): string | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage?.getItem(key) ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeSessionSet(key: string, value: string): void {
+  try {
+    if (typeof window !== 'undefined') window.sessionStorage?.setItem(key, value);
+  } catch {
+    // Ignore
+  }
 }
 
 function safeLocalGet(key: string): string | null {
@@ -91,6 +110,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   showEstimatorDirectly = false,
   onCloseEstimatorDirectly,
   language = 'hi',
+  currentUser,
+  onRequestLogin,
 }) => {
   const t = TRANSLATIONS[language];
   const {
@@ -108,19 +129,32 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNeed, setSelectedNeed] = useState<'ALL' | 'QUICK' | 'CONSTRUCTION' | 'WEDDING' | 'MATERIALS'>('ALL');
+  const [selectedTierFilter, setSelectedTierFilter] = useState<'ALL' | 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR'>(() => {
+    const saved = safeSessionGet('setu_home_tier_filter');
+    return saved === 'SKILLED_WORKER' || saved === 'TURNKEY_CONTRACTOR' ? saved : 'ALL';
+  });
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [selectedMainCategory, setSelectedMainCategory] = useState<string>('all');
+  const [selectedMainCategory, setSelectedMainCategory] = useState<string>(() => safeSessionGet('setu_home_main_cat') || 'all');
   const [selectedSubCategory, setSelectedSubCategory] = useState<ServiceSubcategoryItem | null>(null);
   const [selectedRateType, setSelectedRateType] = useState<string>('ALL');
 
   // Real Speech Recognition
   const [isListening, setIsListening] = useState(false);
 
-  // Unified SETU AI Studio & Modals state
-  const [showSetuAI, setShowSetuAI] = useState(false);
+  // Unified SETU AI Studio & Modals state (restored on reload)
+  const [showSetuAI, setShowSetuAI] = useState(() => {
+    if (typeof window !== 'undefined' && window.location?.hash?.includes('ai')) return true;
+    return safeSessionGet('setu_home_active_modal') === 'ai';
+  });
   const [setuInitialPrompt, setSetuInitialPrompt] = useState('');
-  const [showQuickModal, setShowQuickModal] = useState(false);
-  const [showRateSurveyModal, setShowRateSurveyModal] = useState(false);
+  const [showQuickModal, setShowQuickModal] = useState(() => {
+    if (typeof window !== 'undefined' && window.location?.hash?.includes('quick')) return true;
+    return safeSessionGet('setu_home_active_modal') === 'quick';
+  });
+  const [showRateSurveyModal, setShowRateSurveyModal] = useState(() => {
+    if (typeof window !== 'undefined' && window.location?.hash?.includes('rates')) return true;
+    return safeSessionGet('setu_home_active_modal') === 'rates';
+  });
   const [selectedMegaContract, setSelectedMegaContract] = useState<MegaContract | null>(null);
   const [selectedContractorForBooking, setSelectedContractorForBooking] = useState<Contractor | null>(() => {
     if (typeof window === 'undefined' || !contractors || contractors.length === 0) return null;
@@ -143,7 +177,31 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   });
 
   // Custom Job Posting (Task & Budget Posting)
-  const [showPostTaskModal, setShowPostTaskModal] = useState(false);
+  const [showPostTaskModal, setShowPostTaskModal] = useState(() => {
+    if (typeof window !== 'undefined' && window.location?.hash?.includes('post_job')) return true;
+    return safeSessionGet('setu_home_active_modal') === 'post_job';
+  });
+
+  React.useEffect(() => {
+    safeSessionSet('setu_home_tier_filter', selectedTierFilter);
+  }, [selectedTierFilter]);
+
+  React.useEffect(() => {
+    safeSessionSet('setu_home_main_cat', selectedMainCategory);
+  }, [selectedMainCategory]);
+
+  React.useEffect(() => {
+    const activeModalTag = showSetuAI
+      ? 'ai'
+      : showQuickModal
+      ? 'quick'
+      : showRateSurveyModal
+      ? 'rates'
+      : showPostTaskModal
+      ? 'post_job'
+      : '';
+    safeSessionSet('setu_home_active_modal', activeModalTag);
+  }, [showSetuAI, showQuickModal, showRateSurveyModal, showPostTaskModal]);
   const [postTaskTitle, setPostTaskTitle] = useState('');
   const [postTaskBudget, setPostTaskBudget] = useState('');
   const [postTaskAddress, setPostTaskAddress] = useState('');
@@ -212,9 +270,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     setSelectedContractorForDetail(c);
     if (typeof window !== 'undefined') {
       safeLocalSet('setu_active_contractor_detail', c.id);
-      try {
-        window.history?.replaceState(null, '', '#contractor=' + c.id);
-      } catch {}
     }
   };
 
@@ -222,11 +277,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     setSelectedContractorForDetail(null);
     if (typeof window !== 'undefined') {
       safeLocalRemove('setu_active_contractor_detail');
-      try {
-        if (window.location?.hash?.includes('contractor=')) {
-          window.history?.replaceState(null, '', window.location.pathname + (window.location.search || ''));
-        }
-      } catch {}
     }
   };
 
@@ -235,9 +285,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     setSelectedContractorForBooking(c);
     if (typeof window !== 'undefined') {
       safeLocalSet('setu_active_contractor_booking', c.id);
-      try {
-        window.history?.replaceState(null, '', '#booking=' + c.id);
-      } catch {}
     }
   };
 
@@ -246,18 +293,61 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     setBookingPrefill(null);
     if (typeof window !== 'undefined') {
       safeLocalRemove('setu_active_contractor_booking');
-      try {
-        if (window.location?.hash?.includes('booking=')) {
-          window.history?.replaceState(null, '', window.location.pathname + (window.location.search || ''));
-        }
-      } catch {}
     }
   };
 
-  // Dynamic filter for contractors based on Selected Need, Category, and Rate Type
+  React.useEffect(() => {
+    if (showQuickModal) {
+      return pushBackHandler('quick_service', () => {
+        setShowQuickModal(false);
+        return true;
+      }, 'quick');
+    }
+  }, [showQuickModal]);
+
+  React.useEffect(() => {
+    if (showRateSurveyModal) {
+      return pushBackHandler('rate_survey', () => {
+        setShowRateSurveyModal(false);
+        return true;
+      }, 'rates');
+    }
+  }, [showRateSurveyModal]);
+
+  React.useEffect(() => {
+    if (showPostTaskModal) {
+      return pushBackHandler('post_task', () => {
+        setShowPostTaskModal(false);
+        return true;
+      }, 'post_job');
+    }
+  }, [showPostTaskModal]);
+
+  React.useEffect(() => {
+    if (selectedContractorForDetail) {
+      return pushBackHandler('contractor_detail', () => {
+        handleCloseContractorDetail();
+        return true;
+      }, 'contractor=' + selectedContractorForDetail.id);
+    }
+  }, [selectedContractorForDetail]);
+
+  React.useEffect(() => {
+    if (selectedContractorForBooking) {
+      return pushBackHandler('contractor_booking', () => {
+        handleCloseBooking();
+        return true;
+      }, 'booking=' + selectedContractorForBooking.id);
+    }
+  }, [selectedContractorForBooking]);
+
+  // Dynamic filter for contractors based on Selected Need, Tier, Category, and Rate Type
   const filteredContractors = contractors.filter((c) => {
     const cat = c.category || 'general';
     const normProCat = normalizeTradeCategory(cat);
+    const isTurnkeyPro = c.partnerTier === 'TURNKEY_CONTRACTOR' || normProCat === 'turnkey_builder';
+    if (selectedTierFilter === 'TURNKEY_CONTRACTOR' && !isTurnkeyPro) return false;
+    if (selectedTierFilter === 'SKILLED_WORKER' && isTurnkeyPro) return false;
     // 1. Need filter
     if (selectedNeed === 'QUICK' && !c.isQuickAvailable) return false;
     if (
@@ -557,7 +647,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             const catList = [
               {
                 id: 'all',
-                label: language === 'hi' ? '🌟 सभी 12 श्रेणियाँ' : '🌟 All 12 Categories',
+                label:
+                  language === 'hi'
+                    ? `🌟 सभी ${SERVICE_CATEGORIES.length} श्रेणियाँ`
+                    : `🌟 All ${SERVICE_CATEGORIES.length} Categories`,
                 color: COLORS.primary,
                 action: () => {
                   setSelectedMainCategory('all');
@@ -866,9 +959,55 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </TouchableOpacity>
           </View>
 
+          {/* 3-Pillar Partner Filter Strip (Easy 1-Tap Switch) */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
+          >
+            {[
+              { id: 'ALL' as const, label: language === 'en' ? '🌟 All Pros' : '🌟 सभी कारीगर & ठेकेदार', color: COLORS.primary },
+              { id: 'SKILLED_WORKER' as const, label: language === 'en' ? '👷 Single Karigar' : '👷 सिंगल कारीगर', color: '#0369A1' },
+              { id: 'TURNKEY_CONTRACTOR' as const, label: language === 'en' ? '🏢 A-to-Z Turnkey' : '🏢 A-to-Z महा-ठेकेदार', color: '#6D28D9' },
+            ].map((tierTab) => {
+              const active = selectedTierFilter === tierTab.id;
+              return (
+                <TouchableOpacity
+                  key={tierTab.id}
+                  onPress={() => setSelectedTierFilter(tierTab.id)}
+                  activeOpacity={0.85}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 7,
+                    borderRadius: 999,
+                    backgroundColor: active ? tierTab.color : '#FFFFFF',
+                    borderWidth: 1.5,
+                    borderColor: active ? tierTab.color : '#CBD5E1',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: '800',
+                      color: active ? '#FFFFFF' : '#334155',
+                    }}
+                  >
+                    {tierTab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
           <View style={styles.prosHeaderRow}>
             <View>
-              <Text style={styles.prosSectionTitle}>{t.nearbyTitle}</Text>
+              <Text style={styles.prosSectionTitle}>
+                {selectedTierFilter === 'TURNKEY_CONTRACTOR'
+                  ? language === 'en'
+                    ? 'A-to-Z Complete Project Contractors'
+                    : 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार'
+                  : t.nearbyTitle}
+              </Text>
               <Text style={styles.prosSectionSub}>
                 {filteredContractors.length} {language === 'hi' ? 'सत्यापित कारीगर उपलब्ध (15 मिनट आगमन)' : 'Verified pros available (15m arrival)'}
               </Text>
@@ -907,6 +1046,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   onPress={() => {
                     setSearchQuery('');
                     setSelectedNeed('ALL');
+                    setSelectedTierFilter('ALL');
                     setSelectedMainCategory('all');
                     setSelectedSubCategory(null);
                     setSelectedCategory('all');
@@ -1099,6 +1239,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           setShowPostTaskModal(true);
         }}
         onOpenLocationPicker={onOpenLocationPicker}
+        currentUser={currentUser}
+        onRequestLogin={onRequestLogin}
       />
 
       {/* 1. Contractor Detail Profile Modal */}

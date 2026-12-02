@@ -21,6 +21,7 @@ import { ApiService } from '../services/api';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { openWhatsAppChat } from '../utils/whatsapp';
 import { speakSetuVoice, stopSetuVoicePlayback } from '../utils/setuVoice';
+import { pushBackHandler } from '../utils/webBackHandler';
 import { SpaceDesignCanvas, SetuVisualPlan } from './SpaceDesignCanvas';
 import { VisualMaterialPicker } from './VisualMaterialPicker';
 import { ThreeWayQuotationCard, QuoteModeKey } from './ThreeWayQuotationCard';
@@ -121,6 +122,8 @@ interface SetuAIStudioModalProps {
   onFilterCategory: (category: string) => void;
   onOpenBudgetJobPost?: (prefill?: { title?: string; category?: string; budget?: number }) => void;
   onOpenLocationPicker?: () => void;
+  currentUser?: any;
+  onRequestLogin?: () => void;
 }
 
 function detectCustomSubTopicClient(text = ''): string {
@@ -151,6 +154,40 @@ function sanitizeAiDisplayText(raw?: string | null): string {
     .trim();
 }
 
+const SETU_AI_DRAFT_KEY = 'setu_ai_chat_draft_v1';
+
+interface AiChatDraft {
+  messages: any[];
+  customerBudget: number;
+  activeProjectType: string;
+  activeCustomTopic: string;
+}
+
+function loadAiChatDraft(): AiChatDraft | null {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const raw = window.sessionStorage.getItem(SETU_AI_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.messages)) return parsed as AiChatDraft;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function clearAiChatDraft(): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.removeItem(SETU_AI_DRAFT_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   visible,
   onClose,
@@ -163,11 +200,35 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   onFilterCategory,
   onOpenBudgetJobPost,
   onOpenLocationPicker,
+  currentUser,
+  onRequestLogin,
 }) => {
   const isEn = language === 'en';
   const cityLabel = (currentLocation || 'भोपाल').split('•')[0].trim();
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Universal Back Handler registration for Setu AI Studio
+  useEffect(() => {
+    if (visible) {
+      return pushBackHandler('setu_ai_studio', () => {
+        onClose();
+        return true;
+      }, 'ai');
+    }
+  }, [visible, onClose]);
+
+  const [guestMsgCount, setGuestMsgCount] = useState<number>(() => {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const saved = window.sessionStorage.getItem('setu_guest_ai_count');
+      return saved ? parseInt(saved, 10) : 0;
+    }
+    return 0;
+  });
+
+  const [initialAiDraft] = useState<AiChatDraft | null>(() => loadAiChatDraft());
+
+  const [messages, setMessages] = useState<ChatMessage[]>(
+    Array.isArray(initialAiDraft?.messages) ? (initialAiDraft.messages as ChatMessage[]) : []
+  );
   const [inputText, setInputText] = useState('');
   const [pendingPhotoUri, setPendingPhotoUri] = useState<string>('');
   const [pendingPhotoBase64, setPendingPhotoBase64] = useState<string>('');
@@ -176,16 +237,55 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const [activeSitePhotoUri, setActiveSitePhotoUri] = useState<string>('');
   const [activeSitePhotoBase64, setActiveSitePhotoBase64] = useState<string>('');
   const [sceneContextPrompt, setSceneContextPrompt] = useState<string>('');
-  const [activeProjectType, setActiveProjectType] = useState<string>('');
-  const [activeCustomTopic, setActiveCustomTopic] = useState<string>('');
+  const [activeProjectType, setActiveProjectType] = useState<string>(initialAiDraft?.activeProjectType || '');
+  const [activeCustomTopic, setActiveCustomTopic] = useState<string>(initialAiDraft?.activeCustomTopic || '');
   const [lastSelectedProducts, setLastSelectedProducts] = useState<ShowroomProduct[]>([]);
   const [manualPickerMsgId, setManualPickerMsgId] = useState<string | null>(null);
 
   // Customer Budget & Pre-Quote Drawer state
-  const [customerBudget, setCustomerBudget] = useState<number>(0);
-  const [customBudgetInput, setCustomBudgetInput] = useState<string>('');
+  const [customerBudget, setCustomerBudget] = useState<number>(initialAiDraft?.customerBudget || 0);
+  const [customBudgetInput, setCustomBudgetInput] = useState<string>(
+    initialAiDraft?.customerBudget ? String(initialAiDraft.customerBudget) : ''
+  );
   const [showBudgetDrawer, setShowBudgetDrawer] = useState<boolean>(false);
   const [quotePromptMsgId, setQuotePromptMsgId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const sanitizedMsgs = messages.slice(-15).map((m) => ({
+          id: m.id,
+          role: m.role,
+          text: m.text,
+          photoUri: m.photoUri && m.photoUri.startsWith('http') ? m.photoUri : undefined,
+          payload: m.payload
+            ? {
+                ...m.payload,
+                editedImageBase64:
+                  m.payload.editedImageBase64 && String(m.payload.editedImageBase64).startsWith('http')
+                    ? m.payload.editedImageBase64
+                    : undefined,
+                renderedImageUrl:
+                  m.payload.renderedImageUrl && String(m.payload.renderedImageUrl).startsWith('http')
+                    ? m.payload.renderedImageUrl
+                    : undefined,
+              }
+            : undefined,
+        }));
+        window.sessionStorage.setItem(
+          SETU_AI_DRAFT_KEY,
+          JSON.stringify({
+            messages: sanitizedMsgs,
+            customerBudget,
+            activeProjectType,
+            activeCustomTopic,
+          })
+        );
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [messages, customerBudget, activeProjectType, activeCustomTopic]);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -305,6 +405,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       }
       recognitionRef.current = null;
     }
+    clearAiChatDraft();
     setMessages([]);
     setInputText('');
     setPendingPhotoUri('');
@@ -491,6 +592,34 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       const activeBudget = budgetOverride !== undefined ? budgetOverride : customerBudget;
 
       if (!textToSend && !photoToSendUri) return;
+
+      // 1. Guest demo gate: allow 2 free questions, then ask for login
+      if (!currentUser) {
+        if (guestMsgCount >= 2) {
+          const lockMsg: ChatMessage = {
+            id: 'lock_' + Date.now(),
+            role: 'assistant',
+            text: isEn
+              ? '🔒 You have used your 2 free guest demo questions! Please login with your mobile number to get unlimited AI access, save your 3-way quotation, and connect with verified local contractors.'
+              : '🔒 नमस्ते! आप अतिथि (Guest) के रूप में 2 डेमो सवाल पूछ चुके हैं। असीमित AI इस्तेमाल, पक्का 3-टाइप कोटेशन सुरक्षित करने और पास के कारीगर से सीधा काम कराने के लिए कृपया 1 मिनट में मोबाइल नंबर से लॉगिन करें।',
+            payload: {
+              intentMode: 'rate_quote',
+              tradeCategory: 'all',
+              replyText: isEn ? 'Please sign in to continue' : 'आगे बातचीत जारी रखने के लिए लॉगिन करें',
+              quickReplies: ['📲 1 मिनट में लॉगिन करें'],
+            },
+          };
+          setMessages((prev) => [...prev, lockMsg]);
+          scrollToBottom();
+          return;
+        }
+        const nextCount = guestMsgCount + 1;
+        setGuestMsgCount(nextCount);
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          window.sessionStorage.setItem('setu_guest_ai_count', String(nextCount));
+        }
+      }
+
       const seqAtSend = sessionSeqRef.current;
       isSendingRef.current = true;
 
@@ -562,6 +691,33 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         sellingPrice: m.sellingPrice,
         storeName: m.storeName,
       }));
+      // Auto-detect explicit monetary budget or quotation intent from customer text/speech
+      const budgetKMatch = textToSend.match(/(\d+)\s*k\b/i);
+      const budgetNumMatch = textToSend.match(/(?:बजट|budget|₹|rs\.?|रुपये|रुपए)\s*[:=]?\s*(\d{4,7})\b/i);
+      const parsedTextBudget = budgetKMatch
+        ? parseInt(budgetKMatch[1], 10) * 1000
+        : budgetNumMatch
+        ? parseInt(budgetNumMatch[1], 10)
+        : 0;
+
+      const effectiveBudget = parsedTextBudget > 0
+        ? parsedTextBudget
+        : activeBudget > 0
+        ? activeBudget
+        : null;
+
+      if (parsedTextBudget > 0) {
+        setCustomerBudget(parsedTextBudget);
+        setCustomBudgetInput(String(parsedTextBudget));
+      }
+
+      const hasBudgetOrQuoteIntent = Boolean(
+        quoteRequested ||
+        parsedTextBudget > 0 ||
+        (activeBudget && activeBudget > 0) ||
+        /\b\d+\s*k\b|\b\d{4,7}\b|हजार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹|कोटेशन|कोटिशन|कौटेशन|cotion|quotation|quote|rate|रेट|खर्च|लागत|bill|3-टाइप/i.test(textToSend)
+      );
+
       const shouldSendImageToChat = Boolean(pendingPhotoBase64 || (!sceneContextPrompt && activeSitePhotoBase64));
 
       let resp: any = null;
@@ -573,8 +729,8 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
             hasActiveSitePhoto: hasActivePhotoFlag,
             locality: currentLocation || cityLabel,
             language,
-            budget: activeBudget > 0 ? activeBudget : null,
-            quoteRequested,
+            budget: effectiveBudget,
+            quoteRequested: hasBudgetOrQuoteIntent,
             activeProjectType: effectiveActiveProject,
             platformContractors: compactContractors,
             platformMaterials: compactMaterials,
@@ -720,6 +876,8 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       triggerInPlaceEdit,
       triggerTextDesignRender,
       speakText,
+      currentUser,
+      guestMsgCount,
     ]
   );
 
@@ -878,6 +1036,46 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       : 'बजट सेट'}
                   </Text>
                 </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 3,
+                    paddingHorizontal: 7,
+                    paddingVertical: 3,
+                    borderRadius: 999,
+                    backgroundColor: currentUser ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.18)',
+                    borderWidth: 1,
+                    borderColor: currentUser ? '#34D399' : '#F59E0B',
+                  }}
+                  onPress={() => {
+                    if (!currentUser && onRequestLogin) onRequestLogin();
+                  }}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name={currentUser ? 'checkmark-circle' : 'lock-open-outline'}
+                    size={11}
+                    color={currentUser ? '#34D399' : '#FBBF24'}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 10,
+                      fontWeight: '800',
+                      color: currentUser ? '#A7F3D0' : '#FDE68A',
+                    }}
+                    numberOfLines={1}
+                  >
+                    {currentUser
+                      ? isEn
+                        ? 'Logged In ✓'
+                        : 'लॉगिन ✓'
+                      : isEn
+                      ? `Demo ${Math.max(0, 2 - guestMsgCount)}/2`
+                      : `डेमो: ${Math.max(0, 2 - guestMsgCount)}/2 बचे`}
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
           </View>
@@ -1028,32 +1226,32 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   {
                     icon: '🛏️',
                     text: isEn
-                      ? 'Design a new double bed & show raw material wood/mica options'
-                      : 'मुझे नया डबल बेड बनवाना है — कच्चा माल व मॉडल दिखाओ',
+                      ? 'Need a double bed in ₹30k budget — show instant 3-way quotation & wood options'
+                      : '30k (₹30,000) बजट में नया डबल बेड बनवाना है — पूरा कोटेशन दो',
+                  },
+                  {
+                    icon: '🏢',
+                    text: isEn
+                      ? 'Find A-to-Z Turnkey House / Interior Contractor with materials'
+                      : 'पूरे घर या दुकान का शुरू से अंत (A-to-Z) ठेका करवाना है — ठेकेदार बताओ',
+                  },
+                  {
+                    icon: '☀️',
+                    text: isEn
+                      ? 'Check 3kW Solar Panel / Tubewell / Farming Drip rate & suppliers'
+                      : '3kW सोलर पैनल, बोरवेल या खेती सिंचाई पाइप का रेट और दुकान बताओ',
                   },
                   {
                     icon: '🍳',
                     text: isEn
-                      ? 'Design modular kitchen & try different mica/stone models'
-                      : 'मुझे नया किचन बनवाना है — अलग-अलग माइका व पत्थर में दिखाओ',
-                  },
-                  {
-                    icon: '🏛️',
-                    text: isEn
-                      ? 'Custom work (Mandir / TV Unit / Iron Gate / False Ceiling)'
-                      : 'कस्टम काम (पूजा मंदिर / टीवी यूनिट / मेन गेट / फॉल सीलिंग) बनवाना है',
-                  },
-                  {
-                    icon: '🏠',
-                    text: isEn
-                      ? 'Build house on empty plot & test raw materials'
-                      : 'खाली प्लॉट पर नया मकान बनवाना है — पहले मॉडल दिखाओ',
+                      ? 'Modular kitchen design with plywood/mica grades & local suppliers'
+                      : 'मॉड्यूलर किचन का डिज़ाइन और सनमाइका-हार्डवेयर सप्लायर दिखाओ',
                   },
                   {
                     icon: '🔧',
                     text: isEn
-                      ? 'Fix water leakage / switchboard spark immediately'
-                      : 'घर में नल लीकेज या बिजली की समस्या ठीक करानी है',
+                      ? 'AC / Plumber / Electrician urgent repair & daily rate'
+                      : 'AC सर्विस, नल लीकेज या बिजली रिपेयर का आज का रेट क्या है?',
                   },
                 ].map((s, idx) => (
                   <TouchableOpacity
@@ -1119,7 +1317,10 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                 manualPickerMsgId === msg.id ||
                   (p?.showMaterialPicker && (isLatestAssistant || p?.interactionStage === 'explore_design'))
               );
-              const showThreeWay = Boolean(p?.threeWayQuotations?.includeQuotation);
+              const showThreeWay = Boolean(
+                p?.threeWayQuotations?.includeQuotation ||
+                (p?.threeWayQuotations && ((p?.customerBudget && p.customerBudget > 0) || (customerBudget && customerBudget > 0)))
+              );
 
               return (
                 <View key={msg.id} style={styles.assistantMsgRow}>
@@ -1152,6 +1353,37 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     ) : null}
 
                     <Text style={styles.assistantText}>{msg.text}</Text>
+
+                    {/* Guest Demo Login Gate Button */}
+                    {msg.id.startsWith('lock_') && onRequestLogin && (
+                      <TouchableOpacity
+                        style={{
+                          backgroundColor: '#2563EB',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 8,
+                          paddingVertical: 12,
+                          paddingHorizontal: 16,
+                          borderRadius: 10,
+                          marginTop: 10,
+                          shadowColor: '#2563EB',
+                          shadowOffset: { width: 0, height: 2 },
+                          shadowOpacity: 0.3,
+                          shadowRadius: 4,
+                        }}
+                        onPress={() => {
+                          onClose();
+                          onRequestLogin();
+                        }}
+                        activeOpacity={0.88}
+                      >
+                        <Ionicons name="log-in" size={18} color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                          {isEn ? '📲 Login with Mobile Number Now' : '📲 मोबाइल नंबर से 1 मिनट में लॉगिन करें ➔'}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
 
                     {/* Customer Listening Confirmation Strip ("मैंने आपकी पसंद सुनी") */}
                     {Array.isArray(p?.customerListeningSummary) && p.customerListeningSummary.length > 0 ? (
@@ -1290,7 +1522,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     ) : null}
 
                     {/* Dedicated On-Demand "Now Give Me 3-Way Quotation" Confirmation Strip */}
-                    {(isExploreStage && !isPickerVisible) || quotePromptMsgId === msg.id ? (
+                    {!showThreeWay && ((isExploreStage && !isPickerVisible) || quotePromptMsgId === msg.id) ? (
                       <View style={styles.quoteCtaCard}>
                         <View style={styles.quoteCtaHeader}>
                           <Ionicons name="calculator" size={16} color="#10B981" />

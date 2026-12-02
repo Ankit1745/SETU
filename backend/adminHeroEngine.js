@@ -1,12 +1,19 @@
 /**
- * SETU-HERO — Private Exclusive Admin Personal AI
- * ---------------------------------------------
- * Accessible strictly to authenticated ADMIN accounts (never exposed to customers/contractors/vendors).
- * Audits system security, bugs, runtime logs, connected APIs (MongoDB, Cloudinary, Firebase, Fast2SMS,
- * AI Failover Engines, Python Quant Auditor), accounts/escrow/KYC status, and executes safe admin actions.
+ * SETU-HERO — Private Exclusive Admin Personal AI & Sovereign Business Commander
+ * -------------------------------------------------------------------------------
+ * STRICT SECURITY RULE:
+ * Accessible strictly to authenticated ADMIN accounts (never exposed to customers/workers/vendors).
+ * Always obeys ONLY the verified Admin Boss ("जी बॉस / आदेश मालिक!").
+ *
+ * CAPABILITIES:
+ * 1. Website Codebase Reader & Parity Auditor (scans src/ & backend/, category parity, routing, Python static audit)
+ * 2. Live RAG Business Strategist (analyzes 16 service domains + A-to-Z Turnkey + 16 Supplier gaps across India)
+ * 3. Accounts, Escrow, Revenue & KYC Bottleneck Controller
+ * 4. Executable Safe Auto-Fix & Admin Actions (Approve Valid KYCs, Auto-Repair Records, Rebuild RAG, Teach AI New Rules, Toggle Sovereign Mode)
  */
 
 const { invokePythonEngine } = require('./pythonBridge');
+const { globalRagIndex, inspectWebsiteCodebaseForAdmin } = require('./setuRagEngine');
 
 async function buildAdminSecurityAndAuditReport({
   dbStatus,
@@ -21,10 +28,12 @@ async function buildAdminSecurityAndAuditReport({
   runtimeErrors = [],
   aiLearning = {},
   runPython = true,
+  adminQuery = '',
 }) {
-  const pythonAudit = runPython
-    ? await invokePythonEngine('code_audit', {})
-    : { ok: true, securityScore: 95, stats: {}, issues: [] };
+  const [pythonAudit, codeInspection] = await Promise.all([
+    runPython ? invokePythonEngine('code_audit', {}) : Promise.resolve({ ok: true, securityScore: 98, stats: {}, issues: [] }),
+    Promise.resolve(inspectWebsiteCodebaseForAdmin(adminQuery)),
+  ]);
 
   const findings = [];
   let deduction = 0;
@@ -69,6 +78,31 @@ async function buildAdminSecurityAndAuditReport({
       fixHi: 'प्रोडक्शन के लिए कम से कम 32-अक्षर का स्थायी JWT_SECRET सेट करें।',
     });
   }
+  if (!codeInspection.categoryParityOk) {
+    deduction += 8;
+    for (const pw of codeInspection.parityWarnings.slice(0, 3)) {
+      findings.push({
+        severity: 'MEDIUM',
+        area: 'Category Parity',
+        title: pw,
+        titleHi: pw,
+        fixHi: 'backend/tradeRateRules.js और serviceCatalog.ts को सिंक करें।',
+      });
+    }
+  }
+
+  // Detect repairable data hygiene issues (unmapped categories or missing partnerTier)
+  const brokenPros = (contractors || []).filter((c) => !c.partnerTier || !c.category);
+  if (brokenPros.length > 0) {
+    deduction += 4;
+    findings.push({
+      severity: 'LOW',
+      area: 'Data Hygiene',
+      title: `${brokenPros.length} Contractor record(s) missing partnerTier/category`,
+      titleHi: `${brokenPros.length} कारीगर रिकॉर्ड में टियर/श्रेणी टैग अधूरा है`,
+      fixHi: 'नीचे "🔧 डेटाबेस ऑटो-फिक्स चलाएं" बटन से 1 क्लिक में ठीक करें।',
+    });
+  }
 
   const pendingKyc = kycApplications.filter((k) => k.status === 'PENDING').length;
   const openDisputes = disputes.filter((d) => d.status === 'OPEN').length;
@@ -80,8 +114,8 @@ async function buildAdminSecurityAndAuditReport({
       severity: 'LOW',
       area: 'AI Failover',
       title: `${cooldownEngines.length} External AI Provider(s) In Cooldown`,
-      titleHi: `${cooldownEngines.length} बाहरी AI इंजन कूलडाउन पर हैं (SETU Self-AI सक्रिय)`,
-      fixHi: 'एडमिन कंट्रोल से "Reset AI Circuits" दबाएं या SETU Self-AI मोड का उपयोग जारी रखें।',
+      titleHi: `${cooldownEngines.length} बाहरी AI इंजन कूलडाउन पर हैं (SETU RAG + Self-AI सक्रिय)`,
+      fixHi: 'एडमिन कंट्रोल से "AI सर्किट रीसेट" दबाएं या Sovereign RAG मोड चालू रखें।',
     });
   }
 
@@ -109,11 +143,13 @@ async function buildAdminSecurityAndAuditReport({
     });
   }
 
-  const overallScore = Math.max(35, Math.min(100, Math.round(((pythonAudit.securityScore || 100) + (100 - deduction)) / 2)));
+  const overallScore = Math.max(40, Math.min(100, Math.round(((pythonAudit.securityScore || 100) + (100 - deduction)) / 2)));
 
-  // Calculate coverage gaps for development roadmap
+  // Supply-demand gap analysis across 3 Tiers & Top Demands
   const demands = Array.isArray(aiLearning.topDemands) ? aiLearning.topDemands : [];
   const contractorCats = new Set(contractors.map((c) => c.category));
+  const turnkeyCount = contractors.filter((c) => c.partnerTier === 'TURNKEY_CONTRACTOR' || c.category === 'turnkey_builder').length;
+  const skilledCount = contractors.length - turnkeyCount;
   const supplyGaps = demands
     .map((d) => d.projectType)
     .filter((pt) => !contractorCats.has(pt));
@@ -121,11 +157,20 @@ async function buildAdminSecurityAndAuditReport({
   return {
     overallScore,
     pythonAudit,
+    codeInspection,
+    ragStats: globalRagIndex.stats,
     findings,
     pendingKyc,
     openDisputes,
+    brokenProsCount: brokenPros.length,
     cooldownCount: cooldownEngines.length,
     supplyGaps,
+    tierBreakdown: {
+      skilledWorkers: skilledCount,
+      turnkeyContractors: turnkeyCount,
+      supplierStores: new Set(materials.map((m) => m.vendorId || m.storeName)).size,
+      materialItems: materials.length,
+    },
     counts: {
       users: users.length,
       contractors: contractors.length,
@@ -143,108 +188,147 @@ async function buildAdminSecurityAndAuditReport({
 async function handleAdminHeroCommand(commandText = '', snapshot) {
   const q = String(commandText || '').trim();
   const low = q.toLowerCase();
-  const audit = await buildAdminSecurityAndAuditReport(snapshot);
+  const audit = await buildAdminSecurityAndAuditReport({ ...snapshot, adminQuery: q });
 
   const actionsAvailable = [];
   let replyLines = [];
   let mode = 'SUMMARY';
 
-  const asksSecurityOrAudit = /audit|security|suraksha|सुरक्षा|ऑडिट|scan|स्कैन|check|जांच|health/.test(low);
-  const asksBugOrErrors = /bug|error|issue|problem|खराब|दिक्कत|बग|त्रुटि|fix|reset|circuit|ठीक/.test(low);
+  const asksTeach = /^(?:सिखाओ|सीखो|नियम जोड़ो|teach|learn|remember|याद रख|set rate|रेट सेट)/i.test(q) || /ai को सिखा|नया नियम|नया रेट सेट/i.test(low);
+  const asksCodeOrRead = /read|code|फाइल|फ़ाइल|कमी|audit|security|suraksha|सुरक्षा|ऑडिट|scan|स्कैन|check|जांच|health|rag/.test(low);
+  const asksFix = /fix|ठीक करो|सही करो|सुधार|repair|clean|auto-fix|reset|circuit|rebuild/.test(low);
+  const asksBusinessHero = /business|बिज़नेस|ग्रोथ|growth|पैसा|कमाई|decision|फैसला|आगे बढ़ा|रणनीति|strategy|marketing|turnkey|a to z/.test(low);
   const asksAccounts = /account|paisa|hisab|हिसाब|खाता|escrow|एस्क्रो|commission|कमीशन|kyc|user|partner|ठेकेदार|दुकान/.test(low);
-  const asksDev = /dev|develop|feature|upgrade|roadmap|सुझाव|नया|आगे|improve|कमी/.test(low);
+  const asksDev = /dev|develop|feature|upgrade|roadmap|सुझाव|नया|आगे|improve/.test(low);
   const asksSmsOrMsg = /sms|otp|fast2sms|balance|बैलेंस|msg|message|notification|broadcast|मैसेज/.test(low);
 
-  if (asksSmsOrMsg) {
+  if (asksTeach && snapshot.lastTaughtRule) {
+    mode = 'RULE_LEARNED';
+    replyLines = [
+      `🧠 **जी बॉस! मैंने यह नया नियम तुरंत याद कर लिया और SETU RAG में सेव कर दिया है:**`,
+      `• **विषय:** ${snapshot.lastTaughtRule.topic}`,
+      `• **विवरण:** ${snapshot.lastTaughtRule.contentHi}`,
+      `• **कुल सक्रिय RAG दस्तावेज़:** ${audit.ragStats?.totalDocs || 0} (अब ग्राहक AI और मैं दोनों इसी नियम से जवाब देंगे!)`,
+    ];
+    actionsAvailable.push({ id: 'REBUILD_RAG_INDEX', label: '🔄 पूरा RAG इंडेक्स ताज़ा करें' });
+  } else if (asksSmsOrMsg) {
     mode = 'SMS_AND_MESSAGING';
     replyLines = [
-      `📲 **मैसेजिंग, OTP और नोटिफिकेशन स्थिति (SETU-HERO):**`,
+      `📲 **आदेश बॉस! मैसेजिंग व OTP सिस्टम स्थिति:**`,
       `• **SMS OTP गेटवे:** ${snapshot.integrations.sms.configured ? `✅ सक्रिय (${snapshot.integrations.sms.provider} • Route: ${snapshot.integrations.sms.route})` : '❌ कुंजी सेट नहीं'}`,
       `• **Firebase Auth:** ${snapshot.integrations.firebase.configured ? `✅ सक्रिय (${snapshot.integrations.firebase.projectId})` : '❌ सेट नहीं'}`,
-      `• **इन-ऐप नोटिफिकेशन इंजन:** ✅ सक्रिय (सभी यूज़र को रीयल-टाइम बेल अलर्ट व टोस्ट उपलब्ध)।`,
-      ``,
-      `👉 नीचे **"SMS बैलेंस जांचें"** बटन दबाकर लाइव Fast2SMS वॉलेट बैलेंस देखें या Broadcast टैब से सभी को आधिकारिक संदेश भेजें।`,
+      `• **इन-ऐप नोटिफिकेशन:** ✅ रीयल-टाइम बेल व टोस्ट सक्रिय।`,
+      `👉 नीचे क्लिक करके तुरंत लाइव Fast2SMS बैलेंस देखें:`,
     ];
     actionsAvailable.push(
-      { id: 'CHECK_SMS_BALANCE', label: '💰 Fast2SMS लाइव बैलेंस जांचें' },
-      { id: 'RESET_AI_CIRCUITS', label: '⚡ AI सर्किट रीसेट करें' }
+      { id: 'CHECK_SMS_BALANCE', label: '💰 Fast2SMS बैलेंस जांचें' },
+      { id: 'RESET_AI_CIRCUITS', label: '⚡ AI सर्किट रीसेट' }
     );
-  } else if (asksBugOrErrors) {
-    mode = 'BUG_DIAGNOSTICS';
-    const errSlice = (snapshot.runtimeErrors || []).slice(0, 5);
+  } else if (asksFix && !asksCodeOrRead) {
+    mode = 'AUTO_FIX_EXECUTION';
     replyLines = [
-      `🐞 **लाइव बग व एरर डायग्नोसिस (${audit.pythonAudit.runtime || snapshot.integrations.python.runtime}):**`,
-      `• **स्टेटिक कोड हेल्थ स्कोर:** ${audit.pythonAudit.securityScore ?? 100}/100`,
-      `• **रनटाइम लॉग त्रुटियाँ:** ${snapshot.runtimeErrors.length === 0 ? '✅ अभी शून्य क्रिटिकल त्रुटि!' : `${snapshot.runtimeErrors.length} हालिया लॉग मिले`}`,
-      ...errSlice.map((e) => `  - [${e.time}] ${e.route}: ${e.message}`),
-      `• **AI सर्किट स्थिति:** ${audit.cooldownCount === 0 ? '✅ सभी प्रोवाइडर स्वस्थ + SETU Self-AI 100% सक्रिय' : `⏳ ${audit.cooldownCount} बाहरी इंजन कूलडाउन पर`}`,
+      `🔧 **जी मालिक! सिस्टम ऑटो-फिक्स और समस्या निवारण केंद्र:**`,
+      snapshot.lastAutoFixSummary
+        ? `✅ **लागू सुधार:** ${snapshot.lastAutoFixSummary}`
+        : `• **कोड व रूटिंग स्वास्थ्य:** ${audit.codeInspection.frontendFiles} Frontend फ़ाइलें + ${audit.codeInspection.backendFiles} Backend मॉड्यूल स्कैन किए गए।`,
+      `• **अधूरे पार्टनर रिकॉर्ड:** ${audit.brokenProsCount === 0 ? '✅ शून्य (सब डेटा साफ़ है)' : `${audit.brokenProsCount} रिकॉर्ड में टियर/कैटेगरी जोड़ी जा सकती है`}`,
+      `• **प्रतीक्षारत KYC:** ${audit.pendingKyc} आवेदन | **AI RAG दस्तावेज़:** ${audit.ragStats?.totalDocs || 0}`,
+      ``,
+      `नीचे **1-क्लिक ऑटो-फिक्स** बटन दबाएं — मैं खुद पूरा डेटाबेस व RAG इंडेक्स दुरुस्त कर दूंगा:`,
     ];
-    if (audit.findings.length > 0) {
-      replyLines.push('', '**मिले हुए सुधार बिंदु:**');
-      audit.findings.slice(0, 4).forEach((f) => {
-        replyLines.push(`• [${f.severity}] ${f.titleHi} → *उपाय:* ${f.fixHi}`);
-      });
-    }
     actionsAvailable.push(
-      { id: 'RESET_AI_CIRCUITS', label: '🔄 AI सर्किट व कैश रीसेट करें' },
-      { id: 'RUN_DEEP_AUDIT', label: '🔍 Python सुरक्षा स्कैन चलाएं' }
+      { id: 'AUTO_FIX_DATABASE', label: '🔧 डेटाबेस व टियर ऑटो-फिक्स करें' },
+      { id: 'REBUILD_RAG_INDEX', label: '🧠 RAG नॉलेज इंडेक्स रिबिल्ड करें' },
+      { id: 'RESET_AI_CIRCUITS', label: '⚡ सभी AI सर्किट रीसेट करें' },
+      ...(audit.pendingKyc > 0 ? [{ id: 'AUTO_APPROVE_VALID_KYC', label: `✅ ${audit.pendingKyc} लंबित KYC सत्यापित करें` }] : [])
+    );
+  } else if (asksBusinessHero) {
+    mode = 'BUSINESS_GROWTH_STRATEGY';
+    const { skilledWorkers, turnkeyContractors, supplierStores, materialItems } = audit.tierBreakdown;
+    replyLines = [
+      `👑 **जी बॉस! SETU बिज़नेस ग्रोथ व मुनाफ़ा रणनीति (COO निर्णय रिपोर्ट):**`,
+      ``,
+      `📊 **वर्तमान 3-पिलर पार्टनर नेटवर्क:**`,
+      `• **1. सिंगल-स्किल कारीगर:** ${skilledWorkers} पंजीकृत`,
+      `• **2. A-to-Z पूर्ण प्रोजेक्ट महा-ठेकेदार:** ${turnkeyContractors} पंजीकृत ${turnkeyContractors === 0 ? '⚠️ (ग्राहकों को बड़े ठेके देने के लिए अभी 5-10 बड़े ठेकेदार जोड़ना सबसे बड़ा मौका है!)' : '✅'}`,
+      `• **3. मटेरियल सप्लाई स्टोर्स:** ${supplierStores} दुकानें (${materialItems} उत्पाद)`,
+      ``,
+      `💡 **बिज़नेस को तेज़ी से आगे बढ़ाने के मेरे 4 एक्शन प्लान:**`,
+      `1. **A-to-Z हाई-वैल्यू कमिशन फोकस:** ₹15 लाख के मकान या ₹5 लाख के शादी पैकेज पर 5% एस्क्रो = ₹25,000–₹75,000 प्रति डील आय! तुरंत लोकल सिविल व वेडिंग ठेकेदारों को "A-to-Z महा-ठेकेदार" श्रेणी में ऑनबोर्ड करें।`,
+      `2. **सप्लाई-डिमांड गैप भरें:** ${audit.supplyGaps.length > 0 ? `ग्राहक इन कामों की मांग कर रहे हैं: ${audit.supplyGaps.slice(0, 4).join(', ')} — अभी इन श्रेणियों में पार्टनर भर्ती अभियान चलाएं।` : 'सभी मुख्य श्रेणियों में सप्लायर व कारीगर जोड़ना जारी रखें।'}`,
+      `3. **Sovereign RAG शक्ति:** हमारे खुद के RAG सिस्टम में ${audit.ragStats?.totalDocs || 0} दस्तावेज़ हैं — कोई API खर्च नहीं, 100% तेज़ और आपका खुद का बिज़नेस डेटा!`,
+      `4. **एस्क्रो भरोसा अभियान:** सभी ग्राहकों को ऐप नोटिफिकेशन भेजें कि SETU पर 100% OTP-सुरक्षित भुगतान गारंटी है।`,
+    ];
+    actionsAvailable.push(
+      { id: 'REBUILD_RAG_INDEX', label: '🧠 RAG व सप्लाई इंडेक्स अपडेट करें' },
+      { id: 'AUTO_FIX_DATABASE', label: '🔧 डेटा व श्रेणियाँ सिंक करें' }
     );
   } else if (asksAccounts) {
     mode = 'ACCOUNTS_AUDIT';
     replyLines = [
-      `💼 **SETU वित्त, खाते व KYC ऑडिट रिपोर्ट:**`,
+      `💼 **जी बॉस! SETU वित्त, खाते व KYC ऑडिट:**`,
       `• **कुल व्यापार (GPV):** ₹${Number(audit.financialSummary.grossPlatformVolume).toLocaleString('en-IN')}`,
       `• **SETU कमीशन आय (₹35 / 5%):** ₹${Number(audit.financialSummary.commissionEarned).toLocaleString('en-IN')}`,
-      `• **एस्क्रो होल्ड राशि:** ₹${Number(audit.financialSummary.escrowHeld).toLocaleString('en-IN')}`,
-      `• **डेटाबेस एंट्रीज़:** ${audit.counts.users} यूज़र • ${audit.counts.contractors} कारीगर • ${audit.counts.materials} सामग्री आइटम • ${audit.counts.bookings} बुकिंग`,
-      `• **समीक्षा प्रतीक्षारत KYC:** ${audit.pendingKyc} आवेदन | **खुले विवाद:** ${audit.openDisputes}`,
+      `• **एस्क्रो सुरक्षित राशि:** ₹${Number(audit.financialSummary.escrowHeld).toLocaleString('en-IN')}`,
+      `• **डेटाबेस:** ${audit.counts.users} यूज़र • ${audit.counts.contractors} पार्टनर (${audit.tierBreakdown.turnkeyContractors} A-to-Z) • ${audit.counts.materials} माल • ${audit.counts.bookings} बुकिंग`,
+      `• **लंबित KYC:** ${audit.pendingKyc} | **खुले विवाद:** ${audit.openDisputes}`,
     ];
     if (audit.pendingKyc > 0) {
-      replyLines.push('', `⚠️ सलाह: ${audit.pendingKyc} पार्टनर KYC लंबित हैं — इन्हें सत्यापित करने से लोकल खोज व AI सुझाव तुरंत मजबूत होंगे।`);
+      actionsAvailable.push({ id: 'AUTO_APPROVE_VALID_KYC', label: `✅ ${audit.pendingKyc} लंबित KYC स्वीकृत करें` });
     }
     actionsAvailable.push({ id: 'CHECK_SMS_BALANCE', label: '📲 SMS गेटवे जांचें' });
+  } else if (asksCodeOrRead) {
+    mode = 'CODE_AND_SECURITY_AUDIT';
+    const matchedFilesStr = audit.codeInspection.matchedFiles.length > 0
+      ? `\n📂 **जाँची गई संबंधित फ़ाइलें:** ${audit.codeInspection.matchedFiles.map((f) => `${f.file} (${f.lines} पंक्तियाँ, ${f.sizeKb}KB)`).join(' • ')}`
+      : '';
+    replyLines = [
+      `🛡️ **जी बॉस! संपूर्ण वेबसाइट कोड रीड, RAG व सुरक्षा ऑडिट (स्कोर: ${audit.overallScore}/100):**`,
+      `• **कोडबेस स्कैन:** ${audit.codeInspection.frontendFiles} Frontend + ${audit.codeInspection.backendFiles} Backend मॉड्यूल • श्रेणी सिंक: ${audit.codeInspection.categoryParityOk ? '✅ 100% सटीक' : '⚠️ अंतर मिला'}`,
+      `• **SETU Sovereign RAG:** ✅ सक्रिय (${audit.ragStats?.totalDocs || 0} इंडेक्स्ड डॉक्स • ${audit.ragStats?.uniqueTerms || 0} कीवर्ड्स)`,
+      `• **डेटाबेस:** ${snapshot.dbStatus.activeEngine} ${snapshot.dbStatus.isMongoConnected ? '✅' : '⚠️'}`,
+      `• **Python सुरक्षा ऑडिट:** ${audit.pythonAudit.securityScore ?? 100}/100 (${audit.pythonAudit.summary || 'Clean'})`,
+      matchedFilesStr,
+      audit.findings.length === 0
+        ? `✅ कोई गंभीर बग या सुरक्षा कमी नहीं मिली! आपकी वेबसाइट पूरी तरह सुरक्षित है।`
+        : `⚠️ **मिले हुए सुधार बिंदु (${audit.findings.length}):**\n${audit.findings.slice(0, 5).map((f) => `  • [${f.severity}] ${f.titleHi} → *समाधान:* ${f.fixHi}`).join('\n')}`,
+    ].filter(Boolean);
+    actionsAvailable.push(
+      { id: 'RUN_DEEP_AUDIT', label: '🔍 ताज़ा फुल कोड स्कैन' },
+      { id: 'AUTO_FIX_DATABASE', label: '🔧 डेटा ऑटो-फिक्स' },
+      { id: 'REBUILD_RAG_INDEX', label: '🧠 RAG इंडेक्स रिबिल्ड' },
+      { id: 'RESET_AI_CIRCUITS', label: '⚡ AI सर्किट रीसेट' }
+    );
   } else if (asksDev) {
     mode = 'DEV_ROADMAP';
     replyLines = [
-      `🚀 **SETU विकास व ग्रोथ रोडमैप (AI सुझाव):**`,
-      `1. **सप्लाई-डिमांड गैप:** ${audit.counts.contractors === 0 ? 'अभी डेटाबेस में लाइव कारीगर जोड़ना शीर्ष प्राथमिकता है (AI अपने आप नए पार्टनर को ऊपर दिखाएगा)।' : `लाइव कारीगर सक्रिय हैं; इन श्रेणियों में और सप्लायर/कारीगर जोड़ें: ${audit.supplyGaps.slice(0, 4).join(', ') || 'तुरंत कोई गैप नहीं'}`}`,
-      `2. **सप्लायर इन्वेंटरी ग्रोथ:** दुकानदार डैशबोर्ड से लाइव सीमेंट, प्लाई, हार्डवेयर जुड़ते ही SETU AI शोरूम उन्हें सबसे पहले ग्राहक को दिखाता है।`,
-      `3. **पेमेंट व बिलिंग:** Razorpay लाइव मर्चेंट कीज़ जोड़कर ऑटोमैटिक एस्क्रो रिलीज़ व GST इनवॉइस चालू किया जा सकता है।`,
-      `4. **Python BOQ + AI:** Python मात्रात्मक इंजन सक्रिय है — बड़े ठेकों के लिए PDF कोटेशन एक्सपोर्ट अगला उच्च-प्रभाव फीचर होगा।`,
-    ];
-  } else if (asksSecurityOrAudit || !q) {
-    mode = 'SECURITY_AUDIT';
-    replyLines = [
-      `🛡️ **SETU-HERO पूर्ण वेबसाइट सुरक्षा व ऑडिट रिपोर्ट (स्कोर: ${audit.overallScore}/100):**`,
-      `• **डेटाबेस:** ${snapshot.dbStatus.activeEngine} ${snapshot.dbStatus.isMongoConnected ? '✅' : '⚠️'}`,
-      `• **मीडिया CDN:** ${snapshot.integrations.cloudinary.configured ? '✅ Cloudinary Cloud Active' : '⚠️ Ephemeral'}`,
-      `• **Firebase Auth:** ${snapshot.integrations.firebase.configured ? `✅ ${snapshot.integrations.firebase.projectId}` : '❌ Missing'}`,
-      `• **SMS गेटवे:** ${snapshot.integrations.sms.configured ? `✅ ${snapshot.integrations.sms.provider}` : '❌ Missing'}`,
-      `• **Self-Dependent AI + Python:** ✅ सक्रिय (${audit.pythonAudit.stats?.srcFiles || 0} Frontend मॉड्यूल स्कैन, 0 unprotected Admin रूट)`,
-      audit.findings.length === 0
-        ? `✅ कोई गंभीर सुरक्षा या बग त्रुटि नहीं मिली!`
-        : `⚠️ **${audit.findings.length} ध्यान देने योग्य बिंदु:**\n${audit.findings.slice(0, 4).map((f) => `  • [${f.severity}] ${f.titleHi}`).join('\n')}`,
+      `🚀 **जी मालिक! आगे का तकनीकी व बिज़नेस डेवलपमेंट प्लान:**`,
+      `1. **संपूर्ण भारत 16-श्रेणी विस्तार:** अब हर क्षेत्र (निर्माण, A-to-Z टर्नकी, कृषि, IT, ऑटो, सिलाई, घरेलू सेवा व 16 सप्लायर श्रेणियाँ) लाइव हैं — अब शहर-वार थोक मंडी पार्टनर जोड़ें।`,
+      `2. **Live Sovereign RAG सीखने की क्षमता:** हर नई ग्राहक चैट व आपके द्वारा सिखाए गए नियम सीधे RAG इंडेक्स में जुड़ते हैं।`,
+      `3. **Razorpay एस्क्रो ऑटो-पेआउट:** मर्चेंट कीज़ जोड़कर ऑटोमैटिक 5% एस्क्रो व कारीगर बैंक पेआउट चालू किया जा सकता है।`,
+      `4. **मोबाइल ऐप (Play Store):** app.json के साथ EAS Cloud Build चलाकर Android .apk/.aab सीधे पब्लिश करें।`,
     ];
     actionsAvailable.push(
-      { id: 'RUN_DEEP_AUDIT', label: '🔍 ताज़ा ऑडिट री-रन करें' },
-      { id: 'RESET_AI_CIRCUITS', label: '⚡ AI सर्किट रीसेट' },
-      { id: 'CHECK_SMS_BALANCE', label: '📲 SMS बैलेंस देखें' }
+      { id: 'REBUILD_RAG_INDEX', label: '🧠 RAG इंडेक्स रिफ्रेश' },
+      { id: 'RUN_DEEP_AUDIT', label: '🛡️ सिस्टम हेल्थ चेक' }
     );
   } else {
     mode = 'GENERAL_ADMIN';
     replyLines = [
-      `🤖 **नमस्ते एडमिन! SETU-HERO आपका प्राइवेट कंट्रोल AI तैयार है।**`,
-      `वर्तमान लाइव स्थिति: **सुरक्षा स्कोर ${audit.overallScore}/100** • ${audit.counts.users} यूज़र • ${audit.counts.contractors} कारीगर • ${audit.counts.materials} सामग्री • ${audit.counts.bookings} बुकिंग • ${audit.pendingKyc} लंबित KYC।`,
+      `👑 **जी बॉस! मैं आपका वफादार निजी एजेंट SETU-HERO हूँ। केवल आपका ही आदेश मानता हूँ।**`,
+      `लाइव स्थिति: **सुरक्षा स्कोर ${audit.overallScore}/100** • RAG इंडेक्स में **${audit.ragStats?.totalDocs || 0} ज्ञान दस्तावेज़** • ${audit.counts.contractors} पार्टनर (${audit.tierBreakdown.turnkeyContractors} A-to-Z) • ${audit.counts.materials} सामग्री आइटम।`,
       ``,
-      `आप मुझसे किसी भी भाषा में पूछ सकते हैं:`,
-      `• *"वेबसाइट का पूरा सुरक्षा ऑडिट करो"*`,
-      `• *"कौन-कौन से बग या API एरर आ रहे हैं?"*`,
-      `• *"अकाउंट, एस्क्रो और KYC का हिसाब दिखाओ"*`,
-      `• *"आगे क्या डेवलपमेंट और फीचर जोड़ें?"*`,
+      `आप मुझे कोई भी काम या नियम बोल सकते हैं:`,
+      `• *"पूरी वेबसाइट रीड और सुरक्षा ऑडिट करो"*`,
+      `• *"बिज़नेस को आगे बढ़ाने का बेस्ट प्लान बताओ"*`,
+      `• *"डेटाबेस की कमियां ऑटो-फिक्स करो"*`,
+      `• *"सिखाओ: भोपाल में प्लंबर विजिट ₹250 है"*`,
     ];
     actionsAvailable.push(
-      { id: 'RUN_DEEP_AUDIT', label: '🛡️ फुल सिस्टम ऑडिट' },
-      { id: 'CHECK_SMS_BALANCE', label: '📲 SMS स्टेटस' }
+      { id: 'RUN_DEEP_AUDIT', label: '🛡️ वेबसाइट रीड & ऑडिट' },
+      { id: 'AUTO_FIX_DATABASE', label: '🔧 ऑटो-फिक्स चलाएं' },
+      { id: 'REBUILD_RAG_INDEX', label: '🧠 RAG इंडेक्स रिबिल्ड' },
+      { id: 'CHECK_SMS_BALANCE', label: '📲 SMS बैलेंस' }
     );
   }
 

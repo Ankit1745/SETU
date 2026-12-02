@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
-import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import { MaterialIcons, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
@@ -19,20 +19,75 @@ import { Language } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
+import { pushBackHandler } from '../utils/webBackHandler';
 import {
   ORDERED_15_TRADES,
   getTradeRateProfile,
 } from '../data/tradeRateConfig';
 import {
   SERVICE_CATEGORIES,
+  TURNKEY_ATOZ_CATEGORIES,
+  SUPPLIER_STORE_CATEGORIES,
+  PartnerTierType,
   MainServiceCategory,
   ServiceSubcategoryItem,
+  TurnkeyProjectCategory,
 } from '../data/serviceCatalog';
 import { CascadingCategoryDropdowns } from './CascadingCategoryDropdowns';
+
+const PARTNER_DRAFT_KEY = 'setu_partner_reg_draft_v1';
+
+interface PartnerRegDraft {
+  partnerTier?: PartnerTierType;
+  currentStep?: number;
+  fullName?: string;
+  phone?: string;
+  avatarUrl?: string;
+  selectedMainCatId?: string;
+  selectedSubCatId?: string;
+  selectedTurnkeyId?: string;
+  customSkillText?: string;
+  vendorCategoryId?: string;
+  storeName?: string;
+  city?: string;
+  locality?: string;
+  includesMaterialSupply?: boolean;
+  minProjectBudget?: string;
+  experienceYears?: string;
+  isTeamThekedar?: boolean;
+  teamSize?: string;
+  deliveryRadiusKm?: string;
+  minFreeDeliveryAmount?: string;
+  selectedPrimaryModeId?: string;
+  tradeFieldValues?: Record<string, string>;
+}
+
+function readPartnerDraft(): PartnerRegDraft | null {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const raw = window.sessionStorage.getItem(PARTNER_DRAFT_KEY);
+      if (raw) return JSON.parse(raw) as PartnerRegDraft;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function clearPartnerDraft(): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.removeItem(PARTNER_DRAFT_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 interface PartnerRegistrationModalProps {
   visible: boolean;
   initialType?: 'CONTRACTOR' | 'VENDOR';
+  initialTier?: PartnerTierType;
   language?: Language;
   onClose: () => void;
   onRegistrationComplete: (partnerData: any) => Promise<boolean> | boolean | void;
@@ -41,32 +96,65 @@ interface PartnerRegistrationModalProps {
 export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> = ({
   visible,
   initialType = 'CONTRACTOR',
+  initialTier,
   language = 'hi',
   onClose,
   onRegistrationComplete,
 }) => {
   const _isEn = language === 'en';
-  const [partnerType, setPartnerType] = useState<'CONTRACTOR' | 'VENDOR'>(initialType);
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const resolvedIncomingTier: PartnerTierType =
+    initialTier || (initialType === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER');
+  const initialDraft = readPartnerDraft();
+  const initialMatchedDraft =
+    initialDraft && (!initialDraft.partnerTier || initialDraft.partnerTier === resolvedIncomingTier)
+      ? initialDraft
+      : null;
+
+  const [partnerTier, setPartnerTier] = useState<PartnerTierType>(
+    initialMatchedDraft?.partnerTier || resolvedIncomingTier
+  );
+  const partnerType: 'CONTRACTOR' | 'VENDOR' = partnerTier === 'SUPPLIER' ? 'VENDOR' : 'CONTRACTOR';
+  const [currentStep, setCurrentStep] = useState<number>(initialMatchedDraft?.currentStep || 1);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // STEP 1: Basic Info & Hierarchical Main/Subcategory Trade / Store
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [selectedMainCatId, setSelectedMainCatId] = useState<string>(SERVICE_CATEGORIES[0].id);
-  const [selectedSubCatId, setSelectedSubCatId] = useState<string>(SERVICE_CATEGORIES[0].subcategories[0].id);
-  const [customSkillText, setCustomSkillText] = useState('');
-  const [selectedTrade, setSelectedTrade] = useState(
-    `${SERVICE_CATEGORIES[0].subcategories[0].nameHi} (${SERVICE_CATEGORIES[0].subcategories[0].nameEn})`
+  // STEP 1: Basic Info & Hierarchical Main/Subcategory Trade / Turnkey / Store
+  const [fullName, setFullName] = useState(initialMatchedDraft?.fullName || '');
+  const [phone, setPhone] = useState(initialMatchedDraft?.phone || '');
+  const [avatarUrl, setAvatarUrl] = useState(initialMatchedDraft?.avatarUrl || '');
+  const [selectedMainCatId, setSelectedMainCatId] = useState<string>(
+    initialMatchedDraft?.selectedMainCatId || SERVICE_CATEGORIES[0].id
   );
+  const [selectedSubCatId, setSelectedSubCatId] = useState<string>(
+    initialMatchedDraft?.selectedSubCatId || SERVICE_CATEGORIES[0].subcategories[0].id
+  );
+  const [selectedTurnkeyId, setSelectedTurnkeyId] = useState<string>(
+    initialMatchedDraft?.selectedTurnkeyId || TURNKEY_ATOZ_CATEGORIES[0].id
+  );
+  const [includesMaterialSupply, setIncludesMaterialSupply] = useState<boolean>(
+    initialMatchedDraft?.includesMaterialSupply ?? resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
+  );
+  const [minProjectBudget, setMinProjectBudget] = useState<string>(
+    initialMatchedDraft?.minProjectBudget || '50000'
+  );
+  const [customSkillText, setCustomSkillText] = useState(initialMatchedDraft?.customSkillText || '');
+  const [selectedTrade, setSelectedTrade] = useState(() => {
+    if (resolvedIncomingTier === 'TURNKEY_CONTRACTOR') {
+      const tk = TURNKEY_ATOZ_CATEGORIES[0];
+      return `${tk.nameHi} (${tk.nameEn})`;
+    }
+    return `${SERVICE_CATEGORIES[0].subcategories[0].nameHi} (${SERVICE_CATEGORIES[0].subcategories[0].nameEn})`;
+  });
   const [resolvedCanonicalCat, setResolvedCanonicalCat] = useState<string>(
-    SERVICE_CATEGORIES[0].subcategories[0].canonicalTradeId
+    resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
+      ? 'turnkey_builder'
+      : SERVICE_CATEGORIES[0].subcategories[0].canonicalTradeId
   );
-  const [vendorCategoryId, setVendorCategoryId] = useState<string>('general');
-  const [storeName, setStoreName] = useState('');
-  const [city, setCity] = useState('भोपाल');
-  const [locality, setLocality] = useState('एमपी नगर');
+  const [vendorCategoryId, setVendorCategoryId] = useState<string>(
+    initialMatchedDraft?.vendorCategoryId || SUPPLIER_STORE_CATEGORIES[0].id
+  );
+  const [storeName, setStoreName] = useState(initialMatchedDraft?.storeName || '');
+  const [city, setCity] = useState(initialMatchedDraft?.city || 'भोपाल');
+  const [locality, setLocality] = useState(initialMatchedDraft?.locality || 'एमपी नगर');
   const [isDetectingGps, setIsDetectingGps] = useState(false);
 
   // STEP 2: Identity & KYC Verification (SETU Verified Pro)
@@ -78,23 +166,54 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [isUploading, setIsUploading] = useState(false);
 
   // STEP 3: Experience, Tools & Dynamic Trade Rate Card
-  const activeTradeProfile = getTradeRateProfile(resolvedCanonicalCat || selectedTrade);
-  const [selectedPrimaryModeId, setSelectedPrimaryModeId] = useState<string>(
-    ORDERED_15_TRADES[0].rateModes[0].id
+  const activeTradeProfile = getTradeRateProfile(
+    partnerTier === 'TURNKEY_CONTRACTOR' ? 'turnkey_builder' : resolvedCanonicalCat || selectedTrade
   );
-  const [tradeFieldValues, setTradeFieldValues] = useState<Record<string, string>>({});
-  const [experienceYears, setExperienceYears] = useState('0');
-  const [isTeamThekedar, setIsTeamThekedar] = useState(false);
-  const [teamSize, setTeamSize] = useState('1');
+  const [selectedPrimaryModeId, setSelectedPrimaryModeId] = useState<string>(
+    initialMatchedDraft?.selectedPrimaryModeId ||
+      (resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
+        ? getTradeRateProfile('turnkey_builder').rateModes[0].id
+        : ORDERED_15_TRADES[0].rateModes[0].id)
+  );
+  const [tradeFieldValues, setTradeFieldValues] = useState<Record<string, string>>(
+    initialMatchedDraft?.tradeFieldValues || {}
+  );
+  const [experienceYears, setExperienceYears] = useState(initialMatchedDraft?.experienceYears || '0');
+  const [isTeamThekedar, setIsTeamThekedar] = useState(
+    initialMatchedDraft?.isTeamThekedar ?? resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
+  );
+  const [teamSize, setTeamSize] = useState(
+    initialMatchedDraft?.teamSize || (resolvedIncomingTier === 'TURNKEY_CONTRACTOR' ? '8' : '1')
+  );
   const [hasOwnTools] = useState(true);
   const [dailyRate, setDailyRate] = useState('');
   const [helperRate, setHelperRate] = useState('');
   const [thekaRate, setThekaRate] = useState('');
-  const [thekaUnitLabel, setThekaUnitLabel] = useState(ORDERED_15_TRADES[0].rateModes[0].unitHi);
-  const [deliveryRadiusKm, setDeliveryRadiusKm] = useState('10');
-  const [minFreeDeliveryAmount, setMinFreeDeliveryAmount] = useState('3000');
+  const [thekaUnitLabel, setThekaUnitLabel] = useState(
+    resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
+      ? getTradeRateProfile('turnkey_builder').rateModes[0].unitHi
+      : ORDERED_15_TRADES[0].rateModes[0].unitHi
+  );
+  const [deliveryRadiusKm, setDeliveryRadiusKm] = useState(initialMatchedDraft?.deliveryRadiusKm || '10');
+  const [minFreeDeliveryAmount, setMinFreeDeliveryAmount] = useState(
+    initialMatchedDraft?.minFreeDeliveryAmount || '3000'
+  );
 
-  const applySelectedSubcategory = (main: MainServiceCategory, sub: ServiceSubcategoryItem) => {
+  const applySelectedTurnkey = useCallback((tk: TurnkeyProjectCategory) => {
+    setSelectedTurnkeyId(tk.id);
+    setResolvedCanonicalCat('turnkey_builder');
+    setSelectedTrade(`${tk.nameHi} (${tk.nameEn})`);
+    const prof = getTradeRateProfile('turnkey_builder');
+    const firstMode = prof.rateModes[0];
+    setSelectedPrimaryModeId(firstMode.id);
+    setThekaUnitLabel(firstMode.unitHi);
+    setIncludesMaterialSupply(true);
+    setIsTeamThekedar(true);
+    if (teamSize === '1') setTeamSize('8');
+    setTradeFieldValues({});
+  }, [teamSize]);
+
+  const applySelectedSubcategory = useCallback((main: MainServiceCategory, sub: ServiceSubcategoryItem) => {
     setSelectedMainCatId(main.id);
     setSelectedSubCatId(sub.id);
     setResolvedCanonicalCat(sub.canonicalTradeId);
@@ -108,7 +227,126 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     setHelperRate('');
     setThekaRate('');
     setTradeFieldValues({});
-  };
+  }, []);
+
+  const switchPartnerTier = useCallback((nextTier: PartnerTierType, resetStep = true) => {
+    setPartnerTier(nextTier);
+    if (resetStep) setCurrentStep(1);
+    if (nextTier === 'TURNKEY_CONTRACTOR') {
+      const tk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) || TURNKEY_ATOZ_CATEGORIES[0];
+      applySelectedTurnkey(tk);
+    } else if (nextTier === 'SKILLED_WORKER') {
+      const main = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId) || SERVICE_CATEGORIES[0];
+      const sub = main.subcategories.find((s) => s.id === selectedSubCatId) || main.subcategories[0];
+      applySelectedSubcategory(main, sub);
+      setIncludesMaterialSupply(false);
+    } else {
+      setIncludesMaterialSupply(true);
+    }
+  }, [applySelectedSubcategory, applySelectedTurnkey, selectedMainCatId, selectedSubCatId, selectedTurnkeyId]);
+
+  const prevVisibleRef = useRef<boolean>(false);
+  const prevIncomingTierRef = useRef<PartnerTierType>(resolvedIncomingTier);
+  useEffect(() => {
+    const justOpened = visible && !prevVisibleRef.current;
+    const tierChanged = visible && prevIncomingTierRef.current !== resolvedIncomingTier;
+    prevVisibleRef.current = visible;
+    prevIncomingTierRef.current = resolvedIncomingTier;
+    if (!justOpened && !tierChanged) return;
+
+    const draft = readPartnerDraft();
+    const canKeepStep = draft && draft.partnerTier === resolvedIncomingTier;
+    const timer = setTimeout(() => {
+      if (!canKeepStep) {
+        switchPartnerTier(resolvedIncomingTier, true);
+      } else if (resolvedIncomingTier === 'TURNKEY_CONTRACTOR') {
+        setResolvedCanonicalCat('turnkey_builder');
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [visible, resolvedIncomingTier, switchPartnerTier]);
+
+  useEffect(() => {
+    if (!visible) return;
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const snapshot: PartnerRegDraft = {
+          partnerTier,
+          currentStep,
+          fullName,
+          phone,
+          avatarUrl,
+          selectedMainCatId,
+          selectedSubCatId,
+          selectedTurnkeyId,
+          customSkillText,
+          vendorCategoryId,
+          storeName,
+          city,
+          locality,
+          includesMaterialSupply,
+          minProjectBudget,
+          experienceYears,
+          isTeamThekedar,
+          teamSize,
+          deliveryRadiusKm,
+          minFreeDeliveryAmount,
+          selectedPrimaryModeId,
+          tradeFieldValues,
+        };
+        window.sessionStorage.setItem(PARTNER_DRAFT_KEY, JSON.stringify(snapshot));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [
+    visible,
+    partnerTier,
+    currentStep,
+    fullName,
+    phone,
+    avatarUrl,
+    selectedMainCatId,
+    selectedSubCatId,
+    selectedTurnkeyId,
+    customSkillText,
+    vendorCategoryId,
+    storeName,
+    city,
+    locality,
+    includesMaterialSupply,
+    minProjectBudget,
+    experienceYears,
+    isTeamThekedar,
+    teamSize,
+    deliveryRadiusKm,
+    minFreeDeliveryAmount,
+    selectedPrimaryModeId,
+    tradeFieldValues,
+  ]);
+
+  const handleManualClose = useCallback(() => {
+    clearPartnerDraft();
+    setCurrentStep(1);
+    onClose();
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const tag = currentStep > 1 ? `onboarding-step-${currentStep}` : 'onboarding';
+    return pushBackHandler(
+      'partner_registration_modal',
+      () => {
+        if (currentStep > 1) {
+          setCurrentStep((prev) => Math.max(1, prev - 1));
+          return true;
+        }
+        handleManualClose();
+        return true;
+      },
+      tag
+    );
+  }, [visible, currentStep, handleManualClose]);
 
   const handleTradeFieldChange = (fieldKey: string, val: string, mapsTo?: string) => {
     setTradeFieldValues((prev) => ({ ...prev, [fieldKey]: val }));
@@ -205,11 +443,15 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       }
       const activeMain = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId);
       const activeSub = activeMain?.subcategories.find((s) => s.id === selectedSubCatId);
-      if (partnerType === 'CONTRACTOR' && (activeSub?.isCustom || selectedMainCatId === 'other_custom') && customSkillText.trim().length < 2) {
+      if (
+        partnerTier === 'SKILLED_WORKER' &&
+        (activeSub?.isCustom || selectedMainCatId === 'other_custom') &&
+        customSkillText.trim().length < 2
+      ) {
         showAppAlert('कस्टम काम लिखें (*)', 'कृपया अपना सटीक काम या कौशल (कम से कम 2 अक्षर) दर्ज करें।');
         return;
       }
-      if (partnerType === 'VENDOR' && storeName.trim().length < 2) {
+      if (partnerTier === 'SUPPLIER' && storeName.trim().length < 2) {
         showAppAlert('अनिवार्य जानकारी (*)', 'कृपया अपनी दुकान / फर्म का नाम दर्ज करें।');
         return;
       }
@@ -315,11 +557,23 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     const activeMode =
       activeTradeProfile.rateModes.find((m) => m.id === selectedPrimaryModeId) ||
       activeTradeProfile.rateModes[0];
-    const resolvedCategory = resolvedCanonicalCat || activeTradeProfile.id;
+    const resolvedCategory =
+      partnerTier === 'TURNKEY_CONTRACTOR'
+        ? 'turnkey_builder'
+        : resolvedCanonicalCat || activeTradeProfile.id;
     const activeMain = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId);
     const activeSub = activeMain?.subcategories.find((s) => s.id === selectedSubCatId);
+    const activeTurnkey =
+      TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) || TURNKEY_ATOZ_CATEGORIES[0];
+    const activeSupCat =
+      SUPPLIER_STORE_CATEGORIES.find((s) => s.id === vendorCategoryId) ||
+      SUPPLIER_STORE_CATEGORIES[0];
     const displaySubLabel =
-      (activeSub?.isCustom || selectedMainCatId === 'other_custom') && customSkillText.trim()
+      partnerTier === 'TURNKEY_CONTRACTOR'
+        ? customSkillText.trim()
+          ? `${activeTurnkey.nameHi} — ${customSkillText.trim()}`
+          : `${activeTurnkey.nameHi} (${activeTurnkey.nameEn})`
+        : (activeSub?.isCustom || selectedMainCatId === 'other_custom') && customSkillText.trim()
         ? customSkillText.trim()
         : activeSub
         ? `${activeSub.nameHi} (${activeSub.nameEn})`
@@ -341,14 +595,30 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       }
     }
 
+    const parsedMinBudget = Math.max(0, parseInt(minProjectBudget.replace(/\D/g, ''), 10) || 0);
+
     const newPartner = {
       name: fullName.trim(),
       phone: cleanPhone,
       role: partnerType,
+      partnerTier,
+      includesMaterialSupply:
+        partnerTier === 'SUPPLIER' ? true : partnerTier === 'TURNKEY_CONTRACTOR' ? includesMaterialSupply : false,
+      minProjectBudget: partnerTier === 'TURNKEY_CONTRACTOR' ? parsedMinBudget || 50000 : 0,
       category: partnerType === 'VENDOR' ? vendorCategoryId : resolvedCategory,
-      mainCategory: partnerType === 'CONTRACTOR' ? (activeMain ? `${activeMain.nameEn} (${activeMain.nameHi})` : '') : 'Supplier Store',
-      subCategory: partnerType === 'CONTRACTOR' ? displaySubLabel : '',
-      tradeOrShop: partnerType === 'CONTRACTOR' ? displaySubLabel : storeName.trim() || `${fullName.trim()} हार्डवेयर स्टोर`,
+      mainCategory:
+        partnerTier === 'TURNKEY_CONTRACTOR'
+          ? 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार (Turnkey)'
+          : partnerType === 'CONTRACTOR'
+          ? activeMain
+            ? `${activeMain.nameEn} (${activeMain.nameHi})`
+            : ''
+          : `${activeSupCat.nameHi} (${activeSupCat.nameEn})`,
+      subCategory: partnerType === 'CONTRACTOR' ? displaySubLabel : activeSupCat.itemsExampleHi,
+      tradeOrShop:
+        partnerType === 'CONTRACTOR'
+          ? displaySubLabel
+          : storeName.trim() || `${fullName.trim()} मटेरियल स्टोर`,
       city: city.trim() || 'भोपाल',
       locality: locality.trim() || 'एमपी नगर',
       primaryRateType: partnerType === 'CONTRACTOR' ? activeMode.primaryRateTypeLabel : 'थोक विक्रेता',
@@ -392,10 +662,18 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     try {
       const ok = await onRegistrationComplete(newPartner);
       if (ok === false) return;
+      clearPartnerDraft();
+      setCurrentStep(1);
       onClose();
       showAppAlert(
         '🎉 आवेदन सफलतापूर्वक सबमिट हुआ!',
-        `बधाई हो ${fullName}! आपका पार्टनर पंजीकरण आवेदन सबमिट हो गया है और आप अपने डैशबोर्ड में प्रवेश कर रहे हैं।`
+        `बधाई हो ${fullName}! आपका ${
+          partnerTier === 'TURNKEY_CONTRACTOR'
+            ? 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार'
+            : partnerTier === 'SUPPLIER'
+            ? 'मटेरियल सप्लायर'
+            : 'सिंगल कारीगर / ठेकेदार'
+        } पंजीकरण सबमिट हो गया है और आप अपने डैशबोर्ड में प्रवेश कर रहे हैं।`
       );
     } finally {
       setIsSubmitting(false);
@@ -411,66 +689,99 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   });
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
+    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={handleManualClose}>
       <View style={overlayStyle}>
         <View style={[styles.container, containerStyle]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.headerTitle}>
-                {partnerType === 'CONTRACTOR'
-                  ? 'कारीगर / ठेकेदार ऑनबोर्डिंग'
-                  : 'सप्लायर (दुकानदार) रजिस्ट्रेशन'}
+                {partnerTier === 'TURNKEY_CONTRACTOR'
+                  ? 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार ऑनबोर्डिंग'
+                  : partnerTier === 'SUPPLIER'
+                  ? 'सप्लायर (दुकानदार / मंडी) रजिस्ट्रेशन'
+                  : 'सिंगल कारीगर / मिस्त्री ऑनबोर्डिंग'}
               </Text>
               <Text style={styles.headerSub}>
-                चरण {currentStep} / {totalSteps} • आधिकारिक पार्टनर अनुबंध {_isEn ? '(Partner)' : ''}
+                चरण {currentStep} / {totalSteps} • 3-टियर पार्टनर नेटवर्क {_isEn ? '(Partner)' : ''}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={handleManualClose} style={styles.closeBtn}>
               <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
             </TouchableOpacity>
           </View>
 
-          {/* Partner Role Toggle (Contractor vs Vendor) */}
+          {/* 3-Tier Partner Role Toggle */}
           <View style={styles.typeToggleRow}>
             <TouchableOpacity
-              style={[styles.typeBtn, partnerType === 'CONTRACTOR' && styles.typeBtnActive]}
-              onPress={() => {
-                setPartnerType('CONTRACTOR');
-                setCurrentStep(1);
-              }}
+              style={[styles.typeBtn, partnerTier === 'SKILLED_WORKER' && styles.typeBtnActive]}
+              onPress={() => switchPartnerTier('SKILLED_WORKER', true)}
             >
               <FontAwesome5
                 name="hammer"
-                size={13}
-                color={partnerType === 'CONTRACTOR' ? '#FFFFFF' : COLORS.textSecondary}
+                size={12}
+                color={partnerTier === 'SKILLED_WORKER' ? '#FFFFFF' : COLORS.textSecondary}
               />
               <Text
                 style={[
                   styles.typeBtnText,
-                  partnerType === 'CONTRACTOR' && styles.typeBtnTextActive,
+                  partnerTier === 'SKILLED_WORKER' && styles.typeBtnTextActive,
                 ]}
+                numberOfLines={1}
               >
-                1. कुशल कारीगर / ठेकेदार
+                1. कारीगर
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.typeBtn, partnerType === 'VENDOR' && styles.typeBtnActive]}
-              onPress={() => {
-                setPartnerType('VENDOR');
-                setCurrentStep(1);
-              }}
+              style={[
+                styles.typeBtn,
+                partnerTier === 'TURNKEY_CONTRACTOR' && {
+                  backgroundColor: '#6D28D9',
+                  borderColor: '#6D28D9',
+                },
+              ]}
+              onPress={() => switchPartnerTier('TURNKEY_CONTRACTOR', true)}
+            >
+              <MaterialCommunityIcons
+                name="office-building-cog"
+                size={14}
+                color={partnerTier === 'TURNKEY_CONTRACTOR' ? '#FFFFFF' : '#6D28D9'}
+              />
+              <Text
+                style={[
+                  styles.typeBtnText,
+                  { color: partnerTier === 'TURNKEY_CONTRACTOR' ? '#FFFFFF' : '#5B21B6' },
+                ]}
+                numberOfLines={1}
+              >
+                2. A-to-Z ठेकेदार
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.typeBtn,
+                partnerTier === 'SUPPLIER' && {
+                  backgroundColor: '#EA580C',
+                  borderColor: '#EA580C',
+                },
+              ]}
+              onPress={() => switchPartnerTier('SUPPLIER', true)}
             >
               <MaterialIcons
                 name="storefront"
-                size={15}
-                color={partnerType === 'VENDOR' ? '#FFFFFF' : COLORS.textSecondary}
+                size={14}
+                color={partnerTier === 'SUPPLIER' ? '#FFFFFF' : '#C2410C'}
               />
               <Text
-                style={[styles.typeBtnText, partnerType === 'VENDOR' && styles.typeBtnTextActive]}
+                style={[
+                  styles.typeBtnText,
+                  { color: partnerTier === 'SUPPLIER' ? '#FFFFFF' : '#C2410C' },
+                ]}
+                numberOfLines={1}
               >
-                2. मटेरियल सप्लायर (दुकानदार)
+                3. सप्लायर दुकान
               </Text>
             </TouchableOpacity>
           </View>
@@ -555,7 +866,86 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   )}
                 </View>
 
-                {partnerType === 'CONTRACTOR' ? (
+                {partnerTier === 'TURNKEY_CONTRACTOR' ? (
+                  <View style={{ marginTop: 6 }}>
+                    <View style={styles.turnkeyInfoBanner}>
+                      <MaterialCommunityIcons name="crown-outline" size={18} color="#5B21B6" />
+                      <Text style={styles.turnkeyInfoText}>
+                        🏢 पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार: ग्राहक आपको शुरू से अंत तक (नक्शा, मटेरियल, सभी कारीगर टीम व फिनिशिंग) पूरा एकमुश्त काम सौंपते हैं।
+                      </Text>
+                    </View>
+
+                    <Text style={styles.label}>
+                      अपना मुख्य A-to-Z प्रोजेक्ट पैकेज चुनें<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <View style={{ gap: 8, marginTop: 4 }}>
+                      {TURNKEY_ATOZ_CATEGORIES.map((tk) => {
+                        const active = selectedTurnkeyId === tk.id;
+                        return (
+                          <TouchableOpacity
+                            key={tk.id}
+                            style={[
+                              styles.turnkeyCatCard,
+                              active && {
+                                borderColor: tk.color,
+                                backgroundColor: '#F5F3FF',
+                              },
+                            ]}
+                            onPress={() => applySelectedTurnkey(tk)}
+                            activeOpacity={0.8}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                              <Text style={[styles.turnkeyCatTitle, active && { color: '#4C1D95' }]}>
+                                {tk.nameHi}
+                              </Text>
+                              <Ionicons
+                                name={active ? 'checkmark-circle' : 'ellipse-outline'}
+                                size={18}
+                                color={active ? tk.color : '#94A3B8'}
+                              />
+                            </View>
+                            <Text style={styles.turnkeyCatScope}>{tk.scopeSummaryHi}</Text>
+                            <Text style={styles.turnkeyCatRate}>मानक दर: {tk.benchmarkRateHi}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <Text style={styles.label}>विशेष प्रोजेक्ट विशेषज्ञता / अतिरिक्त काम (ऐच्छिक):</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="उदा. डुप्लेक्स बंगला, सोलर होटल, वेडिंग हैंगर सेटअप..."
+                      value={customSkillText}
+                      onChangeText={setCustomSkillText}
+                    />
+
+                    <View style={[styles.toggleCard, { marginTop: 10 }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.toggleTitle}>मटेरियल (सामान) सहित पूरा ठेका लेते हैं?</Text>
+                        <Text style={styles.toggleSub}>
+                          {includesMaterialSupply
+                            ? 'हाँ — सीमेंट, सरिया, फिटिंग व सामान मेरी जिम्मेदारी'
+                            : 'केवल लेबर व सुपरविजन का संपूर्ण A-to-Z ठेका'}
+                        </Text>
+                      </View>
+                      <Switch
+                        value={includesMaterialSupply}
+                        onValueChange={setIncludesMaterialSupply}
+                        trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
+                        thumbColor={includesMaterialSupply ? '#6D28D9' : '#94A3B8'}
+                      />
+                    </View>
+
+                    <Text style={styles.label}>न्यूनतम प्रोजेक्ट बजट (₹ जिसमें आप ठेका लेते हैं):</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="उदा. 50000"
+                      keyboardType="numeric"
+                      value={minProjectBudget}
+                      onChangeText={setMinProjectBudget}
+                    />
+                  </View>
+                ) : partnerType === 'CONTRACTOR' ? (
                   <View style={{ marginTop: 4 }}>
                     <CascadingCategoryDropdowns
                       selectedMainId={selectedMainCatId}
@@ -581,27 +971,45 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       value={storeName}
                       onChangeText={setStoreName}
                     />
-                    <Text style={styles.label}>दुकान की मुख्य सामग्री श्रेणी:</Text>
+
+                    <Text style={styles.label}>दुकान की मुख्य सामग्री श्रेणी (सभी 16 भारतीय श्रेणियाँ):</Text>
                     <View style={styles.tradeGrid}>
-                      {[
-                        { id: 'general', label: 'संपूर्ण निर्माण / हार्डवेयर' },
-                        { id: 'mason', label: 'सीमेंट, सरिया, ईंट & रेत' },
-                        { id: 'carpenter', label: 'प्लाईवुड, सनमाइका & हार्डवेयर' },
-                        { id: 'plumber', label: 'पाइप, नल & सेनेटरी' },
-                        { id: 'electrician', label: 'वायर, स्विच & लाइट्स' },
-                        { id: 'painter', label: 'पेंट, पुट्टी & केमिकल' },
-                      ].map((vCat) => (
-                        <TouchableOpacity
-                          key={vCat.id}
-                          style={[styles.tradePill, vendorCategoryId === vCat.id && styles.tradePillActive]}
-                          onPress={() => setVendorCategoryId(vCat.id)}
-                        >
-                          <Text style={[styles.tradePillText, vendorCategoryId === vCat.id && styles.tradePillTextActive]}>
-                            {vCat.label}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
+                      {SUPPLIER_STORE_CATEGORIES.map((sCat) => {
+                        const isSupSel = vendorCategoryId === sCat.id;
+                        return (
+                          <TouchableOpacity
+                            key={sCat.id}
+                            style={[
+                              styles.tradePill,
+                              isSupSel && {
+                                backgroundColor: sCat.color || '#EA580C',
+                                borderColor: sCat.color || '#EA580C',
+                              },
+                            ]}
+                            onPress={() => setVendorCategoryId(sCat.id)}
+                          >
+                            <Text style={[styles.tradePillText, isSupSel && styles.tradePillTextActive]}>
+                              {sCat.nameHi}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
+                    {(() => {
+                      const selSup =
+                        SUPPLIER_STORE_CATEGORIES.find((s) => s.id === vendorCategoryId) ||
+                        SUPPLIER_STORE_CATEGORIES[0];
+                      return (
+                        <View style={styles.supplierPreviewBox}>
+                          <Text style={styles.supplierPreviewTitle}>
+                            🏪 चुनी गई श्रेणी: {selSup.nameHi}
+                          </Text>
+                          <Text style={styles.supplierPreviewSub}>
+                            प्रमुख सामान: {selSup.itemsExampleHi}
+                          </Text>
+                        </View>
+                      );
+                    })()}
                   </>
                 )}
 
@@ -1502,5 +1910,66 @@ const styles = StyleSheet.create({
   rateInputMandatoryHighlight: {
     borderColor: '#FCA5A5',
     backgroundColor: '#FFFBFB',
+  },
+  turnkeyInfoBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: '#F5F3FF',
+    borderWidth: 1,
+    borderColor: '#DDD6FE',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 8,
+  },
+  turnkeyInfoText: {
+    flex: 1,
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#4C1D95',
+    lineHeight: 16,
+  },
+  turnkeyCatCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    padding: 10,
+  },
+  turnkeyCatTitle: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: COLORS.textPrimary,
+  },
+  turnkeyCatScope: {
+    fontSize: 11,
+    color: '#475569',
+    marginTop: 4,
+    lineHeight: 15,
+  },
+  turnkeyCatRate: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#0369A1',
+    marginTop: 4,
+  },
+  supplierPreviewBox: {
+    marginTop: 8,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    borderRadius: 8,
+    padding: 9,
+  },
+  supplierPreviewTitle: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#9A3412',
+  },
+  supplierPreviewSub: {
+    fontSize: 10.5,
+    color: '#7C2D12',
+    marginTop: 2,
   },
 });

@@ -98,6 +98,22 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
         <View style={styles.cardBody}>
           {/* Quick Stats Badges */}
           <View style={styles.statsBadgesRow}>
+            {(contractor.partnerTier === 'TURNKEY_CONTRACTOR' || contractor.category === 'turnkey_builder') && (
+              <View style={[styles.statTag, { backgroundColor: '#F5F3FF', borderColor: '#C4B5FD' }]}>
+                <Text style={[styles.statTagText, { color: '#5B21B6', fontWeight: '900' }]}>
+                  🏢 {language === 'en' ? 'A-to-Z Turnkey' : 'A-to-Z महा-ठेकेदार'}
+                </Text>
+              </View>
+            )}
+
+            {contractor.includesMaterialSupply && (
+              <View style={[styles.statTag, { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
+                <Text style={[styles.statTagText, { color: '#C2410C', fontWeight: '800' }]}>
+                  🧱 {language === 'en' ? 'With Material' : 'मटेरियल सहित'}
+                </Text>
+              </View>
+            )}
+
             <View style={styles.statTag}>
               <Ionicons name="briefcase-outline" size={12} color={COLORS.primary} />
               <Text style={styles.statTagText}>

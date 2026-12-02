@@ -67,6 +67,9 @@ export interface Contractor {
   category: string;
   mainCategory?: string;
   subCategory?: string;
+  partnerTier?: 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR';
+  includesMaterialSupply?: boolean;
+  minProjectBudget?: number;
   specialtyHindi: string;
   avatar: string;
   rating: number;

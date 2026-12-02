@@ -32,6 +32,11 @@ export type CanonicalTradeId =
   | 'business_legal'
   | 'education'
   | 'industrial'
+  | 'turnkey_builder'
+  | 'agriculture'
+  | 'tailoring_craft'
+  | 'security_facility'
+  | 'real_estate'
   | 'other_custom'
   | 'general';
 
@@ -2676,6 +2681,101 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
     ],
     bookingFields: [],
   },
+  turnkey_builder: {
+    id: 'turnkey_builder',
+    registrationLabelHi: 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार (Turnkey)',
+    nameHindi: 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार',
+    nameEng: 'A-to-Z Turnkey Full-Project Contractor',
+    group: 'CONSTRUCTION',
+    icon: 'office-building-cog',
+    color: '#0F172A',
+    aliases: ['turnkey', 'turnkey_builder', 'a to z', 'a-to-z', 'महा-ठेकेदार', 'पूर्ण प्रोजेक्ट', 'संपूर्ण ठेका', 'चाबी तक', 'with material turnkey', 'full project'],
+    researchSummaryHi: 'A-to-Z टर्नकी ठेकेदार नक्शे से लेकर मटेरियल, सभी कारीगर टीम व अंतिम चाबी हैंडओवर तक 100% जिम्मेदारी लेते हैं। मानक दर: ₹1,350–₹2,200/sq.ft (मकान), ₹1,200–₹2,400/sq.ft (इंटीरियर)।',
+    rateModes: [
+      { id: 'turnkey_with_mat_sqft', labelHi: 'मटेरियल + कारीगर संपूर्ण ठेका (Sq.Ft)', labelEn: 'Complete A-to-Z With Material (/sq.ft)', unitHi: 'प्रति वर्ग फुट', unitEn: 'per sq.ft', primaryRateTypeLabel: 'A-to-Z मटेरियल सहित', backendBookingMode: 'ठेका', defaultRate: 1650, fairRangeHi: '₹1,350 - ₹2,350 / sq.ft (नींव से चाबी तक)', defaultUnits: 1000, minAllowedRate: 250, maxAllowedRate: 15000, researchNoteHi: 'मकान, विला, शोरूम या ऑफिस का पूरा मटेरियल + लेबर + सुपरविज़न एक ही ठेके में।' },
+      { id: 'turnkey_package', labelHi: 'संपूर्ण प्रोजेक्ट पैकेज (A-to-Z लम्पसम)', labelEn: 'Complete Lump-Sum A-to-Z Package', unitHi: 'संपूर्ण प्रोजेक्ट पैकेज', unitEn: 'full project package', primaryRateTypeLabel: 'संपूर्ण A-to-Z पैकेज', backendBookingMode: 'ठेका', defaultRate: 150000, fairRangeHi: '₹50,000 - ₹50,00,000+ (प्रोजेक्ट अनुसार)', defaultUnits: 1, minAllowedRate: 5000, maxAllowedRate: 50000000, researchNoteHi: 'शादी, सोलर प्लांट, पॉलीहाउस, फैक्ट्री शेड या पूर्ण इंटीरियर रिनोवेशन का A-to-Z पैकेज।' },
+      { id: 'turnkey_labor_only_sqft', labelHi: 'A-to-Z संपूर्ण लेबर टीम ठेका (बिना माल)', labelEn: 'Complete A-to-Z Labor Supervision (/sq.ft)', unitHi: 'प्रति वर्ग फुट (लेबर)', unitEn: 'per sq.ft labor', primaryRateTypeLabel: 'A-to-Z लेबर टीम', backendBookingMode: 'ठेका', defaultRate: 240, fairRangeHi: '₹190 - ₹320 / sq.ft (संपूर्ण ट्रेड टीम)', defaultUnits: 1000, minAllowedRate: 50, maxAllowedRate: 2500, researchNoteHi: 'ग्राहक के मटेरियल पर राजमिस्त्री, प्लंबर, बिजली, टाइल्स व पेंटिंग सभी टीमों का एक साथ ठेका।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'A-to-Z टर्नकी ठेका दर (₹ / sq.ft या पैकेज) *', subLabelHi: 'नक्शे से फाइनल हैंडओवर तक की मुख्य ठेका दर', unitHi: '₹ / यूनिट', placeholder: '1650', alwaysMandatory: true, isNumeric: true, min: 100, max: 50000000, mapsToColumn: 'contractUnitRate' },
+      { key: 'withMaterialRateSqft', labelHi: 'मटेरियल सहित संपूर्ण दर (₹ / sq.ft)', subLabelHi: 'पूरा मटेरियल + सभी कारीगर मिलाकर प्रति वर्ग फुट दर', unitHi: '₹ / sq.ft', placeholder: '1650', isNumeric: true, min: 150, max: 25000, cardTitleHi: 'मटेरियल + कारीगर संपूर्ण दर' },
+    ],
+    bookingFields: [],
+  },
+  agriculture: {
+    id: 'agriculture',
+    registrationLabelHi: 'कृषि, ट्रैक्टर, बोरवेल & डेयरी सेवा',
+    nameHindi: 'कृषि, खेती, सिंचाई & ग्रामीण सेवाएँ',
+    nameEng: 'Agriculture, Farm & Irrigation Services',
+    group: 'CONSTRUCTION',
+    icon: 'tractor',
+    color: '#15803D',
+    aliases: ['agriculture', 'tractor', 'harvester', 'borewell', 'drip', 'farm', 'dairy', 'कृषि', 'खेती', 'ट्रैक्टर', 'सिंचाई', 'बोरवेल', 'डेयरी'],
+    researchSummaryHi: 'भारत ग्रामीण व कृषि मानक: ट्रैक्टर जुताई ₹700–₹1,200/घंटा, ड्रिप सिंचाई फिटिंग ₹12,000–₹28,000/एकड़, बोरवेल ₹90–₹140/फुट।',
+    rateModes: [
+      { id: 'agri_job', labelHi: 'प्रति एकड़ / प्रति घंटा / प्रोजेक्ट', labelEn: 'Per Acre / Hour / Project', unitHi: 'प्रति घंटा / एकड़', unitEn: 'per unit', primaryRateTypeLabel: 'कृषि सेवा दर', backendBookingMode: 'ठेका', defaultRate: 900, fairRangeHi: '₹500 - ₹25,000', defaultUnits: 1, minAllowedRate: 100, maxAllowedRate: 1000000, researchNoteHi: 'ट्रैक्टर, ड्रोन स्प्रे, ड्रिप फिटिंग या पंप मरम्मत।' },
+      { id: 'agri_daily', labelHi: 'प्रति दिन कृषि सहयोगी', labelEn: 'Per Day Farm Helper', unitHi: 'प्रति दिन', unitEn: 'per day', primaryRateTypeLabel: 'दिहाड़ी', backendBookingMode: 'दिहाड़ी', defaultRate: 550, fairRangeHi: '₹400 - ₹900 / दिन', defaultUnits: 1, minAllowedRate: 200, maxAllowedRate: 10000, researchNoteHi: 'डेयरी, बागवानी व फसल काम के लिए।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'कृषि सेवा / मशीन / फिटिंग दर *', subLabelHi: 'प्रति घंटा, प्रति फुट या प्रति एकड़ दर', unitHi: '₹ / यूनिट', placeholder: '900', alwaysMandatory: true, isNumeric: true, min: 100, max: 1000000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
+  tailoring_craft: {
+    id: 'tailoring_craft',
+    registrationLabelHi: 'सिलाई, बुटीक, पर्दे & हस्तशिल्प',
+    nameHindi: 'सिलाई, बुटीक, पर्दे & हस्तशिल्प',
+    nameEng: 'Tailoring, Boutique & Craft',
+    group: 'WEDDING_EVENT',
+    icon: 'scissors-cutting',
+    color: '#BE185D',
+    aliases: ['tailor', 'boutique', 'stitching', 'curtain', 'sofa cover', 'laundry', 'सिलाई', 'दर्जी', 'बुटीक', 'पर्दे', 'रजाई', 'कपड़ा'],
+    researchSummaryHi: 'भारत मानक: लेडीज़ सूट/ब्लाउज़ ₹450–₹1,500, जेंट्स पैंट-शर्ट ₹800–₹1,800, सोफा/पर्दे कवर सिलाई ₹150–₹400/सीट।',
+    rateModes: [
+      { id: 'tailor_piece', labelHi: 'प्रति पीस / जोड़ी सिलाई', labelEn: 'Per Piece / Set', unitHi: 'प्रति पीस', unitEn: 'per piece', primaryRateTypeLabel: 'प्रति पीस', backendBookingMode: 'ठेका', defaultRate: 600, fairRangeHi: '₹200 - ₹3,500', defaultUnits: 1, minAllowedRate: 50, maxAllowedRate: 50000, researchNoteHi: 'सूट, पर्दे, कुशन या रजाई भराई प्रति पीस दर।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'सिलाई / कारीगरी शुरुआती दर *', subLabelHi: 'प्रति पीस या प्रति सेट शुल्क', unitHi: '₹ / पीस', placeholder: '500', alwaysMandatory: true, isNumeric: true, min: 50, max: 50000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
+  security_facility: {
+    id: 'security_facility',
+    registrationLabelHi: 'सिक्योरिटी गार्ड, फायर & सुविधा प्रबंधन',
+    nameHindi: 'सिक्योरिटी गार्ड, बाउंसर & फायर सेफ्टी',
+    nameEng: 'Security, Facility & Fire Safety',
+    group: 'CONSTRUCTION',
+    icon: 'shield-account',
+    color: '#1E293B',
+    aliases: ['security', 'guard', 'watchman', 'bouncer', 'fire safety', 'facility', 'सिक्योरिटी', 'गार्ड', 'चौकीदार', 'फायर'],
+    researchSummaryHi: 'भारत मानक: 12-घंटे गार्ड ₹11,000–₹16,000/माह, इवेंट बाउंसर ₹1,500–₹2,500/शिफ्ट, फायर अलार्म सर्विस ₹1,500+।',
+    rateModes: [
+      { id: 'sec_shift', labelHi: 'प्रति शिफ्ट / इवेंट ड्यूटी', labelEn: 'Per Shift / Event', unitHi: 'प्रति शिफ्ट', unitEn: 'per shift', primaryRateTypeLabel: 'प्रति शिफ्ट', backendBookingMode: 'दिहाड़ी', defaultRate: 1200, fairRangeHi: '₹600 - ₹3,000 / शिफ्ट', defaultUnits: 1, minAllowedRate: 250, maxAllowedRate: 50000, researchNoteHi: 'इवेंट या दैनिक सुरक्षा ड्यूटी।' },
+      { id: 'sec_monthly', labelHi: 'मासिक अनुबंध (गार्ड / सोसायटी)', labelEn: 'Monthly Security Contract', unitHi: 'प्रति माह', unitEn: 'per month', primaryRateTypeLabel: 'मासिक ठेका', backendBookingMode: 'ठेका', defaultRate: 13500, fairRangeHi: '₹10,000 - ₹25,000 / माह', defaultUnits: 1, minAllowedRate: 4000, maxAllowedRate: 500000, researchNoteHi: 'घर, दुकान या फैक्ट्री मासिक सुरक्षा अनुबंध।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'सिक्योरिटी / सेफ्टी शुल्क *', subLabelHi: 'प्रति शिफ्ट या मासिक अनुबंध दर', unitHi: '₹ / यूनिट', placeholder: '1200', alwaysMandatory: true, isNumeric: true, min: 200, max: 500000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
+  real_estate: {
+    id: 'real_estate',
+    registrationLabelHi: 'प्रॉपर्टी सर्वे, वास्तु & रजिस्ट्री सहायता',
+    nameHindi: 'प्रॉपर्टी सर्वे, जमीन नाप & वास्तु सलाह',
+    nameEng: 'Property Survey, Vastu & Valuation',
+    group: 'CONSTRUCTION',
+    icon: 'map-marker-radius',
+    color: '#0369A1',
+    aliases: ['real_estate', 'vastu', 'surveyor', 'plot', 'valuation', 'registry', 'वास्तु', 'जमीन नाप', 'प्रॉपर्टी', 'सर्वेयर'],
+    researchSummaryHi: 'भारत मानक: प्लॉट डिजिटल सर्वे ₹2,500–₹6,000, वास्तु विजिट ₹2,100–₹11,000, प्रॉपर्टी वैल्यूएशन ₹2,000–₹5,000।',
+    rateModes: [
+      { id: 're_visit', labelHi: 'प्रति विजिट / रिपोर्ट', labelEn: 'Per Visit / Survey Report', unitHi: 'प्रति विजिट', unitEn: 'per visit', primaryRateTypeLabel: 'प्रति विजिट', backendBookingMode: 'ठेका', defaultRate: 2500, fairRangeHi: '₹1,100 - ₹15,000', defaultUnits: 1, minAllowedRate: 300, maxAllowedRate: 250000, researchNoteHi: 'जमीन नाप, वास्तु जांच या साइट रिपोर्ट।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'विजिट / कंसल्टेशन शुल्क *', subLabelHi: 'शुरुआती विजिट या सर्वे शुल्क', unitHi: '₹ / विजिट', placeholder: '2500', alwaysMandatory: true, isNumeric: true, min: 200, max: 250000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
   other_custom: {
     id: 'other_custom',
     registrationLabelHi: 'अन्य विशेष कार्य / कस्टम कौशल',
@@ -2746,6 +2846,13 @@ export function normalizeTradeCategory(input: string = ''): CanonicalTradeId {
 
   // Exact keys first
   if (s in TRADE_RATE_PROFILES) return s as CanonicalTradeId;
+
+  // Expanded Turnkey A-to-Z & New India-wide Categories
+  if (s.includes('turnkey') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('चाबी तक')) return 'turnkey_builder';
+  if (s.includes('agri') || s.includes('tractor') || s.includes('harvester') || s.includes('drip') || s.includes('polyhouse') || s.includes('dairy') || s.includes('कृषि') || s.includes('खेती') || s.includes('ट्रैक्टर') || s.includes('सिंचाई')) return 'agriculture';
+  if (s.includes('tailor') || s.includes('boutique') || s.includes('stitch') || s.includes('curtain') || s.includes('cobbler') || s.includes('laundry') || s.includes('सिलाई') || s.includes('दर्जी') || s.includes('बुटीक') || s.includes('पर्दे')) return 'tailoring_craft';
+  if (s.includes('security') || s.includes('guard') || s.includes('bouncer') || s.includes('fire safety') || s.includes('सिक्योरिटी') || s.includes('गार्ड') || s.includes('चौकीदार')) return 'security_facility';
+  if (s.includes('vastu') || s.includes('survey') || s.includes('real_estate') || s.includes('valuation') || s.includes('वास्तु') || s.includes('सर्वे') || s.includes('जमीन नाप')) return 'real_estate';
 
   // Expanded 12-Category Aliases
   if (s.includes('it_digital') || s.includes('software') || s.includes('website') || s.includes('developer') || s.includes('video editor') || s.includes('graphic') || s.includes('ui/ux') || s.includes('marketing') || s.includes('laptop') || s.includes('voiceover') || s.includes('सॉफ्टवेयर') || s.includes('वेबसाइट') || s.includes('डिजिटल')) return 'it_digital';

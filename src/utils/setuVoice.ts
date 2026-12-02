@@ -3,10 +3,21 @@ import { ApiService } from '../services/api';
 import { showAppToast } from './appAlert';
 
 let activeHtmlAudio: HTMLAudioElement | null = null;
+let activeAudioSource: AudioBufferSourceNode | null = null;
+let sharedAudioCtx: AudioContext | null = null;
 let activePlaySeq = 0;
 
 export function stopSetuVoicePlayback(): void {
   activePlaySeq += 1;
+  if (activeAudioSource) {
+    try {
+      activeAudioSource.stop();
+      activeAudioSource.disconnect();
+    } catch {
+      // ignore stop error
+    }
+    activeAudioSource = null;
+  }
   if (activeHtmlAudio) {
     try {
       activeHtmlAudio.pause();
@@ -23,6 +34,83 @@ export function stopSetuVoicePlayback(): void {
       // ignore
     }
   }
+}
+
+function dataUriToArrayBuffer(dataUri: string): ArrayBuffer | null {
+  try {
+    const b64 = dataUri.split(',')[1];
+    if (!b64) return null;
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return bytes.buffer;
+  } catch {
+    return null;
+  }
+}
+
+async function playWithMascotPitchShift(
+  dataUri: string,
+  seq: number,
+  onEnd?: () => void
+): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+
+  // 1. Prefer Web Audio API AudioBufferSourceNode (true chipmunk pitch+speed shift across ALL mobile browsers!)
+  const AudioCtxClass = (window as any).AudioContext || (window as any).webkitAudioContext;
+  if (AudioCtxClass) {
+    try {
+      if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+        sharedAudioCtx = new AudioCtxClass();
+      }
+      if (sharedAudioCtx && sharedAudioCtx.state === 'suspended') {
+        await sharedAudioCtx.resume().catch(() => {});
+      }
+      const arrBuf = dataUriToArrayBuffer(dataUri);
+      if (arrBuf && sharedAudioCtx) {
+        const decoded = await sharedAudioCtx.decodeAudioData(arrBuf);
+        if (seq !== activePlaySeq) return true;
+        const src = sharedAudioCtx.createBufferSource();
+        src.buffer = decoded;
+        // 1.38x creates the exact bright, cheerful chipmunk mascot frequency shift (~+5.6 semitones) matching the SETU video sample!
+        src.playbackRate.value = 1.38;
+        src.connect(sharedAudioCtx.destination);
+        activeAudioSource = src;
+        src.onended = () => {
+          if (activeAudioSource === src) activeAudioSource = null;
+          if (seq === activePlaySeq) onEnd?.();
+        };
+        src.start(0);
+        return true;
+      }
+    } catch {
+      // Fall through to HTMLAudioElement
+    }
+  }
+
+  // 2. Fallback: HTMLAudioElement with preservesPitch = false
+  if (typeof Audio !== 'undefined') {
+    const audio: any = new Audio(dataUri);
+    activeHtmlAudio = audio;
+    audio.preservesPitch = false;
+    audio.mozPreservesPitch = false;
+    audio.webkitPreservesPitch = false;
+    audio.playbackRate = 1.38;
+    audio.onended = () => {
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      if (seq === activePlaySeq) onEnd?.();
+    };
+    audio.onerror = () => {
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      if (seq === activePlaySeq) onEnd?.();
+    };
+    await audio.play();
+    return true;
+  }
+
+  return false;
 }
 
 function speakWithTunedMascotWebSpeech(params: {
@@ -61,9 +149,9 @@ function speakWithTunedMascotWebSpeech(params: {
     const utt = new SpeechSynthesisUtterance(finalChunks[idx]);
     utt.lang = language === 'en' ? 'en-IN' : 'hi-IN';
     if (preferredVoice) utt.voice = preferredVoice;
-    // Matched playful energetic mascot pitch & pace from user's uploaded SETU video sample
-    utt.pitch = 1.48;
-    utt.rate = 1.12;
+    // Matched playful chipmunk mascot pitch & crisp cadence from uploaded SETU video sample
+    utt.pitch = 1.82;
+    utt.rate = 1.15;
     utt.onend = () => {
       idx += 1;
       playNext();
@@ -85,7 +173,11 @@ export async function speakSetuVoice(params: {
   onEnd?: () => void;
 }): Promise<void> {
   const { text, language = 'hi', onStart, onEnd } = params;
-  const cleanText = String(text || '').trim();
+  const cleanText = String(text || '')
+    .replace(/\bSETU\b/gi, 'सेतु')
+    .replace(/[*#_`~•→➔]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!cleanText) return;
 
   stopSetuVoicePlayback();
@@ -95,28 +187,14 @@ export async function speakSetuVoice(params: {
   // Keep TTS clip crisp & responsive (max 340 chars)
   const spokenText = cleanText.length > 340 ? cleanText.slice(0, 340) : cleanText;
 
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
     try {
       const ttsRes = await ApiService.synthesizeSetuVoice(spokenText, language);
       if (mySeq !== activePlaySeq) return;
 
       if (ttsRes?.success && ttsRes.audioDataUri) {
-        const audio = new Audio(ttsRes.audioDataUri);
-        activeHtmlAudio = audio;
-        // Slight crisp energetic rate matching video mascot warmth
-        audio.playbackRate = 1.05;
-        audio.onended = () => {
-          if (activeHtmlAudio === audio) activeHtmlAudio = null;
-          if (mySeq === activePlaySeq) onEnd?.();
-        };
-        audio.onerror = () => {
-          if (activeHtmlAudio === audio) activeHtmlAudio = null;
-          if (mySeq === activePlaySeq) {
-            speakWithTunedMascotWebSpeech({ text: spokenText, language, seq: mySeq, onEnd });
-          }
-        };
-        await audio.play();
-        return;
+        const played = await playWithMascotPitchShift(ttsRes.audioDataUri, mySeq, onEnd);
+        if (played) return;
       }
     } catch {
       // Fall back cleanly to tuned mascot Web Speech

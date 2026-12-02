@@ -264,8 +264,119 @@ function renderSovereignSvgBlueprint({
   return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
 }
 
+function composeRagGroundedReply({
+  query = '',
+  ragResult = null,
+  demandProfile = null,
+  locality = 'भोपाल',
+  language = 'hi',
+  budget = 0,
+  projectTitle = '',
+  liveContractors = [],
+  liveMaterials = [],
+  tradeCategory = 'general',
+}) {
+  const cleanArea = String(locality || 'भोपाल').split('•')[0].trim() || 'भोपाल';
+  const mode = demandProfile?.demandMode || 'VISUAL_DESIGN';
+  const tone = demandProfile?.toneStyle || 'WARM_DESI_HINDI';
+  const docs = ragResult?.knowledgeDocs || [];
+  const topDoc = docs[0];
+  const turnkeyHits = ragResult?.matchedTurnkey || [];
+  const skilledHits = ragResult?.matchedSkilled || [];
+  const supplierHits = ragResult?.matchedSuppliers || [];
+
+  const isEn = language === 'en' || tone === 'ENGLISH_CLEAR';
+  const isCasual = tone === 'FRIENDLY_HINGLISH';
+
+  // 1. Direct Rate / How-to Query ("जो पूछा बस वही साफ़ बताओ")
+  if (mode === 'ONLY_RATE_INFO') {
+    const headline = isEn
+      ? `Here is the exact market rate in ${cleanArea}:`
+      : isCasual
+      ? `अरे बिल्कुल दोस्त! ${cleanArea} का ताज़ा और पक्का रेट नीचे देखें:`
+      : `जी हाँ! ${cleanArea} के ताज़ा बाजार भाव नीचे सरल शब्दों में देखें:`;
+
+    const docBlock = docs.slice(0, 2).map((d) => {
+      const text = isEn && d.contentEn ? d.contentEn : d.contentHi;
+      return `• **${d.title}**\n  ${d.rateBenchmark ? `💰 मानक दर: ${d.rateBenchmark}\n  ` : ''}${text}`;
+    }).join('\n\n');
+
+    const extraLive = summarizeLiveMatchesForChat(
+      skilledHits.length > 0 ? skilledHits : liveContractors,
+      supplierHits.length > 0 ? supplierHits : liveMaterials,
+      topDoc?.category || tradeCategory,
+      locality,
+      language
+    );
+
+    return [headline, docBlock || (matchDomainKnowledgeReply(query, language) || ''), extraLive]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+
+  // 2. Turnkey A-to-Z Complete Project Contractor Request
+  if (mode === 'TURNKEY_ATOZ') {
+    const turnkeyRateNote = topDoc?.rateBenchmark || 'मकान विथ मटेरियल: ₹1,350 – ₹2,200 / sq.ft | इंटीरियर A-to-Z: ₹1,100 – ₹2,300 / sq.ft';
+    const header = isEn
+      ? `Complete A-to-Z Turnkey Execution in ${cleanArea}:`
+      : isCasual
+      ? `अरे बढ़िया फैसला भाई! **A-to-Z महा-ठेकेदार** आपका पूरा काम नक्शे से चाबी तक (मटेरियल + सारी कारीगर टीम) खुद संभाल लेंगे!`
+      : `जी बिल्कुल! **A-to-Z पूर्ण प्रोजेक्ट ठेकेदार** आपका पूरा काम शुरुआत से अंत (चाबी हैंडओवर) तक संभालते हैं:`;
+
+    const turnkeyListLine = turnkeyHits.length > 0
+      ? `🏢 **${cleanArea} के उपलब्ध A-to-Z ठेकेदार:** ${turnkeyHits.map((t) => `${t.name}${t.verified ? ' ✓' : ''} (${t.contractUnitRate ? `₹${t.contractUnitRate}/${t.unitLabel || 'unit'}` : 'रेट पूछें'})`).join(', ')}`
+      : `🏢 **Work With Us / खोजें:** होम स्क्रीन पर **"A-to-Z महा-ठेकेदार"** फ़िल्टर चुनें या अपना बजट पोस्ट करें ताकि नज़दीकी बड़े ठेकेदार तुरंत संपर्क करें।`;
+
+    return [
+      header,
+      `💰 **मानक दर (${cleanArea}):** ${turnkeyRateNote}`,
+      turnkeyListLine,
+      budget > 0 ? `✅ आपका **₹${Number(budget).toLocaleString('en-IN')}** का बजट नोट कर लिया गया है — नीचे 3-टाइप कोटेशन विकल्प देखें।` : '',
+    ].filter(Boolean).join('\n\n');
+  }
+
+  // 3. Find Specific Skilled Worker or Supplier
+  if (mode === 'FIND_PRO_OR_SUPPLIER') {
+    const matchedNames = [...turnkeyHits, ...skilledHits];
+    const proBlock = matchedNames.length > 0
+      ? `👷 **${cleanArea} में उपलब्ध सत्यापित साथी:**\n${matchedNames.map((w) => `• ${w.name} (${w.specialtyHindi || w.category}) — ${w.dailyWageRate ? `दिहाड़ी ₹${w.dailyWageRate}` : w.contractUnitRate ? `ठेका ₹${w.contractUnitRate}` : 'भाव पूछें'}`).join('\n')}`
+      : `👷 अभी इस श्रेणी में लाइव खोज के लिए नीचे बटन से कारीगर सूची देखें या अपना काम/बजट पोस्ट करें — नजदीकी कारीगर को तुरंत अलर्ट चला जाएगा!`;
+
+    const supBlock = supplierHits.length > 0
+      ? `🏪 **संबंधित सप्लायर माल उपलब्ध:**\n${supplierHits.map((s) => `• ${s.name} — ₹${s.sellingPrice}/${s.unit} (${s.storeName})`).join('\n')}`
+      : '';
+
+    const rateLine = topDoc?.rateBenchmark ? `💡 **सामान्य बाजार दर:** ${topDoc.rateBenchmark}` : '';
+    return [
+      isCasual
+        ? `बिल्कुल भाई! आपकी माँग **"${query.slice(0, 60)}"** के अनुसार ${cleanArea} की जानकारी नीचे है:`
+        : `जी हाँ! आपकी जरूरत **"${query.slice(0, 60)}"** के लिए ${cleanArea} में सही जानकारी नीचे है:`,
+      proBlock,
+      supBlock,
+      rateLine,
+    ].filter(Boolean).join('\n\n');
+  }
+
+  // 4. Budget Quotation Tone Prefix ("30k में बेड बनेगा क्या")
+  if (mode === 'BUDGET_QUOTATION') {
+    const budgetStr = budget > 0 ? `₹${Number(budget).toLocaleString('en-IN')}` : 'आपका बजट';
+    const guideTip = docs.find((d) => d.kind === 'BUDGET_GUIDE' || d.kind === 'DOMAIN_RATES');
+    const prefix = isCasual
+      ? `अरे भाई बिल्कुल टेंशन मत लो! **${budgetStr}** में ${cleanArea} में आपका ${projectTitle || 'काम'} आराम से हो जाएगा।`
+      : `जी हाँ! **${budgetStr}** के हिसाब से ${cleanArea} की ताज़ा दरों पर हमने आपके लिए तीनों पक्के कोटेशन नीचे तैयार कर दिए हैं।`;
+    return [
+      prefix,
+      guideTip?.rateBenchmark ? `📊 **बजट सलाह:** ${guideTip.rateBenchmark}` : '',
+      '👇 नीचे **① केवल कारीगर**, **② माल + कारीगर**, या **③ केवल कच्चा माल** में से चुनकर सीधे बुक करें!',
+    ].filter(Boolean).join('\n\n');
+  }
+
+  return null;
+}
+
 module.exports = {
   matchDomainKnowledgeReply,
   summarizeLiveMatchesForChat,
   renderSovereignSvgBlueprint,
+  composeRagGroundedReply,
 };

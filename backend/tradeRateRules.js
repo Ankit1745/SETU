@@ -29,6 +29,11 @@ const VALID_CONTRACTOR_CATEGORIES = [
   'business_legal',
   'education',
   'industrial',
+  'turnkey_builder',
+  'agriculture',
+  'tailoring_craft',
+  'security_facility',
+  'real_estate',
   'other_custom',
   // Legacy aliases accepted seamlessly
   'general',
@@ -43,6 +48,11 @@ function mapTradeToCanonicalCategory(trade = '') {
   if (!s) return 'general';
   if (VALID_CONTRACTOR_CATEGORIES.includes(s)) return s;
 
+  if (s.includes('turnkey') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('चाबी तक')) return 'turnkey_builder';
+  if (s.includes('agri') || s.includes('tractor') || s.includes('harvester') || s.includes('drip') || s.includes('polyhouse') || s.includes('dairy') || s.includes('कृषि') || s.includes('खेती') || s.includes('ट्रैक्टर') || s.includes('सिंचाई')) return 'agriculture';
+  if (s.includes('tailor') || s.includes('boutique') || s.includes('stitch') || s.includes('curtain') || s.includes('cobbler') || s.includes('laundry') || s.includes('सिलाई') || s.includes('दर्जी') || s.includes('बुटीक') || s.includes('पर्दे')) return 'tailoring_craft';
+  if (s.includes('security') || s.includes('guard') || s.includes('bouncer') || s.includes('fire safety') || s.includes('सिक्योरिटी') || s.includes('गार्ड') || s.includes('चौकीदार')) return 'security_facility';
+  if (s.includes('vastu') || s.includes('survey') || s.includes('real_estate') || s.includes('valuation') || s.includes('वास्तु') || s.includes('सर्वे') || s.includes('जमीन नाप')) return 'real_estate';
   if (s.includes('false_ceiling') || s.includes('pop') || s.includes('सीलिंग') || s.includes('जिप्सम')) return 'false_ceiling';
   if (s.includes('aluminium') || s.includes('upvc') || s.includes('ग्लास') || s.includes('एल्युमिनियम')) return 'aluminium_upvc';
   if (s.includes('waterproof') || s.includes('वॉटरप्रूफ') || s.includes('वाटरप्रूफ')) return 'waterproofing';

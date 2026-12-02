@@ -14,6 +14,7 @@ import { ApiService } from '../services/api';
 import { Language } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { pushBackHandler } from '../utils/webBackHandler';
 
 type AdminTab = 'OVERVIEW' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
 
@@ -49,13 +50,58 @@ interface DisputeCase {
 }
 
 export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _language = 'hi' }) => {
-  const [activeTab, setActiveTab] = useState<AdminTab>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<AdminTab>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const hash = window.location?.hash || '';
+        if (hash.includes('admin-hero')) return 'HERO_AI';
+        if (hash.includes('admin-apis')) return 'SYSTEM_APIS';
+        if (hash.includes('admin-dir')) return 'DIRECTORY';
+        const saved = window.sessionStorage?.getItem('setu_admin_active_tab');
+        if (saved === 'HERO_AI' || saved === 'SYSTEM_APIS' || saved === 'DIRECTORY' || saved === 'OVERVIEW') {
+          return saved;
+        }
+      }
+    } catch {}
+    return 'OVERVIEW';
+  });
   const [kycList, setKycList] = useState<KycApplication[]>([]);
   const [disputes, setDisputes] = useState<DisputeCase[]>([]);
   const [liveMetrics, setLiveMetrics] = useState<any>(null);
   const [systemControl, setSystemControl] = useState<any>(null);
   const [smsBalanceData, setSmsBalanceData] = useState<any>(null);
   const [loadingControl, setLoadingControl] = useState(false);
+
+  // Admin RAG Sovereign & Teach New Rule state
+  const [sovereignPending, setSovereignPending] = useState(false);
+  const [teachTopic, setTeachTopic] = useState('');
+  const [teachContent, setTeachContent] = useState('');
+  const [teachRate, setTeachRate] = useState('');
+  const [teachSaving, setTeachSaving] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem('setu_admin_active_tab', activeTab);
+      }
+    } catch {}
+    if (activeTab !== 'OVERVIEW') {
+      const hashKey =
+        activeTab === 'HERO_AI'
+          ? 'admin-hero'
+          : activeTab === 'SYSTEM_APIS'
+          ? 'admin-apis'
+          : 'admin-dir';
+      return pushBackHandler(
+        'admin_sub_tab',
+        () => {
+          setActiveTab('OVERVIEW');
+          return true;
+        },
+        hashKey
+      );
+    }
+  }, [activeTab]);
 
   // Admin Notification Broadcast state
   const [broadcastTitle, setBroadcastTitle] = useState('');
@@ -70,7 +116,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
     {
       id: 'hero_welcome',
       role: 'hero',
-      text: '🛡️ नमस्ते एडमिन! मैं **SETU-HERO** हूँ — आपका प्राइवेट पर्सनल वेबसाइट कंट्रोल AI (केवल आपके लिए आरक्षित)।\n\nमुझसे पूरी वेबसाइट का सुरक्षा ऑडिट, लाइव बग/API जांच, खाते-एस्क्रो हिसाब, SMS बैलेंस या आगे का डेवलपमेंट प्लान पूछें।',
+      text: '🛡️ नमस्ते बॉस (Super Admin)! मैं **SETU-HERO** हूँ — आपका व्यक्तिगत COO, कोड ऑडिटर और ऑटो-फिक्स कमांडर (केवल आपकी आज्ञा का पालन करने वाला)।\n\nमैं आपकी पूरी वेबसाइट का कोड पढ़ सकता हूँ, डेटाबेस/KYC ऑटो-फिक्स कर सकता हूँ, इन-हाउस RAG को नए रेट सिखा सकता हूँ और बिज़नेस को 10x बढ़ाने का ठोस प्लान दे सकता हूँ।',
     },
   ]);
 
@@ -180,6 +226,60 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
     }
   };
 
+  const handleToggleSovereign = async () => {
+    const currentlySovereign = Boolean(systemControl?.integrations?.ai?.sovereignOnly);
+    setSovereignPending(true);
+    try {
+      const res = await ApiService.toggleAdminSovereignMode(!currentlySovereign);
+      if (res?.success) {
+        showAppToast(
+          res.sovereignOnly ? '🔒 Sovereign Self-RAG ON' : '🌐 Hybrid AI Mode ON',
+          res.message || 'AI मोड सफलतापूर्वक बदल गया।',
+          'success'
+        );
+        void loadSystemControl();
+      } else {
+        showAppAlert('त्रुटि', res?.error || 'AI मोड नहीं बदला जा सका।');
+      }
+    } finally {
+      setSovereignPending(false);
+    }
+  };
+
+  const handleTeachRagRule = async () => {
+    if (teachTopic.trim().length < 2 || teachContent.trim().length < 6) {
+      showAppAlert('अधूरी जानकारी', 'कृपया नियम का विषय और कम से कम 6 अक्षरों की विस्तृत जानकारी लिखें।');
+      return;
+    }
+    setTeachSaving(true);
+    try {
+      const res = await ApiService.teachAdminRagRule({
+        topic: teachTopic.trim(),
+        contentHi: teachContent.trim(),
+        rateBenchmark: teachRate.trim() || undefined,
+      });
+      if (res?.success) {
+        showAppToast('🧠 AI ने नया नियम सीख लिया!', `कुल RAG डॉक्यूमेंट्स: ${res.totalDocs || 'अपडेटेड'}`, 'success');
+        setHeroMessages((prev) => [
+          ...prev,
+          {
+            id: `teach_${Date.now()}`,
+            role: 'hero',
+            text: `✅ बॉस! मैंने नया नियम/रेट हमेशा के लिए RAG मेमोरी में सेव कर लिया है:\n• विषय: ${teachTopic.trim()}\n• विवरण: ${teachContent.trim()}${teachRate.trim() ? `\n• मानक रेट: ${teachRate.trim()}` : ''}\n\nअब SETU Customer AI और SETU-HERO दोनों इसी नियम के अनुसार जवाब देंगे।`,
+          },
+        ]);
+        setTeachTopic('');
+        setTeachContent('');
+        setTeachRate('');
+        void loadSystemControl();
+      } else {
+        showAppAlert('त्रुटि', res?.error || 'नया नियम सेव नहीं हो सका।');
+      }
+    } finally {
+      setTeachSaving(false);
+    }
+  };
+
   const handleSendBroadcast = async () => {
     if (!broadcastTitle.trim() || !broadcastMsg.trim()) {
       showAppAlert('अधूरी जानकारी', 'कृपया नोटिफिकेशन शीर्षक और संदेश दोनों भरें।');
@@ -230,8 +330,15 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             score: res.audit?.overallScore,
           },
         ]);
-        if (executeAction === 'RESET_AI_CIRCUITS' || executeAction === 'RUN_DEEP_AUDIT') {
+        if (
+          executeAction === 'RESET_AI_CIRCUITS' ||
+          executeAction === 'RUN_DEEP_AUDIT' ||
+          executeAction === 'AUTO_FIX_DATABASE' ||
+          executeAction === 'AUTO_APPROVE_VALID_KYC' ||
+          executeAction === 'REBUILD_RAG_INDEX'
+        ) {
           void loadSystemControl();
+          void loadLiveMetrics();
         }
       } else {
         showAppAlert('SETU-HERO त्रुटि', res?.error || 'एडमिन AI से संपर्क नहीं हो सका।');
@@ -434,6 +541,33 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                   >
                     <Text style={styles.adminActionBtnText}>⚡ AI सर्किट व कैश रीसेट</Text>
                   </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.adminActionBtn,
+                      {
+                        backgroundColor: systemControl?.integrations?.ai?.sovereignOnly ? '#059669' : '#1E293B',
+                      },
+                    ]}
+                    onPress={handleToggleSovereign}
+                    disabled={sovereignPending}
+                  >
+                    <Text style={styles.adminActionBtnText}>
+                      {sovereignPending
+                        ? 'अपडेट हो रहा...'
+                        : systemControl?.integrations?.ai?.sovereignOnly
+                        ? '🔒 Sovereign Self-RAG: ON (बाहरी API बंद)'
+                        : '🌐 Hybrid AI Mode: ON (RAG + Gemini)'}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.adminActionBtn, { backgroundColor: '#D97706' }]}
+                    onPress={() => {
+                      setActiveTab('HERO_AI');
+                      void handleAskHeroAI('डेटाबेस और RAG इंडेक्स ऑटो-फिक्स और सिंक करो', 'AUTO_FIX_DATABASE');
+                    }}
+                  >
+                    <Text style={styles.adminActionBtnText}>🔧 ऑटो-फिक्स DB & RAG सिंक</Text>
+                  </TouchableOpacity>
                 </View>
 
                 {smsBalanceData && (
@@ -564,31 +698,49 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         {activeTab === 'HERO_AI' && (
           <View style={styles.heroConsoleCard}>
             <View style={styles.heroHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <View style={styles.heroAvatar}>
                   <Ionicons name="shield" size={18} color="#F59E0B" />
                 </View>
-                <View>
-                  <Text style={styles.heroTitle}>SETU-HERO • प्राइवेट एडमिन AI कमांडर</Text>
-                  <Text style={styles.heroSub}>⛔ केवल सुपर एडमिन के लिए — सुरक्षा, बग, Python ऑडिट, खाते व डेवलपमेंट कंट्रोल</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.heroTitle}>SETU-HERO • बॉस का प्राइवेट AI कमांडर (COO)</Text>
+                  <Text style={styles.heroSub}>⛔ केवल आपकी आज्ञा का पालन • वेबसाइट कोड रीड, ऑटो-फिक्स, RAG ज्ञान व बिज़नेस ग्रोथ</Text>
                 </View>
               </View>
+              <TouchableOpacity
+                onPress={handleToggleSovereign}
+                disabled={sovereignPending}
+                style={{
+                  backgroundColor: systemControl?.integrations?.ai?.sovereignOnly ? '#065F46' : '#1E293B',
+                  borderWidth: 1,
+                  borderColor: systemControl?.integrations?.ai?.sovereignOnly ? '#10B981' : '#F59E0B',
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 99,
+                }}
+              >
+                <Text style={{ color: '#FDE68A', fontSize: 10, fontWeight: '900' }}>
+                  {systemControl?.integrations?.ai?.sovereignOnly ? '🔒 Self-RAG ONLY' : '🌐 RAG + Gemini'}
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            {/* Quick One-Tap Admin Commands */}
+            {/* Quick One-Tap Admin & Auto-Fix Commands */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 {[
-                  { label: '🛡️ फुल सुरक्षा ऑडिट', q: 'पूरी वेबसाइट का सुरक्षा ऑडिट करो' },
+                  { label: '👑 बिज़नेस ग्रोथ प्लान', q: 'बिज़नेस को तेज़ी से आगे बढ़ाने और कमाई 10x करने का बेस्ट प्लान बताओ' },
+                  { label: '🛡️ फुल कोड रीड & ऑडिट', q: 'वेबसाइट का पूरा कोड रीड और सुरक्षा ऑडिट करो', act: 'RUN_DEEP_AUDIT' },
+                  { label: '🔧 ऑटो-फिक्स डेटाबेस', q: 'डेटाबेस की कमियां व टियर अपने-आप ठीक करो', act: 'AUTO_FIX_DATABASE' },
+                  { label: '🧠 RAG इंडेक्स रिबिल्ड', q: 'RAG नॉलेज इंडेक्स को अभी ताज़ा रिबिल्ड करो', act: 'REBUILD_RAG_INDEX' },
+                  { label: '✅ वैध KYC ऑटो-स्वीकृत', q: 'सभी पूर्ण और वैध KYC आवेदनों को तुरंत सत्यापित करो', act: 'AUTO_APPROVE_VALID_KYC' },
                   { label: '🐞 बग व एरर जांच', q: 'कौन से बग या API एरर आ रहे हैं' },
                   { label: '💼 खाते, एस्क्रो & KYC', q: 'अकाउंट, एस्क्रो और KYC का पूरा हिसाब दो' },
-                  { label: '🚀 आगे का डेवलपमेंट प्लान', q: 'आगे क्या डेवलपमेंट करनी चाहिए' },
-                  { label: '📲 SMS व मैसेज जांच', q: 'SMS OTP और नोटिफिकेशन स्थिति बताओ' },
                 ].map((chip, i) => (
                   <TouchableOpacity
                     key={i}
                     style={styles.heroQuickChip}
-                    onPress={() => void handleAskHeroAI(chip.q)}
+                    onPress={() => void handleAskHeroAI(chip.q, (chip as any).act)}
                   >
                     <Text style={styles.heroQuickChipText}>{chip.label}</Text>
                   </TouchableOpacity>
@@ -633,7 +785,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             <View style={styles.heroInputRow}>
               <TextInput
                 style={styles.heroTextInput}
-                placeholder="SETU-HERO को आदेश दें (जैसे: security check / bug fix / escrow report)..."
+                placeholder="बॉस आदेश दें (जैसे: कोड ऑडिट करो / ऑटो फिक्स करो / बिज़नेस प्लान दो)..."
                 placeholderTextColor="#94A3B8"
                 value={heroInput}
                 onChangeText={setHeroInput}
@@ -642,6 +794,47 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
               <TouchableOpacity style={styles.heroSendBtn} onPress={() => void handleAskHeroAI()}>
                 <Ionicons name="send" size={16} color="#0F172A" />
               </TouchableOpacity>
+            </View>
+
+            {/* Direct Teach SETU AI & HERO AI RAG Memory Form */}
+            <View style={styles.teachRagBox}>
+              <Text style={styles.teachRagTitle}>🎓 दोनों AI (Customer SETU & SETU-HERO) को नया नियम / रेट सिखाएँ</Text>
+              <Text style={styles.teachRagSub}>
+                यहाँ जो भी नया रेट, शहर ऑफर या नियम जोड़ेंगे, वह तुरंत MongoDB + RAG में सेव होकर दोनों AI को याद हो जाएगा:
+              </Text>
+              <TextInput
+                style={styles.teachRagInput}
+                placeholder="विषय (जैसे: इंदौर 10x10 छत वॉटरप्रूफिंग या सोलर सब्सिडी)"
+                placeholderTextColor="#64748B"
+                value={teachTopic}
+                onChangeText={setTeachTopic}
+              />
+              <TextInput
+                style={[styles.teachRagInput, { minHeight: 56 }]}
+                placeholder="AI को सिखाने वाला सटीक नियम / विवरण (हिंदी या Hinglish में)..."
+                placeholderTextColor="#64748B"
+                multiline
+                value={teachContent}
+                onChangeText={setTeachContent}
+              />
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+                <TextInput
+                  style={[styles.teachRagInput, { flex: 1, marginTop: 0 }]}
+                  placeholder="मानक रेट (ऐच्छिक: जैसे ₹45/sq.ft)"
+                  placeholderTextColor="#64748B"
+                  value={teachRate}
+                  onChangeText={setTeachRate}
+                />
+                <TouchableOpacity
+                  style={styles.teachRagBtn}
+                  onPress={handleTeachRagRule}
+                  disabled={teachSaving}
+                >
+                  <Text style={styles.teachRagBtnText}>
+                    {teachSaving ? 'सेव हो रहा...' : '🧠 AI को सिखाएँ'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
         )}
@@ -1407,5 +1600,45 @@ const styles = StyleSheet.create({
     backgroundColor: '#F59E0B',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  teachRagBox: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#334155',
+    gap: 8,
+  },
+  teachRagTitle: {
+    color: '#FDE68A',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  teachRagSub: {
+    color: '#94A3B8',
+    fontSize: 11,
+    lineHeight: 15,
+  },
+  teachRagInput: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: '#F8FAFC',
+    fontSize: 12,
+  },
+  teachRagBtn: {
+    backgroundColor: '#10B981',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  teachRagBtnText: {
+    color: '#064E3B',
+    fontSize: 12,
+    fontWeight: '900',
   },
 });

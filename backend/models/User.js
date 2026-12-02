@@ -6,6 +6,7 @@ const UserSchema = new mongoose.Schema({
   firebaseUid: { type: String, default: '' },
   name: { type: String, default: 'नया उपयोगकर्ता' },
   role: { type: String, enum: ['CUSTOMER', 'CONTRACTOR', 'VENDOR', 'ADMIN'], default: 'CUSTOMER' },
+  partnerTier: { type: String, enum: ['', 'SKILLED_WORKER', 'TURNKEY_CONTRACTOR', 'SUPPLIER'], default: '' },
   setuId: { type: String, required: true, unique: true },
   tradeOrShop: { type: String, default: '' },
   category: { type: String, default: '' },

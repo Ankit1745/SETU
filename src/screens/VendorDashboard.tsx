@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
+import { SUPPLIER_STORE_CATEGORIES } from '../data/serviceCatalog';
 import { COLORS } from '../theme/colors';
 import { Language } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
@@ -50,7 +51,7 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
   // New item form state
   const [newName, setNewName] = useState('');
   const [newBrand, setNewBrand] = useState('');
-  const [newCategory, setNewCategory] = useState<'mason' | 'carpenter' | 'plumber' | 'electrician' | 'painter' | 'general'>('general');
+  const [newCategory, setNewCategory] = useState<string>(SUPPLIER_STORE_CATEGORIES[0].id);
   const [newMrp, setNewMrp] = useState('');
   const [newSellingPrice, setNewSellingPrice] = useState('');
   const [newUnit, setNewUnit] = useState('प्रति बोरी/शीट');
@@ -188,25 +189,38 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
         <View style={styles.addFormCard}>
           <Text style={styles.formTitle}>नया सामान जोड़ें (Seller Listing)</Text>
 
-          <Text style={styles.inputLabel}>श्रेणी चुनें (Category):</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-            {(['general', 'mason', 'carpenter', 'plumber', 'electrician', 'painter'] as const).map((cat) => (
-              <TouchableOpacity
-                key={cat}
-                onPress={() => setNewCategory(cat)}
-                style={{
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 14,
-                  backgroundColor: newCategory === cat ? COLORS.secondary : '#E2E8F0',
-                }}
-              >
-                <Text style={{ fontSize: 11, fontWeight: '700', color: newCategory === cat ? '#FFF' : '#334155' }}>
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            ))}
+          <Text style={styles.inputLabel}>दुकान सामग्री की श्रेणी चुनें (सभी 16 भारतीय श्रेणियाँ):</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+            {SUPPLIER_STORE_CATEGORIES.map((sCat) => {
+              const isSelected = newCategory === sCat.id;
+              return (
+                <TouchableOpacity
+                  key={sCat.id}
+                  onPress={() => setNewCategory(sCat.id)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 12,
+                    backgroundColor: isSelected ? sCat.color || COLORS.secondary : '#E2E8F0',
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: isSelected ? '#FFF' : '#334155' }}>
+                    {sCat.nameHi}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
+          {(() => {
+            const activeSup =
+              SUPPLIER_STORE_CATEGORIES.find((s) => s.id === newCategory) ||
+              SUPPLIER_STORE_CATEGORIES[0];
+            return (
+              <Text style={{ fontSize: 10.5, color: '#64748B', marginBottom: 8 }}>
+                उदाहरण सामान: {activeSup.itemsExampleHi}
+              </Text>
+            );
+          })()}
 
           <Text style={styles.inputLabel}>सामान का नाम:</Text>
           <TextInput

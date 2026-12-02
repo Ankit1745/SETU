@@ -25,6 +25,13 @@ import { AdminSecurityModal } from './src/components/AdminSecurityModal';
 import { BottomNavBar } from './src/components/BottomNavBar';
 import { AuthLandingScreen } from './src/components/AuthLandingScreen';
 import { ApiService } from './src/services/api';
+import {
+  initWebBackHandler,
+  pushBackHandler,
+  saveScreenState,
+  restoreScreenState,
+  clearScreenState,
+} from './src/utils/webBackHandler';
 import { Language, TRANSLATIONS } from './src/i18n/translations';
 import {
   INITIAL_CONTRACTORS,
@@ -126,6 +133,9 @@ export default function App() {
     return null;
   });
 
+  const savedScreenState = React.useMemo(() => restoreScreenState(), []);
+  const initialHash = (Platform.OS === 'web' && typeof window !== 'undefined') ? (window.location?.hash || '') : '';
+
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
     const savedToken = safeWebGet('setu_session_token');
     const payload = decodeJwtPayload(savedToken);
@@ -135,23 +145,40 @@ export default function App() {
   const [currentRole, setCurrentRole] = useState<UserRole>(() => {
     const savedToken = safeWebGet('setu_session_token');
     const payload = decodeJwtPayload(savedToken);
-    if (!payload) return 'CUSTOMER';
+    if (!payload) return savedScreenState?.currentRole || 'CUSTOMER';
     const savedRole = safeWebGet('setu_current_role') as UserRole | null;
     if (savedRole === 'ADMIN' && payload.role === 'ADMIN') return 'ADMIN';
     if (savedRole === 'CONTRACTOR' && (payload.role === 'CONTRACTOR' || payload.role === 'ADMIN')) return 'CONTRACTOR';
     if (savedRole === 'VENDOR' && (payload.role === 'VENDOR' || payload.role === 'ADMIN')) return 'VENDOR';
-    return 'CUSTOMER';
+    return savedScreenState?.currentRole || 'CUSTOMER';
   });
   const [currentLocation, setCurrentLocation] = useState<string>(() => {
     return safeWebGet('setu_current_location') || 'एमपी नगर (ज़ोन-1), भोपाल • 462011';
   });
-  const [showLocationPicker, setShowLocationPicker] = useState<boolean>(false);
-  const [showQuickModalDirectly, setShowQuickModalDirectly] = useState<boolean>(false);
-  const [showEstimatorDirectly, setShowEstimatorDirectly] = useState<boolean>(false);
-  const [showWorkWithUsModal, setShowWorkWithUsModal] = useState<boolean>(false);
-  const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
-  const [showPartnerRegistrationModal, setShowPartnerRegistrationModal] = useState<boolean>(false);
-  const [partnerRegistrationType, setPartnerRegistrationType] = useState<'CONTRACTOR' | 'VENDOR'>('CONTRACTOR');
+  const [showLocationPicker, setShowLocationPicker] = useState<boolean>(() => {
+    return initialHash.includes('location') || savedScreenState?.activeModal === 'location';
+  });
+  const [showQuickModalDirectly, setShowQuickModalDirectly] = useState<boolean>(() => {
+    return initialHash.includes('quick') || savedScreenState?.activeModal === 'quick';
+  });
+  const [showEstimatorDirectly, setShowEstimatorDirectly] = useState<boolean>(() => {
+    return initialHash.includes('/ai') || initialHash.includes('estimator') || savedScreenState?.activeModal === 'estimator';
+  });
+  const [showWorkWithUsModal, setShowWorkWithUsModal] = useState<boolean>(() => {
+    return initialHash.includes('partner') || savedScreenState?.activeModal === 'partner';
+  });
+  const [showProfileModal, setShowProfileModal] = useState<boolean>(() => {
+    return initialHash.includes('profile') || savedScreenState?.activeModal === 'profile';
+  });
+  const [showPartnerRegistrationModal, setShowPartnerRegistrationModal] = useState<boolean>(() => {
+    return initialHash.includes('onboarding') || initialHash.includes('register') || savedScreenState?.activeModal === 'onboarding';
+  });
+  const [partnerRegistrationType, setPartnerRegistrationType] = useState<'CONTRACTOR' | 'VENDOR'>(() => {
+    return savedScreenState?.partnerRegistrationType === 'VENDOR' ? 'VENDOR' : 'CONTRACTOR';
+  });
+  const [partnerRegistrationTier, setPartnerRegistrationTier] = useState<'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER'>(() => {
+    return savedScreenState?.partnerTier || 'SKILLED_WORKER';
+  });
   const [activeContractorId, setActiveContractorId] = useState<string>(() => {
     try {
       const saved = safeWebGet('setu_current_user');
@@ -172,7 +199,13 @@ export default function App() {
     setLanguage(lang);
     safeWebSet('setu_lang', lang);
   };
-  const [bottomTab, setBottomTab] = useState<'home' | 'quick' | 'estimator' | 'partner' | 'profile'>('home');
+  const [bottomTab, setBottomTab] = useState<'home' | 'quick' | 'estimator' | 'partner' | 'profile'>(() => {
+    if (initialHash.includes('quick')) return 'quick';
+    if (initialHash.includes('ai') || initialHash.includes('estimator')) return 'estimator';
+    if (initialHash.includes('partner')) return 'partner';
+    if (initialHash.includes('profile')) return 'profile';
+    return savedScreenState?.bottomTab || 'home';
+  });
 
   // Security & Role-Based Access Control State (also supports #admin or ?admin=1 login gate)
   const [showAdminSecurityModal, setShowAdminSecurityModal] = useState<boolean>(() => {
@@ -183,7 +216,9 @@ export default function App() {
     }
     return false;
   });
-  const [isGuestBrowsing, setIsGuestBrowsing] = useState<boolean>(true);
+  const [isGuestBrowsing, setIsGuestBrowsing] = useState<boolean>(() => {
+    return savedScreenState?.isGuestBrowsing !== false;
+  });
 
   const [contractors, setContractors] = useState<Contractor[]>(INITIAL_CONTRACTORS);
   const [materials, setMaterials] = useState<MaterialItem[]>(INITIAL_MATERIALS);
@@ -249,6 +284,131 @@ export default function App() {
       clearInterval(notifTimer);
     };
   }, [refreshNotifications]);
+
+  // 1. Universal Back Handler Initialization
+  React.useEffect(() => {
+    return initWebBackHandler();
+  }, []);
+
+  // 2. Persist full active modal, role & onboarding tier state so page Refresh keeps exact position
+  React.useEffect(() => {
+    const activeModal: any = showPartnerRegistrationModal
+      ? 'onboarding'
+      : showWorkWithUsModal
+      ? 'partner'
+      : showEstimatorDirectly
+      ? 'estimator'
+      : showQuickModalDirectly
+      ? 'quick'
+      : showProfileModal
+      ? 'profile'
+      : showLocationPicker
+      ? 'location'
+      : showNotificationsModal
+      ? 'notifications'
+      : '';
+    saveScreenState({
+      currentRole,
+      bottomTab,
+      isGuestBrowsing,
+      activeModal,
+      partnerRegistrationType,
+      partnerTier: partnerRegistrationTier,
+    });
+  }, [
+    currentRole,
+    bottomTab,
+    isGuestBrowsing,
+    showPartnerRegistrationModal,
+    showWorkWithUsModal,
+    showEstimatorDirectly,
+    showQuickModalDirectly,
+    showProfileModal,
+    showLocationPicker,
+    showNotificationsModal,
+    partnerRegistrationType,
+    partnerRegistrationTier,
+  ]);
+
+  // 3. Back Handler: When AuthLandingScreen is shown, Back returns smoothly to Customer Home
+  React.useEffect(() => {
+    if (!currentUser && !isGuestBrowsing) {
+      return pushBackHandler('auth_landing', () => {
+        setIsGuestBrowsing(true);
+        return true;
+      }, 'login');
+    }
+  }, [currentUser, isGuestBrowsing]);
+
+  // 4. Back Handler: If in a partner portal (Contractor/Vendor/Admin), Back returns to Customer Home
+  React.useEffect(() => {
+    if (currentRole !== 'CUSTOMER') {
+      return pushBackHandler('role_portal', () => {
+        setCurrentRole('CUSTOMER');
+        safeWebSet('setu_current_role', 'CUSTOMER');
+        saveScreenState({ currentRole: 'CUSTOMER' });
+        return true;
+      }, currentRole.toLowerCase());
+    }
+  }, [currentRole]);
+
+  // 5. Single-owner Modal Back Handlers (SetuAIStudioModal manages its own single handler internally)
+  React.useEffect(() => {
+    if (showLocationPicker) {
+      return pushBackHandler('location_picker', () => {
+        setShowLocationPicker(false);
+        return true;
+      }, 'location');
+    }
+  }, [showLocationPicker]);
+
+  React.useEffect(() => {
+    if (showQuickModalDirectly) {
+      return pushBackHandler('quick_direct', () => {
+        setShowQuickModalDirectly(false);
+        setBottomTab('home');
+        return true;
+      }, 'quick');
+    }
+  }, [showQuickModalDirectly]);
+
+  React.useEffect(() => {
+    if (showWorkWithUsModal) {
+      return pushBackHandler('work_with_us', () => {
+        setShowWorkWithUsModal(false);
+        setBottomTab('home');
+        return true;
+      }, 'partner');
+    }
+  }, [showWorkWithUsModal]);
+
+  React.useEffect(() => {
+    if (showProfileModal) {
+      return pushBackHandler('profile_modal', () => {
+        setShowProfileModal(false);
+        setBottomTab('home');
+        return true;
+      }, 'profile');
+    }
+  }, [showProfileModal]);
+
+  React.useEffect(() => {
+    if (showNotificationsModal) {
+      return pushBackHandler('notifications_modal', () => {
+        setShowNotificationsModal(false);
+        return true;
+      }, 'notifications');
+    }
+  }, [showNotificationsModal]);
+
+  React.useEffect(() => {
+    if (showAdminSecurityModal) {
+      return pushBackHandler('admin_security', () => {
+        setShowAdminSecurityModal(false);
+        return true;
+      }, 'admin');
+    }
+  }, [showAdminSecurityModal]);
 
   // Contractor updates (updates contractor card + syncs logged-in user identity)
   const handleUpdateContractorProfile = (updatedFields: Partial<Contractor>) => {
@@ -343,6 +503,11 @@ export default function App() {
         id: createdId,
         name: res.contractor?.name || `${partnerData.name} (${(partnerData.tradeOrShop || '').split(' ')[0]})`,
         category: res.contractor?.category || calculatedCategory,
+        mainCategory: partnerData.mainCategory || '',
+        subCategory: partnerData.subCategory || '',
+        partnerTier: partnerData.partnerTier === 'TURNKEY_CONTRACTOR' ? 'TURNKEY_CONTRACTOR' : 'SKILLED_WORKER',
+        includesMaterialSupply: Boolean(partnerData.includesMaterialSupply),
+        minProjectBudget: Number(partnerData.minProjectBudget) || 0,
         specialtyHindi: partnerData.tradeOrShop,
         bio: `${partnerData.name} - SETU पंजीकृत कारीगर (${partnerData.experienceYears || 0} वर्ष का अनुभव)`,
         avatar: partnerData.avatarUrl || '',
@@ -518,6 +683,7 @@ export default function App() {
     safeWebSet('setu_current_role', 'CUSTOMER');
     safeWebRemove('setu_active_contractor_detail');
     safeWebRemove('setu_active_contractor_booking');
+    clearScreenState();
     showAppAlert('लॉगआउट', 'आप सफलतापूर्वक लॉगआउट हो गए हैं।');
   };
 
@@ -757,6 +923,8 @@ export default function App() {
             showEstimatorDirectly={showEstimatorDirectly}
             onCloseEstimatorDirectly={() => setShowEstimatorDirectly(false)}
             language={language}
+            currentUser={currentUser}
+            onRequestLogin={() => setIsGuestBrowsing(false)}
           />
         )}
 
@@ -829,7 +997,7 @@ export default function App() {
         />
       )}
 
-      {/* Work With Us (Become a Partner) Modal */}
+      {/* Work With Us (3-Tier Partner Network) Modal */}
       <WorkWithUsModal
         visible={showWorkWithUsModal}
         currentUser={currentUser}
@@ -838,21 +1006,26 @@ export default function App() {
           setShowWorkWithUsModal(false);
           setBottomTab('home');
         }}
-        onOpenPartnerRegistration={(type) => {
+        onOpenPartnerRegistration={(type, tier) => {
           setPartnerRegistrationType(type);
+          setPartnerRegistrationTier(tier || (type === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER'));
           setShowWorkWithUsModal(false);
           setShowPartnerRegistrationModal(true);
         }}
         onSelectPartnerRole={handleRoleSwitch}
       />
 
-      {/* SETU Multi-Step Partner Onboarding Modal */}
+      {/* SETU Multi-Step 3-Tier Partner Onboarding Modal */}
       <PartnerRegistrationModal
-        key={`${partnerRegistrationType}-${showPartnerRegistrationModal ? 'open' : 'closed'}`}
+        key={`${partnerRegistrationType}-${partnerRegistrationTier}-${showPartnerRegistrationModal ? 'open' : 'closed'}`}
         visible={showPartnerRegistrationModal}
         initialType={partnerRegistrationType}
+        initialTier={partnerRegistrationTier}
         language={language}
-        onClose={() => setShowPartnerRegistrationModal(false)}
+        onClose={() => {
+          setShowPartnerRegistrationModal(false);
+          setBottomTab('home');
+        }}
         onRegistrationComplete={handlePartnerRegistrationComplete}
       />
 

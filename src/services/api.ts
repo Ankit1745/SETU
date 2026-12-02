@@ -1567,6 +1567,38 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     return await res.json().catch(() => ({ success: false }));
   },
 
+  toggleAdminSovereignMode: async (enabled?: boolean) => {
+    const res = await fetchWithTimeout(
+      `${API_BASE_URL}/admin/ai/toggle-sovereign`,
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify({ enabled }),
+      },
+      10000
+    );
+    return await res.json().catch(() => ({ success: false }));
+  },
+
+  teachAdminRagRule: async (payload: {
+    topic: string;
+    contentHi: string;
+    category?: string;
+    city?: string;
+    rateBenchmark?: string;
+  }) => {
+    const res = await fetchWithTimeout(
+      `${API_BASE_URL}/admin/rag/learn`,
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify(payload),
+      },
+      12000
+    );
+    return await res.json().catch(() => ({ success: false }));
+  },
+
   deleteAdminContractor: async (id: string) => {
     const res = await fetchWithTimeout(
       `${API_BASE_URL}/admin/contractors/${encodeURIComponent(id)}`,

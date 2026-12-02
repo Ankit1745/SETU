@@ -759,7 +759,12 @@ function buildCustomPromptDescriptor(userText = '') {
 function isQuotationDemandBackend(text = '', quoteRequested = false) {
   if (quoteRequested === true) return true;
   const q = cleanStr(text).toLowerCase();
-  return /कोटेशन|कोटिशन|cotion|quotation|\bquote\b|ab rate|रेट दो|रेट बताओ|खर्चा बता|खर्च कितना|कितना खर्च|कितना लगेगा|कितने में बने|kitna kharcha|kitna paisa|kitna lagega|kitne me|how much will|total cost|cost breakdown|price estimate|budget bana|फाइनल रेट|पक्का बिल|3-टाइप|3 type|without maal|बिना माल|केवल कारीगर|सिर्फ माल|only karigar|only material|maal with karigar/.test(q);
+  // 1. Instant activation whenever customer states or asks about any budget (e.g. 30k, 25000, बजट, ₹)
+  if (/\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹|in\s*\d+|under\s*\d+/i.test(q)) {
+    return true;
+  }
+  // 2. Explicit quotation, cost, pricing, rate, or build inquiry
+  return /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|ab rate|रेट|rate|खर्चा|खर्च|कितना|कितने|पैसे|cost|price|estimate|बिल|3-टाइप|3 type|without maal|बिना माल|केवल कारीगर|सिर्फ माल|only karigar|only material|maal with karigar|बना दो|बना के दो|bana do|chahiye|चाहिए|तैयार होगा/.test(q);
 }
 
 /**
