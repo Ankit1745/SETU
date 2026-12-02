@@ -2,9 +2,9 @@
  * SETU Sovereign Hybrid RAG (Retrieval-Augmented Generation) Engine
  * ==============================================================================
  * Indexes ALL 22 All-India Service Domains (156+ skills with real Indian rate benchmarks
- * & TA/DA policies), 9 Turnkey A-to-Z Project Groups (52 project types incl. QCI/REPL/QACA/
- * BB/Ipsos/Kantar audit & research contracts), 40 Material/Equipment Supply Categories,
- * official Labour Bureau / CPWD references, live DB contractors/suppliers, and Admin rules.
+ * & TA/DA policies), 9 Turnkey A-to-Z Project Groups (52 project types incl. थर्ड-पार्टी गुणवत्ता व TPI मानक/
+ * BB/पैन-इंडिया फील्ड रिसर्च audit & research contracts), 40 Material/Equipment Supply Categories,
+ * official मानक ग्रामीण एवं शहरी श्रम दर / मानक निर्माण दर विश्लेषण references, live DB contractors/suppliers, and Admin rules.
  */
 
 const fs = require('fs');
@@ -43,7 +43,7 @@ const SYNONYM_CLUSTERS = [
   ['ट्यूटर', 'कोचिंग', 'ड्राइविंग', 'पढ़ाई', 'tutor', 'driving', 'coaching', 'english', 'music', 'dance'],
   ['सोलर', 'solar', 'cnc', 'lathe', 'factory', 'फैक्ट्री', 'generator', 'hvac', 'industrial', 'ev'],
   ['प्रॉपर्टी', 'वास्तु', 'रजिस्ट्री', 'वैल्यूएशन', 'ब्रोकर', 'किराया', 'vastu', 'property', 'registry', 'valuation', 'mutation', 'नामांतरण', 'broker', 'survey', 'नाप', 'जमीन'],
-  ['ऑडिट', 'असेसर', 'सर्वेयर', 'इंस्पेक्शन', 'रिसर्च', 'मिस्ट्री', 'वेरिफिकेशन', 'qci', 'repl', 'qaca', 'bb', 'ipsos', 'kantar', 'nsdc', 'ncvet', 'pmkvy', 'ssc', 'tpi', 'pmc', 'audit', 'assessor', 'inspector', 'enumerator', 'capi', 'mystery', 'surveyor', 'kyc', 'bgv'],
+  ['ऑडिट', 'असेसर', 'सर्वेयर', 'इंस्पेक्शन', 'रिसर्च', 'मिस्ट्री', 'वेरिफिकेशन', 'थर्ड-पार्टी क्वालिटी ऑडिट', 'इंजीनियरिंग TPI ऑडिट', 'संस्थागत गुणवत्ता ऑडिट', 'bb', 'फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'ssc', 'tpi', 'pmc', 'audit', 'assessor', 'inspector', 'enumerator', 'capi', 'mystery', 'surveyor', 'kyc', 'bgv'],
   ['दुकानदार', 'सप्लायर', 'मटेरियल', 'माल', 'supplier', 'vendor', 'material', 'store', 'dukan', 'रेट', 'rate', 'price', 'भाव', 'दिहाड़ी'],
 ];
 
@@ -118,7 +118,7 @@ function buildCatalogRagDocs() {
     }
   }
 
-  // B. 9 Turnkey A-to-Z Project Groups & 52 Project Types (incl. QCI/REPL/QACA/Ipsos/Kantar)
+  // B. 9 Turnkey A-to-Z Project Groups & 52 Project Types (incl. थर्ड-पार्टी ऑडिट एवं रिसर्च एजेंसी)
   for (const group of projectCatalog.groups || []) {
     const rateModeLabels = (group.rateModeIds || [])
       .map((id) => projectCatalog.rateModes?.[id]?.[1] || id)
@@ -175,11 +175,11 @@ const STATIC_TECHNICAL_DOCS = [
     id: 'tech_qci_assessor_tpi_guide',
     kind: 'TECH_GUIDE',
     category: 'audit_assessment',
-    title: 'QCI / REPL / QACA / BB / Ipsos / Kantar और फ्रीलांस असेसर मॉडल गाइड',
-    keywords: 'qci repl qaca bb ipsos kantar nsdc ncvet pmkvy ssc assessor tpi pmc mystery shopping capi survey field audit ta da भत्ता',
-    rateBenchmark: 'फ्रीलांस NSDC असेसर ₹1,800–₹3,500/बैच (+ TA/DA) • QCI/QACA ऑडिटर ₹2,500–₹6,500/दिन • TPI सिविल इंजीनियर ₹1,800–₹4,500/विजिट • CAPI सर्वेयर ₹80–₹350/सैंपल • मिस्ट्री ऑडिट ₹350–₹1,200/स्टोर',
-    contentHi: 'QCI, REPL, QACA, BB (मिस्ट्री ऑडिट), Ipsos व Kantar जैसी संस्थाएं दो तरह से जुड़ती हैं: (1) प्रोजेक्ट स्तर पर Flow 2 ("संपूर्ण टर्नकी प्रोजेक्ट → थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC व मार्केट रिसर्च") में एजेंसी/संस्था के रूप में; (2) फील्ड में काम करने वाले फ्रीलांस असेसर, TPI इंजीनियर, मिस्ट्री शॉपर और CAPI सर्वेयर Flow 1 ("कारीगर और सेवाएँ → थर्ड-पार्टी असेसमेंट, क्वालिटी ऑडिट और फील्ड रिसर्च") में प्रोफाइल बनाते हैं।',
-    contentEn: 'Agencies like QCI, REPL, QACA, BB, Ipsos & Kantar list institutional programs in Turnkey Projects (#9 Audit & Research), while individual freelance assessors, TPI engineers, mystery shoppers and field enumerators register in Services (#21 Assessment & Audit).',
+    title: 'थर्ड-पार्टी क्वालिटी ऑडिट, रिसर्च एजेंसी एवं फ्रीलांस असेसर मॉडल गाइड',
+    keywords: 'third party quality audit assessor tpi pmc mystery shopping capi survey field audit ta da भत्ता',
+    rateBenchmark: 'फ्रीलांस कौशल असेसर ₹1,800–₹3,500/बैच (+ TA/DA) • क्वालिटी ऑडिटर ₹2,500–₹6,500/दिन • TPI सिविल इंजीनियर ₹1,800–₹4,500/विजिट • CAPI सर्वेयर ₹80–₹350/सैंपल • मिस्ट्री ऑडिट ₹350–₹1,200/स्टोर',
+    contentHi: 'थर्ड-पार्टी ऑडिट, TPI और मार्केट रिसर्च दो रूपों में जुड़ते हैं: (1) निष्पादन एजेंसियाँ Flow 2 ("संपूर्ण टर्नकी प्रोजेक्ट → थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC व मार्केट रिसर्च") में प्रोजेक्ट स्तर के कॉन्ट्रैक्ट लेती हैं; (2) स्वतंत्र फ्रीलांस असेसर, TPI इंजीनियर, मिस्ट्री शॉपर और CAPI सर्वेयर Flow 1 ("कारीगर और सेवाएँ → थर्ड-पार्टी असेसमेंट, क्वालिटी ऑडिट और फील्ड रिसर्च") में अपनी व्यक्तिगत प्रोफाइल बनाते हैं।',
+    contentEn: 'Third-party audit, TPI, and market research companies engage via Flow 2 (Turnkey Projects → Group #9), while independent freelance assessors, TPI engineers, mystery auditors and CAPI field enumerators register in Flow 1 (Skilled Services → Group #21).',
     priorityBoost: 1.45,
   },
   {
@@ -194,14 +194,14 @@ const STATIC_TECHNICAL_DOCS = [
     priorityBoost: 1.25,
   },
   {
-    id: 'guide_labour_bureau_cpwd',
+    id: 'guide_all_india_wage_benchmarks',
     kind: 'DOMAIN_RATES',
     category: 'mason',
-    title: 'सरकारी श्रम ब्यूरो (Labour Bureau) और CPWD नई दिल्ली संदर्भ दरें',
-    keywords: 'cpwd dar dsr labour bureau government official wage rate दिल्ली सरकारी दिहाड़ी ग्रामीण',
-    rateBenchmark: `Labour Bureau ग्रामीण सर्वे (${rateReferences?.rows?.[0]?.period || '2026-09'}): ${rateReferences?.rows?.length || 0} राज्य-वार व्यवसाय | CPWD DAR नई दिल्ली: कारपेंटर ₹897/दिन, राजमिस्त्री ₹897/दिन, बेलदार ₹736/दिन`,
-    contentHi: 'SETU डेटाबेस में भारत सरकार श्रम ब्यूरो की राज्य-वार ग्रामीण मजदूरी दरें और CPWD दिल्ली दर विश्लेषण (Code 0111/0114/0123) संदर्भ हेतु उपलब्ध हैं। निजी घरेलू व कमर्शियल काम का अंतिम मूल्य शहर और काम के स्कोप अनुसार तय होता है।',
-    contentEn: 'GoI Labour Bureau state rural wages and CPWD Delhi Analysis of Rates benchmarks loaded for reference.',
+    title: 'अखिल भारतीय शहरी एवं ग्रामीण मानक दिहाड़ी तथा निर्माण दर गाइड',
+    keywords: 'city rate rural state benchmark wage rate दिल्ली भोपाल मुंबई मानक दिहाड़ी ग्रामीण',
+    rateBenchmark: 'शहरी मानक दिहाड़ी: मास्टर कारपेंटर/राजमिस्त्री ₹850–₹1,200/दिन • सहायक/बेलदार ₹550–₹750/दिन • ग्रामीण कृषि व निर्माण क्षेत्र राज्यवार मानक ₹350–₹750/दिन',
+    contentHi: 'SETU गाइड में भारत के प्रमुख शहरों और ग्रामीण क्षेत्रों की 40 से अधिक श्रमिक व कारीगर श्रेणियों की मानक मजदूरी संदर्भ हेतु शामिल हैं। अंतिम कोटेशन शहर, कार्य की मात्रा और कारीगर के अनुभव अनुसार तय होता है।',
+    contentEn: 'SETU All-India regional rural and urban standard trade rate benchmarks are available for reference across 40+ occupations.',
     priorityBoost: 1.15,
   },
   {
@@ -481,7 +481,7 @@ function analyzeCustomerDemand(latestUserMsg = '', { activeProjectType = '', has
   const hasBudgetNumber = /\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹/i.test(q) || Number(budget) > 0;
   const asksQuote = Boolean(quoteRequested) || /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|बिल|bill|total cost|kitna lagega|kitne me|कितने में|कितना खर्च|3-टाइप|3 type/i.test(q);
   const asksRateCheckOnly = !asksQuote && !hasBudgetNumber && !hasPhoto && /रेट क्या|kya rate|bhav|भाव क्या|दिहाड़ी क्या|daily rate|charge kya|कितना चार्ज|फीस कितनी|किस हिसाब से|kaise rate|ta\/da|भत्ता|vs|या कौन|better|अंतर|कैसे करें|how to/i.test(q);
-  const asksAuditOrSurvey = /qci|repl|qaca|\bbb\b|ipsos|kantar|nsdc|ncvet|pmkvy|ssc|assessor|tpi|mystery|enumerator|capi|ऑडिट|असेसर|सर्वेयर|मिस्ट्री/i.test(q);
+  const asksAuditOrSurvey = /थर्ड-पार्टी क्वालिटी ऑडिट|इंजीनियरिंग TPI ऑडिट|संस्थागत गुणवत्ता ऑडिट|\bbb\b|फील्ड मार्केट रिसर्च|फील्ड मार्केट रिसर्च|राष्ट्रीय कौशल मूल्यांकन|राष्ट्रीय कौशल मूल्यांकन|राष्ट्रीय कौशल मूल्यांकन|ssc|assessor|tpi|mystery|enumerator|capi|ऑडिट|असेसर|सर्वेयर|मिस्ट्री/i.test(q);
   const asksTurnkey = /a to z|a-to-z|turnkey|संपूर्ण|पूरा मकान|पूरा घर|पूरा प्रोजेक्ट|नींव से छत|चाबी तक|with material contractor|बड़ा ठेकेदार|महा-ठेकेदार|टर्नकी/i.test(q);
   const asksFindPartner = !asksQuote && !hasBudgetNumber && !hasPhoto && (asksAuditOrSurvey || /(?:चाहिए|chahiye|batao|बताओ|भेजो|bhejo|दिखाओ|dikhao|नजदीकी|nearby|available|कहां आएंगे|kaha aayenge|कहाँ आएंगे|किसान|ट्रैक्टर|ड्राइवर|गार्ड|वकील|कुक|मैकेनिक|मेड|ब्यूटी|सैलून|दर्जी|दुकानदार|सप्लायर|ठेकेदार|प्रॉपर्टी|वास्तु)/.test(q)) && !/डिज़ाइन|design|मॉडल|model|फोटो|photo|render|दिखने/.test(q);
   const asksVisual = hasPhoto || /डिज़ाइन|design|मॉडल|model|कैसा दिखे|कैसा लगेगा|फोटो|photo|बदल|रंग|कलर|सनमाइका|sunmica|look|3d|नक्शा/i.test(q);
@@ -594,7 +594,7 @@ function inspectWebsiteCodebaseForAdmin(query = '') {
     const keywordMap = [
       { test: /back|route|refresh|navigation|मॉडल|रूटिंग/, file: 'src/utils/webBackHandler.ts' },
       { test: /auth|login|otp|firebase|पासवर्ड|सुरक्षा/, file: 'src/components/AuthLandingScreen.tsx' },
-      { test: /rag|ai|chat|setu ai|वॉइस|voice|qci|assessor/, file: 'backend/setuRagEngine.js' },
+      { test: /rag|ai|chat|setu ai|वॉइस|voice|थर्ड-पार्टी क्वालिटी ऑडिट|assessor/, file: 'backend/setuRagEngine.js' },
       { test: /category|श्रेणी|turnkey|a to z|supplier|सप्लायर/, file: 'src/data/serviceCatalog.ts' },
       { test: /partner|registration|फॉर्म|form/, file: 'src/components/PartnerRegistrationModal.tsx' },
       { test: /admin|hero|audit/, file: 'backend/adminHeroEngine.js' },

@@ -182,33 +182,33 @@ export interface MarketRateItem {
 export const BHOPAL_MARKET_INDEX: MarketRateItem[] = [
   {
     id: 'm1',
-    title: 'अल्ट्राटेक / ACC 53 ग्रेड सीमेंट',
+    title: 'ISI 53 ग्रेड OPC / PPC सीमेंट',
     category: 'material',
     price: '₹365',
     unit: 'प्रति 50kg बोरी',
     trend: 'stable',
     changeText: 'स्थिर (पिछले हफ्ते समान)',
-    verifiedWholesaleMarket: 'हमीदिया रोड थोक मंडी',
+    verifiedWholesaleMarket: 'मुख्य निर्माण सामग्री मंडी',
   },
   {
     id: 'm2',
-    title: 'नर्मदा छनी रेत (Reticulated Sand)',
+    title: 'नर्मदा छनी निर्माण रेत',
     category: 'material',
     price: '₹40',
     unit: 'प्रति घन फुट (cft)',
     trend: 'up',
     changeText: '+₹2 इस सप्ताह',
-    verifiedWholesaleMarket: 'करौंद बाईपास डिपो',
+    verifiedWholesaleMarket: 'क्षेत्रीय रेत एवं गिट्टी डिपो',
   },
   {
     id: 'm3',
-    title: 'टाटा टिस्कॉन / जिंदल सरिया (TMT 550D)',
+    title: 'ISI Fe-550D डक्टाइल TMT सरिया',
     category: 'material',
     price: '₹59',
     unit: 'प्रति किलोग्राम (Kg)',
     trend: 'down',
     changeText: '-₹1.5 थोक छूट',
-    verifiedWholesaleMarket: 'गोविंदपुरा इंडस्ट्रियल एरिया',
+    verifiedWholesaleMarket: 'इंडस्ट्रियल स्टील मंडी',
   },
   {
     id: 'm4',
@@ -217,8 +217,8 @@ export const BHOPAL_MARKET_INDEX: MarketRateItem[] = [
     price: '₹850 - ₹950',
     unit: '8 घंटे शिफ्ट',
     trend: 'stable',
-    changeText: 'मानक भोपाल दर',
-    verifiedWholesaleMarket: 'एमपी नगर / 10 नंबर नाका',
+    changeText: 'मानक शहरी दर',
+    verifiedWholesaleMarket: 'सिविल लेबर हब',
   },
   {
     id: 'm5',
@@ -227,8 +227,8 @@ export const BHOPAL_MARKET_INDEX: MarketRateItem[] = [
     price: '₹850',
     unit: '8 घंटे शिफ्ट',
     trend: 'stable',
-    changeText: 'मानक भोपाल दर',
-    verifiedWholesaleMarket: 'न्यू मार्केट / अरेरा हब',
+    changeText: 'मानक शहरी दर',
+    verifiedWholesaleMarket: 'सैनिटरी व प्लंबिंग हब',
   },
   {
     id: 'm6',
@@ -237,8 +237,8 @@ export const BHOPAL_MARKET_INDEX: MarketRateItem[] = [
     price: '₹950',
     unit: '8 घंटे शिफ्ट',
     trend: 'stable',
-    changeText: 'मानक भोपाल दर',
-    verifiedWholesaleMarket: 'अग्रवाल टिम्बर मार्केट',
+    changeText: 'मानक शहरी दर',
+    verifiedWholesaleMarket: 'टिम्बर एवं प्लाईवुड मार्केट',
   },
   {
     id: 'm7',
@@ -248,17 +248,17 @@ export const BHOPAL_MARKET_INDEX: MarketRateItem[] = [
     unit: 'प्रति वर्ग फुट (Sq.Ft)',
     trend: 'stable',
     changeText: 'रासायनिक एडहेसिव फिटिंग',
-    verifiedWholesaleMarket: 'होशंगाबाद रोड टाइल हब',
+    verifiedWholesaleMarket: 'फ्लोरिंग एवं स्टोन मार्केट',
   },
   {
     id: 'm8',
-    title: '2-कोट पुट्टी + रॉयल इमल्शन पेंटिंग',
+    title: '2-कोट पुट्टी + इमल्शन पेंटिंग',
     category: 'labor',
     price: '₹16',
     unit: 'प्रति वर्ग फुट (Sq.Ft)',
     trend: 'stable',
     changeText: 'मशीन सैंडिंग सहित',
-    verifiedWholesaleMarket: 'कोलार रोड पेंटर्स यूनियन',
+    verifiedWholesaleMarket: 'पेंट एवं हार्डवेयर मार्केट',
   },
 ];
 
@@ -271,20 +271,19 @@ export const RATE_TYPE_FILTERS = [
   { id: 'पैकेज ठेका', label: '📦 पूरा ठेका / पैकेज' },
 ];
 
-// 1. ALL COMPREHENSIVE CATEGORIES (All 15 Core Trades + Events + Quick Repairs)
+// 1. CORE SPECIALIST & SERVICE CATEGORIES
 export const CATEGORIES: Category[] = [
-  // Construction & Home
-  { id: 'carpenter', nameHindi: 'बढ़ई / फर्नीचर वाला', nameEng: 'Carpenter', group: 'CONSTRUCTION', icon: 'hammer', color: '#B45309', applicableRateTypes: ['प्रति वर्ग फुट', 'मटेरियल बिल का %', 'दिहाड़ी', 'रनिंग फुट', 'प्रति पीस'] },
-  { id: 'mason', nameHindi: 'राजमिस्त्री / मकान ठेकेदार', nameEng: 'Mason', group: 'CONSTRUCTION', icon: 'wall', color: '#4B5563', applicableRateTypes: ['दिहाड़ी', 'स्क्वायर फुट', 'पूरे काम का ठेका', 'घन मीटर (m³)'] },
-  { id: 'painter', nameHindi: 'पेंटर / पुट्टी वाला', nameEng: 'Painter', group: 'CONSTRUCTION', icon: 'format-paint', color: '#7C3AED', applicableRateTypes: ['स्क्वायर फुट', 'दिहाड़ी', 'पूरा ठेका'] },
-  { id: 'electrician', nameHindi: 'इलेक्ट्रीशियन', nameEng: 'Electrician', group: 'CONSTRUCTION', icon: 'flash', color: '#EA580C', applicableRateTypes: ['प्रति पॉइंट', 'प्रति फिटिंग/पीस', 'दिहाड़ी', 'मेन केबल/मीटर'] },
-  { id: 'plumber', nameHindi: 'प्लंबर (Plumber)', nameEng: 'Plumber', group: 'CONSTRUCTION', icon: 'pipe', color: '#0284C7', applicableRateTypes: ['प्रति फिटिंग', 'प्रति पॉइंट/लाइन', 'पूरा बाथरूम', 'प्रति विजिट', 'दिहाड़ी'] },
-  { id: 'tiling', nameHindi: 'टाइल / मार्बल वाला', nameEng: 'Tiling', group: 'CONSTRUCTION', icon: 'view-grid', color: '#059669', applicableRateTypes: ['स्क्वायर फुट', 'रनिंग फुट', 'दिहाड़ी'] },
-  { id: 'false_ceiling', nameHindi: 'POP / फॉल्स सीलिंग वाला', nameEng: 'POP & False Ceiling', group: 'CONSTRUCTION', icon: 'ceiling-light', color: '#0D9488', applicableRateTypes: ['स्क्वायर फुट', 'रनिंग फुट'] },
-  { id: 'welder', nameHindi: 'सरिया बाँधने वाला / ग्रिल फैब्रिकेटर', nameEng: 'Rebar & Grill Fabricator', group: 'CONSTRUCTION', icon: 'torch', color: '#334155', applicableRateTypes: ['प्रति किलो', 'प्रति टन', 'दिहाड़ी'] },
-  { id: 'aluminium_upvc', nameHindi: 'एल्युमिनियम / uPVC / ग्लास वाला', nameEng: 'Aluminium & Glass', group: 'CONSTRUCTION', icon: 'window-maximize', color: '#0369A1', applicableRateTypes: ['स्क्वायर फुट', 'वर्ग मीटर'] },
-  { id: 'waterproofing', nameHindi: 'वॉटरप्रूफिंग वाला', nameEng: 'Waterproofing', group: 'CONSTRUCTION', icon: 'water-check', color: '#0E7490', applicableRateTypes: ['स्क्वायर फुट', 'पूरे काम का कोटेशन'] },
-  { id: 'labor', nameHindi: 'हेल्पर / JCB / ट्रॉली', nameEng: 'Helper / JCB / Trolley', group: 'CONSTRUCTION', icon: 'account-hard-hat', color: '#D97706', applicableRateTypes: ['प्रति व्यक्ति-दिन', 'प्रति घंटा (JCB)', 'प्रति चक्कर (ट्रॉली)'] },
+  { id: 'carpenter', nameHindi: 'बढ़ई एवं कस्टम फर्नीचर विशेषज्ञ', nameEng: 'Carpenter', group: 'CONSTRUCTION', icon: 'hammer', color: '#B45309', applicableRateTypes: ['प्रति वर्ग फुट', 'मटेरियल बिल का %', 'दिहाड़ी', 'रनिंग फुट', 'प्रति पीस'] },
+  { id: 'mason', nameHindi: 'सिविल ठेकेदार एवं राजमिस्त्री', nameEng: 'Mason', group: 'CONSTRUCTION', icon: 'wall', color: '#4B5563', applicableRateTypes: ['दिहाड़ी', 'स्क्वायर फुट', 'पूरे काम का ठेका', 'घन मीटर (m³)'] },
+  { id: 'painter', nameHindi: 'पेंटर, पुट्टी एवं पॉलिश विशेषज्ञ', nameEng: 'Painter', group: 'CONSTRUCTION', icon: 'format-paint', color: '#7C3AED', applicableRateTypes: ['स्क्वायर फुट', 'दिहाड़ी', 'पूरा ठेका'] },
+  { id: 'electrician', nameHindi: 'इलेक्ट्रिकल एवं वायरिंग तकनीशियन', nameEng: 'Electrician', group: 'CONSTRUCTION', icon: 'flash', color: '#EA580C', applicableRateTypes: ['प्रति पॉइंट', 'प्रति फिटिंग/पीस', 'दिहाड़ी', 'मेन केबल/मीटर'] },
+  { id: 'plumber', nameHindi: 'प्लंबिंग एवं सैनिटरी विशेषज्ञ', nameEng: 'Plumber', group: 'CONSTRUCTION', icon: 'pipe', color: '#0284C7', applicableRateTypes: ['प्रति फिटिंग', 'प्रति पॉइंट/लाइन', 'पूरा बाथरूम', 'प्रति विजिट', 'दिहाड़ी'] },
+  { id: 'tiling', nameHindi: 'टाइल एवं मार्बल फ्लोरिंग विशेषज्ञ', nameEng: 'Tiling', group: 'CONSTRUCTION', icon: 'view-grid', color: '#059669', applicableRateTypes: ['स्क्वायर फुट', 'रनिंग फुट', 'दिहाड़ी'] },
+  { id: 'false_ceiling', nameHindi: 'POP एवं जिप्सम फॉल्स सीलिंग विशेषज्ञ', nameEng: 'POP & False Ceiling', group: 'CONSTRUCTION', icon: 'ceiling-light', color: '#0D9488', applicableRateTypes: ['स्क्वायर फुट', 'रनिंग फुट'] },
+  { id: 'welder', nameHindi: 'TMT सरिया व स्टील फैब्रिकेशन विशेषज्ञ', nameEng: 'Rebar & Grill Fabricator', group: 'CONSTRUCTION', icon: 'torch', color: '#334155', applicableRateTypes: ['प्रति किलो', 'प्रति टन', 'दिहाड़ी'] },
+  { id: 'aluminium_upvc', nameHindi: 'एल्युमिनियम, uPVC एवं ग्लास विशेषज्ञ', nameEng: 'Aluminium & Glass', group: 'CONSTRUCTION', icon: 'window-maximize', color: '#0369A1', applicableRateTypes: ['स्क्वायर फुट', 'वर्ग मीटर'] },
+  { id: 'waterproofing', nameHindi: 'वॉटरप्रूफिंग एवं सीपेज विशेषज्ञ', nameEng: 'Waterproofing', group: 'CONSTRUCTION', icon: 'water-check', color: '#0E7490', applicableRateTypes: ['स्क्वायर फुट', 'पूरे काम का कोटेशन'] },
+  { id: 'labor', nameHindi: 'अर्थमूवर, ट्रॉली व निर्माण सहायक', nameEng: 'Helper / Excavator / Trolley', group: 'CONSTRUCTION', icon: 'account-hard-hat', color: '#D97706', applicableRateTypes: ['प्रति व्यक्ति-दिन', 'प्रति घंटा (मशीन)', 'प्रति चक्कर (ट्रॉली)'] },
 
   // Quick Repairs (SETU Express)
   { id: 'ac_repair', nameHindi: 'AC मैकेनिक', nameEng: 'AC Mechanic', group: 'QUICK_REPAIR', icon: 'air-conditioner', color: '#0284C7', applicableRateTypes: ['प्रति AC', 'प्रति सर्विस/विजिट', 'कॉपर पाइप (/ft या /m)'] },
@@ -360,10 +359,10 @@ export const MEGA_PROJECTS: MegaContract[] = [
       'टाइल्स & मार्बल कारीगर',
     ],
     includedMaterials: [
-      'ACC/अल्ट्राटेक 53 ग्रेड सीमेंट',
-      'टाटा टिस्कॉन / जिंदल FE-550D सरिया',
-      'अव्वल लाल ईंटें & बदरपुर रेत',
-      'हैवेल्स वायर & सुप्रीम CPVC पाइप्स',
+      'ISI मानक 53 ग्रेड OPC / PPC सीमेंट',
+      'ISI प्रमाणित Fe-550D डक्टाइल TMT सरिया',
+      'अव्वल प्रथम श्रेणी लाल ईंट व छनी नदी रेत',
+      'FR-LSH कॉपर केबल एवं मानक CPVC पाइप्स',
     ],
     milestones: [
       { step: 1, title: 'नींव & प्लिंथ बीम', payoutPercent: 15, desc: 'खुदाई, फाउंडेशन कंक्रीट और प्लिंथ बीम पूर्ण' },

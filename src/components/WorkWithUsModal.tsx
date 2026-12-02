@@ -12,7 +12,12 @@ import { COLORS } from '../theme/colors';
 import { Language } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
-import { PartnerTierType } from '../data/serviceCatalog';
+import {
+  PartnerTierType,
+  SERVICE_CATEGORIES,
+  PROJECT_SERVICE_CATEGORIES,
+  SUPPLIER_STORE_CATEGORIES,
+} from '../data/serviceCatalog';
 
 interface WorkWithUsModalProps {
   visible: boolean;
@@ -81,6 +86,9 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
   };
   const { getModalStyles } = useResponsive();
   const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
+  const totalSkillSubs = SERVICE_CATEGORIES.reduce((sum, g) => sum + g.subcategories.length, 0);
+  const totalTurnkeyCount = PROJECT_SERVICE_CATEGORIES.reduce((sum, g) => sum + g.subcategories.length, 0);
+  const totalSupplyCount = SUPPLIER_STORE_CATEGORIES.length;
 
   return (
     <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
@@ -90,12 +98,12 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.headerTitle}>
-                {isEn ? 'SETU 3-Pillar Partner Network (Work with Us)' : 'SETU पार्टनर नेटवर्क — हमारे साथ जुड़ें'}
+                {isEn ? 'SETU Partner Network — Work With Us' : 'SETU पार्टनर नेटवर्क — हमारे साथ जुड़ें'}
               </Text>
               <Text style={styles.headerSub}>
                 {isEn
-                  ? 'Pick your exact work category — Skilled Worker, A-to-Z Turnkey Contractor, or Supplier Store'
-                  : 'बस 1 बटन चुनें: सिंगल कारीगर, A-to-Z महा-ठेकेदार या दुकानदार सप्लायर'}
+                  ? 'Select your business or specialist role — adaptive quoting & sample profiles tailored to your trade'
+                  : 'अपने व्यवसाय व कार्य-प्रणाली के अनुसार सही वर्ग चुनें — हर श्रेणी के अनुरूप कोटेशन फॉर्म व सैंपल प्रोफाइल उपलब्ध'}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -107,15 +115,15 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
             {/* Promo Banner */}
             <View style={styles.promoCard}>
               <View style={styles.promoBadge}>
-                <Text style={styles.promoBadgeText}>ऑफर: पहले 30 दिन ₹0 शुल्क • पूरे भारत में सेवा</Text>
+                <Text style={styles.promoBadgeText}>शुरुआती 30 दिन शून्य (₹0) प्लेटफॉर्म शुल्क • पैन-इंडिया नेटवर्क</Text>
               </View>
-              <Text style={styles.promoTitle}>अपने काम और दुकान को दें लाखों ग्राहक</Text>
+              <Text style={styles.promoTitle}>अपने कौशल, एजेंसी और व्यापार को दें सीधा डिजिटल मंच</Text>
               <Text style={styles.promoDesc}>
-                आप कारीगर हों, पूरा ठेका (A-to-Z) लेने वाले महा-ठेकेदार हों या सामान के दुकानदार — तीनों के लिए अलग-अलग कमाई का रास्ता!
+                चाहे आप व्यक्तिगत विशेषज्ञ/फ्रीलांस असेसर हों, टर्नकी कॉन्ट्रैक्टिंग कंपनी हों या सामग्री सप्लायर — हर कार्य के अनुसार कोटेशन लेने व देने का सटीक प्रारूप तैयार है।
               </Text>
             </View>
 
-            {/* 1. PILLAR 1: SKILLED SINGLE-TRADE KARIGAR */}
+            {/* 1. PILLAR 1: INDIVIDUAL SPECIALIST, SKILLED TECHNICIAN & ASSESSOR */}
             <TouchableOpacity
               style={[styles.optionCard, { borderColor: '#BFDBFE' }]}
               activeOpacity={0.88}
@@ -129,23 +137,23 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitle}>1. कुशल कारीगर (सिंगल-स्किल वर्कर)</Text>
-                  <Text style={styles.badgePro}>सिंगल काम</Text>
+                  <Text style={styles.cardTitle}>1. विशेषज्ञ, कारीगर एवं स्वतंत्र सलाहकार</Text>
+                  <Text style={styles.badgePro}>{SERVICE_CATEGORIES.length} क्षेत्र • {totalSkillSubs} कार्य</Text>
                 </View>
                 <Text style={styles.cardDesc}>
-                  बढ़ई, मिस्त्री, प्लंबर, बिजली वाला, पेंटर, AC मैकेनिक, ड्राइवर, मैकेनिक, कृषि/सिलाई/डिजिटल/सफाई आदि 100+ सिंगल हुनर।
+                  सिविल कारीगर, इलेक्ट्रीशियन/प्लंबर, IT/डिजिटल, होम केयर, कृषि/ड्रोन, प्रॉपर्टी/वास्तु व थर्ड-पार्टी फ्रीलांस असेसर एवं फील्ड सर्वेयर।
                 </Text>
                 <View style={styles.perksRow}>
-                  <Text style={styles.perkItem}>✓ दिहाड़ी या प्रति काम का रेट खुद तय करें</Text>
-                  <Text style={styles.perkItem}>✓ नजदीकी ग्राहक से सीधा कॉल व 15m बुकिंग</Text>
+                  <Text style={styles.perkItem}>✓ अपने ट्रेड अनुसार कोटेशन मोड चुनें (दिहाड़ी / Sq.Ft / विजिट / बैच + TA/DA)</Text>
+                  <Text style={styles.perkItem}>✓ पहले से भरे हुए उदाहरण फॉर्म (Sample Profile) देखकर 2 मिनट में प्रोफाइल बनाएं</Text>
                 </View>
                 <View style={styles.actionRow}>
-                  <Text style={styles.actionText}>👷 कारीगर के रूप में जुड़ें (आसान फॉर्म) ➔</Text>
+                  <Text style={styles.actionText}>👷 विशेषज्ञ / कारीगर पंजीकरण खोलें ➔</Text>
                 </View>
               </View>
             </TouchableOpacity>
 
-            {/* 2. PILLAR 2: A-TO-Z TURNKEY COMPLETE PROJECT CONTRACTOR (NEW REQUESTED CATEGORY) */}
+            {/* 2. PILLAR 2: TURNKEY PROJECT CONTRACTOR & EXECUTION AGENCY */}
             <TouchableOpacity
               style={[styles.optionCard, { borderColor: '#A78BFA', backgroundColor: '#F5F3FF' }]}
               activeOpacity={0.88}
@@ -160,26 +168,26 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.cardHeaderRow}>
                   <Text style={[styles.cardTitle, { color: '#4C1D95' }]}>
-                    2. पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार
+                    2. संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी
                   </Text>
-                  <Text style={styles.badgeTurnkey}>A-to-Z टर्नकी ठेका</Text>
+                  <Text style={styles.badgeTurnkey}>{PROJECT_SERVICE_CATEGORIES.length} समूह • {totalTurnkeyCount} प्रोजेक्ट</Text>
                 </View>
                 <Text style={[styles.cardDesc, { color: '#5B21B6' }]}>
-                  नक्शे से चाबी तक पूरा काम! पूरा मकान निर्माण, संपूर्ण इंटीरियर, शादी-विवाह ऑल-इन-वन, सोलर प्लांट, पॉलीहाउस व फैक्ट्री ठेका।
+                  भवन निर्माण, इंटीरियर, इवेंट्स, सोलर/MEP, इंडस्ट्रियल PEB, मैनेज्ड स्टाफिंग तथा थर्ड-पार्टी क्वालिटी ऑडिट, TPI व रिसर्च कंपनियाँ।
                 </Text>
                 <View style={styles.perksRow}>
-                  <Text style={[styles.perkItem, { color: '#6D28D9' }]}>✓ मटेरियल + सारी कारीगर टीम एक साथ जिम्मेदारी</Text>
-                  <Text style={[styles.perkItem, { color: '#6D28D9' }]}>✓ बड़े हाई-बजट कॉन्ट्रैक्ट & माइलस्टोन पेमेंट सुरक्षा</Text>
+                  <Text style={[styles.perkItem, { color: '#6D28D9' }]}>✓ कंपनी/फर्म विवरण, BOQ, माइलस्टोन (%), या प्रति सैंपल/ऑडिट कोटेशन मॉडल</Text>
+                  <Text style={[styles.perkItem, { color: '#6D28D9' }]}>✓ SLA गारंटी, टीम क्षमता व एस्क्रो-सुरक्षित चरणबद्ध भुगतान</Text>
                 </View>
                 <View style={[styles.actionRow, { borderTopColor: '#DDD6FE' }]}>
                   <Text style={[styles.actionText, { color: '#6D28D9' }]}>
-                    🏢 A-to-Z महा-ठेकेदार के रूप में जुड़ें ➔
+                    🏢 टर्नकी कॉन्ट्रैक्टर / एजेंसी पंजीकरण ➔
                   </Text>
                 </View>
               </View>
             </TouchableOpacity>
 
-            {/* 3. PILLAR 3: ALL-INDIA TRADE MATERIAL & EQUIPMENT SUPPLIER */}
+            {/* 3. PILLAR 3: MATERIAL, EQUIPMENT & TESTING SUPPLY PARTNER */}
             <TouchableOpacity
               style={[styles.optionCard, { borderColor: '#FED7AA' }]}
               activeOpacity={0.88}
@@ -193,19 +201,19 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitle}>3. मटेरियल & सप्लाई स्टोर (दुकानदार)</Text>
-                  <Text style={styles.badgeVendor}>16 सप्लायर श्रेणी</Text>
+                  <Text style={styles.cardTitle}>3. सामग्री, मशीनरी रेंटल व सप्लाई स्टोर</Text>
+                  <Text style={styles.badgeVendor}>{totalSupplyCount} सप्लाई श्रेणियाँ</Text>
                 </View>
                 <Text style={styles.cardDesc}>
-                  सीमेंट-सरिया, प्लाई-हार्डवेयर, बिजली-सोलर, नल-टाइल्स, टेंट-राशन, कृषि बीज-पाइप, ऑटो पार्ट्स, IT-CCTV व केमिकल स्टोर।
+                  सीमेंट-सरिया, प्लाई-हार्डवेयर, बिजली-सोलर, नल-टाइल्स, कृषि उपकरण, ऑडिट/NDT टेस्टिंग किट, लैब मेडिकल पैक व मंडी स्टोर्स।
                 </Text>
                 <View style={styles.perksRow}>
-                  <Text style={styles.perkItem}>✓ AI कोटेशन में आपका माल सीधा ग्राहक को दिखेगा</Text>
-                  <Text style={styles.perkItem}>✓ लोकल साइट्स व ठेकेदारों से सीधे बल्क ऑर्डर</Text>
+                  <Text style={styles.perkItem}>✓ खुदरा मूल्य, थोक MOQ स्लैब, उपकरण रेंटल या &ldquo;भाव पूछें&rdquo; कोटेशन मॉडल</Text>
+                  <Text style={styles.perkItem}>✓ GST बिलिंग, डिलीवरी दायरा व काम से जुड़े सप्लायर लिंक्स में सीधी दृश्यता</Text>
                 </View>
                 <View style={styles.actionRow}>
                   <Text style={[styles.actionText, { color: COLORS.secondary }]}>
-                    🏪 सप्लायर दुकान रजिस्टर करें ➔
+                    🏪 सप्लायर / मंडी पार्टनर पंजीकरण ➔
                   </Text>
                 </View>
               </View>
@@ -219,14 +227,14 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                   style={styles.directBtn}
                   onPress={handleOpenContractorDashboard}
                 >
-                  <Text style={styles.directBtnText}>👷 ठेकेदार / कारीगर</Text>
+                  <Text style={styles.directBtnText}>👷 सेवा प्रदाता / एजेंसी पोर्टल</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={styles.directBtn}
                   onPress={handleOpenVendorDashboard}
                 >
-                  <Text style={styles.directBtnText}>🏪 दुकानदार पोर्टल</Text>
+                  <Text style={styles.directBtnText}>🏪 सप्लायर / मंडी पोर्टल</Text>
                 </TouchableOpacity>
               </View>
             </View>

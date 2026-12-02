@@ -2115,7 +2115,9 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
 
       if (targetRole === 'CONTRACTOR') {
         const contractorCustomId = `c_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
-        const proRoleBadge = partnerTier === 'TURNKEY_CONTRACTOR' ? 'A-to-Z महा-ठेकेदार' : 'कारीगर';
+        const proRoleBadge = partnerTier === 'TURNKEY_CONTRACTOR' ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर' : 'विशेषज्ञ / कारीगर';
+        const customBio = typeof partnerData.bio === 'string' ? asStr(partnerData.bio, 300).trim() : '';
+        const customWorkScope = typeof partnerData.workScope === 'string' ? asStr(partnerData.workScope, 240).trim() : '';
         savedContractor = await models.Contractor.create({
           customId: contractorCustomId,
           userId: savedUser._id.toString(),
@@ -2126,8 +2128,11 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           partnerTier: partnerTier === 'TURNKEY_CONTRACTOR' ? 'TURNKEY_CONTRACTOR' : 'SKILLED_WORKER',
           includesMaterialSupply,
           minProjectBudget,
-          specialtyHindi: safeTradeOrShop || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'पूर्ण प्रोजेक्ट (A-to-Z) ठेकेदार' : 'कुशल कारीगर'),
-          bio: `${safeName} - SETU पंजीकृत ${proRoleBadge} (${expYears} वर्ष का अनुभव)${partnerTier === 'TURNKEY_CONTRACTOR' ? ' • नक्शा से चाबी तक संपूर्ण कार्य' : ''}${partnerData.hasOwnTools ? ' • स्वयं के औज़ार उपलब्ध' : ''}`,
+          specialtyHindi: safeTradeOrShop || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर' : 'कुशल कारीगर व विशेषज्ञ'),
+          workScope: customWorkScope || undefined,
+          bio:
+            customBio ||
+            `${safeName} - SETU पंजीकृत ${proRoleBadge} (${expYears} वर्ष का अनुभव)${partnerTier === 'TURNKEY_CONTRACTOR' ? ' • योजना से अंतिम हैंडओवर तक टर्नकी दायरा' : ''}${partnerData.hasOwnTools ? ' • स्वयं के उपकरण उपलब्ध' : ''}`,
           avatar: safeAvatarUrl,
           rating: 0,
           reviewsCount: 0,
@@ -2238,7 +2243,9 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
 
       if (targetRole === 'CONTRACTOR') {
         const contractorCustomId = `c_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
-        const proRoleBadge = partnerTier === 'TURNKEY_CONTRACTOR' ? 'A-to-Z महा-ठेकेदार' : 'कारीगर';
+        const proRoleBadge = partnerTier === 'TURNKEY_CONTRACTOR' ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर' : 'विशेषज्ञ / कारीगर';
+        const customBio = typeof partnerData.bio === 'string' ? asStr(partnerData.bio, 300).trim() : '';
+        const customWorkScope = typeof partnerData.workScope === 'string' ? asStr(partnerData.workScope, 240).trim() : '';
         savedContractor = {
           id: contractorCustomId,
           customId: contractorCustomId,
@@ -2250,7 +2257,8 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           partnerTier: partnerTier === 'TURNKEY_CONTRACTOR' ? 'TURNKEY_CONTRACTOR' : 'SKILLED_WORKER',
           includesMaterialSupply,
           minProjectBudget,
-          specialtyHindi: safeTradeOrShop || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'पूर्ण प्रोजेक्ट (A-to-Z) ठेकेदार' : 'कुशल कारीगर'),
+          specialtyHindi: safeTradeOrShop || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर' : 'कुशल कारीगर व विशेषज्ञ'),
+          workScope: customWorkScope || undefined,
           rating: 0,
           reviewsCount: 0,
           experienceYears: expYears,
@@ -2259,7 +2267,9 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           avatar: safeAvatarUrl,
           city: asStr(partnerData.city || '', 60).trim(),
           locality: asStr(partnerData.locality || '', 80).trim(),
-          bio: `${safeName} - SETU पंजीकृत ${proRoleBadge} (${expYears} वर्ष का अनुभव)${partnerTier === 'TURNKEY_CONTRACTOR' ? ' • नक्शा से चाबी तक संपूर्ण कार्य' : ''}${partnerData.hasOwnTools ? ' • स्वयं के औज़ार उपलब्ध' : ''}`,
+          bio:
+            customBio ||
+            `${safeName} - SETU पंजीकृत ${proRoleBadge} (${expYears} वर्ष का अनुभव)${partnerTier === 'TURNKEY_CONTRACTOR' ? ' • योजना से अंतिम हैंडओवर तक टर्नकी दायरा' : ''}${partnerData.hasOwnTools ? ' • स्वयं के उपकरण उपलब्ध' : ''}`,
           primaryRateType: asStr(partnerData.primaryRateType || partnerData.unitLabel || 'दिहाड़ी', 60),
           dailyWageRate,
           helperRate,
@@ -2344,8 +2354,8 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           targetRole === 'VENDOR'
             ? `🏪 नया सप्लायर स्टोर जुड़ा: ${safeName}`
             : partnerTier === 'TURNKEY_CONTRACTOR'
-            ? `🏢 नए A-to-Z महा-ठेकेदार जुड़े: ${safeName}`
-            : `👷 नए कारीगर प्रोफ़ाइल जुड़े: ${safeName}`,
+            ? `🏢 नए टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर जुड़े: ${safeName}`
+            : `👷 नए विशेषज्ञ / कारीगर प्रोफ़ाइल जुड़े: ${safeName}`,
         message: `${safeTradeOrShop || targetRole} • ${asStr(partnerData.city || 'भोपाल', 40)} — अब SETU AI व होम खोज में उपलब्ध!`,
         targetRole: 'ALL',
         meta: { setuId: savedUser.setuId, category, partnerTier },
@@ -3535,7 +3545,7 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
         ? buildCatalogReply(latestUserMsg, language)
         : null;
 
-    if ((preDirectoryHit?.replyText || preCatalogHit) && (!preQuoteCheck || /(?:किस हिसाब|कैसे|policy|ta\/da|cpwd|labour bureau|qci|repl|qaca|ipsos|kantar|असेसर|किस श्रेणी)/i.test(latestUserMsg))) {
+    if ((preDirectoryHit?.replyText || preCatalogHit) && (!preQuoteCheck || /(?:किस हिसाब|कैसे|policy|ta\/da|मानक दर|ऑडिट|असेसर|किस श्रेणी)/i.test(latestUserMsg))) {
       return res.json({
         success: true,
         engine: 'SETU Neural Master AI',
@@ -3802,9 +3812,10 @@ ${responseLangInstruction}
 YOUR CORE RULES:
 ${demandModeRule}
 1. ALL-INDIA 22 SKILL DOMAINS + 9 TURNKEY PROJECT GROUPS + 40 SUPPLIER CATEGORIES:
-   - Flow 1 Skilled Services (22 groups, 156 sub-roles): Construction, Quick Repair, Events & Weddings, IT & Digital, Hospitality & Retail Staff, Home Care, Auto & Transport, Beauty/Wellness/Home Lab Phlebotomist, Business/CA/Legal/RTO/Security, Education/Driving, Industrial/Solar/Borewell, Custom Work, Agriculture & Agri-Drone Pilots, Textile & Tailoring, Handicrafts/Printing/Signage, Energy/EV/Solar Panel Cleaning/Fire Safety, Warehousing/Forklift/Courier, Food Processing, Technical Survey/BOQ/CAD, Care Support, **Third-Party Assessment / QCI / NSDC Freelance Assessors / TPI / Ipsos-Kantar Field Surveyors / Mystery Auditors (with per-batch/man-day/sample + TA/DA norms)**, and **Real Estate, Property Registry, Bank Valuation, Facility Management & Vastu**.
-   - Flow 2 End-to-End Turnkey Contracts (9 groups, 52 contract types): Building & Interiors, Events & Weddings, Civil Infrastructure, Engineering & Energy, Industrial Setup & PEB, Managed Facility/Staffing, Digital & Network Delivery, Agriculture & Agri-Processing, **Third-Party Quality Audit, TPI, PMC & Market Research Agencies (QCI / REPL / QACA / BB / Ipsos / Kantar scale)**.
+   - Flow 1 Skilled Services (22 groups, 156 sub-roles): Construction, Quick Repair, Events & Weddings, IT & Digital, Hospitality & Retail Staff, Home Care, Auto & Transport, Beauty/Wellness/Home Lab Phlebotomist, Business/CA/Legal/RTO/Security, Education/Driving, Industrial/Solar/Borewell, Custom Work, Agriculture & Agri-Drone Pilots, Textile & Tailoring, Handicrafts/Printing/Signage, Energy/EV/Solar Panel Cleaning/Fire Safety, Warehousing/Forklift/Courier, Food Processing, Technical Survey/BOQ/CAD, Care Support, **Third-Party Assessment / Certified Skill Freelance Assessors / TPI Inspectors / CAPI Field Surveyors / Mystery Auditors (with per-batch/man-day/sample + TA/DA norms)**, and **Real Estate, Property Registry, Bank Valuation, Facility Management & Vastu**.
+   - Flow 2 End-to-End Turnkey Contracts (9 groups, 52 contract types): Building & Interiors, Events & Weddings, Civil Infrastructure, Engineering & Energy, Industrial Setup & PEB, Managed Facility/Staffing, Digital & Network Delivery, Agriculture & Agri-Processing, **Third-Party Quality Audit, TPI, PMC & Pan-India Market Research Agencies**.
    - Flow 3 Material & Equipment Suppliers (40 categories across 9 groups, incl. Audit/NDT Kits & Lab Medical Packs): always show transparent "भाव पूछें" when shop price is not fixed.
+   - ZERO THIRD-PARTY BRANDS: NEVER mention external private company names, product brand names, or external citation sources; always quote generic Indian ISI/BIS grades and SETU standard market benchmarks.
 2. ZERO CROSS-CONTAMINATION (STRICT ISOLATION):
    - Show ONLY what the customer asked for! If customer asks for a BED ("बेड"), NEVER mention or recommend a kitchen, wardrobe, or unrelated items.
    - Suggest **KACCHA MAAL (RAW MATERIALS ONLY)** — wood planks, plywood sheets, sunmica/veneer sheets, granite/marble slabs, hardware/fittings, cement, bricks, TMT steel, pipes, wires, paint buckets — NEVER suggest pre-made readymade furniture!
@@ -3835,9 +3846,9 @@ ${demandModeRule}
      * Keep language so simple, clear, and intuitive that even a 5-year-old child or semi-literate laborer immediately understands!
      * Never use academic English jargon, robotic templates, or complicated disclaimers. Speak with heart, honesty, and local marketplace wisdom.
 
-5. KNOWLEDGE OF ALL 22 SERVICE DOMAINS + 9 TURNKEY GROUPS + QCI/ASSESSOR RATES:
+5. KNOWLEDGE OF ALL 22 SERVICE DOMAINS + 9 TURNKEY GROUPS + AUDIT/ASSESSOR RATES:
    - Use the retrieved RAG facts above directly for exact All-India rates, billing modes (दिहाड़ी/sq.ft/point/RFT/plate/acre/batch/survey/assessment), and TA/DA rules!
-   - Key highlights: Construction Rajmistri (₹850-₹1,200/day or ₹220-₹340/sqft labor; ₹1,650-₹2,350/sqft turnkey), Quick Repairs (₹149-₹499 visit), Weddings/Events, Farming & Agri-Drone Spray (₹400-₹650/acre), Textile, Handicrafts/Printing, Energy/Solar Panel Cleaning (₹18-₹35/panel), Warehousing, Food Processing, Technical CAD/BOQ/Survey, Care Support, **QCI/NSDC Freelance Assessors (₹1,800-₹3,500/batch + TA/DA), QCI/QACA Quality Auditors (₹2,500-₹6,500/day + TA/DA), TPI Civil Inspectors (₹1,800-₹4,500/visit), CAPI Market Researchers/Ipsos-Kantar Surveyors (₹80-₹350/sample), Mystery Auditors (₹350-₹1,200/store)**, **Property Registry/Bank Valuation/Vastu (₹2,000-₹11,000)**, **Turnkey Contracts (#1-9 incl. TPI/PMC/Research Agencies)**, and **40 Supply Categories ("भाव पूछें" when shop price varies)**.
+   - Key highlights: Construction Rajmistri (₹850-₹1,200/day or ₹220-₹340/sqft labor; ₹1,650-₹2,350/sqft turnkey), Quick Repairs (₹149-₹499 visit), Weddings/Events, Farming & Agri-Drone Spray (₹400-₹650/acre), Textile, Handicrafts/Printing, Energy/Solar Panel Cleaning (₹18-₹35/panel), Warehousing, Food Processing, Technical CAD/BOQ/Survey, Care Support, **Certified Freelance Skill Assessors (₹1,800-₹3,500/batch + TA/DA), Quality/Accreditation Auditors (₹2,500-₹6,500/day + TA/DA), TPI Civil Inspectors (₹1,800-₹4,500/visit), CAPI Market Research Enumerators (₹80-₹350/sample), Mystery Auditors (₹350-₹1,200/store)**, **Property Registry/Bank Valuation/Vastu (₹2,000-₹11,000)**, **Turnkey Contracts (#1-9 incl. TPI/PMC/Research Agencies)**, and **40 Supply Categories ("भाव पूछें" when shop price varies)**.
 
 6. LIVE PLATFORM DATA:
 Contractors available: ${JSON.stringify(contractorSummary)}

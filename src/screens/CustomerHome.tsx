@@ -726,8 +726,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <Text style={{ color: '#CBD5E1', fontSize: 11.5, lineHeight: 16 }}>
                 {language === 'en'
-                  ? 'Houses, Interiors, Weddings, Solar, Industrial PEB & QCI/TPI/Ipsos Audit Drives — full scope & transparent quotes.'
-                  : 'पूरा घर निर्माण, शादी इवेंट, सोलर, फैक्ट्री या थर्ड-पार्टी क्वालिटी ऑडिट/मार्केट रिसर्च (QCI/REPL/QACA/Ipsos) — सर्वे से हैंडओवर तक।'}
+                  ? 'Houses, Interiors, Weddings, Solar, Industrial PEB & Independent Quality Audits / Field Research — full scope & transparent quotes.'
+                  : 'भवन निर्माण, इंटीरियर, शादी-इवेंट, सोलर, फैक्ट्री, व थर्ड-पार्टी क्वालिटी ऑडिट / फील्ड रिसर्च प्रोजेक्ट — सर्वे से हैंडओवर तक।'}
               </Text>
             </View>
             <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}>
@@ -1168,9 +1168,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             contentContainerStyle={{ gap: 8, paddingVertical: 8 }}
           >
             {[
-              { id: 'ALL' as const, label: language === 'en' ? '🌟 All Pros' : '🌟 सभी कारीगर & ठेकेदार', color: COLORS.primary },
-              { id: 'SKILLED_WORKER' as const, label: language === 'en' ? '👷 Single Karigar' : '👷 सिंगल कारीगर', color: '#0369A1' },
-              { id: 'TURNKEY_CONTRACTOR' as const, label: language === 'en' ? '🏢 A-to-Z Turnkey' : '🏢 A-to-Z महा-ठेकेदार', color: '#6D28D9' },
+              { id: 'ALL' as const, label: language === 'en' ? '🌟 All Pros' : '🌟 सभी विशेषज्ञ व कॉन्ट्रैक्टर', color: COLORS.primary },
+              { id: 'SKILLED_WORKER' as const, label: language === 'en' ? '👷 Skilled Pros' : '👷 विशेषज्ञ व कारीगर', color: '#0369A1' },
+              { id: 'TURNKEY_CONTRACTOR' as const, label: language === 'en' ? '🏢 Turnkey Projects' : '🏢 टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर', color: '#6D28D9' },
             ].map((tierTab) => {
               const active = selectedTierFilter === tierTab.id;
               return (
@@ -1785,14 +1785,45 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 12 }}>
+              <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 10 }}>
                 उपलब्ध श्रेणी सामग्री: {selectedSupplierShop?.description}
               </Text>
+
+              {Boolean((selectedSupplierShop as any)?.tradeRateSpec) && (
+                <View style={{ backgroundColor: '#F0FDFA', borderWidth: 1, borderColor: '#99F6E4', borderRadius: 10, padding: 10, marginBottom: 10, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#115E59' }}>
+                    📋 सप्लायर प्रोफाइल एवं कोटेशन विवरण
+                  </Text>
+                  {Boolean((selectedSupplierShop as any).tradeRateSpec.entityType) && (
+                    <Text style={{ fontSize: 11.5, color: '#0F172A' }}>
+                      प्रतिष्ठान प्रकार: {(selectedSupplierShop as any).tradeRateSpec.entityType}
+                    </Text>
+                  )}
+                  {Boolean((selectedSupplierShop as any).tradeRateSpec.quotationMethod) && (
+                    <Text style={{ fontSize: 11.5, color: '#0F172A' }}>
+                      बिलिंग / कोटेशन: {(selectedSupplierShop as any).tradeRateSpec.quotationMethod}
+                    </Text>
+                  )}
+                  {Boolean((selectedSupplierShop as any).tradeRateSpec.deliveryRadiusKm) && (
+                    <Text style={{ fontSize: 11.5, color: '#0F172A' }}>
+                      डिलीवरी दायरा: {(selectedSupplierShop as any).tradeRateSpec.deliveryRadiusKm}
+                    </Text>
+                  )}
+                </View>
+              )}
 
               <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A', marginBottom: 8 }}>
                 दुकान के उपलब्ध सामान व दर स्थिति:
               </Text>
-              {(selectedSupplierShop ? materials.filter((m) => m.vendorId === selectedSupplierShop.id) : []).map((mat) => (
+              {(selectedSupplierShop
+                ? materials.filter(
+                    (m) =>
+                      m.vendorId === selectedSupplierShop.id ||
+                      ((selectedSupplierShop as any).vendorId && m.vendorId === (selectedSupplierShop as any).vendorId) ||
+                      m.storeName === selectedSupplierShop.name
+                  )
+                : []
+              ).map((mat) => (
                 <View
                   key={mat.id}
                   style={{

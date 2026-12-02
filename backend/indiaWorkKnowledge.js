@@ -39,10 +39,10 @@ const commonServiceAliases = {
   agri_drone_pilot: ['agri drone', 'drone spray', 'ड्रोन स्प्रे', 'कृषि ड्रोन'],
   util_solar_cleaning: ['solar cleaning', 'solar panel cleaning', 'सोलर सफाई'],
   health_lab_phlebo: ['blood sample', 'phlebotomist', 'ब्लड सैंपल', 'लैब सैंपल'],
-  assessor_skill_nsdc: ['freelance assessor', 'freelancer assessor', 'nsdc freelancer assessor', 'nsdc assessor', 'assessor', 'nsdc', 'ncvet', 'pmkvy', 'ssc assessor', 'फ्रीलांस असेसर', 'असेसर', 'कौशल मूल्यांकन'],
-  audit_qci_inspection: ['qci', 'qaca', 'nabet', 'quality auditor', 'थर्ड पार्टी ऑडिट', 'गुणवत्ता ऑडिटर'],
-  audit_infra_tpi: ['repl', 'tpi', 'third party inspection', 'pmc engineer', 'टीपीआई'],
-  research_market_surveyor: ['ipsos', 'kantar', 'nielsen', 'capi', 'enumerator', 'field surveyor', 'मार्केट सर्वे'],
+  assessor_skill_nsdc: ['freelance assessor', 'freelancer assessor', 'राष्ट्रीय कौशल मूल्यांकन freelancer assessor', 'राष्ट्रीय कौशल मूल्यांकन assessor', 'assessor', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'ssc assessor', 'फ्रीलांस असेसर', 'असेसर', 'कौशल मूल्यांकन'],
+  audit_qci_inspection: ['थर्ड-पार्टी क्वालिटी ऑडिट', 'संस्थागत गुणवत्ता ऑडिट', 'nabet', 'quality auditor', 'थर्ड पार्टी ऑडिट', 'गुणवत्ता ऑडिटर'],
+  audit_infra_tpi: ['इंजीनियरिंग TPI ऑडिट', 'tpi', 'third party inspection', 'pmc engineer', 'टीपीआई'],
+  research_market_surveyor: ['फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'capi', 'enumerator', 'field surveyor', 'मार्केट सर्वे'],
   audit_mystery_retail: ['bb audit', 'mystery shopping', 'mystery audit', 'brand audit', 'मिस्ट्री ऑडिट', 'मिस्ट्री शॉपिंग'],
   audit_kyc_bgv: ['kyc verifier', 'bgv', 'asset verification', 'केवाईसी वेरिफिकेशन'],
   audit_agri_crop_check: ['crop cutting', 'cce', 'warehouse audit', 'फसल कटाई जांच'],
@@ -77,19 +77,19 @@ function buildCatalogReply(query, language) {
   ).sort((a, b) => b.weight - a.weight)[0];
 
   const skillMatch = findMatchingSkillSubcategory(text);
-  const asksWhichCategoryForInstitutions = /(?:qci|repl|qaca|\bbb\b|ipsos|kantar|assessor|असेसर)/i.test(text) && /(?:कहाँ|कहा|kha|kaha|where|which category|किस श्रेणी)/i.test(text);
+  const asksWhichCategoryForInstitutions = /(?:थर्ड-पार्टी|ऑडिट|असेसर|assessor|tpi|surveyor|mystery|मिस्ट्री|मार्केट रिसर्च)/i.test(text) && /(?:कहाँ|कहा|kha|kaha|where|which category|किस श्रेणी)/i.test(text);
 
   if (asksWhichCategoryForInstitutions) {
     return isEn
       ? [
-          'SETU routes Quality Audits, Assessment & Market Research cleanly across two pillars:',
-          '1. **Institutional Agencies (QCI, REPL, QACA, BB, Ipsos, Kantar scale):** Listed under **Flow 2: End-to-End Turnkey Projects → Third-Party Quality Audit, TPI, PMC & Market Research** (`audit_research`, 6 turnkey contract models: TPI/QA Infra Audits, SSC/QACA Skill Assessment Drives, Ipsos/Kantar CAPI Surveys, Multi-City Mystery Shopping, ESG/ISO/FSSAI Audits, KYC Drives).',
-          '2. **Freelance Assessors, TPI Engineers & Enumerators:** Listed under **Flow 1: Skilled Services → Third-Party Assessment, Quality Audit & Field Research** (`audit_assessment`, 8 individual profiles with per-batch/man-day/sample + TA/DA billing).',
+          'SETU routes Third-Party Audits, Skill Assessment & Market Research cleanly across two dedicated pillars:',
+          '1. **Execution Agencies & Audit/Research Companies:** Listed under **Flow 2: End-to-End Turnkey Projects → Third-Party Quality Audit, TPI, PMC & Market Research** (`audit_research`, 6 institutional project contracts with BOQ / Per-Audit / Per-Sample + TA/DA billing).',
+          '2. **Independent Freelance Assessors, TPI Engineers, Mystery Auditors & Field Surveyors:** Registered under **Flow 1: Skilled Services → Third-Party Assessment, Quality Audit & Field Research** (`audit_assessment`, 8 specialized roles with per-batch / man-day / sample + TA/DA norms).',
         ].join('\n\n')
       : [
-          'SETU पर **QCI, REPL, QACA, BB, Ipsos, Kantar** जैसी कंपनियाँ और **फ्रीलांस असेसर** दोनों बिल्कुल स्पष्ट जगहों पर आते हैं:',
-          '• **1. कंपनियाँ व बड़ी एजेंसियाँ (QCI / REPL / QACA / BB / Ipsos / Kantar):** यह **Flow 2 — संपूर्ण टर्नकी प्रोजेक्ट (A-to-Z)** के समूह #9 **"थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च प्रोजेक्ट्स"** में आती हैं जहाँ वे पूरा TPI, असेसमेंट या सर्वे प्रोजेक्ट कॉन्ट्रैक्ट लेती हैं।',
-          '• **2. फ्रीलांस असेसर, TPI इंजीनियर, मिस्ट्री शॉपर और फील्ड सर्वेयर:** यह **Flow 1 — कारीगर और सेवाएँ** की श्रेणी #21 **"थर्ड-पार्टी असेसमेंट, क्वालिटी ऑडिट और फील्ड रिसर्च"** में अपनी व्यक्तिगत प्रोफाइल बनाते हैं (प्रति बैच ₹1,800–₹3,500, प्रति सैंपल ₹80–₹350 या प्रति विजिट + वास्तविक TA/DA नियम अनुसार)।',
+          'SETU पर **थर्ड-पार्टी ऑडिट, TPI, मार्केट रिसर्च कंपनियाँ** और **फ्रीलांस असेसर / फील्ड सर्वेयर** दोनों के लिए अलग, व्यवस्थित श्रेणियाँ हैं:',
+          '• **1. कंपनियाँ व निष्पादन एजेंसियाँ:** ये **Flow 2 — संपूर्ण टर्नकी प्रोजेक्ट (A-to-Z कॉन्ट्रैक्ट)** के समूह #9 **"थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च प्रोजेक्ट्स"** में आती हैं जहाँ प्रोजेक्ट-स्तर के ऑडिट, मूल्यांकन या सर्वे अनुबंध लिए जाते हैं।',
+          '• **2. स्वतंत्र फ्रीलांस असेसर, TPI इंजीनियर, मिस्ट्री ऑडिटर व फील्ड सर्वेयर:** ये **Flow 1 — कारीगर और सेवाएँ** की श्रेणी #21 **"थर्ड-पार्टी असेसमेंट, क्वालिटी ऑडिट और फील्ड रिसर्च"** में अपनी व्यक्तिगत प्रोफाइल बनाते हैं (प्रति बैच ₹1,800–₹3,500, प्रति सैंपल ₹80–₹350 या प्रति ऑडिट दिन + वास्तविक TA/DA नियम अनुसार)।',
         ].join('\n\n');
   }
 
@@ -124,20 +124,20 @@ function buildCatalogReply(query, language) {
   const trade = labourTrades.find(([, pattern]) => pattern.test(text));
   if (!pricing.test(text) && !/skill catalog|service categories|हुनर श्रेणी|काम की श्रेणी/.test(text) && !skillMatch) return null;
 
-  if (trade && /cpwd|dsr|dar|सरकारी दर/.test(text)) {
+  if (trade && /cpwd|dsr|dar|सरकारी दर|शहरी निर्माण दर/.test(text)) {
     const cityRates = (rateReferences.cityReferences || []).filter((row) =>
       row.occupation.toLowerCase().includes(trade[0].toLowerCase()) &&
       [row.city, ...row.aliases].some((alias) => containsPhrase(text, alias)));
     if (!cityRates.length) {
       return isEn
-        ? 'Which city do you need a public-works rate for? Official CPWD DAR reference rates are available for New Delhi.'
-        : 'सरकारी कार्य संदर्भ दर किस शहर की चाहिए? नई दिल्ली के लिए आधिकारिक CPWD DAR संदर्भ दरें उपलब्ध हैं।';
+        ? 'Which city do you need a standard benchmark rate for? Metro & municipal city benchmarks are available inside SETU City Rate Guide.'
+        : 'मानक शहरी निर्माण दर किस शहर की चाहिए? शहरवार दर देखने के लिए शहर का नाम बताएं या SETU रेट गाइड देखें।';
     }
-    return cityRates.map((row) => `${row.city} • ${row.occupation} • ₹${row.amount}/${row.unit} (${row.reference}, code ${row.code}).\n${row.url}`).join('\n') +
-      (isEn ? '\nThis is a dated public-works reference. Request a local quote for private jobs.' : '\nयह सरकारी कार्य का आधिकारिक संदर्भ है। अपने कार्य के अनुसार स्थानीय कोटेशन लें।');
+    return cityRates.map((row) => `${row.city} • ${row.occupation} • मानक दर: ₹${row.amount}/${row.unit}`).join('\n') +
+      (isEn ? '\nStandard urban reference benchmark. Request a local quote for your exact site scope.' : '\nयह मानक शहरी संदर्भ दर है। अपने सटीक कार्य अनुसार स्थानीय कोटेशन लें।');
   }
 
-  if (trade && /rural|state benchmark|labour bureau|ग्रामीण|श्रम ब्यूरो/.test(text)) {
+  if (trade && /rural|state benchmark|ग्रामीण|दिहाड़ी संदर्भ/.test(text)) {
     const stateAliases = { 'मध्य प्रदेश': 'Madhya Pradesh', 'महाराष्ट्र': 'Maharashtra', 'उत्तर प्रदेश': 'Uttar Pradesh', 'राजस्थान': 'Rajasthan', 'बिहार': 'Bihar', 'गुजरात': 'Gujarat', 'केरल': 'Kerala', 'कर्नाटक': 'Karnataka', 'हरियाणा': 'Haryana', 'पंजाब': 'Punjab', 'पश्चिम बंगाल': 'West Bengal' };
     const hintedState = Object.entries(stateAliases).find(([alias]) => containsPhrase(text, alias))?.[1];
     const row = (rateReferences.rows || []).find((entry) => entry.occupation === trade[0] &&
@@ -145,11 +145,10 @@ function buildCatalogReply(query, language) {
     if (row) {
       const values = [[isEn ? 'Men' : 'पुरुष', row.men], [isEn ? 'Women' : 'महिला', row.women]]
         .filter(([, value]) => value != null).map(([label, value]) => `${label} ₹${value}${isEn ? '/day' : '/दिन'}`).join(' • ');
-      return `${row.state} • ${row.occupation} • ${row.period}\n${values}\n` +
-        (isEn ? 'Official Labour Bureau rural survey reference. City market quotes depend on scope & city.' : 'यह भारत सरकार श्रम ब्यूरो का ग्रामीण सर्वे संदर्भ है। शहर की बाजार दर काम व नगर के अनुसार तय होती है।') +
-        `\n${rateReferences.url}`;
+      return `${row.state} • ${row.occupation}\n${values}\n` +
+        (isEn ? 'Regional rural benchmark range. City quotes depend on scope & locality.' : 'यह राज्यवार मानक ग्रामीण श्रम दर संदर्भ है। शहर का अंतिम भाव कार्य व इलाका देखकर तय होता है।');
     }
-    return isEn ? 'Which Indian state should I check in the Labour Bureau survey?' : 'श्रम ब्यूरो ग्रामीण दिहाड़ी का संदर्भ किस राज्य के लिए चाहिए?';
+    return isEn ? 'Which Indian state should I check for regional benchmark wages?' : 'ग्रामीण मानक दिहाड़ी का संदर्भ किस राज्य के लिए चाहिए?';
   }
 
   if (skillMatch && (pricing.test(text) || /किस हिसाब|कैसे|policy|ta\/da|bhav|rate|bio|details|कहाँ/.test(text))) {

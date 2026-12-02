@@ -26,6 +26,7 @@ import {
 } from '../data/tradeRateConfig';
 import {
   SERVICE_CATEGORIES,
+  PROJECT_SERVICE_CATEGORIES,
   TURNKEY_ATOZ_CATEGORIES,
   SUPPLIER_STORE_CATEGORIES,
   PartnerTierType,
@@ -34,6 +35,12 @@ import {
   TurnkeyProjectCategory,
 } from '../data/serviceCatalog';
 import { CascadingCategoryDropdowns } from './CascadingCategoryDropdowns';
+import { SupplyCategoryPicker } from './SupplyCategoryPicker';
+import { findProjectItemById } from '../data/projectCatalog';
+import {
+  resolvePartnerArchetype,
+  ARCHETYPE_FORM_SCHEMAS,
+} from '../data/partnerFormProfiles';
 
 const PARTNER_DRAFT_KEY = 'setu_partner_reg_draft_v1';
 
@@ -130,6 +137,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [selectedTurnkeyId, setSelectedTurnkeyId] = useState<string>(
     initialMatchedDraft?.selectedTurnkeyId || TURNKEY_ATOZ_CATEGORIES[0].id
   );
+  const [selectedTurnkeyMainId, setSelectedTurnkeyMainId] = useState<string>(() => {
+    const matched = findProjectItemById(initialMatchedDraft?.selectedTurnkeyId);
+    return matched ? `project_${matched.group.id}` : PROJECT_SERVICE_CATEGORIES[0]?.id || 'project_building';
+  });
   const [includesMaterialSupply, setIncludesMaterialSupply] = useState<boolean>(
     initialMatchedDraft?.includesMaterialSupply ?? resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
   );
@@ -169,6 +180,25 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const activeTradeProfile = getTradeRateProfile(
     partnerTier === 'TURNKEY_CONTRACTOR' ? 'turnkey_builder' : resolvedCanonicalCat || selectedTrade
   );
+  const activeArchetype = resolvePartnerArchetype(
+    partnerTier,
+    partnerTier === 'TURNKEY_CONTRACTOR' ? selectedTurnkeyMainId : selectedMainCatId,
+    partnerTier === 'TURNKEY_CONTRACTOR' ? selectedTurnkeyId : selectedSubCatId
+  );
+  const archetypeSchema = ARCHETYPE_FORM_SCHEMAS[activeArchetype];
+  const [entityType, setEntityType] = useState<string>('');
+  const [quotationMethod, setQuotationMethod] = useState<string>('');
+  const [extraArchetypeFields, setExtraArchetypeFields] = useState<Record<string, string>>({});
+  const [workBioText, setWorkBioText] = useState<string>('');
+  const [showSampleProfilePreview, setShowSampleProfilePreview] = useState<boolean>(false);
+  const selectedEntityType =
+    entityType && archetypeSchema.entityOptions.includes(entityType)
+      ? entityType
+      : archetypeSchema.entityOptions[0] || '';
+  const selectedQuotationMethod =
+    quotationMethod && archetypeSchema.quotationModes.includes(quotationMethod)
+      ? quotationMethod
+      : archetypeSchema.quotationModes[0] || '';
   const [selectedPrimaryModeId, setSelectedPrimaryModeId] = useState<string>(
     initialMatchedDraft?.selectedPrimaryModeId ||
       (resolvedIncomingTier === 'TURNKEY_CONTRACTOR'
@@ -608,7 +638,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       category: partnerType === 'VENDOR' ? vendorCategoryId : resolvedCategory,
       mainCategory:
         partnerTier === 'TURNKEY_CONTRACTOR'
-          ? 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार (Turnkey)'
+          ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर (संपूर्ण कार्य)'
           : partnerType === 'CONTRACTOR'
           ? activeMain
             ? `${activeMain.nameEn} (${activeMain.nameHi})`
@@ -621,15 +651,25 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
           : storeName.trim() || `${fullName.trim()} मटेरियल स्टोर`,
       city: city.trim() || 'भोपाल',
       locality: locality.trim() || 'एमपी नगर',
-      primaryRateType: partnerType === 'CONTRACTOR' ? activeMode.primaryRateTypeLabel : 'थोक विक्रेता',
-      primaryRateMode: selectedPrimaryModeId,
+      primaryRateType: partnerType === 'CONTRACTOR' ? activeMode.primaryRateTypeLabel : 'थोक व खुदरा सप्लायर',
+      primaryRateMode: partnerType === 'CONTRACTOR' ? selectedPrimaryModeId : 'supplier_catalog',
       dailyWageRate: parsedDaily === 'INVALID' ? null : parsedDaily,
       helperRate: parsedHelper === 'INVALID' ? null : parsedHelper,
       contractUnitRate: parsedTheka === 'INVALID' ? null : parsedTheka,
-      unitLabel: (thekaUnitLabel || activeMode.unitHi).trim() || 'प्रति काम',
+      unitLabel: (thekaUnitLabel || activeMode.unitHi).trim() || (partnerType === 'VENDOR' ? 'प्रति इकाई' : 'प्रति काम'),
       additionalRateCards,
+      bio: workBioText.trim() || undefined,
+      workScope:
+        extraArchetypeFields.scopeDeliverables ||
+        extraArchetypeFields.coverageZones ||
+        extraArchetypeFields.inspectionType ||
+        undefined,
       tradeRateSpec: {
-        primaryModeId: selectedPrimaryModeId,
+        primaryModeId: partnerType === 'CONTRACTOR' ? selectedPrimaryModeId : 'supplier_catalog',
+        archetypeId: activeArchetype,
+        entityType: selectedEntityType,
+        quotationMethod: selectedQuotationMethod,
+        ...extraArchetypeFields,
         ...tradeFieldValues,
       },
       strictValidation: true,
@@ -669,7 +709,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
         '🎉 आवेदन सफलतापूर्वक सबमिट हुआ!',
         `बधाई हो ${fullName}! आपका ${
           partnerTier === 'TURNKEY_CONTRACTOR'
-            ? 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार'
+            ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर'
             : partnerTier === 'SUPPLIER'
             ? 'मटेरियल सप्लायर'
             : 'सिंगल कारीगर / ठेकेदार'
@@ -697,10 +737,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.headerTitle}>
                 {partnerTier === 'TURNKEY_CONTRACTOR'
-                  ? 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार ऑनबोर्डिंग'
+                  ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी पंजीकरण'
                   : partnerTier === 'SUPPLIER'
-                  ? 'सप्लायर (दुकानदार / मंडी) रजिस्ट्रेशन'
-                  : 'सिंगल कारीगर / मिस्त्री ऑनबोर्डिंग'}
+                  ? 'सामग्री, मशीनरी व सप्लाई स्टोर पंजीकरण'
+                  : 'विशेषज्ञ, कारीगर एवं सलाहकार पंजीकरण'}
               </Text>
               <Text style={styles.headerSub}>
                 चरण {currentStep} / {totalSteps} • 3-टियर पार्टनर नेटवर्क {_isEn ? '(Partner)' : ''}
@@ -729,7 +769,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ]}
                 numberOfLines={1}
               >
-                1. कारीगर
+                1. विशेषज्ञ / कारीगर
               </Text>
             </TouchableOpacity>
 
@@ -755,7 +795,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ]}
                 numberOfLines={1}
               >
-                2. A-to-Z ठेकेदार
+                2. टर्नकी एजेंसी
               </Text>
             </TouchableOpacity>
 
@@ -781,7 +821,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ]}
                 numberOfLines={1}
               >
-                3. सप्लायर दुकान
+                3. सप्लायर / रेंटल
               </Text>
             </TouchableOpacity>
           </View>
@@ -800,17 +840,17 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             {/* ================= STEP 1: BASIC INFO & TRADE ================= */}
             {currentStep === 1 && (
               <View>
-                <Text style={styles.stepHeader}>चरण 1: बुनियादी जानकारी & कार्य श्रेणी</Text>
+                <Text style={styles.stepHeader}>चरण 1: परिचय, कार्य श्रेणी एवं प्रोफाइल प्रकार</Text>
                 <Text style={styles.stepHint}>
-                  ग्राहक आपको इसी नाम और श्रेणी के आधार पर खोजेंगे।
+                  हर पेशे की अपनी कार्य-प्रणाली होती है — श्रेणी चुनते ही आपका फॉर्म और कोटेशन प्रारूप उसी अनुसार ढल जाएगा।
                 </Text>
 
                 <Text style={styles.label}>
-                  आपका पूरा नाम (आधार के अनुसार)<Text style={styles.reqStar}> *</Text>
+                  {archetypeSchema.nameFieldLabelHi}<Text style={styles.reqStar}> *</Text>
                 </Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="उदा. रमेश कुमार शर्मा"
+                  placeholder={archetypeSchema.namePlaceholderHi}
                   value={fullName}
                   onChangeText={setFullName}
                 />
@@ -871,61 +911,51 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     <View style={styles.turnkeyInfoBanner}>
                       <MaterialCommunityIcons name="crown-outline" size={18} color="#5B21B6" />
                       <Text style={styles.turnkeyInfoText}>
-                        🏢 पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार: ग्राहक आपको शुरू से अंत तक (नक्शा, मटेरियल, सभी कारीगर टीम व फिनिशिंग) पूरा एकमुश्त काम सौंपते हैं।
+                        🏢 टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी: ग्राहक आपको योजना से अंतिम हैंडओवर (सामग्री, टीम व गुणवत्ता नियंत्रण) तक संपूर्ण कार्य जिम्मेदारी सौंपते हैं।
                       </Text>
                     </View>
 
                     <Text style={styles.label}>
-                      अपना मुख्य A-to-Z प्रोजेक्ट पैकेज चुनें<Text style={styles.reqStar}> *</Text>
+                      अपनी टर्नकी प्रोजेक्ट श्रेणी व कार्य प्रकार चुनें<Text style={styles.reqStar}> *</Text>
                     </Text>
-                    <View style={{ gap: 8, marginTop: 4 }}>
-                      {TURNKEY_ATOZ_CATEGORIES.map((tk) => {
-                        const active = selectedTurnkeyId === tk.id;
-                        return (
-                          <TouchableOpacity
-                            key={tk.id}
-                            style={[
-                              styles.turnkeyCatCard,
-                              active && {
-                                borderColor: tk.color,
-                                backgroundColor: '#F5F3FF',
-                              },
-                            ]}
-                            onPress={() => applySelectedTurnkey(tk)}
-                            activeOpacity={0.8}
-                          >
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                              <Text style={[styles.turnkeyCatTitle, active && { color: '#4C1D95' }]}>
-                                {tk.nameHi}
-                              </Text>
-                              <Ionicons
-                                name={active ? 'checkmark-circle' : 'ellipse-outline'}
-                                size={18}
-                                color={active ? tk.color : '#94A3B8'}
-                              />
-                            </View>
-                            <Text style={styles.turnkeyCatScope}>{tk.scopeSummaryHi}</Text>
-                            <Text style={styles.turnkeyCatRate}>मानक दर: {tk.benchmarkRateHi}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    <Text style={styles.label}>विशेष प्रोजेक्ट विशेषज्ञता / अतिरिक्त काम (ऐच्छिक):</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="उदा. डुप्लेक्स बंगला, सोलर होटल, वेडिंग हैंगर सेटअप..."
-                      value={customSkillText}
-                      onChangeText={setCustomSkillText}
+                    <CascadingCategoryDropdowns
+                      selectedMainId={selectedTurnkeyMainId}
+                      selectedSubId={selectedTurnkeyId}
+                      customWorkText={customSkillText}
+                      categories={PROJECT_SERVICE_CATEGORIES}
+                      language={language}
+                      onChangeMain={(main, defaultSub) => {
+                        setSelectedTurnkeyMainId(main.id);
+                        const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === defaultSub.id);
+                        if (matchTk) applySelectedTurnkey(matchTk);
+                      }}
+                      onChangeSub={(sub) => {
+                        const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === sub.id);
+                        if (matchTk) applySelectedTurnkey(matchTk);
+                      }}
+                      onChangeCustomWork={setCustomSkillText}
                     />
+
+                    {(() => {
+                      const activeTk =
+                        TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) ||
+                        TURNKEY_ATOZ_CATEGORIES[0];
+                      return (
+                        <View style={[styles.turnkeyCatCard, { borderColor: activeTk.color || '#6D28D9', backgroundColor: '#F5F3FF', marginTop: 8 }]}>
+                          <Text style={[styles.turnkeyCatTitle, { color: '#4C1D95' }]}>{activeTk.nameHi}</Text>
+                          <Text style={styles.turnkeyCatScope}>{activeTk.scopeSummaryHi}</Text>
+                          <Text style={styles.turnkeyCatRate}>बेंचमार्क दर: {activeTk.benchmarkRateHi}</Text>
+                        </View>
+                      );
+                    })()}
 
                     <View style={[styles.toggleCard, { marginTop: 10 }]}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.toggleTitle}>मटेरियल (सामान) सहित पूरा ठेका लेते हैं?</Text>
+                        <Text style={styles.toggleTitle}>सामग्री (Material) सहित पूर्ण टर्नकी ठेका लेते हैं?</Text>
                         <Text style={styles.toggleSub}>
                           {includesMaterialSupply
-                            ? 'हाँ — सीमेंट, सरिया, फिटिंग व सामान मेरी जिम्मेदारी'
-                            : 'केवल लेबर व सुपरविजन का संपूर्ण A-to-Z ठेका'}
+                            ? 'हाँ — सभी सामग्री, कारीगर टीम व गुणवत्ता प्रबंधन मेरी जिम्मेदारी'
+                            : 'केवल निष्पादन, लेबर टीम व सुपरविज़न अनुबंध'}
                         </Text>
                       </View>
                       <Switch
@@ -963,38 +993,21 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ) : (
                   <>
                     <Text style={styles.label}>
-                      दुकान का पूरा नाम (Shop/Firm Name)<Text style={styles.reqStar}> *</Text>
+                      प्रतिष्ठान / स्टोर का पूरा नाम (Shop / Agency Name)<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <TextInput
                       style={styles.input}
-                      placeholder="उदा. गुप्ता हार्डवेयर & बिल्डिंग मैटेरियल"
+                      placeholder="उदा. विंध्य बिल्डमार्ट एवं निर्माण ट्रेडर्स"
                       value={storeName}
                       onChangeText={setStoreName}
                     />
 
-                    <Text style={styles.label}>दुकान की मुख्य सामग्री श्रेणी (सभी 16 भारतीय श्रेणियाँ):</Text>
-                    <View style={styles.tradeGrid}>
-                      {SUPPLIER_STORE_CATEGORIES.map((sCat) => {
-                        const isSupSel = vendorCategoryId === sCat.id;
-                        return (
-                          <TouchableOpacity
-                            key={sCat.id}
-                            style={[
-                              styles.tradePill,
-                              isSupSel && {
-                                backgroundColor: sCat.color || '#EA580C',
-                                borderColor: sCat.color || '#EA580C',
-                              },
-                            ]}
-                            onPress={() => setVendorCategoryId(sCat.id)}
-                          >
-                            <Text style={[styles.tradePillText, isSupSel && styles.tradePillTextActive]}>
-                              {sCat.nameHi}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
+                    <Text style={styles.label}>सामग्री, उपकरण या रेंटल श्रेणी चुनें (9 मुख्य समूह • 40 श्रेणियाँ):</Text>
+                    <SupplyCategoryPicker
+                      value={vendorCategoryId}
+                      onChange={setVendorCategoryId}
+                      isEn={language === 'en'}
+                    />
                     {(() => {
                       const selSup =
                         SUPPLIER_STORE_CATEGORIES.find((s) => s.id === vendorCategoryId) ||
@@ -1005,13 +1018,65 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             🏪 चुनी गई श्रेणी: {selSup.nameHi}
                           </Text>
                           <Text style={styles.supplierPreviewSub}>
-                            प्रमुख सामान: {selSup.itemsExampleHi}
+                            प्रमुख उत्पाद / रेंटल: {selSup.itemsExampleHi}
                           </Text>
                         </View>
                       );
                     })()}
                   </>
                 )}
+
+                {/* Adaptive Archetype & Sample Profile Preview Card */}
+                <View style={styles.archetypePreviewBanner}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.archetypeBadgeText}>{archetypeSchema.badgeHi}</Text>
+                      <Text style={styles.archetypeTitleText}>{archetypeSchema.titleHi}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.sampleToggleBtn}
+                      onPress={() => setShowSampleProfilePreview((prev) => !prev)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.sampleToggleBtnText}>
+                        {showSampleProfilePreview ? 'उदाहरण छिपाएं ▲' : '👁️ उदाहरण प्रोफाइल देखें ▼'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text style={styles.archetypeHintText}>{archetypeSchema.hintHi}</Text>
+
+                  {showSampleProfilePreview && (
+                    <View style={styles.sampleCardBox}>
+                      <Text style={styles.sampleCardHeader}>
+                        📋 भरा हुआ आदर्श प्रोफाइल उदाहरण ({archetypeSchema.badgeHi})
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>नाम / संस्था: </Text>
+                        {archetypeSchema.sampleProfile.samplePersonOrFirm} ({archetypeSchema.sampleProfile.entityType})
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>कार्य क्षेत्र: </Text>
+                        {archetypeSchema.sampleProfile.cityLocality}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>कोटेशन प्रणाली: </Text>
+                        {archetypeSchema.sampleProfile.quotationMethod}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>दर विवरण: </Text>
+                        {archetypeSchema.sampleProfile.rateBreakdown}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>शर्तें व TA/DA: </Text>
+                        {archetypeSchema.sampleProfile.termsAndTaDa}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>प्रोफाइल परिचय: </Text>
+                        {archetypeSchema.sampleProfile.sampleBio}
+                      </Text>
+                    </View>
+                  )}
+                </View>
 
                 {/* Single Clean Live GPS Quick Autofill */}
                 <TouchableOpacity
@@ -1173,12 +1238,160 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               </View>
             )}
 
-            {/* ================= STEP 3: RATE CARD & EXPERIENCE ================= */}
+            {/* ================= STEP 3: PROFESSION-ADAPTIVE WORKFLOW, QUOTATION & RATES ================= */}
             {currentStep === 3 && (
               <View>
+                <Text style={styles.stepHeader}>
+                  चरण 3: {archetypeSchema.badgeHi} — कार्य प्रणाली व कोटेशन
+                </Text>
+                <Text style={styles.stepHint}>{archetypeSchema.hintHi}</Text>
+
+                {/* Profession-Adaptive Identity & Quotation Schema Card */}
+                <View style={styles.archetypeStep3Card}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                    <Text style={styles.archetypeStep3Title}>{archetypeSchema.titleHi}</Text>
+                    <TouchableOpacity
+                      style={styles.sampleToggleBtn}
+                      onPress={() => setShowSampleProfilePreview((prev) => !prev)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.sampleToggleBtnText}>
+                        {showSampleProfilePreview ? 'उदाहरण छिपाएं ▲' : '👁️ उदाहरण प्रोफाइल देखें'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {showSampleProfilePreview && (
+                    <View style={[styles.sampleCardBox, { marginBottom: 10 }]}>
+                      <Text style={styles.sampleCardHeader}>
+                        📋 आदर्श भरा हुआ प्रोफाइल ({archetypeSchema.badgeHi})
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>नाम / संस्था: </Text>
+                        {archetypeSchema.sampleProfile.samplePersonOrFirm} ({archetypeSchema.sampleProfile.entityType})
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>कोटेशन प्रणाली: </Text>
+                        {archetypeSchema.sampleProfile.quotationMethod}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>दर / शुल्क विवरण: </Text>
+                        {archetypeSchema.sampleProfile.rateBreakdown}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>शर्तें व TA/DA: </Text>
+                        {archetypeSchema.sampleProfile.termsAndTaDa}
+                      </Text>
+                      <Text style={styles.sampleRowText}>
+                        <Text style={styles.sampleRowLabel}>प्रोफाइल परिचय: </Text>
+                        {archetypeSchema.sampleProfile.sampleBio}
+                      </Text>
+                    </View>
+                  )}
+
+                  {/* 1. Entity / Operating Type */}
+                  <Text style={styles.archetypeSubLabel}>
+                    {archetypeSchema.entityLabelHi}<Text style={styles.reqStar}> *</Text>
+                  </Text>
+                  <View style={styles.chipWrapRow}>
+                    {archetypeSchema.entityOptions.map((opt) => {
+                      const active = selectedEntityType === opt;
+                      return (
+                        <TouchableOpacity
+                          key={opt}
+                          style={[styles.archetypeChip, active && styles.archetypeChipActive]}
+                          onPress={() => setEntityType(opt)}
+                        >
+                          <Text style={[styles.archetypeChipText, active && styles.archetypeChipTextActive]}>
+                            {opt}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* 2. Quotation / Billing Methodology */}
+                  <Text style={styles.archetypeSubLabel}>
+                    ग्राहक को कोटेशन व बिलिंग कैसे देते हैं?<Text style={styles.reqStar}> *</Text>
+                  </Text>
+                  <View style={styles.chipWrapRow}>
+                    {archetypeSchema.quotationModes.map((qMode) => {
+                      const active = selectedQuotationMethod === qMode;
+                      return (
+                        <TouchableOpacity
+                          key={qMode}
+                          style={[styles.archetypeChip, active && styles.archetypeChipActive]}
+                          onPress={() => setQuotationMethod(qMode)}
+                        >
+                          <Text style={[styles.archetypeChipText, active && styles.archetypeChipTextActive]}>
+                            {qMode}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  {/* 3. Domain-Specific Extra Fields */}
+                  {archetypeSchema.extraFields.map((ef) => {
+                    const currentVal = extraArchetypeFields[ef.key] || '';
+                    if (ef.type === 'select' && ef.options && ef.options.length > 0) {
+                      const activeOpt = currentVal || ef.options[0];
+                      return (
+                        <View key={ef.key} style={{ marginTop: 8 }}>
+                          <Text style={styles.archetypeSubLabel}>{ef.labelHi}:</Text>
+                          <View style={styles.chipWrapRow}>
+                            {ef.options.map((opt) => {
+                              const active = activeOpt === opt;
+                              return (
+                                <TouchableOpacity
+                                  key={opt}
+                                  style={[styles.archetypeChip, active && styles.archetypeChipActive]}
+                                  onPress={() =>
+                                    setExtraArchetypeFields((prev) => ({ ...prev, [ef.key]: opt }))
+                                  }
+                                >
+                                  <Text style={[styles.archetypeChipText, active && styles.archetypeChipTextActive]}>
+                                    {opt}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      );
+                    }
+                    return (
+                      <View key={ef.key} style={{ marginTop: 8 }}>
+                        <Text style={styles.archetypeSubLabel}>{ef.labelHi}:</Text>
+                        <TextInput
+                          style={styles.input}
+                          placeholder={ef.placeholderHi}
+                          keyboardType={ef.type === 'number' ? 'numeric' : 'default'}
+                          value={currentVal}
+                          onChangeText={(txt) =>
+                            setExtraArchetypeFields((prev) => ({ ...prev, [ef.key]: txt }))
+                          }
+                        />
+                      </View>
+                    );
+                  })}
+
+                  {/* 4. Work Scope / Professional Bio */}
+                  <Text style={styles.archetypeSubLabel}>
+                    प्रोफाइल परिचय व कार्य का मुख्य दायरा (Bio & Deliverables):
+                  </Text>
+                  <TextInput
+                    style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+                    multiline
+                    placeholder={archetypeSchema.sampleProfile.sampleBio}
+                    value={workBioText}
+                    onChangeText={setWorkBioText}
+                  />
+                </View>
+
                 {partnerType === 'CONTRACTOR' ? (
                   <>
-                    <Text style={styles.stepHeader}>चरण 3: ट्रेड रेट-कार्ड, अनुभव & टूल्स</Text>
+                    <Text style={styles.stepHeader}>ट्रेड अनुभव, टीम एवं डिजिटल रेट-कार्ड</Text>
                     <Text style={styles.stepHint}>
                       SETU पर आप अपनी दरें और कार्य का दायरा पूरी पारदर्शिता से खुद तय करते हैं।
                     </Text>
@@ -1971,5 +2184,114 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: '#7C2D12',
     marginTop: 2,
+  },
+  archetypePreviewBanner: {
+    marginTop: 12,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    padding: 10,
+  },
+  archetypeBadgeText: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    color: '#0369A1',
+    textTransform: 'uppercase',
+  },
+  archetypeTitleText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginTop: 2,
+  },
+  archetypeHintText: {
+    fontSize: 11,
+    color: '#475569',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  sampleToggleBtn: {
+    backgroundColor: '#E0F2FE',
+    borderWidth: 1,
+    borderColor: '#7DD3FC',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  sampleToggleBtnText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#0369A1',
+  },
+  sampleCardBox: {
+    marginTop: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    borderRadius: 8,
+    padding: 10,
+    gap: 4,
+  },
+  sampleCardHeader: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#0C4A6E',
+    marginBottom: 4,
+  },
+  sampleRowText: {
+    fontSize: 11,
+    color: '#334155',
+    lineHeight: 16,
+  },
+  sampleRowLabel: {
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  archetypeStep3Card: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  archetypeStep3Title: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  archetypeSubLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginTop: 8,
+    marginBottom: 5,
+  },
+  chipWrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  archetypeChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  archetypeChipActive: {
+    backgroundColor: '#0F766E',
+    borderColor: '#0F766E',
+  },
+  archetypeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  archetypeChipTextActive: {
+    color: '#FFFFFF',
   },
 });

@@ -286,10 +286,10 @@ export const Header: React.FC<HeaderProps> = ({
               <Ionicons name="shield-checkmark" size={13} color="#34D399" />
               <Text style={styles.desktopTrustBannerText}>
                 {language === 'en'
-                  ? 'Aadhaar Verified Pros • CPWD Rate Standard • Escrow Safe'
+                  ? 'Verified Professionals • SETU Rate Standard • Escrow Safe'
                   : language === 'hinglish'
-                  ? 'Verified Karigar • CPWD Sahi Rate • Escrow Secure'
-                  : 'आधार सत्यापित कारीगर • CPWD मानक दर • एस्क्रो सुरक्षित'}
+                  ? 'Verified Pros • SETU Sahi Rate • Escrow Secure'
+                  : 'सत्यापित प्रोफेशनल्स • SETU मानक दर • एस्क्रो सुरक्षित'}
               </Text>
             </View>
           )}

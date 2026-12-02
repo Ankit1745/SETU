@@ -251,16 +251,16 @@ export const INDIAN_RATES_SURVEY: TradeRateStandard[] = [
   },
   {
     tradeId: 'labor',
-    tradeNameHindi: 'हेल्पर / JCB / ट्रॉली',
-    tradeNameEng: 'Helper, JCB & Trolley',
-    commonUnits: ['हेल्पर प्रति व्यक्ति-दिन', 'JCB प्रति घंटा', 'मिट्टी/मलबा ट्रॉली प्रति चक्कर (क्षमता & दूरी)'],
+    tradeNameHindi: 'हेल्पर / एक्सकेवेटर मशीन / ट्रॉली',
+    tradeNameEng: 'Helper, Excavator & Trolley',
+    commonUnits: ['हेल्पर प्रति व्यक्ति-दिन', 'एक्सकेवेटर / बैकहो मशीन प्रति घंटा', 'मिट्टी/मलबा ट्रॉली प्रति चक्कर (क्षमता & दूरी)'],
     benchmarksByRegion: [
       {
         region: 'पूरे भारत का मानक रेट',
         dailyWageMaster: '₹550 - ₹650 / व्यक्ति-दिन',
         dailyWageHelper: '₹500 - ₹600 / दिन',
         contractUnitRates: [
-          { unit: 'JCB खुदाई / लेवलिंग', range: '₹950 - ₹1,350 / घंटा', note: 'डीजल व ऑपरेटर सहित' },
+          { unit: 'एक्सकेवेटर / बैकहो खुदाई व लेवलिंग', range: '₹950 - ₹1,350 / घंटा', note: 'डीजल व ऑपरेटर सहित' },
           { unit: 'मिट्टी / मलबा ट्रॉली (100 cft)', range: '₹1,200 - ₹2,400 / चक्कर', note: 'ट्रॉली क्षमता व किमी दूरी अनुसार' },
         ],
       },

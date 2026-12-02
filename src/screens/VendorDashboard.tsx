@@ -189,7 +189,7 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
         <View style={styles.addFormCard}>
           <Text style={styles.formTitle}>नया सामान जोड़ें (Seller Listing)</Text>
 
-          <Text style={styles.inputLabel}>दुकान सामग्री की श्रेणी चुनें (सभी 16 भारतीय श्रेणियाँ):</Text>
+          <Text style={styles.inputLabel}>दुकान सामग्री / रेंटल श्रेणी चुनें:</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
             {SUPPLIER_STORE_CATEGORIES.map((sCat) => {
               const isSelected = newCategory === sCat.id;
@@ -222,20 +222,20 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
             );
           })()}
 
-          <Text style={styles.inputLabel}>सामान का नाम:</Text>
+          <Text style={styles.inputLabel}>सामान / उपकरण का नाम:</Text>
           <TextInput
             style={styles.textInput}
-            placeholder="उदा. अल्ट्राटेक सुपर सीमेंट (50kg)"
+            placeholder="उदा. OPC 53 ग्रेड सीमेंट (50 kg बैग)"
             value={newName}
             onChangeText={setNewName}
           />
 
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.inputLabel}>ब्रांड (Company):</Text>
+              <Text style={styles.inputLabel}>ग्रेड / मॉडल / गुणवत्ता:</Text>
               <TextInput
                 style={styles.textInput}
-                placeholder="उदा. UltraTech"
+                placeholder="उदा. 53 ग्रेड / मानक भारतीय ग्रेड"
                 value={newBrand}
                 onChangeText={setNewBrand}
               />

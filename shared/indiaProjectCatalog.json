@@ -169,7 +169,7 @@
             "मलबा हटाना"
           ],
           "benchmarkRangeHi": "₹45 – ₹110 / sq.ft (अथवा उपयोग योग्य स्क्रैप क्रेडिट समायोजन)",
-          "scopeSummaryProHi": "समीपवर्ती इमारतों की सुरक्षा, JCB-कटर तोड़फोड़, मलबा ढुलाई और समतल प्लॉट हैंडओवर।"
+          "scopeSummaryProHi": "समीपवर्ती इमारतों की सुरक्षा, एक्सकेवेटर (Excavator)-कटर तोड़फोड़, मलबा ढुलाई और समतल प्लॉट हैंडओवर।"
         }
       ]
     },
@@ -323,7 +323,7 @@
             "साइट डेवलपमेंट"
           ],
           "benchmarkRangeHi": "₹15 – ₹42 / घन फुट (कटिंग-फिलिंग व कॉम्पैक्शन) • BOQ अनुसार",
-          "scopeSummaryProHi": "भू-सर्वे, लेवल कटिंग, रॉक ब्रेकिंग, JCB-डम्पर लोडिंग और 95% प्रोक्टर कॉम्पैक्शन।"
+          "scopeSummaryProHi": "भू-सर्वे, लेवल कटिंग, रॉक ब्रेकिंग, एक्सकेवेटर (Excavator)-डम्पर लोडिंग और 95% प्रोक्टर कॉम्पैक्शन।"
         },
         {
           "id": "industrial_civil",
@@ -649,7 +649,7 @@
             "ई-कॉमर्स सेटअप"
           ],
           "benchmarkRangeHi": "₹35,000 – ₹4.5 लाख+ (मल्टी-वेंडर या D2C ई-कॉमर्स + पेमेंट/शिपिंग इंटीग्रेशन)",
-          "scopeSummaryProHi": "Razorpay/PayU गेटवे, Delhivery/Shiprocket कूरियर API, GST बिल व एडमिन पैनल।"
+          "scopeSummaryProHi": "सुरक्षित डिजिटल पेमेंट गेटवे, पैन-इंडिया लॉजिस्टिक्स व कूरियर कूरियर API, GST बिल व एडमिन पैनल।"
         },
         {
           "id": "marketing",
@@ -661,7 +661,7 @@
             "ब्रांड लॉन्च"
           ],
           "benchmarkRangeHi": "₹25,000 – ₹1.8 लाख / माह (संपूर्ण डिजिटल ब्रांड निर्माण व ग्रोथ रिटेनर)",
-          "scopeSummaryProHi": "ब्रांडिंग, क्रिएटिव प्रोडक्शन, Meta-Google-YouTube Ads, CRM ऑटोमेशन व मासिक लीड ROI।"
+          "scopeSummaryProHi": "ब्रांडिंग, क्रिएटिव प्रोडक्शन, सोशल मीडिया व सर्च इंजन Ads, CRM ऑटोमेशन व मासिक लीड ROI।"
         },
         {
           "id": "media",
@@ -746,7 +746,7 @@
             "फूड प्रोसेसिंग प्लांट"
           ],
           "benchmarkRangeHi": "₹4.5 लाख – ₹65 लाख+ (दाल/आटा/मसाला/डेयरी/पैक फूड लाइन टर्नकी)",
-          "scopeSummaryProHi": "ग्रेडिंग से ग्राइंडिंग व पैकिंग मशीन इरेक्शन, FSSAI लेआउट और ट्रायल प्रोडक्शन बैच।"
+          "scopeSummaryProHi": "ग्रेडिंग से ग्राइंडिंग व पैकिंग मशीन इरेक्शन, खाद्य सुरक्षा मानक लेआउट और ट्रायल प्रोडक्शन बैच।"
         },
         {
           "id": "aquaculture",
@@ -765,7 +765,7 @@
     {
       "id": "audit_research",
       "nameEn": "Third-Party Quality Audit, TPI, PMC & Market Research",
-      "nameHi": "थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च प्रोजेक्ट्स (QCI/REPL/QACA/Ipsos)",
+      "nameHi": "थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च प्रोजेक्ट्स",
       "rateModeIds": [
         "audit",
         "sample",
@@ -780,17 +780,19 @@
         {
           "id": "tpi_infra_audit",
           "nameEn": "Third-Party Infrastructure & Public Scheme TPI / QA",
-          "nameHi": "इन्फ्रास्ट्रक्चर व सरकारी योजना थर्ड-पार्टी क्वालिटी ऑडिट / TPI (QCI/REPL मॉडल)",
+          "nameHi": "इन्फ्रास्ट्रक्चर व सरकारी योजना थर्ड-पार्टी क्वालिटी ऑडिट / TPI",
           "aliases": [
-            "qci",
-            "repl",
             "tpi",
             "third party inspection",
             "infra audit",
             "pmc",
             "quality audit",
             "जल जीवन",
-            "सड़क जांच"
+            "सड़क जांच",
+            "third party audit",
+            "infra inspection",
+            "site quality audit",
+            "थर्ड पार्टी क्वालिटी"
           ],
           "scopeEn": "Site field engineers mobilization, material & workmanship QA tests, geo-tagged snag reporting, RA bill verification and client MIS review",
           "scopeHi": "प्रोजेक्ट जिलों में क्वालिटी इंजीनियर तैनात करना, सड़क-निर्माण-पाइपलाइन सैंपल टेस्टिंग, जियो-टैग्ड त्रुटि रिपोर्ट, बिल मिलान और नियमित PMC/TPI समीक्षा।",
@@ -799,18 +801,16 @@
         },
         {
           "id": "skill_assessment_drive",
-          "nameEn": "Skill Assessment & Training Center Audit Program (QACA/SSC)",
-          "nameHi": "राष्ट्रीय/राज्य कौशल मूल्यांकन व प्रशिक्षण केंद्र ऑडिट प्रोग्राम (QACA / NSDC / SSC मॉडल)",
+          "nameEn": "Skill Assessment & Training Center Audit Program",
+          "nameHi": "राष्ट्रीय/राज्य कौशल मूल्यांकन व प्रशिक्षण केंद्र ऑडिट प्रोग्राम",
           "aliases": [
-            "qaca",
-            "nsdc",
-            "ncvet",
-            "pmkvy",
-            "ssc",
             "assessor",
             "assessment agency",
             "skill center audit",
-            "कौशल विकास असेसमेंट"
+            "कौशल विकास असेसमेंट",
+            "skill assessment",
+            "center audit",
+            "कौशल मूल्यांकन प्रोजेक्ट"
           ],
           "scopeEn": "Certified assessor deployment, training center infrastructure/biometric verification, practical exam supervision, result moderation and compliance audit",
           "scopeHi": "ToA-प्रमाणित फ्रीलांस असेसर पैनल आवंटन, प्रशिक्षण केंद्र लैब/उपकरण सत्यापन, लाइव बायोमेट्रिक व वीडियो परीक्षा, और समयबद्ध परिणाम अपलोड।",
@@ -819,18 +819,18 @@
         },
         {
           "id": "market_consumer_study",
-          "nameEn": "Pan-India Market Research, Consumer & Social Field Survey (Ipsos/Kantar)",
-          "nameHi": "पैन-इंडिया मार्केट रिसर्च, कंज्यूमर व सोशल फील्ड सर्वे प्रोजेक्ट (Ipsos / Kantar मॉडल)",
+          "nameEn": "Pan-India Market Research, Consumer & Social Field Survey",
+          "nameHi": "पैन-इंडिया मार्केट रिसर्च, कंज्यूमर व सोशल फील्ड सर्वे प्रोजेक्ट",
           "aliases": [
-            "ipsos",
-            "kantar",
-            "nielsen",
             "market research",
             "capi survey",
             "field survey",
             "consumer survey",
             "voter survey",
-            "मार्केट सर्वे"
+            "मार्केट सर्वे",
+            "primary research",
+            "pan india survey",
+            "उपभोक्ता सर्वे प्रोजेक्ट"
           ],
           "scopeEn": "Sampling design, bilingual questionnaire scripting on CAPI, regional enumerator training, 20% back-check QC, audio audit and final tabulated insights",
           "scopeHi": "सैंपल डिज़ाइन, CAPI मोबाइल सर्वे स्क्रिप्टिंग, क्षेत्रीय सर्वेयर प्रशिक्षण, GPS/ऑडियो द्वारा 20% बैक-चेक क्वालिटी कंट्रोल और डेटा विश्लेषण रिपोर्ट।",
@@ -839,11 +839,9 @@
         },
         {
           "id": "retail_brand_mystery",
-          "nameEn": "Multi-City Mystery Shopping, Dealer & Retail Brand Audit (BB Model)",
-          "nameHi": "मल्टी-सिटी मिस्ट्री ऑडिट, डीलर नेटवर्क व ब्रांड मर्चेंडाइजिंग प्रोग्राम (BB / ब्रांड ऑडिट मॉडल)",
+          "nameEn": "Multi-City Mystery Shopping, Dealer & Retail Brand AuditModel)",
+          "nameHi": "मल्टी-सिटी मिस्ट्री ऑडिट, डीलर नेटवर्क व ब्रांड मर्चेंडाइजिंग प्रोग्राम",
           "aliases": [
-            "bb",
-            "bare international",
             "mystery audit",
             "mystery shopping",
             "brand audit",
@@ -858,18 +856,17 @@
         },
         {
           "id": "esg_iso_safety_audit",
-          "nameEn": "Industrial Safety, ISO, FSSAI & ESG Compliance Audit Project",
-          "nameHi": "कारखाना सुरक्षा, ISO, पर्यावरण (ESG) व खाद्य सुरक्षा (FSSAI) कम्प्लायंस ऑडिट प्रोजेक्ट",
+          "nameEn": "Industrial Safety, ISO, खाद्य सुरक्षा मानक & ESG Compliance Audit Project",
+          "nameHi": "कारखाना सुरक्षा, ISO, पर्यावरण (ESG) व खाद्य सुरक्षा (खाद्य सुरक्षा मानक) कम्प्लायंस ऑडिट प्रोजेक्ट",
           "aliases": [
             "iso audit",
-            "fssai audit",
             "esg audit",
             "factory safety audit",
             "ehs audit",
             "फैक्ट्री ऑडिट"
           ],
           "scopeEn": "Facility risk inspection, statutory document gap analysis, fire & environmental compliance scoring, corrective action plan (CAPA) and certification prep",
-          "scopeHi": "फैक्ट्री सुरक्षा व अग्नि मानक निरीक्षण, कानूनी दस्तावेज़ गैप विश्लेषण, ISO/FSSAI चेकलिस्ट स्कोरिंग और सुधार कार्य योजना (CAPA)।",
+          "scopeHi": "फैक्ट्री सुरक्षा व अग्नि मानक निरीक्षण, कानूनी दस्तावेज़ गैप विश्लेषण, ISO/खाद्य सुरक्षा मानक चेकलिस्ट स्कोरिंग और सुधार कार्य योजना (CAPA)।",
           "benchmarkRangeHi": "₹8,500 – ₹65,000 / यूनिट ऑडिट (प्लांट आकार व मल्टी-लोकेशन पैकेज अनुसार)",
           "scopeSummaryProHi": "विनिर्माण इकाइयों, गोदामों व खाद्य कंपनियों के लिए प्रमाणन-पूर्व ऑडिट और मानक अनुपालन प्रबंधन।"
         },

@@ -284,6 +284,48 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
 
               <Text style={styles.bioText}>{contractor.bio}</Text>
 
+              {/* Structured Onboarding Form & Quotation Details Showcase */}
+              {(contractor.tradeRateSpec?.entityType ||
+                contractor.tradeRateSpec?.quotationMethod ||
+                contractor.workScope ||
+                contractor.rateRangeHi ||
+                contractor.daNoteHi) && (
+                <View style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 10, marginTop: 8, marginBottom: 4, gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                    📋 पेशेवर प्रोफाइल व कोटेशन संरचना
+                  </Text>
+                  {Boolean(contractor.tradeRateSpec?.entityType) && (
+                    <Text style={{ fontSize: 11.5, color: '#334155' }}>
+                      <Text style={{ fontWeight: '700' }}>कार्य प्रकार: </Text>
+                      {String(contractor.tradeRateSpec?.entityType)}
+                    </Text>
+                  )}
+                  {Boolean(contractor.tradeRateSpec?.quotationMethod) && (
+                    <Text style={{ fontSize: 11.5, color: '#334155' }}>
+                      <Text style={{ fontWeight: '700' }}>कोटेशन प्रणाली: </Text>
+                      {String(contractor.tradeRateSpec?.quotationMethod)}
+                    </Text>
+                  )}
+                  {Boolean(contractor.workScope) && (
+                    <Text style={{ fontSize: 11.5, color: '#334155' }}>
+                      <Text style={{ fontWeight: '700' }}>कार्य दायरा: </Text>
+                      {contractor.workScope}
+                    </Text>
+                  )}
+                  {Boolean(contractor.rateRangeHi) && (
+                    <Text style={{ fontSize: 11.5, color: '#0369A1', fontWeight: '700' }}>
+                      मानक दर सीमा: {contractor.rateRangeHi}
+                    </Text>
+                  )}
+                  {Boolean(contractor.daNoteHi || contractor.tradeRateSpec?.taDaTerms) && (
+                    <Text style={{ fontSize: 11, color: '#475569' }}>
+                      <Text style={{ fontWeight: '700' }}>शर्तें / TA-DA: </Text>
+                      {contractor.daNoteHi || String(contractor.tradeRateSpec?.taDaTerms)}
+                    </Text>
+                  )}
+                </View>
+              )}
+
               {/* Skills Tags */}
               <View style={styles.skillsRow}>
                 {(contractor.skills || []).map((s, idx) => (

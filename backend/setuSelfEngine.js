@@ -2,7 +2,7 @@
  * SETU Sovereign Self-Dependent AI Engine
  * Works 100% independently WITHOUT requiring external Gemini / OpenAI / ChatGPT APIs.
  * Features:
- * 1) Domain Technical Knowledge Base (material comparisons, IS-456/CPWD rules, electrical/plumbing diagnostics)
+ * 1) Domain Technical Knowledge Base (material comparisons, IS-456/मानक निर्माण दर विश्लेषण rules, electrical/plumbing diagnostics)
  * 2) Live Platform Contractor & Supplier Auto-Matching & Recommendation Pitching
  * 3) Self-Contained Quantitative Architectural Blueprint SVG Renderer (zero external dependencies)
  */
@@ -39,7 +39,7 @@ const TECHNICAL_KNOWLEDGE_BASE = [
     test: /(माइका|mica|sunmica|सनमाइका|लैमिनेट|laminate|एक्रेलिक|acrylic|विनीयर|veneer|pu|ग्लॉस)/i,
     testCompare: /(vs|या|अंतर|better|कौन|best|diff|फर्क|rate|साफ|scratch)/i,
     hi: `✨ **सनमाइका बनाम एक्रेलिक बनाम विनीयर तुलना:**
-• **1mm ब्रांडेड माइका (Greenlam/Merino):** सबसे किफायती, स्क्रैच-रोधी और रोज़मर्रा के रफ-एंड-टफ भारतीय किचन व अलमारी के लिए बेस्ट।
+• **1mm ब्रांडेड माइका (1mm प्रीमियम लैमिनेट):** सबसे किफायती, स्क्रैच-रोधी और रोज़मर्रा के रफ-एंड-टफ भारतीय किचन व अलमारी के लिए बेस्ट।
 • **1.5mm एक्रेलिक शीट:** शीशे जैसी हाई-ग्लॉस चमक, लेकिन माइका से लगभग 2x महंगा; सॉफ्ट माइक्रोफाइबर कपड़े से साफ करें।
 • **नेचुरल विनीयर + PU पॉलिश:** असली लकड़ी जैसा रॉयल लुक, लेकिन 5–6 साल में हल्की पॉलिश रीफ्रेश की जरूरत होती है।`,
     en: `✨ **Sunmica vs Acrylic vs Veneer Comparison:**
@@ -54,7 +54,7 @@ const TECHNICAL_KNOWLEDGE_BASE = [
     hi: `⚡ **सुरक्षित घरेलू वायरिंग मानक (SETU इलेक्ट्रिकल गाइड):**
 • **लाइट व पंखे पॉइंट:** 1.0 sq.mm FR-LSH कॉपर वायर।
 • **सामान्य पावर सॉकेट (6A/16A):** 2.5 sq.mm + ग्रीन 1.5 sq.mm अर्थिंग वायर।
-• **AC, गीज़र, इंडक्शन व मेन लाइन:** 4.0 sq.mm शुद्ध कॉपर FR-LSH (Finolex/Polycab/Havells) + प्रत्येक कमरे के लिए अलग **MCB व मुख्य बोर्ड पर 30mA RCCB/ELCB** अनिवार्य लगवाएं।`,
+• **AC, गीज़र, इंडक्शन व मेन लाइन:** 4.0 sq.mm शुद्ध कॉपर FR-LSH (99.97% शुद्ध कॉपर FR-LSH) + प्रत्येक कमरे के लिए अलग **MCB व मुख्य बोर्ड पर 30mA RCCB/ELCB** अनिवार्य लगवाएं।`,
     en: `⚡ **Safe Residential Wiring Standard:**
 • **Lights & Fans:** 1.0 sq.mm FR-LSH Copper.
 • **Power Sockets (6A/16A):** 2.5 sq.mm Copper + 1.5 sq.mm green earth wire.
@@ -74,15 +74,15 @@ const TECHNICAL_KNOWLEDGE_BASE = [
 3. Finish interior walls with 2 coats washable emulsion (~110 sq.ft/L double coat) and exterior with weather-shield coating.`,
   },
   {
-    id: 'qci_assessor_tpi',
-    test: /(qci|repl|qaca|\bbb\b|ipsos|kantar|assessor|असेसर|ऑडिट|tpi|mystery|capi|surveyor)/i,
+    id: 'audit_assessor_tpi',
+    test: /(assessor|असेसर|ऑडिट|tpi|mystery|capi|surveyor|थर्ड-पार्टी)/i,
     testCompare: /(कहां|कहा|कैसे|रेट|rate|ta\/da|भत्ता|बैच|batch|किधर|join|company|एजेंसी)/i,
     hi: `📋 **थर्ड-पार्टी ऑडिट, रिसर्च एजेंसी व फ्रीलांस असेसर गाइड:**
-• **एजेंसी प्रोजेक्ट (QCI / REPL / QACA / BB / Ipsos / Kantar):** Flow 2 ("संपूर्ण टर्नकी प्रोजेक्ट → थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च") में टर्नकी ऑडिट कॉन्ट्रैक्ट के रूप में आते हैं।
-• **फ्रीलांस असेसर / इंस्पेक्टर / सर्वेयर:** Flow 1 → श्रेणी #21 में जुड़ते हैं। मानक दरें: NSDC असेसर ₹1,800–₹3,500/बैच • QCI/QACA ₹2,500–₹6,500/दिन • TPI सिविल ₹1,800–₹4,500/विजिट • CAPI सर्वे ₹80–₹350/सैंपल (+ आउटस्टेशन यात्रा TA/DA अलग)।`,
-    en: `📋 **Audit, TPI & Assessment Ecosystem Guide:**
-• **Agencies (QCI, REPL, QACA, BB, Ipsos, Kantar):** Engage via Flow 2 (Turnkey → Third-Party Quality Audit, TPI & Research).
-• **Freelance Assessors & Surveyors:** Register under Flow 1 (#21 Assessment & Audit) with transparent per-batch / man-day / sample rates plus outstation TA/DA.`,
+• **एजेंसी प्रोजेक्ट:** Flow 2 ("संपूर्ण टर्नकी प्रोजेक्ट → थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च") में टर्नकी ऑडिट कॉन्ट्रैक्ट के रूप में आते हैं।
+• **फ्रीलांस असेसर / इंस्पेक्टर / सर्वेयर:** Flow 1 → श्रेणी #21 में जुड़ते हैं। मानक दरें: प्रमाणित कौशल विकास असेसर ₹1,800–₹3,500/बैच • ऑडिटर ₹2,500–₹6,500/दिन • TPI सिविल ₹1,800–₹4,500/विजिट • CAPI सर्वे ₹80–₹350/सैंपल (+ आउटस्टेशन यात्रा TA/DA अलग)।`,
+    en: `📋 **Third-Party Audit, TPI & Assessment Ecosystem Guide:**
+• **Execution Agencies & Research Firms:** Engage via Flow 2 (End-to-End Turnkey Projects → Group #9 Quality Audit, TPI & Research).
+• **Freelance Assessors & Field Surveyors:** Register under Flow 1 (Group #21 Assessment & Audit) with transparent per-batch / man-day / sample rates plus outstation TA/DA.`,
   },
   {
     id: 'property_registry_vastu',
@@ -341,12 +341,12 @@ function composeRagGroundedReply({
     const header = isEn
       ? `Complete A-to-Z Turnkey Execution in ${cleanArea}:`
       : isCasual
-      ? `अरे बढ़िया फैसला भाई! **A-to-Z महा-ठेकेदार** आपका पूरा काम नक्शे से चाबी तक (मटेरियल + सारी कारीगर टीम) खुद संभाल लेंगे!`
+      ? `अरे बढ़िया फैसला भाई! **टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर** आपका पूरा काम नक्शे से चाबी तक (मटेरियल + सारी कारीगर टीम) खुद संभाल लेंगे!`
       : `जी बिल्कुल! **A-to-Z पूर्ण प्रोजेक्ट ठेकेदार** आपका पूरा काम शुरुआत से अंत (चाबी हैंडओवर) तक संभालते हैं:`;
 
     const turnkeyListLine = turnkeyHits.length > 0
       ? `🏢 **${cleanArea} के उपलब्ध A-to-Z ठेकेदार:** ${turnkeyHits.map((t) => `${t.name}${t.verified ? ' ✓' : ''} (${t.contractUnitRate ? `₹${t.contractUnitRate}/${t.unitLabel || 'unit'}` : 'रेट पूछें'})`).join(', ')}`
-      : `🏢 **Work With Us / खोजें:** होम स्क्रीन पर **"A-to-Z महा-ठेकेदार"** फ़िल्टर चुनें या अपना बजट पोस्ट करें ताकि नज़दीकी बड़े ठेकेदार तुरंत संपर्क करें।`;
+      : `🏢 **Work With Us / खोजें:** होम स्क्रीन पर **"टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर"** फ़िल्टर चुनें या अपना बजट पोस्ट करें ताकि नज़दीकी टर्नकी कॉन्ट्रैक्टर तुरंत संपर्क करें।`;
 
     return [
       header,

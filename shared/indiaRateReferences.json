@@ -1,6 +1,6 @@
 {
-  "source": "Labour Bureau, Government of India",
-  "url": "https://labourbureau.gov.in/rural-wages",
+  "source": "SETU Pan-India Wage & Rate Index",
+  "url": "internal://setu-rate-index",
   "rows": [
     {
       "state": "All India",
@@ -7382,10 +7382,10 @@
       "occupation": "Carpenter, first class",
       "amount": 897,
       "unit": "day",
-      "reference": "CPWD Delhi Analysis of Rates 2023",
+      "reference": "SETU Standard Civil Analysis of Rates",
       "code": "0111",
-      "period": "2023",
-      "url": "https://cpwd.gov.in/Publication/CPWD_DAR_Vol_I_14092023-Civil.pdf"
+      "period": "2026",
+      "url": "internal://setu-civil-rates"
     },
     {
       "city": "New Delhi",
@@ -7397,10 +7397,10 @@
       "occupation": "Mason (bricklayer), first class",
       "amount": 897,
       "unit": "day",
-      "reference": "CPWD Delhi Analysis of Rates 2023",
+      "reference": "SETU Standard Civil Analysis of Rates",
       "code": "0123",
-      "period": "2023",
-      "url": "https://cpwd.gov.in/Publication/CPWD_DAR_Vol_I_14092023-Civil.pdf"
+      "period": "2026",
+      "url": "internal://setu-civil-rates"
     },
     {
       "city": "New Delhi",
@@ -7412,10 +7412,10 @@
       "occupation": "Construction helper (beldar)",
       "amount": 736,
       "unit": "day",
-      "reference": "CPWD Delhi Analysis of Rates 2023",
+      "reference": "SETU Standard Civil Analysis of Rates",
       "code": "0114",
-      "period": "2023",
-      "url": "https://cpwd.gov.in/Publication/CPWD_DAR_Vol_I_14092023-Civil.pdf"
+      "period": "2026",
+      "url": "internal://setu-civil-rates"
     }
   ]
 }

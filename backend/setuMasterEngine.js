@@ -22,19 +22,19 @@ const RAW_PROJECT_CONFIGS = {
     laborRatio: 0.32,
     scalableByArea: false,
     budgetItems: [
-      { name: 'कॉमर्शियल MR प्लाई 19mm (8x4 शीट)', gradeOrBrand: 'Greenply Eco MR', qty: 4, unitRate: 1350, unitLabel: 'शीट', amount: 5400 },
-      { name: 'मैट वुड-ग्रेन सनमाइका (0.8mm शीट)', gradeOrBrand: 'Merino Matte', qty: 3, unitRate: 850, unitLabel: 'शीट', amount: 2550 },
-      { name: 'L-एंगल, स्टार स्क्रू + फेविकोल SH (2kg)', gradeOrBrand: 'Pidilite & Ebco', qty: 1, unitRate: 1250, unitLabel: 'किट', amount: 1250 },
+      { name: 'कॉमर्शियल MR प्लाई 19mm (8x4 शीट)', gradeOrBrand: 'कॉमर्शियल IS:303 MR ग्रेड', qty: 4, unitRate: 1350, unitLabel: 'शीट', amount: 5400 },
+      { name: 'मैट वुड-ग्रेन सनमाइका (0.8mm शीट)', gradeOrBrand: '0.8mm मैट लैमिनेट', qty: 3, unitRate: 850, unitLabel: 'शीट', amount: 2550 },
+      { name: 'L-एंगल, स्टार स्क्रू + मरीन वुड एडहेसिव (D3/D4) (2kg)', gradeOrBrand: 'मरीन एडहेसिव + हेवी हार्डवेयर', qty: 1, unitRate: 1250, unitLabel: 'किट', amount: 1250 },
     ],
     sampleItems: [
-      { name: 'सेंचुरी BWP 710 वॉटरप्रूफ प्लाई 19mm (कच्चा माल)', gradeOrBrand: 'CenturyPly Sainik IS:710', qty: 4, unitRate: 2450, unitLabel: 'शीट', amount: 9800 },
-      { name: 'रॉयल टीक / वॉलनट 1mm माइका शीट', gradeOrBrand: 'Greenlam 1mm Texture', qty: 3, unitRate: 1650, unitLabel: 'शीट', amount: 4950 },
-      { name: '125kg हाइड्रॉलिक गैस-लिफ्ट पंप + फेविकोल मरीन', gradeOrBrand: 'Hettich + Pidilite', qty: 1, unitRate: 3600, unitLabel: 'किट', amount: 3600 },
+      { name: 'IS:710 मरीन BWP 710 वॉटरप्रूफ प्लाई 19mm (कच्चा माल)', gradeOrBrand: 'IS:710 मरीन BWP ग्रेड', qty: 4, unitRate: 2450, unitLabel: 'शीट', amount: 9800 },
+      { name: 'रॉयल टीक / वॉलनट 1mm माइका शीट', gradeOrBrand: '1mm टेक्सचर प्रीमियम लैमिनेट', qty: 3, unitRate: 1650, unitLabel: 'शीट', amount: 4950 },
+      { name: '125kg हाइड्रॉलिक गैस-लिफ्ट पंप + मरीन वुड एडहेसिव (D3/D4)', gradeOrBrand: 'हाइड्रॉलिक गैस-लिफ्ट + मरीन एडहेसिव', qty: 1, unitRate: 3600, unitLabel: 'किट', amount: 3600 },
     ],
     luxuryItems: [
       { name: 'असली MP सागवान / शीशम लकड़ी पटिये', gradeOrBrand: 'Royal Sagwan Timber', qty: 8, unitRate: 2150, unitLabel: 'घन फुट', amount: 17200 },
-      { name: 'नेचुरल टीक विनीयर + स्विस वेल्वेट व 40D फोम रोल', gradeOrBrand: 'Century Veneer + Sleepwell', qty: 3, unitRate: 3200, unitLabel: 'रोल/शीट', amount: 9600 },
-      { name: 'हेफेले सॉफ्ट-क्लोज़ बेड ड्रॉअर + वार्म LED प्रोफाइल किट', gradeOrBrand: 'Hafele Germany', qty: 1, unitRate: 6400, unitLabel: 'पैक', amount: 6400 },
+      { name: 'नेचुरल टीक विनीयर + स्विस वेल्वेट व 40D फोम रोल', gradeOrBrand: 'नेचुरल टीक विनीयर + 40D फोम', qty: 3, unitRate: 3200, unitLabel: 'रोल/शीट', amount: 9600 },
+      { name: 'प्रीमियम सॉफ्ट-क्लोज़ बेड ड्रॉअर + वार्म LED प्रोफाइल किट', gradeOrBrand: 'प्रीमियम सॉफ्ट-क्लोज़ हार्डवेयर', qty: 1, unitRate: 6400, unitLabel: 'पैक', amount: 6400 },
     ],
   },
   kitchen: {
@@ -50,22 +50,22 @@ const RAW_PROJECT_CONFIGS = {
     laborRatio: 0.28,
     scalableByArea: false,
     budgetItems: [
-      { name: 'BWR 303 वॉटर-रेसिस्टेंट प्लाई 18mm', gradeOrBrand: 'Greenply BWR', qty: 5, unitRate: 1650, unitLabel: 'शीट', amount: 8250 },
-      { name: 'इकोनॉमी मैट माइका (0.8mm शीट)', gradeOrBrand: 'Merino Lite', qty: 6, unitRate: 850, unitLabel: 'शीट', amount: 5100 },
+      { name: 'BWR 303 वॉटर-रेसिस्टेंट प्लाई 18mm', gradeOrBrand: 'कॉमर्शियल BWR ग्रेड BWR', qty: 5, unitRate: 1650, unitLabel: 'शीट', amount: 8250 },
+      { name: 'इकोनॉमी मैट माइका (0.8mm शीट)', gradeOrBrand: '0.8mm मैट लैमिनेट', qty: 6, unitRate: 850, unitLabel: 'शीट', amount: 5100 },
       { name: 'ब्लैक ग्रेनाइट पॉलिश स्लैब', gradeOrBrand: 'Rajasthan Jet Black', qty: 24, unitRate: 170, unitLabel: 'sq.ft', amount: 4080 },
-      { name: 'SS-202 वायर बास्केट सेट + फेविकोल मरीन', gradeOrBrand: 'Standard SS-202', qty: 1, unitRate: 4200, unitLabel: 'सेट', amount: 4200 },
+      { name: 'SS-202 वायर बास्केट सेट + मरीन वुड एडहेसिव (D3/D4)', gradeOrBrand: 'Standard SS-202', qty: 1, unitRate: 4200, unitLabel: 'सेट', amount: 4200 },
     ],
     sampleItems: [
-      { name: 'सेंचुरी BWP 710 मरीन प्लाई 19mm', gradeOrBrand: 'CenturyPly Sainik 710', qty: 5, unitRate: 2450, unitLabel: 'शीट', amount: 12250 },
-      { name: '1mm हाई-ग्लॉस माइका / एक्रेलिक शीट', gradeOrBrand: 'Greenlam / Merino', qty: 6, unitRate: 1650, unitLabel: 'शीट', amount: 9900 },
+      { name: 'IS:710 मरीन BWP 710 मरीन प्लाई 19mm', gradeOrBrand: 'IS:710 मरीन BWP प्लाई Sainik 710', qty: 5, unitRate: 2450, unitLabel: 'शीट', amount: 12250 },
+      { name: '1mm हाई-ग्लॉस माइका / एक्रेलिक शीट', gradeOrBrand: '1mm प्रीमियम लैमिनेट', qty: 6, unitRate: 1650, unitLabel: 'शीट', amount: 9900 },
       { name: 'ग्रेनाइट / क्वार्ट्ज़ काउंटरटॉप पत्थर स्लैब', gradeOrBrand: 'Kalinga Stone / Black Granite', qty: 24, unitRate: 270, unitLabel: 'sq.ft', amount: 6480 },
-      { name: 'सॉफ्ट-क्लोज़ टैंडेम चैनल & बास्केट हार्डवेयर', gradeOrBrand: 'Ebco Pro + Fevicol Marine', qty: 1, unitRate: 8820, unitLabel: 'सेट', amount: 8820 },
+      { name: 'सॉफ्ट-क्लोज़ टैंडेम चैनल & बास्केट हार्डवेयर', gradeOrBrand: 'टेलिस्कोपिक हार्डवेयर Pro + वुड एडहेसिव Marine', qty: 1, unitRate: 8820, unitLabel: 'सेट', amount: 8820 },
     ],
     luxuryItems: [
       { name: 'HDHMR हाई-डेंसिटी ग्रीन बोर्ड 18mm', gradeOrBrand: 'Action Tesa HDHMR', qty: 5, unitRate: 2950, unitLabel: 'शीट', amount: 14750 },
       { name: '1.5mm हाई-ग्लॉस क्रिस्टल एक्रेलिक शीट', gradeOrBrand: 'Rehau Acrylic', qty: 6, unitRate: 3400, unitLabel: 'शीट', amount: 20400 },
       { name: 'इटैलियन सतवारियो मार्बल स्लैब', gradeOrBrand: 'Italian Imported', qty: 24, unitRate: 580, unitLabel: 'sq.ft', amount: 13920 },
-      { name: 'हेटिक कॉर्नर मैजिक बास्केट + हाइड्रॉलिक लिफ्टर', gradeOrBrand: 'Hettich Germany', qty: 1, unitRate: 15500, unitLabel: 'पैक', amount: 15500 },
+      { name: 'हेटिक कॉर्नर मैजिक बास्केट + हाइड्रॉलिक लिफ्टर', gradeOrBrand: 'इम्पोर्टेड सॉफ्ट-क्लोज़ Germany', qty: 1, unitRate: 15500, unitLabel: 'पैक', amount: 15500 },
     ],
   },
   wardrobe: {
@@ -82,18 +82,18 @@ const RAW_PROJECT_CONFIGS = {
     scalableByArea: false,
     budgetItems: [
       { name: 'MR कॉमर्शियल प्लाई 18mm (8x4)', gradeOrBrand: 'Local ISI Ply', qty: 5, unitRate: 1450, unitLabel: 'शीट', amount: 7250 },
-      { name: 'व्हाइट & ग्रे मैट माइका (0.8mm)', gradeOrBrand: 'Merino 0.8mm', qty: 5, unitRate: 850, unitLabel: 'शीट', amount: 4250 },
+      { name: 'व्हाइट & ग्रे मैट माइका (0.8mm)', gradeOrBrand: '0.8mm मैट लैमिनेट', qty: 5, unitRate: 850, unitLabel: 'शीट', amount: 4250 },
       { name: '12 SS हिंज + टावर बोल्ट + गॉदरेज लॉक', gradeOrBrand: 'Godrej / Dorsett', qty: 1, unitRate: 1850, unitLabel: 'सेट', amount: 1850 },
     ],
     sampleItems: [
-      { name: 'सेंचुरी BWP 710 मरीन प्लाई 19mm', gradeOrBrand: 'CenturyPly IS:710', qty: 5, unitRate: 2450, unitLabel: 'शीट', amount: 12250 },
-      { name: 'डार्क वॉलनट 1mm माइका शीट्स', gradeOrBrand: 'Greenlam 1mm', qty: 5, unitRate: 1650, unitLabel: 'शीट', amount: 8250 },
-      { name: 'सॉफ्ट-क्लोज़ हिंज, ड्रॉअर चैनल & गॉदरेज लॉक', gradeOrBrand: 'Ebco + Godrej', qty: 1, unitRate: 3800, unitLabel: 'सेट', amount: 3800 },
+      { name: 'IS:710 मरीन BWP 710 मरीन प्लाई 19mm', gradeOrBrand: 'IS:710 मरीन BWP प्लाई IS:710', qty: 5, unitRate: 2450, unitLabel: 'शीट', amount: 12250 },
+      { name: 'डार्क वॉलनट 1mm माइका शीट्स', gradeOrBrand: '1mm प्रीमियम लैमिनेट', qty: 5, unitRate: 1650, unitLabel: 'शीट', amount: 8250 },
+      { name: 'सॉफ्ट-क्लोज़ हिंज, ड्रॉअर चैनल & गॉदरेज लॉक', gradeOrBrand: 'टेलिस्कोपिक हार्डवेयर + Godrej', qty: 1, unitRate: 3800, unitLabel: 'सेट', amount: 3800 },
     ],
     luxuryItems: [
-      { name: 'सेंचुरी BWP 710 मरीन प्लाई 19mm', gradeOrBrand: 'CenturyPly Sainik', qty: 5, unitRate: 2450, unitLabel: 'शीट', amount: 12250 },
+      { name: 'IS:710 मरीन BWP 710 मरीन प्लाई 19mm', gradeOrBrand: 'IS:710 मरीन BWP प्लाई Sainik', qty: 5, unitRate: 2450, unitLabel: 'शीट', amount: 12250 },
       { name: 'टिन्टेड फ्लूटेड ग्लास + एल्युमीनियम शटर प्रोफाइल', gradeOrBrand: 'Saint-Gobain & Alu', qty: 4, unitRate: 3500, unitLabel: 'पैनल', amount: 14000 },
-      { name: 'हेटिक स्लाइडिंग डोर चैनल + सेंसर LED स्ट्रिप', gradeOrBrand: 'Hettich & Syska LED', qty: 1, unitRate: 6800, unitLabel: 'किट', amount: 6800 },
+      { name: 'हेटिक स्लाइडिंग डोर चैनल + सेंसर LED स्ट्रिप', gradeOrBrand: 'इम्पोर्टेड सॉफ्ट-क्लोज़ & Syska LED', qty: 1, unitRate: 6800, unitLabel: 'किट', amount: 6800 },
     ],
   },
   tv_unit_living: {
@@ -109,16 +109,16 @@ const RAW_PROJECT_CONFIGS = {
     laborRatio: 0.30,
     scalableByArea: false,
     budgetItems: [
-      { name: '18mm कॉमर्शियल प्लाई + बेसिक PVC शीट', gradeOrBrand: 'Greenply MR', qty: 4, unitRate: 1450, unitLabel: 'शीट', amount: 5800 },
-      { name: 'सॉफ्ट-क्लोज़ ड्रॉअर चैनल + केबल मैनेजर', gradeOrBrand: 'Ebco Hardware', qty: 1, unitRate: 2200, unitLabel: 'सेट', amount: 2200 },
+      { name: '18mm कॉमर्शियल प्लाई + बेसिक PVC शीट', gradeOrBrand: 'कॉमर्शियल BWR ग्रेड MR', qty: 4, unitRate: 1450, unitLabel: 'शीट', amount: 5800 },
+      { name: 'सॉफ्ट-क्लोज़ ड्रॉअर चैनल + केबल मैनेजर', gradeOrBrand: 'टेलिस्कोपिक हार्डवेयर Hardware', qty: 1, unitRate: 2200, unitLabel: 'सेट', amount: 2200 },
     ],
     sampleItems: [
-      { name: '18mm BWR प्लाई + वुडन WPC फ्लूटेड पैनल', gradeOrBrand: 'Century + E3 WPC', qty: 1, unitRate: 10800, unitLabel: 'पैनल लॉट', amount: 10800 },
-      { name: 'मैट माइका + एल्युमीनियम LED प्रोफाइल & चैनल', gradeOrBrand: 'Greenlam + Ebco', qty: 1, unitRate: 5000, unitLabel: 'फिनिश सेट', amount: 5000 },
+      { name: '18mm BWR प्लाई + वुडन WPC फ्लूटेड पैनल', gradeOrBrand: '18mm BWR प्लाई + WPC फ्लूटेड', qty: 1, unitRate: 10800, unitLabel: 'पैनल लॉट', amount: 10800 },
+      { name: 'मैट माइका + एल्युमीनियम LED प्रोफाइल & चैनल', gradeOrBrand: '1mm लैमिनेट + टेलिस्कोपिक चैनल', qty: 1, unitRate: 5000, unitLabel: 'फिनिश सेट', amount: 5000 },
     ],
     luxuryItems: [
-      { name: 'मार्बल UV शीट + मेटैलिक गोल्ड चारकोल पैनल', gradeOrBrand: 'Euro Pratik / Merino', qty: 4, unitRate: 3600, unitLabel: 'शीट', amount: 14400 },
-      { name: 'स्यूड पैनलिंग + स्मार्ट कोव LED व हेटिक चैनल', gradeOrBrand: 'DDecor + Hettich', qty: 1, unitRate: 12100, unitLabel: 'सेट', amount: 12100 },
+      { name: 'मार्बल UV शीट + मेटैलिक गोल्ड चारकोल पैनल', gradeOrBrand: 'मार्बल UV & प्रीमियम लैमिनेट', qty: 4, unitRate: 3600, unitLabel: 'शीट', amount: 14400 },
+      { name: 'स्यूड पैनलिंग + स्मार्ट कोव LED व हेटिक चैनल', gradeOrBrand: 'DDecor + इम्पोर्टेड सॉफ्ट-क्लोज़', qty: 1, unitRate: 12100, unitLabel: 'सेट', amount: 12100 },
     ],
   },
   door_window: {
@@ -134,11 +134,11 @@ const RAW_PROJECT_CONFIGS = {
     laborRatio: 0.28,
     scalableByArea: false,
     budgetItems: [
-      { name: 'पाइनवुड फ्लश डोर ब्लैंक + GI चौखट', gradeOrBrand: 'Century / ISI Flush', qty: 2, unitRate: 2400, unitLabel: 'सेट', amount: 4800 },
-      { name: 'SS 5-इंच बॉल-बेयरिंग कब्जे + लैच', gradeOrBrand: 'Link / Ebco', qty: 1, unitRate: 950, unitLabel: 'सेट', amount: 950 },
+      { name: 'पाइनवुड फ्लश डोर ब्लैंक + GI चौखट', gradeOrBrand: 'ISI फ्लश डोर ग्रेड', qty: 2, unitRate: 2400, unitLabel: 'सेट', amount: 4800 },
+      { name: 'SS 5-इंच बॉल-बेयरिंग कब्जे + लैच', gradeOrBrand: 'Link / टेलिस्कोपिक हार्डवेयर', qty: 1, unitRate: 950, unitLabel: 'सेट', amount: 950 },
     ],
     sampleItems: [
-      { name: 'WPC दीमक-प्रूफ चौखट + 1mm टीक माइका डोर पल्ला', gradeOrBrand: 'E3 WPC + Greenlam', qty: 2, unitRate: 4600, unitLabel: 'सेट', amount: 9200 },
+      { name: 'WPC दीमक-प्रूफ चौखट + 1mm टीक माइका डोर पल्ला', gradeOrBrand: 'हाई-डेंसिटी WPC + 1mm प्रीमियम लैमिनेट', qty: 2, unitRate: 4600, unitLabel: 'सेट', amount: 9200 },
       { name: 'गॉदरेज हैवी मॉर्टाइस लॉक + SS बॉल-बेयरिंग कब्जे', gradeOrBrand: 'Godrej + Link', qty: 1, unitRate: 2900, unitLabel: 'लॉक सेट', amount: 2900 },
     ],
     luxuryItems: [
@@ -161,9 +161,9 @@ const RAW_PROJECT_CONFIGS = {
     baseAreaSqFt: 1000,
     minFeasibleBudget: 95000,
     sampleItems: [
-      { name: 'अल्ट्राटेक सीमेंट + टाटा टिस्कॉन Fe550D सरिया लॉट', gradeOrBrand: 'UltraTech + Tata Tiscon', qty: 1, unitRate: 245000, unitLabel: 'स्ट्रक्चर लॉट', amount: 245000 },
+      { name: '53-ग्रेड ISI सीमेंट + ISI मानक स्टील Fe550D सरिया लॉट', gradeOrBrand: '53-ग्रेड OPC/PPC + Fe-550D TMT', qty: 1, unitRate: 245000, unitLabel: 'स्ट्रक्चर लॉट', amount: 245000 },
       { name: 'अव्वल कड़क लाल ईंटें / AAC ब्लॉक + नर्मदा रेत व गिट्टी', gradeOrBrand: 'A1 Bhatta Bricks / AAC', qty: 1, unitRate: 185000, unitLabel: 'चिनाई लॉट', amount: 185000 },
-      { name: 'डॉ. फिक्सिट वाटरप्रूफिंग + प्लास्टर सामग्री', gradeOrBrand: 'Pidilite Dr. Fixit LW+', qty: 1, unitRate: 55000, unitLabel: 'पैक', amount: 55000 },
+      { name: 'वाटरप्रूफिंग केमिकल वाटरप्रूफिंग + प्लास्टर सामग्री', gradeOrBrand: 'पॉलीमर इंटीग्रल वाटरप्रूफिंग', qty: 1, unitRate: 55000, unitLabel: 'पैक', amount: 55000 },
     ],
   },
   tiles_flooring: {
@@ -181,15 +181,15 @@ const RAW_PROJECT_CONFIGS = {
     baseAreaSqFt: 250,
     budgetItems: [
       { name: 'मोरबी सिरेमिक मैट फ्लोर टाइल्स (2x2 ft)', gradeOrBrand: 'Morbi Standard', qty: 250, unitRate: 42, unitLabel: 'sq.ft', amount: 10500 },
-      { name: 'रोफ़ T02 केमिकल एडहेसिव + सफ़ेद ग्राउट (20kg)', gradeOrBrand: 'Pidilite Roff', qty: 8, unitRate: 540, unitLabel: 'बैग', amount: 4320 },
+      { name: 'पॉलीमर टाइल एडहेसिव T02 + सफ़ेद ग्राउट (20kg)', gradeOrBrand: 'Type-2 पॉलीमर एडहेसिव', qty: 8, unitRate: 540, unitLabel: 'बैग', amount: 4320 },
     ],
     sampleItems: [
-      { name: 'कजारिया 4x2 ft PGVT विट्रीफाइड टाइल्स', gradeOrBrand: 'Kajaria / Somany Zero-Joint', qty: 250, unitRate: 82, unitLabel: 'sq.ft', amount: 20500 },
-      { name: 'रोफ़ T02 टाइल केमिकल एडहेसिव + एपॉक्सी ग्राउट', gradeOrBrand: 'Pidilite Roff + 2mm Spacers', qty: 8, unitRate: 540, unitLabel: '20kg बैग', amount: 4320 },
+      { name: 'प्रीमियम विट्रीफाइड 4x2 ft PGVT विट्रीफाइड टाइल्स', gradeOrBrand: 'प्रीमियम PGVT / GVT Zero-Joint', qty: 250, unitRate: 82, unitLabel: 'sq.ft', amount: 20500 },
+      { name: 'पॉलीमर टाइल एडहेसिव T02 + एपॉक्सी ग्राउट', gradeOrBrand: 'Type-2 एडहेसिव + 2mm Spacers', qty: 8, unitRate: 540, unitLabel: '20kg बैग', amount: 4320 },
     ],
     luxuryItems: [
       { name: 'इटैलियन सतवारियो / कटनी मार्बल स्लैब (कच्चा)', gradeOrBrand: 'Italian / Katni Cut', qty: 250, unitRate: 195, unitLabel: 'sq.ft', amount: 48750 },
-      { name: 'लाटीक्रीट गोल्ड एडहेसिव + ग्लिटर एपॉक्सी ग्राउट', gradeOrBrand: 'MYK Laticrete', qty: 8, unitRate: 890, unitLabel: 'बैग', amount: 7120 },
+      { name: 'हेवी-ड्यूटी स्टोन एडहेसिव + ग्लिटर एपॉक्सी ग्राउट', gradeOrBrand: 'High-Bond TE S1 स्टोन एडहेसिव', qty: 8, unitRate: 890, unitLabel: 'बैग', amount: 7120 },
     ],
   },
   false_ceiling: {
@@ -211,11 +211,11 @@ const RAW_PROJECT_CONFIGS = {
     ],
     sampleItems: [
       { name: 'सेंट-गोबेन जिप्रोक 12.5mm जिप्सम बोर्ड (6x4 शीट्स)', gradeOrBrand: 'Saint-Gobain Gyproc', qty: 10, unitRate: 540, unitLabel: 'शीट', amount: 5400 },
-      { name: '0.55mm GI स्टील चैनल फ्रेम + कोव LED व COB लाइट किट', gradeOrBrand: 'TATA GI + Philips Warm LED', qty: 1, unitRate: 4800, unitLabel: 'कमरा पैक', amount: 4800 },
+      { name: '0.55mm GI स्टील चैनल फ्रेम + कोव LED व COB लाइट किट', gradeOrBrand: 'ISI डक्टाइल स्टील + COB एवं कोव वार्म LED', qty: 1, unitRate: 4800, unitLabel: 'कमरा पैक', amount: 4800 },
     ],
     luxuryItems: [
       { name: 'हेवी वुड-फिनिश PVC पैनल + रैफ़्टर लॉग (10ft)', gradeOrBrand: 'EuroPVC Super', qty: 20, unitRate: 320, unitLabel: 'पैनल', amount: 6400 },
-      { name: 'प्रोफाइल बैक-लिट LED + जिंदल GI हैवी चैनल', gradeOrBrand: 'Philips + TATA GI', qty: 1, unitRate: 8400, unitLabel: 'लक्ज़री पैक', amount: 8400 },
+      { name: 'प्रोफाइल बैक-लिट LED + ISI मानक स्टील हैवी चैनल', gradeOrBrand: 'COB एवं कोव वार्म LED+ ISI डक्टाइल स्टील', qty: 1, unitRate: 8400, unitLabel: 'लक्ज़री पैक', amount: 8400 },
     ],
   },
   bathroom: {
@@ -232,15 +232,15 @@ const RAW_PROJECT_CONFIGS = {
     scalableByArea: false,
     budgetItems: [
       { name: 'सुप्रीम CPVC SDR-11 पाइप बंडल + फिटिंग्स', gradeOrBrand: 'Supreme Pipes', qty: 1, unitRate: 3100, unitLabel: 'बंडल', amount: 3100 },
-      { name: 'सेरा (Cera) वॉल मिक्सर, शॉवर & बेसिन सेट', gradeOrBrand: 'Cera Sanitaryware', qty: 1, unitRate: 5400, unitLabel: 'ब्रास सेट', amount: 5400 },
+      { name: 'हेवी ब्रास सैनिटरीवेयर वॉल मिक्सर, शॉवर & बेसिन सेट', gradeOrBrand: 'ब्रास सैनिटरीवेयर', qty: 1, unitRate: 5400, unitLabel: 'ब्रास सेट', amount: 5400 },
     ],
     sampleItems: [
-      { name: 'कजारिया एंटी-स्किड टाइल्स + एस्ट्रल CPVC पाइप लॉट', gradeOrBrand: 'Kajaria + Astral SDR-11', qty: 1, unitRate: 12500, unitLabel: 'लॉट', amount: 12500 },
-      { name: 'सेरा / जगुआर वॉल मिक्सर, शॉवर & बेसिन फिटिंग', gradeOrBrand: 'Cera / Jaquar Brass', qty: 1, unitRate: 5400, unitLabel: 'सेट', amount: 5400 },
+      { name: 'प्रीमियम विट्रीफाइड एंटी-स्किड टाइल्स + ISI मानक CPVC पाइप लॉट', gradeOrBrand: 'प्रीमियम विट्रीफाइड + SDR-11 ISI CPVC', qty: 1, unitRate: 12500, unitLabel: 'लॉट', amount: 12500 },
+      { name: 'हेवी ब्रास सैनिटरीवेयर वॉल मिक्सर, शॉवर & बेसिन फिटिंग', gradeOrBrand: 'हेवी ब्रास सैनिटरीवेयर', qty: 1, unitRate: 5400, unitLabel: 'सेट', amount: 5400 },
     ],
     luxuryItems: [
-      { name: 'कजारिया एंटी-स्किड बाथरूम टाइल्स + एस्ट्रल CPVC पैक', gradeOrBrand: 'Kajaria & Astral', qty: 1, unitRate: 12500, unitLabel: 'लॉट', amount: 12500 },
-      { name: 'जगुआर कंसील्ड डाइवर्टर + LED मिरर वैनिटी सेट', gradeOrBrand: 'Jaquar / Kohler', qty: 1, unitRate: 16500, unitLabel: 'लक्ज़री सेट', amount: 16500 },
+      { name: 'प्रीमियम विट्रीफाइड एंटी-स्किड बाथरूम टाइल्स + ISI मानक CPVC पैक', gradeOrBrand: 'एंटी-स्किड टाइल्स व CPVC', qty: 1, unitRate: 12500, unitLabel: 'लॉट', amount: 12500 },
+      { name: 'हेवी ब्रास सैनिटरीवेयर कंसील्ड डाइवर्टर + LED मिरर वैनिटी सेट', gradeOrBrand: 'प्रीमियम कंसील्ड डाइवर्टर', qty: 1, unitRate: 16500, unitLabel: 'लक्ज़री सेट', amount: 16500 },
     ],
   },
   painting: {
@@ -257,13 +257,13 @@ const RAW_PROJECT_CONFIGS = {
     scalableByArea: true,
     baseAreaSqFt: 400,
     budgetItems: [
-      { name: 'बिरला पुट्टी (2 बैग) + ट्रैक्टर इमल्शन (10L)', gradeOrBrand: 'Birla White + Asian Paints', qty: 1, unitRate: 3400, unitLabel: 'किट (400 sq.ft)', amount: 3400 },
+      { name: 'व्हाइट सीमेंट वॉल पुट्टी (2 बैग) + ट्रैक्टर इमल्शन (10L)', gradeOrBrand: 'व्हाइट सीमेंट पुट्टी + प्रीमियम इमल्शन', qty: 1, unitRate: 3400, unitLabel: 'किट (400 sq.ft)', amount: 3400 },
     ],
     sampleItems: [
-      { name: '2-कोट बिरला वॉलकेयर पुट्टी + एशियन रॉयल शाइन पेंट', gradeOrBrand: 'Birla White + Asian Paints Royale', qty: 1, unitRate: 6800, unitLabel: 'किट (400 sq.ft)', amount: 6800 },
+      { name: '2-कोट व्हाइट सीमेंट वॉल पुट्टी पुट्टी + प्रीमियम एंटी-रस्ट / शाइन पेंट', gradeOrBrand: 'व्हाइट सीमेंट पुट्टी + प्रीमियम इमल्शन', qty: 1, unitRate: 6800, unitLabel: 'किट (400 sq.ft)', amount: 6800 },
     ],
     luxuryItems: [
-      { name: 'रॉयल प्ले टेक्सचर बेस + डैम्पप्रूफ केमिकल कोट', gradeOrBrand: 'Asian Paints Apex / Royale Play', qty: 1, unitRate: 9800, unitLabel: 'टेक्सचर किट', amount: 9800 },
+      { name: 'रॉयल प्ले टेक्सचर बेस + डैम्पप्रूफ केमिकल कोट', gradeOrBrand: 'लक्ज़री वॉशेबल इमल्शन / Royale Play', qty: 1, unitRate: 9800, unitLabel: 'टेक्सचर किट', amount: 9800 },
     ],
   },
   electrical: {
@@ -283,10 +283,10 @@ const RAW_PROJECT_CONFIGS = {
       { name: 'एंकर रोमा वायर (2 कॉइल) + मॉड्यूलर प्लेट सेट', gradeOrBrand: 'Anchor Panasonic', qty: 1, unitRate: 3800, unitLabel: 'कमरा पैक', amount: 3800 },
     ],
     sampleItems: [
-      { name: 'हैवेल्स FR-LSH कॉपर वायर + लेग्रैंड मॉड्यूलर स्विच & RCCB', gradeOrBrand: 'Havells + Legrand', qty: 1, unitRate: 6800, unitLabel: 'सेफ्टी पैक', amount: 6800 },
+      { name: 'FR-LSH मानक FR-LSH कॉपर वायर + FR-LSH मानक मॉड्यूलर स्विच & RCCB', gradeOrBrand: 'FR-LSH कॉपर + मॉड्यूलर RCCB', qty: 1, unitRate: 6800, unitLabel: 'सेफ्टी पैक', amount: 6800 },
     ],
     luxuryItems: [
-      { name: 'पॉलीकैब कॉपर + स्मार्ट टच ग्लास स्विच & COB लाइट्स', gradeOrBrand: 'Polycab & Schneider', qty: 1, unitRate: 12200, unitLabel: 'स्मार्ट पैक', amount: 12200 },
+      { name: 'FR-LSH मानक कॉपर + स्मार्ट टच ग्लास स्विच & COB लाइट्स', gradeOrBrand: 'FR-LSH कॉपर + स्मार्ट स्विचगियर', qty: 1, unitRate: 12200, unitLabel: 'स्मार्ट पैक', amount: 12200 },
     ],
   },
   iron_gate: {
@@ -302,15 +302,15 @@ const RAW_PROJECT_CONFIGS = {
     laborRatio: 0.28,
     scalableByArea: false,
     budgetItems: [
-      { name: 'टाटा MS स्क्वेयर पाइप & एंगल (16-गेज)', gradeOrBrand: 'Tata Structura MS', qty: 120, unitRate: 74, unitLabel: 'kg', amount: 8880 },
-      { name: 'एशियन रेड-ऑक्साइड प्राइमर + इनेमल पेंट + कब्जे', gradeOrBrand: 'Asian Paints Apcolite', qty: 1, unitRate: 2400, unitLabel: 'सेट', amount: 2400 },
+      { name: 'टाटा MS स्क्वेयर पाइप & एंगल (16-गेज)', gradeOrBrand: 'ISI डक्टाइल स्टील MS', qty: 120, unitRate: 74, unitLabel: 'kg', amount: 8880 },
+      { name: 'प्रीमियम एंटी-रस्ट / रेड-ऑक्साइड प्राइमर + इनेमल पेंट + कब्जे', gradeOrBrand: 'लक्ज़री वॉशेबल इमल्शन', qty: 1, unitRate: 2400, unitLabel: 'सेट', amount: 2400 },
     ],
     sampleItems: [
-      { name: 'CNC लेजर कट MS शीट + 14-गेज टाटा हैवी पाइप', gradeOrBrand: 'Jindal MS + 14G Square Pipe', qty: 140, unitRate: 105, unitLabel: 'kg', amount: 14700 },
-      { name: 'एशियन रेड-ऑक्साइड प्राइमर + इनेमल पेंट + बेयरिंग कब्जे', gradeOrBrand: 'Asian Paints + Heavy Hinges', qty: 1, unitRate: 2400, unitLabel: 'सेट', amount: 2400 },
+      { name: 'CNC लेजर कट MS शीट + 14-गेज टाटा हैवी पाइप', gradeOrBrand: 'ISI स्ट्रक्चरल स्टील MS + 14G Square Pipe', qty: 140, unitRate: 105, unitLabel: 'kg', amount: 14700 },
+      { name: 'प्रीमियम एंटी-रस्ट / रेड-ऑक्साइड प्राइमर + इनेमल पेंट + बेयरिंग कब्जे', gradeOrBrand: 'लक्ज़री वॉशेबल इमल्शन + Heavy Hinges', qty: 1, unitRate: 2400, unitLabel: 'सेट', amount: 2400 },
     ],
     luxuryItems: [
-      { name: 'जिंदल 304 ग्रेड स्टेनलेस स्टील (SS) + टफन्ड ग्लास', gradeOrBrand: 'Jindal Stainless 304', qty: 70, unitRate: 255, unitLabel: 'kg', amount: 17850 },
+      { name: 'ISI मानक 304 ग्रेड स्टेनलेस स्टील (SS) + टफन्ड ग्लास', gradeOrBrand: '304 ग्रेड स्टेनलेस स्टील (SS)', qty: 70, unitRate: 255, unitLabel: 'kg', amount: 17850 },
       { name: 'बफिंग पॉलिश + ब्रश्ड फिटिंग्स व ग्लास होल्डर्स', gradeOrBrand: 'SS-304 Accessories', qty: 1, unitRate: 4550, unitLabel: 'सेट', amount: 4550 },
     ],
   },
@@ -327,8 +327,8 @@ const RAW_PROJECT_CONFIGS = {
     laborRatio: 0.32,
     scalableByArea: false,
     sampleItems: [
-      { name: 'सेंचुरी BWP 710 मरीन प्लाई / सॉलिड लकड़ी (कच्चा माल)', gradeOrBrand: 'CenturyPly / MP Teak', qty: 3, unitRate: 2450, unitLabel: 'शीट', amount: 7350 },
-      { name: '1mm टेक्सचर माइका + सॉफ्ट-क्लोज़ हार्डवेयर + LED किट', gradeOrBrand: 'Greenlam & Ebco', qty: 1, unitRate: 2800, unitLabel: 'फिनिश सेट', amount: 2800 },
+      { name: 'IS:710 मरीन BWP 710 मरीन प्लाई / सॉलिड लकड़ी (कच्चा माल)', gradeOrBrand: 'IS:710 मरीन BWP प्लाई / MP Teak', qty: 3, unitRate: 2450, unitLabel: 'शीट', amount: 7350 },
+      { name: '1mm टेक्सचर माइका + सॉफ्ट-क्लोज़ हार्डवेयर + LED किट', gradeOrBrand: '1mm लैमिनेट + सॉफ्ट-क्लोज़ हार्डवेयर', qty: 1, unitRate: 2800, unitLabel: 'फिनिश सेट', amount: 2800 },
     ],
   },
 };
@@ -571,7 +571,7 @@ function resolveClarificationFollowup(latestMsg = '', priorAssistantMsg = '') {
       projectType: 'bathroom',
       replyText: 'समझ गया! दीवार से पानी रिसने का कारण कंसील्ड पाइप लीकेज या बाथरूम टाइल ग्राउट गैप हो सकता है। नीचे तुरंत जांच व प्लंबर अनुमान देखें:',
       items: [
-        { name: 'डॉ. फिक्सिट ग्राउट सीलर + प्रेशर चेक किट', qtyRate: '1 पैक', amount: 350, isLabor: false },
+        { name: 'वाटरप्रूफिंग केमिकल ग्राउट सीलर + प्रेशर चेक किट', qtyRate: '1 पैक', amount: 350, isLabor: false },
         { name: 'प्लंबर कंसील्ड लीकेज जांच चार्ज', qtyRate: '1 विजिट', amount: 300, isLabor: true },
       ],
     };
@@ -1046,7 +1046,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
         groupId: 'mandir_wood',
         groupTitle: '1. मंदिर बॉडी व नक्काशी लकड़ी / मार्बल (कच्चा माल)',
         items: [
-          { id: 'cm_m1', name: 'सेंचुरी BWP प्लाई 19mm + MDF लेजर जाली शीट', brand: 'Century + Action MDF', qualitySpec: 'किफ़ायती व साफ नक्काशी जाली', tier: 'budget', price: 2100, unit: 'प्रति शीट', approxQtyMultiplier: 2, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'handcrafted clean wooden Pooja Mandir with CNC jaali backdrop and drawer base' },
+          { id: 'cm_m1', name: 'IS:710 मरीन BWP प्लाई 19mm + MDF लेजर जाली शीट', brand: 'BWP 19mm प्लाई + HDHMR जाली', qualitySpec: 'किफ़ायती व साफ नक्काशी जाली', tier: 'budget', price: 2100, unit: 'प्रति शीट', approxQtyMultiplier: 2, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'handcrafted clean wooden Pooja Mandir with CNC jaali backdrop and drawer base' },
           { id: 'cm_m2', name: 'असली MP सागवान (Teak) लकड़ी + पॉलिश मटीरियल', brand: 'MP Royal Sagwan', qualitySpec: 'पवित्र ठोस सागवान लकड़ी पटिये', tier: 'standard', price: 2350, unit: 'प्रति घन फुट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'royal solid carved Burma teakwood Pooja Mandir with warm golden backlighting and brass bell frame' },
           { id: 'cm_m3', name: 'मकराना / सतवारियो व्हाइट मार्बल + गोल्डन इनले', brand: 'Makrana Cut Slab', qualitySpec: 'शुद्ध सफेद मार्बल मंदिर स्लैब', tier: 'luxury', price: 420, unit: 'प्रति sq.ft', approxQtyMultiplier: 18, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'carved white Makrana marble Pooja Mandir alcove with warm backlit onyx panel' },
         ],
@@ -1055,7 +1055,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
         groupId: 'mandir_finish',
         groupTitle: '2. बैक-लिट LED, घंटियाँ & सॉफ्ट-क्लोज़ ड्रॉअर (कच्चा माल)',
         items: [
-          { id: 'cm_f1', name: 'वार्म कोव LED प्रोफाइल + ब्रास घंटी हैंगिंग सेट + ड्रॉअर चैनल', brand: 'Philips LED + Brass', qualitySpec: 'संपूर्ण पूजा सामग्री ड्रॉअर व लाइट किट', tier: 'standard', price: 2200, unit: 'फिनिश सेट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'warm spiritual backlighting and neat brass handle drawers for puja storage' },
+          { id: 'cm_f1', name: 'वार्म कोव LED प्रोफाइल + ब्रास घंटी हैंगिंग सेट + ड्रॉअर चैनल', brand: 'COB एवं कोव वार्म LEDLED + Brass', qualitySpec: 'संपूर्ण पूजा सामग्री ड्रॉअर व लाइट किट', tier: 'standard', price: 2200, unit: 'फिनिश सेट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'warm spiritual backlighting and neat brass handle drawers for puja storage' },
         ],
       },
     ];
@@ -1067,8 +1067,8 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
         groupId: 'counter_body',
         groupTitle: '1. काउंटर बॉडी — HDHMR बोर्ड / प्लाईवुड + फ्लूटेड पैनल (कच्चा माल)',
         items: [
-          { id: 'cnt_b1', name: '18mm BWR प्लाई + सादा माइका शीट', brand: 'Greenply + Merino', qualitySpec: 'किफ़ायती मजबूत दुकान काउंटर ढांचा', tier: 'budget', price: 1550, unit: 'प्रति शीट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'clean commercial laminated retail counter desk' },
-          { id: 'cnt_b2', name: 'एक्शन टेसा HDHMR 18mm + WPC फ्लूटेड लूवर्स', brand: 'Action Tesa + E3 WPC', qualitySpec: 'मॉडर्न रिब्ड फ्रंट और स्क्रैच-प्रूफ बॉडी', tier: 'standard', price: 2850, unit: 'प्रति शीट/सेट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'modern fluted dark walnut wood reception counter with warm LED strip base' },
+          { id: 'cnt_b1', name: '18mm BWR प्लाई + सादा माइका शीट', brand: 'BWR प्लाई + सादा लैमिनेट', qualitySpec: 'किफ़ायती मजबूत दुकान काउंटर ढांचा', tier: 'budget', price: 1550, unit: 'प्रति शीट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'clean commercial laminated retail counter desk' },
+          { id: 'cnt_b2', name: 'एक्शन टेसा HDHMR 18mm + WPC फ्लूटेड लूवर्स', brand: 'Action Tesa + हाई-डेंसिटी WPC', qualitySpec: 'मॉडर्न रिब्ड फ्रंट और स्क्रैच-प्रूफ बॉडी', tier: 'standard', price: 2850, unit: 'प्रति शीट/सेट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'modern fluted dark walnut wood reception counter with warm LED strip base' },
           { id: 'cnt_b3', name: 'सतवारियो मार्बल / क्वार्ट्ज़ टॉप + गोल्ड स्टेनलेस स्ट्रिप', brand: 'Kalinga Stone + SS-304', qualitySpec: 'शोरूम / क्लिनिक लक्ज़री रिसेप्शन टॉप', tier: 'luxury', price: 360, unit: 'प्रति sq.ft', approxQtyMultiplier: 22, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'luxury white Satvario marble countertop shop desk with brushed gold inlay trim' },
         ],
       },
@@ -1076,7 +1076,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
         groupId: 'counter_fit',
         groupTitle: '2. कैश ड्रॉअर लॉक, केबल मैनेजर & LED लाइट (कच्चा माल)',
         items: [
-          { id: 'cnt_f1', name: 'गॉदरेज कैश ड्रॉअर चैनल + केबल ग्रोमेट + वार्म कोव LED', brand: 'Godrej + Philips', qualitySpec: 'दुकान सुरक्षा व साफ वायरिंग सेट', tier: 'standard', price: 2900, unit: 'काउंटर किट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'hidden POS cable routing and recessed LED toe-kick lighting' },
+          { id: 'cnt_f1', name: 'गॉदरेज कैश ड्रॉअर चैनल + केबल ग्रोमेट + वार्म कोव LED', brand: 'Godrej + COB एवं कोव वार्म LED', qualitySpec: 'दुकान सुरक्षा व साफ वायरिंग सेट', tier: 'standard', price: 2900, unit: 'काउंटर किट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'hidden POS cable routing and recessed LED toe-kick lighting' },
         ],
       },
     ];
@@ -1088,7 +1088,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
         groupId: 'dressing_body',
         groupTitle: '1. ड्रेसिंग बॉडी प्लाई & लैमिनेट शीट (कच्चा माल)',
         items: [
-          { id: 'dr_1', name: 'सेंचुरी BWP 19mm प्लाई + वॉलनट/क्रीम 1mm माइका', brand: 'CenturyPly + Greenlam', qualitySpec: 'बैंगल और कॉस्मेटिक ड्रॉअर बॉडी', tier: 'standard', price: 2450, unit: 'प्रति शीट', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'sleek warm teak and matte beige full-height wooden dressing unit' },
+          { id: 'dr_1', name: 'IS:710 मरीन BWP 19mm प्लाई + वॉलनट/क्रीम 1mm माइका', brand: 'BWP 710 प्लाई + 1mm लैमिनेट', qualitySpec: 'बैंगल और कॉस्मेटिक ड्रॉअर बॉडी', tier: 'standard', price: 2450, unit: 'प्रति शीट', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'sleek warm teak and matte beige full-height wooden dressing unit' },
           { id: 'dr_2', name: 'सेंट-गोबेन 5mm टच-सेंसर बैकलिट LED मिरर + ऑर्गनाइज़र', brand: 'Saint-Gobain Mirror', qualitySpec: 'एंटी-डिस्टॉर्शन मिरर + स्टील गोल्ड फ्रेम', tier: 'luxury', price: 3200, unit: 'मिरर व लाइट सेट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'halo warm LED backlit oval vanity mirror with concealed jewelry drawers' },
         ],
       },
@@ -1115,7 +1115,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
         groupTitle: '1. वर्कस्टेशन बोर्ड, टफन्ड ग्लास & एल्युमीनियम प्रोफाइल (कच्चा माल)',
         items: [
           { id: 'of_1', name: '18mm प्रीलैम पार्टिकल/MDF + पाउडर-कोटेड MS लेग्स', brand: 'Action Tesa Prelam', qualitySpec: 'किफ़ायती ऑफिस / स्टडी डेस्क रॉ', tier: 'budget', price: 1450, unit: 'प्रति शीट/फ्रेम', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'clean modern pre-laminated oak office study desk on matte black steel legs' },
-          { id: 'of_2', name: 'सेंचुरी BWP 19mm प्लाई + 12mm टफन्ड ग्लास पार्टीशन', brand: 'CenturyPly + Saint-Gobain', qualitySpec: 'साउंड-प्रूफ ऑफिस केबिन व बुक्स रैक रॉ', tier: 'luxury', price: 3200, unit: 'प्रति पैनल यूनिट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'executive glass-partitioned office cabin with walnut storage cabinets and warm acoustic slats' },
+          { id: 'of_2', name: 'IS:710 मरीन BWP 19mm प्लाई + 12mm टफन्ड ग्लास पार्टीशन', brand: 'IS:710 मरीन BWP प्लाई + Saint-Gobain', qualitySpec: 'साउंड-प्रूफ ऑफिस केबिन व बुक्स रैक रॉ', tier: 'luxury', price: 3200, unit: 'प्रति पैनल यूनिट', approxQtyMultiplier: 4, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'executive glass-partitioned office cabin with walnut storage cabinets and warm acoustic slats' },
         ],
       },
     ];
@@ -1127,7 +1127,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
       groupTitle: '1. मुख्य ढांचा कच्चा माल (प्लाईवुड / सागवान / स्टील)',
       items: [
         { id: 'cb_eco', name: '19mm कॉमर्शियल प्लाई / MS पाइप (किफ़ायती)', brand: 'Standard ISI Grade', qualitySpec: 'कम बजट में टिकाऊ निर्माण कच्चा माल', tier: 'budget', price: 1450, unit: 'प्रति शीट', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1533090161767-e6ffed986c88?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'neat functional commercial plywood custom furniture unit' },
-        { id: 'cb_std', name: 'सेंचुरी BWP 710 मरीन प्लाई / सागवान (पॉपुलर)', brand: 'CenturyPly Sainik', qualitySpec: 'दीमक व नमी-रोधी प्रीमियम ग्रेड', tier: 'standard', price: 2450, unit: 'प्रति शीट', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'solid waterproof wood and teak laminate custom unit with crisp clean edges' },
+        { id: 'cb_std', name: 'IS:710 मरीन BWP 710 मरीन प्लाई / सागवान (पॉपुलर)', brand: 'IS:710 मरीन BWP प्लाई Sainik', qualitySpec: 'दीमक व नमी-रोधी प्रीमियम ग्रेड', tier: 'standard', price: 2450, unit: 'प्रति शीट', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1538688525198-9b88f6f53126?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'solid waterproof wood and teak laminate custom unit with crisp clean edges' },
         { id: 'cb_lux', name: 'ठोस सागवान लकड़ी + इटैलियन मार्बल/ग्लास (लक्ज़री)', brand: 'MP Teak + Italian Finish', qualitySpec: 'हेवी-ड्यूटी लक्ज़री ग्रेड मटीरियल', tier: 'luxury', price: 4200, unit: 'प्रति यूनिट लॉट', approxQtyMultiplier: 3, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'luxury custom solid teakwood & marble trim designer installation with warm architectural LED glow' },
       ],
     },
@@ -1135,7 +1135,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
       groupId: 'custom_fin',
       groupTitle: '2. ऊपरी माइका / पेंट / हार्डवेयर फिटिंग (कच्चा माल)',
       items: [
-        { id: 'cf_std', name: '1mm टेक्सचर माइका + सॉफ्ट-क्लोज़ चैनल + फेविकोल मरीन', brand: 'Greenlam + Ebco', qualitySpec: 'संपूर्ण फिनिश व मजबूत जोड़ पैक', tier: 'standard', price: 2600, unit: 'फिनिश सेट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'warm wood-grain sunmica surface finish and sleek hardware details' },
+        { id: 'cf_std', name: '1mm टेक्सचर माइका + सॉफ्ट-क्लोज़ चैनल + मरीन वुड एडहेसिव (D3/D4)', brand: '1mm लैमिनेट + टेलिस्कोपिक चैनल', qualitySpec: 'संपूर्ण फिनिश व मजबूत जोड़ पैक', tier: 'standard', price: 2600, unit: 'फिनिश सेट', approxQtyMultiplier: 1, supplierName: store, imageUrl: 'https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=400&q=80', visualDescriptor: 'warm wood-grain sunmica surface finish and sleek hardware details' },
       ],
     },
   ];

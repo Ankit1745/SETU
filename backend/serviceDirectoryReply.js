@@ -16,7 +16,7 @@ const aliases = {
   textile: ['tailoring', 'silai', 'textile', 'सिलाई', 'कपड़ा'],
   farming: ['agriculture', 'farming', 'kheti', 'खेती', 'कृषि', 'ड्रोन'],
   education: ['education', 'training', 'tutor', 'पढ़ाई', 'ट्रेनिंग'],
-  audit_assessment: ['qci', 'repl', 'qaca', 'bb', 'ipsos', 'kantar', 'assessor', 'audit', 'mystery shopping', 'ऑडिट', 'असेसर', 'सर्वेयर', 'थर्ड पार्टी'],
+  audit_assessment: ['third party audit', 'tpi', 'assessor', 'audit', 'mystery shopping', 'field survey', 'ऑडिट', 'असेसर', 'सर्वेयर', 'थर्ड पार्टी'],
   property_real_estate: ['property', 'real estate', 'vastu', 'registry', 'valuation', 'प्रॉपर्टी', 'वास्तु', 'रजिस्ट्री'],
 };
 
@@ -62,7 +62,7 @@ function getServiceDirectoryReply(question, language, priorQuestion = '') {
   if ((!directoryQuestion && !shortFollowup && !summaryRequest) || pricingOrTask.test(text)) return null;
   if (specificMaterials.test(text) && !suppliesTopic.test(text)) return null;
   if (!/\bsetu\b|सेतु/.test(text) && /\b(?:this|that|iska|uska|yeh|iss)\b|इसका|उसका|इस चीज/.test(text)) return null;
-  if (/(?:qci|repl|qaca|\bbb\b|ipsos|kantar|assessor|असेसर)/i.test(text)) return null;
+  if (/(?:थर्ड-पार्टी|ऑडिट|असेसर|assessor|tpi|surveyor|mystery|मिस्ट्री|मार्केट रिसर्च)/i.test(text) && /(?:कहाँ|कहा|kha|kaha|where|which category|किस श्रेणी)/i.test(text)) return null;
 
   if (suppliesTopic.test(text)) {
     return {
@@ -107,21 +107,21 @@ function getServiceDirectoryReply(question, language, priorQuestion = '') {
   const examples = allGroups.test(text)
     ? skills.map((group) => `• ${label(group)} (${group.subcategories.length})`).join('\n')
     : pick(
-        'Includes construction, quick repairs, weddings/events, IT/digital, home care, auto, beauty/lab collection, agriculture/drones, third-party audits/QCI/assessors, and property/vastu services.',
-        'इनमें भवन निर्माण, क्विक रिपेयर, शादी-इवेंट, आईटी, होम केयर, कृषि व ड्रोन, सिलाई, थर्ड-पार्टी ऑडिट/फ्रीलांस असेसर (QCI/NSDC/Survey), और प्रॉपर्टी/वास्तु सेवाएँ शामिल हैं।',
-        'Ismein construction, repair, events, IT, agriculture/drone, QCI/NSDC assessors, field surveys aur property/vastu sab shamil hain.'
+        'Includes construction, quick repairs, weddings/events, IT/digital, home care, auto, beauty/lab collection, agriculture/drones, third-party audits & freelance assessors, and property/vastu services.',
+        'इनमें भवन निर्माण, क्विक रिपेयर, शादी-इवेंट, आईटी, होम केयर, कृषि व ड्रोन, सिलाई, थर्ड-पार्टी ऑडिट एवं फ्रीलांस असेसर, और प्रॉपर्टी/वास्तु सेवाएँ शामिल हैं।',
+        'Ismein construction, repair, events, IT, agriculture/drone, third-party audit, freelance assessors, field surveys aur property/vastu sab shamil hain.'
       );
   const additional = pick(
     `Alongside single-skill pros, there are ${projectTypes} End-to-End Turnkey Contracts (including TPI/PMC/Research agencies) and ${supplyTypes} Material/Equipment Supply categories.`,
-    `साथ ही ${projectTypes} संपूर्ण टर्नकी प्रोजेक्ट प्रकार (मकान, शादी, फैक्ट्री, सोलर व QCI/TPI/मार्केट रिसर्च प्रोजेक्ट) और ${supplyTypes} सामग्री व उपकरण सप्लाई श्रेणियाँ उपलब्ध हैं।`,
+    `साथ ही ${projectTypes} संपूर्ण टर्नकी प्रोजेक्ट प्रकार (भवन, शादी, फैक्ट्री, सोलर व थर्ड-पार्टी TPI/ऑडिट/मार्केट रिसर्च प्रोजेक्ट) और ${supplyTypes} सामग्री व उपकरण सप्लाई श्रेणियाँ उपलब्ध हैं।`,
     `Saath hi ${projectTypes} Turnkey Project types aur ${supplyTypes} Supply categories bhi hain.`
   );
   return {
     replyText: [intro, examples, additional].join('\n\n'),
     quickReplies: pick(
       ['List all skill categories', 'Show Audit & Assessor roles', 'List Turnkey Project types', 'List supplier categories'],
-      ['सभी 22 सेवा श्रेणियाँ दिखाओ', 'QCI और फ्रीलांस असेसर बताओ', 'टर्नकी प्रोजेक्ट के प्रकार बताओ', 'सप्लायर श्रेणियाँ दिखाओ'],
-      ['Saari skill categories dikhao', 'QCI aur Assessor kaam batao', 'Turnkey project types dikhao', 'Supplier categories dikhao']
+      ['सभी 22 सेवा श्रेणियाँ दिखाओ', 'ऑडिट और फ्रीलांस असेसर बताओ', 'टर्नकी प्रोजेक्ट के प्रकार बताओ', 'सप्लायर श्रेणियाँ दिखाओ'],
+      ['Saari skill categories dikhao', 'Audit aur Assessor kaam batao', 'Turnkey project types dikhao', 'Supplier categories dikhao']
     ),
   };
 }

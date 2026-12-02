@@ -84,7 +84,7 @@ export interface TradeRateModeOption {
   defaultUnits: number;
   minAllowedRate: number;
   maxAllowedRate: number;
-  /** Hint from Indian CPWD/DSR & city contractor market benchmarks */
+  /** Hint from Indian मानक निर्माण दर विश्लेषण & city contractor market benchmarks */
   researchNoteHi: string;
   isDailyLike?: boolean;
   isPercentageLike?: boolean;
@@ -362,7 +362,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
     color: '#4B5563',
     aliases: ['mason', 'राजमिस्त्री', 'मिस्त्री', 'मकान ठेकेदार', 'सिविल'],
     researchSummaryHi:
-      'CPWD DSR & स्थानीय बाजार: राजमिस्त्री दिहाड़ी ₹850–₹1,100, लेबर निर्माण ठेका ₹230–₹320/sq.ft, ईंट चिनाई ₹20–₹28/sq.ft या मोटी नींव चिनाई ₹1,400–₹2,100/m³।',
+      'मानक निर्माण दर विश्लेषण & स्थानीय बाजार: राजमिस्त्री दिहाड़ी ₹850–₹1,100, लेबर निर्माण ठेका ₹230–₹320/sq.ft, ईंट चिनाई ₹20–₹28/sq.ft या मोटी नींव चिनाई ₹1,400–₹2,100/m³।',
     rateModes: [
       {
         id: 'mason_daily',
@@ -423,7 +423,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
         defaultUnits: 10,
         minAllowedRate: 500,
         maxAllowedRate: 6000,
-        researchNoteHi: '9-इंच से मोटी दीवार, पत्थर चिनाई व नींव कंक्रीट कार्य (CPWD मानक m³)।',
+        researchNoteHi: '9-इंच से मोटी दीवार, पत्थर चिनाई व नींव कंक्रीट कार्य (मानक निर्माण दर विश्लेषण मानक m³)।',
       },
     ],
     contractorFields: [
@@ -636,7 +636,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
       {
         key: 'withMaterialRateSqft',
         labelHi: 'सामान सहित दर (With Material)',
-        subLabelHi: 'बिरला पुट्टी + प्राइमर + इमल्शन सहित प्रति Sq.Ft',
+        subLabelHi: 'व्हाइट सीमेंट वॉल पुट्टी + प्राइमर + इमल्शन सहित प्रति Sq.Ft',
         unitHi: '₹ / sq.ft',
         placeholder: '20',
         isNumeric: true,
@@ -1618,7 +1618,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
         mandatory: true,
         options: [
           { value: 'uPVC 3-ट्रैक (ग्लास + मच्छर जाली + फिटिंग)', labelHi: 'uPVC 3-ट्रैक (ग्लास + मच्छर जाली + सिलिकॉन फिटिंग)', labelEn: 'uPVC 3-Track + Mesh + Fit' },
-          { value: 'एल्युमिनियम 3-ट्रैक (जिंदल सेक्शन + ग्लास + फिटिंग)', labelHi: 'जिंदल एल्युमिनियम 3-ट्रैक (फ्रेम + ग्लास + फिटिंग)', labelEn: 'Aluminium 3-Track + Mesh' },
+          { value: 'एल्युमिनियम 3-ट्रैक (ISI मानक सेक्शन + ग्लास + फिटिंग)', labelHi: 'ISI मानक एल्युमिनियम 3-ट्रैक (फ्रेम + ग्लास + फिटिंग)', labelEn: 'Aluminium 3-Track + Mesh' },
           { value: 'एल्युमिनियम 2-ट्रैक स्लाइडिंग + ग्लास', labelHi: 'एल्युमिनियम 2-ट्रैक (बिना जाली)', labelEn: 'Aluminium 2-Track' },
           { value: 'फ्रेमलेस टफन ग्लास पार्टीशन / डोर', labelHi: 'फ्रेमलेस टफन ग्लास + पैच फिटिंग', labelEn: 'Frameless Toughened + Patch Fit' },
           { value: 'केवल ग्लास बदलना (पुराने फ्रेम में)', labelHi: 'केवल टूटा ग्लास बदलना (पुराना फ्रेम)', labelEn: 'Glass Replacement Only' },
@@ -1648,7 +1648,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
         primaryRateTypeLabel: 'स्क्वायर फुट',
         backendBookingMode: 'ठेका',
         defaultRate: 48,
-        fairRangeHi: '₹35 - ₹95 / sq.ft (Dr. Fixit / Fosroc / APP शीट)',
+        fairRangeHi: '₹35 - ₹95 / sq.ft (पॉलीमर क्रिस्टलाइन वाटरप्रूफिंग / APP शीट)',
         defaultUnits: 500,
         minAllowedRate: 18,
         maxAllowedRate: 500,
@@ -1845,15 +1845,15 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
 
   labor: {
     id: 'labor',
-    registrationLabelHi: 'हेल्पर / JCB / ट्रॉली',
-    nameHindi: 'हेल्पर / JCB / ट्रॉली',
-    nameEng: 'Helper, JCB & Trolley',
+    registrationLabelHi: 'हेल्पर / अर्थमूवर मशीन / ट्रॉली',
+    nameHindi: 'हेल्पर / अर्थमूवर / ट्रॉली',
+    nameEng: 'Helper, Earthmover & Trolley',
     group: 'CONSTRUCTION',
     icon: 'account-hard-hat',
     color: '#D97706',
-    aliases: ['labor', 'हेल्पर', 'मजदूर', 'jcb', 'जेसीबी', 'ट्रॉली', 'मलबा', 'मिट्टी'],
+    aliases: ['labor', 'हेल्पर', 'मजदूर', 'jcb', 'जेसीबी', 'एक्सकेवेटर', 'अर्थमूवर', 'ट्रॉली', 'मलबा', 'मिट्टी'],
     researchSummaryHi:
-      'स्थानीय मानक: हेल्पर ₹500–₹650/व्यक्ति-दिन, JCB खुदाई ₹950–₹1,300/घंटा (न्यूनतम 2 घंटे), मिट्टी/मलबा ट्रॉली ₹1,400–₹2,500/चक्कर (क्षमता 100-150 cft व दूरी अनुसार)।',
+      'स्थानीय मानक: हेल्पर ₹500–₹650/व्यक्ति-दिन, एक्सकेवेटर / बैकहो लोडर खुदाई ₹950–₹1,300/घंटा (न्यूनतम 2 घंटे), मिट्टी/मलबा ट्रॉली ₹1,400–₹2,500/चक्कर (क्षमता 100-150 cft व दूरी अनुसार)।',
     rateModes: [
       {
         id: 'labor_helper_day',
@@ -1873,18 +1873,18 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
       },
       {
         id: 'labor_jcb_hour',
-        labelHi: 'JCB मशीन (प्रति घंटा)',
-        labelEn: 'JCB (Per Hour)',
+        labelHi: 'अर्थमूवर / एक्सकेवेटर (प्रति घंटा)',
+        labelEn: 'Excavator / Loader (Per Hour)',
         unitHi: 'प्रति घंटा',
         unitEn: 'per hour',
-        primaryRateTypeLabel: 'प्रति घंटा (JCB)',
+        primaryRateTypeLabel: 'प्रति घंटा (मशीन)',
         backendBookingMode: 'ठेका',
         defaultRate: 1100,
         fairRangeHi: '₹950 - ₹1,350 / घंटा (डीजल व ऑपरेटर सहित)',
         defaultUnits: 3,
         minAllowedRate: 600,
         maxAllowedRate: 4000,
-        researchNoteHi: 'नींव खुदाई, प्लॉट लेवलिंग और मलबा लोडिंग (JCB घंटों के हिसाब से)।',
+        researchNoteHi: 'नींव खुदाई, प्लॉट लेवलिंग और मलबा लोडिंग (मशीन घंटों के हिसाब से)।',
       },
       {
         id: 'labor_trolley_trip',
@@ -1917,7 +1917,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
       },
       {
         key: 'jcbHourlyRate',
-        labelHi: 'JCB मशीन किराया (प्रति घंटा) *',
+        labelHi: 'अर्थमूवर मशीन किराया (प्रति घंटा) *',
         subLabelHi: 'डीजल और ऑपरेटर सहित प्रति घंटा दर',
         unitHi: '₹ / घंटा',
         placeholder: '1100',
@@ -1925,7 +1925,7 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
         isNumeric: true,
         min: 600,
         max: 5000,
-        cardTitleHi: 'JCB खुदाई/लोडिंग (/घंटा)',
+        cardTitleHi: 'मशीन खुदाई/लोडिंग (/घंटा)',
       },
       {
         key: 'contractUnitRate',
@@ -1979,8 +1979,8 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
       },
       {
         id: 'helpersOrHoursCount',
-        labelHi: 'हेल्पर संख्या या JCB घंटे',
-        labelEn: 'Helpers Count / JCB Hours',
+        labelHi: 'हेल्पर संख्या या मशीन घंटे',
+        labelEn: 'Helpers Count / Machine Hours',
         type: 'number',
         mandatory: true,
         visibleInModes: ['labor_helper_day', 'labor_jcb_hour'],
@@ -2686,9 +2686,9 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
   },
   turnkey_builder: {
     id: 'turnkey_builder',
-    registrationLabelHi: 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार (Turnkey)',
-    nameHindi: 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार',
-    nameEng: 'A-to-Z Turnkey Full-Project Contractor',
+    registrationLabelHi: 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर एवं एजेंसी (Turnkey)',
+    nameHindi: 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर एवं एजेंसी',
+    nameEng: 'End-to-End Turnkey Project Contractor',
     group: 'CONSTRUCTION',
     icon: 'office-building-cog',
     color: '#0F172A',
@@ -2781,16 +2781,16 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
   },
   audit_assessment: {
     id: 'audit_assessment',
-    registrationLabelHi: 'ऑडिट, असेसमेंट, TPI व मार्केट रिसर्च (QCI/NSDC/Survey)',
+    registrationLabelHi: 'ऑडिट, असेसमेंट, TPI व मार्केट रिसर्च',
     nameHindi: 'क्वालिटी ऑडिट, फ्रीलांस असेसर व फील्ड सर्वे',
     nameEng: 'Audit, Assessment & Field Research',
     group: 'CONSTRUCTION',
     icon: 'clipboard-check-outline',
     color: '#0369A1',
-    aliases: ['audit_assessment', 'assessor', 'qci', 'repl', 'qaca', 'ipsos', 'kantar', 'tpi', 'mystery', 'ऑडिट', 'असेसर', 'मार्केट रिसर्च'],
-    researchSummaryHi: 'भारत मानक: NSDC असेसर ₹1,800–₹3,500/बैच • QCI/TPI ऑडिट ₹1,800–₹6,500/दिन • CAPI सर्वे ₹80–₹350/सैंपल (+ आउटस्टेशन TA/DA)।',
+    aliases: ['audit_assessment', 'assessor', 'थर्ड-पार्टी क्वालिटी ऑडिट', 'इंजीनियरिंग TPI ऑडिट', 'संस्थागत गुणवत्ता ऑडिट', 'फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'tpi', 'mystery', 'ऑडिट', 'असेसर', 'मार्केट रिसर्च'],
+    researchSummaryHi: 'भारत मानक: प्रमाणित कौशल विकास असेसर ₹1,800–₹3,500/बैच • थर्ड-पार्टी क्वालिटी ऑडिट/TPI ऑडिट ₹1,800–₹6,500/दिन • CAPI सर्वे ₹80–₹350/सैंपल (+ आउटस्टेशन TA/DA)।',
     rateModes: [
-      { id: 'audit_day', labelHi: 'प्रति ऑडिट दिन / साइट विजिट', labelEn: 'Per Audit Day / Visit', unitHi: 'प्रति विजिट', unitEn: 'per audit', primaryRateTypeLabel: 'प्रति विजिट (+ TA/DA)', backendBookingMode: 'ठेका', defaultRate: 2500, fairRangeHi: '₹1,500 - ₹6,500 (+ TA/DA)', defaultUnits: 1, minAllowedRate: 200, maxAllowedRate: 500000, researchNoteHi: 'QCI/REPL/QACA मानक मैन-डे दर।' },
+      { id: 'audit_day', labelHi: 'प्रति ऑडिट दिन / साइट विजिट', labelEn: 'Per Audit Day / Visit', unitHi: 'प्रति विजिट', unitEn: 'per audit', primaryRateTypeLabel: 'प्रति विजिट (+ TA/DA)', backendBookingMode: 'ठेका', defaultRate: 2500, fairRangeHi: '₹1,500 - ₹6,500 (+ TA/DA)', defaultUnits: 1, minAllowedRate: 200, maxAllowedRate: 500000, researchNoteHi: 'थर्ड-पार्टी गुणवत्ता व TPI मानक मानक मैन-डे दर।' },
       { id: 'audit_batch', labelHi: 'प्रति असेसमेंट बैच / सैंपल सेट', labelEn: 'Per Batch / Survey Set', unitHi: 'प्रति बैच', unitEn: 'per batch', primaryRateTypeLabel: 'प्रति बैच (+ TA/DA)', backendBookingMode: 'ठेका', defaultRate: 2200, fairRangeHi: '₹1,200 - ₹4,500', defaultUnits: 1, minAllowedRate: 100, maxAllowedRate: 250000, researchNoteHi: 'असेसमेंट बैच या सैंपल ड्राइव पैकेज।' },
     ],
     contractorFields: [
@@ -2907,7 +2907,7 @@ export function normalizeTradeCategory(input: string = ''): CanonicalTradeId {
 
   // Expanded Turnkey A-to-Z & New India-wide Categories
   if (s.includes('turnkey') || s.includes('project_contract') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('टर्नकी') || s.includes('चाबी तक')) return 'turnkey_builder';
-  if (s.includes('audit') || s.includes('assessor') || s.includes('qci') || s.includes('repl') || s.includes('qaca') || s.includes('ipsos') || s.includes('kantar') || s.includes('mystery') || s.includes('nsdc') || s.includes('ऑडिट') || s.includes('असेसर') || s.includes('सत्यापन')) return 'audit_assessment';
+  if (s.includes('audit') || s.includes('assessor') || s.includes('थर्ड-पार्टी क्वालिटी ऑडिट') || s.includes('इंजीनियरिंग TPI ऑडिट') || s.includes('संस्थागत गुणवत्ता ऑडिट') || s.includes('फील्ड मार्केट रिसर्च') || s.includes('फील्ड मार्केट रिसर्च') || s.includes('mystery') || s.includes('राष्ट्रीय कौशल मूल्यांकन') || s.includes('ऑडिट') || s.includes('असेसर') || s.includes('सत्यापन')) return 'audit_assessment';
   if (s.includes('specialist_service') || s.includes('drone') || s.includes('टेक्सटाइल') || s.includes('फूड प्रोसेस')) return 'specialist_service';
   if (s.includes('agri') || s.includes('tractor') || s.includes('harvester') || s.includes('drip') || s.includes('polyhouse') || s.includes('dairy') || s.includes('कृषि') || s.includes('खेती') || s.includes('ट्रैक्टर') || s.includes('सिंचाई')) return 'agriculture';
   if (s.includes('tailor') || s.includes('boutique') || s.includes('stitch') || s.includes('curtain') || s.includes('cobbler') || s.includes('laundry') || s.includes('सिलाई') || s.includes('दर्जी') || s.includes('बुटीक') || s.includes('पर्दे')) return 'tailoring_craft';
@@ -3144,7 +3144,7 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
     const hrs = Math.max(1, Number(sub.helpersOrHoursCount) || qty);
     return {
       totalLaborAmount: Math.round(hrs * jcbRate),
-      appliedRateLabel: `JCB ₹${jcbRate}/घंटा`,
+      appliedRateLabel: `अर्थमूवर मशीन ₹${jcbRate}/घंटा`,
       breakdownLineHi: `${hrs} घंटे × ₹${jcbRate}`,
       extraAddonsAmount: 0,
     };
