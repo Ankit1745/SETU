@@ -34,6 +34,9 @@ const VALID_CONTRACTOR_CATEGORIES = [
   'tailoring_craft',
   'security_facility',
   'real_estate',
+  'audit_assessment',
+  'specialist_service',
+  'project_contract',
   'other_custom',
   // Legacy aliases accepted seamlessly
   'general',
@@ -48,7 +51,9 @@ function mapTradeToCanonicalCategory(trade = '') {
   if (!s) return 'general';
   if (VALID_CONTRACTOR_CATEGORIES.includes(s)) return s;
 
-  if (s.includes('turnkey') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('चाबी तक')) return 'turnkey_builder';
+  if (s.includes('turnkey') || s.includes('project_contract') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('टर्नकी') || s.includes('चाबी तक')) return 'turnkey_builder';
+  if (s.includes('audit') || s.includes('assessor') || s.includes('qci') || s.includes('repl') || s.includes('qaca') || s.includes('ipsos') || s.includes('kantar') || s.includes('mystery') || s.includes('nsdc') || s.includes('ऑडिट') || s.includes('असेसर') || s.includes('सत्यापन')) return 'audit_assessment';
+  if (s.includes('specialist_service') || s.includes('drone') || s.includes('टेक्सटाइल') || s.includes('फूड प्रोसेस')) return 'specialist_service';
   if (s.includes('agri') || s.includes('tractor') || s.includes('harvester') || s.includes('drip') || s.includes('polyhouse') || s.includes('dairy') || s.includes('कृषि') || s.includes('खेती') || s.includes('ट्रैक्टर') || s.includes('सिंचाई')) return 'agriculture';
   if (s.includes('tailor') || s.includes('boutique') || s.includes('stitch') || s.includes('curtain') || s.includes('cobbler') || s.includes('laundry') || s.includes('सिलाई') || s.includes('दर्जी') || s.includes('बुटीक') || s.includes('पर्दे')) return 'tailoring_craft';
   if (s.includes('security') || s.includes('guard') || s.includes('bouncer') || s.includes('fire safety') || s.includes('सिक्योरिटी') || s.includes('गार्ड') || s.includes('चौकीदार')) return 'security_facility';

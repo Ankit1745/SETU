@@ -14,14 +14,31 @@ export interface MaterialItem {
   name: string;
   brand: string;
   category: string;
+  supplyCategoryId?: string;
   mrp: number;
   sellingPrice: number;
+  quoteOnly?: boolean;
   unit: string;
   bulkOffer: string;
   storeName: string;
   storeDistance: string;
+  city?: string;
+  locality?: string;
   inStock: boolean;
   image: string;
+}
+
+export interface SupplierProfile {
+  id: string;
+  name: string;
+  city: string;
+  locality: string;
+  supplyCategoryId: string;
+  supplyCategoryNameHi?: string;
+  supplyCategoryNameEn?: string;
+  categoryLabel: string;
+  description: string;
+  itemNames: string[];
 }
 
 export interface PortfolioPhoto {
@@ -90,6 +107,11 @@ export interface Contractor {
   techniqueDetail?: TechniqueSpec; // तकनीक और पारदर्शी रेट फॉर्मूला
   additionalRateCards?: { title: string; rate: string }[];
   bio: string;
+  workScope?: string;
+  rateRangeHi?: string;
+  billingBasisHi?: string;
+  daNoteHi?: string;
+  supplyIds?: string[];
   city?: string;
   locality?: string;
   accountHolderName?: string;
@@ -143,7 +165,7 @@ export interface JobRequest {
   hiringType: string;
   budgetOffer: number;
   description: string;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED';
+  status: 'PENDING' | 'REQUESTED' | 'ACCEPTED' | 'REJECTED';
 }
 
 export interface MarketRateItem {

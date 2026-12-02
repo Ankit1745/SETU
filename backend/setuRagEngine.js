@@ -1,19 +1,20 @@
 /**
  * SETU Sovereign Hybrid RAG (Retrieval-Augmented Generation) Engine
  * ==============================================================================
- * Why RAG here?
- * Instead of relying blindly on external APIs (Gemini/ChatGPT), SETU indexes ALL
- * Indian service domains, A-to-Z turnkey contracts, material suppliers, CPWD/Mandi
- * rates, live MongoDB workers/shops, AND Admin-taught rules locally in fast memory.
- * Whenever a Customer OR the Admin asks anything, SETU retrieves exact grounded facts
- * first in <5ms, answers strictly what was asked ("jo manga jaye wahi do"), works
- * 100% offline/self-dependent, and grounds Gemini prompts when Gemini is enabled.
+ * Indexes ALL 22 All-India Service Domains (156+ skills with real Indian rate benchmarks
+ * & TA/DA policies), 9 Turnkey A-to-Z Project Groups (52 project types incl. QCI/REPL/QACA/
+ * BB/Ipsos/Kantar audit & research contracts), 40 Material/Equipment Supply Categories,
+ * official Labour Bureau / CPWD references, live DB contractors/suppliers, and Admin rules.
  */
 
 const fs = require('fs');
 const path = require('path');
 
 const ROOT_DIR = path.join(__dirname, '..');
+const skillCatalog = require('../shared/indiaSkillCatalog.json');
+const projectCatalog = require('../shared/indiaProjectCatalog.json');
+const supplyCatalog = require('../shared/indiaSupplyCatalog.json');
+const rateReferences = require('../shared/indiaRateReferences.json');
 
 // -----------------------------------------------------------------------------
 // 1. Bilingual Hindi / Hinglish / English Synonym Expander for Accurate Retrieval
@@ -23,7 +24,7 @@ const SYNONYM_CLUSTERS = [
   ['किचन', 'रसोई', 'kitchen', 'modular', 'rasoi', 'granite', 'ग्रेनाइट', 'chimney', 'carpenter', 'बढ़ई'],
   ['अलमारी', 'वॉर्डरोब', 'wardrobe', 'almirah', 'almari', 'closet', 'cupboard', 'carpenter', 'बढ़ई'],
   ['मकान', 'घर', 'house', 'home', 'makan', 'ghar', 'plot', 'प्लॉट', 'construction', 'निर्माण', 'rajmistri', 'राजमिस्त्री', 'cement', 'सीमेंट', 'सरिया', 'sariya'],
-  ['टर्नकी', 'turnkey', 'a-to-z', 'atoz', 'संपूर्ण', 'महा-ठेकेदार', 'चाबी', 'complete', 'with material', 'फुल ठेका'],
+  ['टर्नकी', 'turnkey', 'a-to-z', 'atoz', 'संपूर्ण', 'महा-ठेकेदार', 'चाबी', 'complete', 'with material', 'फुल ठेका', 'कॉन्ट्रैक्ट'],
   ['बिजली', 'इलेक्ट्र', 'electric', 'electrician', 'bijli', 'wiring', 'तार', 'wire', 'mcb', 'switch', 'fan', 'पंखा', 'cctv', 'इन्वर्टर'],
   ['नल', 'प्लंबर', 'plumber', 'pipe', 'पाइप', 'टंकी', 'tank', 'leak', 'लीकेज', 'bathroom', 'बाथरूम', 'sanitary', 'cpvc'],
   ['पेंट', 'पुट्टी', 'paint', 'painter', 'putty', 'रंगाई', 'पपड़ी', 'सीलन', 'waterproof', 'वाटरप्रूफ', 'seepage'],
@@ -32,17 +33,18 @@ const SYNONYM_CLUSTERS = [
   ['गेट', 'ग्रिल', 'लोहा', 'वेल्ड', 'gate', 'grill', 'railing', 'steel', 'iron', 'welder', 'fabrication', 'shed', 'शेड'],
   ['ac', 'एसी', 'fridge', 'फ्रिज', 'ro', 'आरओ', 'geyser', 'गीजर', 'कूलर', 'cooler', 'washing machine'],
   ['शादी', 'टेंट', 'ब्याह', 'wedding', 'tent', 'pandal', 'halwai', 'हलवाई', 'catering', 'कैटरर', 'dj', 'makeup', 'मेकअप', 'फोटो', 'photo', 'mehndi', 'मेहंदी'],
-  ['कृषि', 'खेती', 'ट्रैक्टर', 'सिंचाई', 'बोरवेल', 'tractor', 'agriculture', 'farm', 'drip', 'borewell', 'pump', 'polyhouse', 'dairy', 'डेयरी'],
+  ['कृषि', 'खेती', 'ट्रैक्टर', 'सिंचाई', 'बोरवेल', 'ड्रोन', 'drone', 'tractor', 'agriculture', 'farm', 'drip', 'borewell', 'pump', 'polyhouse', 'dairy', 'डेयरी'],
   ['गाड़ी', 'कार', 'बाइक', 'स्कूटी', 'ड्राइवर', 'टेम्पो', 'car', 'bike', 'mechanic', 'driver', 'tempo', 'packers', 'movers', 'puncture'],
   ['सफाई', 'clean', 'cleaning', 'pest', 'दीमक', 'termite', 'cook', 'कुक', 'maid', 'कामवाली', 'माली', 'mali'],
   ['सॉफ्टवेयर', 'वेबसाइट', 'ऐप', 'website', 'app', 'software', 'erp', 'billing', 'video', 'graphic', 'it', 'digital', 'लैपटॉप', 'mobile'],
-  ['सैलून', 'पार्लर', 'ब्यूटी', 'salon', 'parlour', 'massage', 'yoga', 'योगा', 'physio', 'nurse', 'नर्स'],
+  ['सैलून', 'पार्लर', 'ब्यूटी', 'ब्लड', 'सैंपल', 'salon', 'parlour', 'massage', 'yoga', 'योगा', 'physio', 'nurse', 'नर्स', 'phlebotomist', 'blood'],
   ['सिलाई', 'दर्जी', 'बुटीक', 'पर्दे', 'रजाई', 'tailor', 'boutique', 'curtain', 'laundry', 'ड्राई क्लीन'],
   ['वकील', 'टैक्स', 'gst', 'ca', 'lawyer', 'rto', 'loan', 'security', 'गार्ड', 'सिक्योरिटी', 'bouncer'],
   ['ट्यूटर', 'कोचिंग', 'ड्राइविंग', 'पढ़ाई', 'tutor', 'driving', 'coaching', 'english', 'music', 'dance'],
-  ['सोलर', 'solar', 'cnc', 'lathe', 'factory', 'फैक्ट्री', 'generator', 'hvac', 'industrial'],
-  ['वास्तु', 'vastu', 'survey', 'नाप', 'जमीन', 'property', 'soil'],
-  ['दुकानदार', 'सप्लायर', 'मटेरियल', 'माल', 'supplier', 'vendor', 'material', 'store', 'dukan', 'रेट', 'rate', 'price', 'भाव'],
+  ['सोलर', 'solar', 'cnc', 'lathe', 'factory', 'फैक्ट्री', 'generator', 'hvac', 'industrial', 'ev'],
+  ['प्रॉपर्टी', 'वास्तु', 'रजिस्ट्री', 'वैल्यूएशन', 'ब्रोकर', 'किराया', 'vastu', 'property', 'registry', 'valuation', 'mutation', 'नामांतरण', 'broker', 'survey', 'नाप', 'जमीन'],
+  ['ऑडिट', 'असेसर', 'सर्वेयर', 'इंस्पेक्शन', 'रिसर्च', 'मिस्ट्री', 'वेरिफिकेशन', 'qci', 'repl', 'qaca', 'bb', 'ipsos', 'kantar', 'nsdc', 'ncvet', 'pmkvy', 'ssc', 'tpi', 'pmc', 'audit', 'assessor', 'inspector', 'enumerator', 'capi', 'mystery', 'surveyor', 'kyc', 'bgv'],
+  ['दुकानदार', 'सप्लायर', 'मटेरियल', 'माल', 'supplier', 'vendor', 'material', 'store', 'dukan', 'रेट', 'rate', 'price', 'भाव', 'दिहाड़ी'],
 ];
 
 const TOKEN_SYNONYM_MAP = new Map();
@@ -78,189 +80,150 @@ function tokenizeText(raw = '') {
 }
 
 // -----------------------------------------------------------------------------
-// 2. Comprehensive All-India Knowledge Corpus (16 Domains + A-to-Z Turnkey + 16 Suppliers + Tech Guides)
+// 2. Dynamic + Technical All-India Corpus Built Directly from Shared Catalogs
 // -----------------------------------------------------------------------------
-const BASE_KNOWLEDGE_DOCS = [
-  // Category 1: Construction & Building
-  {
-    id: 'cat_construction',
-    kind: 'DOMAIN_RATES',
-    category: 'mason',
-    title: 'घर और भवन निर्माण (Home & Building Construction)',
-    keywords: 'rajmistri mason civil architect interior electrical plumbing carpenter painter tile marble pop steel grill upvc waterproofing jcb',
-    rateBenchmark: 'राजमिस्त्री ₹800-₹1000/दिन (ठेका ₹190-₹250/sq.ft लेबर), कारपेंटर ₹850-₹1100/दिन (₹300-₹500/sq.ft), पेंटर ₹8-₹18/sq.ft, टाइल ₹20-₹35/sq.ft, POP ₹75-₹120/sq.ft, वाटरप्रूफिंग ₹35-₹65/sq.ft, लेबर ₹450-₹600/दिन',
-    contentHi: 'निर्माण काम: यदि छोटा बदलाव है तो दिहाड़ी चुनें, और नया पक्का काम है तो वर्ग फुट (Sq.Ft) या प्रति पॉइंट ठेका चुनें। 1,000 sq.ft आरसीसी मकान निर्माण में ~410-430 बोरी सीमेंट, ~3,850 kg सरिया, ~1,350 cft रेत व ~1,150 cft गिट्टी लगती है।',
-    contentEn: 'Construction rates: Civil Rajmistri ₹800-₹1000/day or ₹190-₹250/sq.ft labor, Carpentry ₹300-₹500/sq.ft, Painting ₹8-₹18/sq.ft, Tiling ₹20-₹35/sq.ft, POP ₹75-₹120/sq.ft.',
-  },
-  // Category 2: A-to-Z Turnkey Complete Project Contractors
-  {
-    id: 'cat_turnkey_atoz',
-    kind: 'TURNKEY_ATOZ',
-    category: 'turnkey_builder',
-    title: 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार — नक्शे से चाबी तक संपूर्ण कार्य',
-    keywords: 'turnkey a to z full project complete house interior wedding solar factory contractor with material package chabi',
-    rateBenchmark: 'मकान विथ मटेरियल (A-to-Z): इकोनॉमी ₹1,350-₹1,550/sq.ft | स्टैंडर्ड ₹1,650-₹1,900/sq.ft | लक्ज़री ₹2,100-₹2,600/sq.ft। फुल होम इंटीरियर A-to-Z: ₹1,150-₹2,200/sq.ft। शादी A-to-Z पैकेज: ₹1.5 लाख - ₹15 लाख+। सोलर A-to-Z: ₹45k-₹65k/kW',
-    contentHi: 'A-to-Z पूर्ण प्रोजेक्ट ठेकेदार वे बड़े ठेकेदार हैं जो डिज़ाइन/नक्शा, सभी कारीगर टीम (मिस्त्री, प्लंबर, बिजली, पेंटर, बढ़ई) और पूरा कच्चा माल सब कुछ खुद संभालकर तय तारीख में काम तैयार ("चाबी हैंडओवर") देते हैं। Work With Us में यह अलग दूसरी श्रेणी है।',
-    contentEn: 'A-to-Z Turnkey Contractors manage design, all materials, skilled multi-trade labor teams, and final handover under one milestone escrow contract.',
-  },
-  // Category 3: Quick Repair
-  {
-    id: 'cat_repair',
-    kind: 'DOMAIN_RATES',
-    category: 'electrician',
-    title: 'रिपेयरिंग और मेंटेनेंस (15-मिनट एक्सप्रेस सेवा)',
-    keywords: 'repair maintenance plumber electrician ac fridge washing machine geyser ro microwave laptop mobile cctv locksmith fan mcb tap leak',
-    rateBenchmark: 'बिजली/प्लंबर विजिट ₹199-₹350, AC जेट सर्विस ₹449-₹599, AC गैस ₹1,800-₹2,500, फ्रिज/RO/गीज़र ₹299-₹600, लैपटॉप/मोबाइल ₹300-₹1,500, ताला-चाबी ₹249-₹450',
-    contentHi: 'छोटे घरेलू रिपेयर के लिए SETU Quick 15m से 15-20 मिनट में नजदीकी कारीगर बुक होता है। पहले समस्या की फोटो या लक्षण बताएं; बिजली चिंगारी होने पर तुरंत मेन MCB बंद करें।',
-    contentEn: '15-minute urgent repair dispatch: Electrician/Plumber visit ₹199-₹350, AC Service ₹499, Gas Refill ₹1800-₹2400.',
-  },
-  // Category 4: Events & Weddings
-  {
-    id: 'cat_events',
-    kind: 'DOMAIN_RATES',
-    category: 'wedding_tent',
-    title: 'इवेंट, टेंट, हलवाई और शादी-समारोह',
-    keywords: 'wedding event tent pandal decoration halwai caterer photographer drone makeup mehndi dj sound band ghodi anchor',
-    rateBenchmark: 'टेंट/पंडाल ₹18-₹45/sq.ft (जर्मन हैंगर ₹35-₹75/sq.ft), हलवाई/कैटरिंग ₹250-₹850/प्लेट (न्यूनतम 50-100 प्लेट), फोटोग्राफी+ड्रोन ₹15,000-₹55,000/दिन, ब्राइडल मेकअप ₹5,000-₹22,000, DJ साउंड ₹8,000-₹25,000',
-    contentHi: 'शादी और इवेंट में सिंगल कारीगर (जैसे केवल मेहंदी, मेकअप, हलवाई या फोटोग्राफर) के अलावा आप A-to-Z वेडिंग महा-ठेकेदार भी चुन सकते हैं जो टेंट, खाना, सजावट, DJ सब एक साथ संभालें।',
-    contentEn: 'Wedding services: Tent ₹18-₹75/sqft, Catering ₹250-₹850/plate, Photography ₹15k-₹55k/day, Bridal Makeup ₹5k-₹22k.',
-  },
-  // Category 5: Home Care & Domestic
-  {
-    id: 'cat_home_care',
-    kind: 'DOMAIN_RATES',
-    category: 'home_care',
-    title: 'घरेलू देखभाल, डीप क्लीनिंग, पेस्ट कंट्रोल और कुक',
-    keywords: 'cleaning pest control termite sofa water tank maid cook tiffin nanny elderly patient mali gardener',
-    rateBenchmark: 'डीप होम क्लीनिंग ₹1,800-₹4,500 (1-3 BHK), सोफा क्लीनिंग ₹150-₹250/सीट, पानी टंकी सफाई ₹500-₹1,200, दीमक/पेस्ट ट्रीटमेंट ₹900-₹3,000, घरेलू कुक ₹3,500-₹7,500/माह, माली ₹500-₹1,200/विजिट',
-    contentHi: 'घर, बाथरूम, किचन, सोफा, पानी की टंकी सफाई व दीमक पेस्ट कंट्रोल के लिए केमिकल व मशीनों सहित टीम आती है। मासिक कुक, बाई व बुजुर्ग देखभाल कर्मचारी आधार सत्यापित होते हैं।',
-    contentEn: 'Home care: Deep clean ₹1800-₹4500, Tank clean ₹500-₹1200, Termite/Pest ₹900-₹3000.',
-  },
-  // Category 6: Automobile & Transport
-  {
-    id: 'cat_auto_transport',
-    kind: 'DOMAIN_RATES',
-    category: 'auto_transport',
-    title: 'गाड़ी रिपेयरिंग, ड्राइवर, लोडिंग और पैकर्स-मूवर्स',
-    keywords: 'car bike scooty ev mechanic puncture towing wash detailing driver tempo mini truck packers movers',
-    rateBenchmark: 'कार फुल सर्विस लेबर ₹900-₹2,500, बाइक सर्विस ₹299-₹600, पंचर/बैटरी जंप विजिट ₹249-₹499, ड्राइवर ₹600-₹900/दिन (मासिक ₹14,000-₹22,000), लोडिंग टेम्पो ₹500-₹2,500/ट्रिप, पैकर्स-मूवर्स ₹4,000-₹28,000',
-    contentHi: 'सड़क पर गाड़ी खराब होने पर ऑन-स्पॉट पंचर/बैटरी/मेकेनिक सहायता व घर शिफ्टिंग के लिए पैकिंग-लोडिंग A-to-Z सेवा उपलब्ध है।',
-    contentEn: 'Auto & transport: Car/bike repair, roadside breakdown, drivers ₹600-₹900/day, Packers & Movers.',
-  },
-  // Category 7: Agriculture & Rural India
-  {
-    id: 'cat_agriculture',
-    kind: 'DOMAIN_RATES',
-    category: 'agriculture',
-    title: 'कृषि, ट्रैक्टर, सिंचाई, बोरवेल और ग्रामीण सेवाएँ',
-    keywords: 'agriculture tractor harvester rotavator drip irrigation borewell submersible polyhouse drone spray dairy cattle',
-    rateBenchmark: 'ट्रैक्टर जुताई/रोटावेटर ₹750-₹1,250/घंटा, बोरवेल ड्रिलिंग ₹90-₹145/फुट, सबमर्सिबल पंप फिटिंग ₹1,200-₹3,500, ड्रिप सिंचाई फिटिंग ₹12,000-₹26,000/एकड़, कृषि ड्रोन स्प्रे ₹450-₹650/एकड़',
-    contentHi: 'किसानों व ग्रामीण क्षेत्रों के लिए ट्रैक्टर, हार्वेस्टर, बोरवेल/सोलर पंप रिपेयर, ड्रिप सिंचाई पाइपलाइन और पॉलीहाउस A-to-Z निर्माण सेवाएं पूरे भारत में उपलब्ध हैं।',
-    contentEn: 'Rural & Agri rates: Tractor ₹750-₹1250/hr, Borewell ₹90-₹145/ft, Drip irrigation ₹12k-₹26k/acre, Agri drone spray ₹450-₹650/acre.',
-  },
-  // Category 8: IT, Software & Digital
-  {
-    id: 'cat_it_digital',
-    kind: 'DOMAIN_RATES',
-    category: 'it_digital',
-    title: 'आईटी, वेबसाइट, ऐप, बिलिंग और डिजिटल मार्केटिंग',
-    keywords: 'website app software billing erp pos video editor reel graphic logo ui ux marketing seo cctv',
-    rateBenchmark: 'बिज़नेस वेबसाइट ₹5,000-₹25,000, मोबाइल ऐप ₹15,000-₹75,000, दुकान बिलिंग/GST सॉफ्टवेयर ₹6,000-₹30,000, लोगो/पोस्टर ₹499-₹2,500, रील्स/वीडियो एडिटिंग ₹500-₹2,500/रील, सोशल मीडिया मैनेजमेंट ₹6,000-₹20,000/माह',
-    contentHi: 'दुकानों व व्यापारियों के लिए वेबसाइट, Android/iOS ऐप, GST बिलिंग सॉफ्टवेयर, Google मैप लिस्टिंग और सोशल मीडिया प्रमोशन सब एक जगह उपलब्ध हैं।',
-    contentEn: 'IT/Digital rates: Website ₹5k-₹25k, Mobile app ₹15k-₹75k, Billing ERP ₹6k-₹30k, Video edit ₹500-₹2500.',
-  },
-  // Category 9: Beauty, Wellness & Healthcare
-  {
-    id: 'cat_beauty_wellness',
-    kind: 'DOMAIN_RATES',
-    category: 'beauty_wellness',
-    title: 'ब्यूटी पार्लर, सैलून, योगा और होम हेल्थकेयर',
-    keywords: 'salon parlour women men grooming massage spa yoga fitness gym physiotherapist nurse patient care',
-    rateBenchmark: 'घर पर मेन्स हेयरकट/ग्रूमिंग ₹249-₹699, विमेंस फेशियल/वैक्स/सैलून ₹499-₹2,500, फिजियोथेरेपी ₹500-₹900/सेशन, होम नर्स/मरीज देखभाल ₹800-₹1,500/दिन, पर्सनल योगा ₹2,500-₹5,000/माह',
-    contentHi: 'सत्यापित ब्यूटीशियन, फिजियोथेरेपिस्ट, होम नर्स और योगा प्रशिक्षक घर बैठे सेवा देते हैं।',
-    contentEn: 'Beauty & healthcare: Home salon ₹249-₹2500, Physiotherapy ₹500-₹900/session, Nursing ₹800-₹1500/day.',
-  },
-  // Category 10: Tailoring, Boutique & Craft
-  {
-    id: 'cat_tailoring',
-    kind: 'DOMAIN_RATES',
-    category: 'tailoring_craft',
-    title: 'सिलाई, बुटीक, पर्दे, सोफा कवर और ड्राई-क्लीनिंग',
-    keywords: 'tailor boutique suit blouse stitching curtain sofa cover mattress razaai laundry dry clean cobbler shoe bag',
-    rateBenchmark: 'सूट/ब्लाउज़ सिलाई ₹450-₹1,500, पैंट-शर्ट सिलाई ₹800-₹1,800, पर्दे व सोफा कवर सिलाई ₹150-₹450/पीस, रजाई/गद्दा भराई ₹350-₹1,200, ड्राई-क्लीन ₹100-₹350/पीस',
-    contentHi: 'घर बैठे नाप लेने वाले दर्जी, बुटीक डिज़ाइनर, सोफा/पर्दा मेकर व रजाई/गद्दा कारीगर उपलब्ध हैं।',
-    contentEn: 'Tailoring & furnishings: Suit/shirt stitching ₹450-₹1800, Sofa/curtain making ₹150-₹450.',
-  },
-  // Category 11: Business, Legal, Security
-  {
-    id: 'cat_business_legal_security',
-    kind: 'DOMAIN_RATES',
-    category: 'business_legal',
-    title: 'बिज़नेस, CA/GST, वकील, RTO और सिक्योरिटी गार्ड',
-    keywords: 'ca tax gst itr lawyer registry affidavit rto license loan insurance data entry tally security guard bouncer',
-    rateBenchmark: 'GST/ITR फाइलिंग ₹499-₹2,500, प्रॉपर्टी रजिस्ट्री/कानूनी सलाह ₹1,000-₹5,000, कंपनी/उद्यम रजिस्ट्रेशन ₹1,500-₹8,000, सिक्योरिटी गार्ड ₹11,000-₹16,000/माह (इवेंट बाउंसर ₹1,500/शिफ्ट)',
-    contentHi: 'व्यापार लाइसेंस, GST रिटर्न, प्रॉपर्टी दस्तावेज़, लोन सहायता व 24×7 सिक्योरिटी गार्ड एजेंसी सेवाएं।',
-    contentEn: 'Business, Legal & Security: Tax/GST ₹499-₹2500, Legal consult ₹1k-₹5k, Guards ₹11k-₹16k/month.',
-  },
-  // Category 12, 13, 14, 15: Hospitality, Education, Industrial/Solar, Real Estate/Vastu
-  {
-    id: 'cat_hospitality_edu_ind_re',
-    kind: 'DOMAIN_RATES',
-    category: 'industrial',
-    title: 'होटल स्टाफ, शिक्षा/ड्राइविंग, इंडस्ट्रियल/सोलर & प्रॉपर्टी सर्वे/वास्तु',
-    keywords: 'hotel chef waiter driving school tutor coaching solar panel cnc lathe generator vastu surveyor soil test',
-    rateBenchmark: 'होटल शेफ ₹18k-₹40k/माह (शिफ्ट ₹900-₹2k), ड्राइविंग कोर्स ₹3.5k-₹6.5k, होम ट्यूटर ₹2.5k-₹7k/माह, सोलर प्लांट ₹45k-₹65k/kW (फिटिंग ₹2k-₹4k/kW), प्लॉट सर्वे/वास्तु ₹2,100-₹8,000',
-    contentHi: 'सभी कमर्शियल व इंडस्ट्रियल कौशल — सोलर इंस्टॉलेशन, CNC/वेल्डिंग फैब्रिकेशन, ड्राइविंग ट्रेनिंग, ट्यूशन व वास्तु/सर्वे विशेषज्ञ SETU पर उपलब्ध हैं।',
-    contentEn: 'Commercial & specialized rates: Solar ₹45k-₹65k/kW, Driving ₹3.5k-₹6.5k, Vastu/Survey ₹2.1k-₹8k.',
-  },
-  // All Suppliers 16 Categories + Wholesale Raw Materials Guide
-  {
-    id: 'guide_suppliers_materials',
-    kind: 'SUPPLIER_CATALOG',
-    category: 'supplier',
-    title: 'सभी 16 श्रेणियों के थोक मटेरियल & सप्लायर दरें (Raw Materials Mandi)',
-    keywords: 'cement ultraTech acc saria tata jindal sand ret brick plywood century greenply bwp hdhmr sunmica acrylic glue fevicol paint birla putty pipe astral wire havells tiles kajaria solar drip auto',
-    rateBenchmark: 'सीमेंट ₹355-₹395/बोरी | सरिया TMT 550D ₹54-₹63/kg | रेत ₹38-₹48/cft | BWP प्लाई 19mm ₹95-₹135/sq.ft (₹2,200-₹3,400/शीट) | MR प्लाई ₹55-₹75/sq.ft | 1mm माइका ₹1,100-₹2,100/शीट | बिरला पुट्टी 40kg ₹720-₹880 | कजारिया टाइल्स ₹55-₹110/sq.ft | पेंट ₹320-₹680/लीटर',
-    contentHi: 'SETU सप्लायर्स के पास केवल सिविल ही नहीं, बल्कि इलेक्ट्रिकल-सोलर, प्लंबिंग, पेंट-वाटरप्रूफिंग, टेंट-कैटरिंग, कृषि ड्रिप-बीज, ऑटो स्पेयर, IT-CCTV, सफाई केमिकल व सिलाई मटेरियल सहित सभी 16 श्रेणियों का कच्चा माल थोक मंडी दरों पर मिलता है।',
-    contentEn: 'Wholesale Indian mandi benchmarks across all 16 supplier categories.',
-  },
-  // Technical Material & Engineering Comparisons
+function buildCatalogRagDocs() {
+  const docs = [];
+
+  // A. 22 Main Service Groups & 156 Subcategories with Indian Rates, DA & Bios
+  for (const group of skillCatalog.groups || []) {
+    const modeNames = (group.billingModeIds || [])
+      .map((id) => skillCatalog.billingModes?.[id]?.[1] || id)
+      .join(' • ');
+
+    docs.push({
+      id: `skill_group_${group.id}`,
+      kind: 'DOMAIN_RATES',
+      category: group.subcategories?.[0]?.canonicalTradeId || 'general',
+      title: `${group.nameHi} (${group.nameEn})`,
+      keywords: `${group.id} ${group.nameEn} ${group.nameHi} ${(group.subcategories || []).map((s) => `${s.nameEn} ${s.nameHi}`).join(' ')}`,
+      rateBenchmark: `${group.rateModelSummaryHi || ''} | इकाइयाँ: ${modeNames}`.trim(),
+      contentHi: `${group.nameHi}: ${group.rateModelSummaryHi || ''} ${group.daPolicyHi || ''} (${(group.subcategories || []).length} उप-श्रेणियाँ)`,
+      contentEn: `${group.nameEn}: ${(group.subcategories || []).map((s) => s.nameEn).slice(0, 6).join(', ')}`,
+      priorityBoost: 1.05,
+    });
+
+    for (const sub of group.subcategories || []) {
+      docs.push({
+        id: `skill_sub_${sub.id}`,
+        kind: 'DOMAIN_RATES',
+        category: sub.canonicalTradeId || 'general',
+        title: `${sub.nameHi} (${sub.nameEn})`,
+        keywords: `${sub.id} ${group.id} ${sub.nameHi} ${sub.nameEn} ${sub.billingBasisHi || ''} ${sub.professionalBioHi || ''}`,
+        rateBenchmark: sub.rateRangeHi || group.rateModelSummaryHi || '',
+        contentHi: `${sub.nameHi}: ${sub.professionalBioHi || ''} | दर आधार: ${sub.billingBasisHi || ''} | TA/DA व शर्तें: ${sub.daNoteHi || group.daPolicyHi || ''}`.trim(),
+        contentEn: `${sub.nameEn} (${group.nameEn}) — ${sub.rateRangeHi || 'On-quote Indian market rates'}.`,
+        priorityBoost: 1.15,
+      });
+    }
+  }
+
+  // B. 9 Turnkey A-to-Z Project Groups & 52 Project Types (incl. QCI/REPL/QACA/Ipsos/Kantar)
+  for (const group of projectCatalog.groups || []) {
+    const rateModeLabels = (group.rateModeIds || [])
+      .map((id) => projectCatalog.rateModes?.[id]?.[1] || id)
+      .join(' • ');
+
+    for (const item of group.items || []) {
+      docs.push({
+        id: `turnkey_proj_${item.id}`,
+        kind: 'TURNKEY_ATOZ',
+        category: 'project_contract',
+        title: `${item.nameHi} — संपूर्ण टर्नकी प्रोजेक्ट (${item.nameEn})`,
+        keywords: `${item.id} ${group.id} ${(item.aliases || []).join(' ')} ${item.nameEn} ${item.nameHi} turnkey a-to-z contract टर्नकी ठेका`,
+        rateBenchmark: item.benchmarkRangeHi || rateModeLabels,
+        contentHi: `${item.nameHi}: ${item.scopeSummaryProHi || item.scopeHi || group.scopeHi} | कार्य स्कोप: ${item.scopeHi || group.scopeHi} | दर इकाइयाँ: ${rateModeLabels}`,
+        contentEn: `${item.nameEn} (Turnkey End-to-End): ${item.scopeEn || group.scopeEn}. Quote modes: ${rateModeLabels}.`,
+        priorityBoost: 1.2,
+      });
+    }
+  }
+
+  // C. 40 Material & Equipment Supply Categories across 9 Supply Groups
+  for (const group of supplyCatalog.groups || []) {
+    for (const item of group.items || []) {
+      docs.push({
+        id: `supply_cat_${item.id}`,
+        kind: 'SUPPLIER_CATALOG',
+        category: item.legacyCategory || 'general',
+        title: `${item.nameHi} (${item.nameEn})`,
+        keywords: `${item.id} ${group.id} ${item.nameHi} ${item.nameEn} ${item.examplesHi || ''} ${item.examplesEn || ''} supplier सामग्री सप्लायर`,
+        rateBenchmark: 'स्थानीय मंडी और सप्लायर स्टॉक के अनुसार ("भाव पूछें" / थोक व खुदरा कोटेशन)',
+        contentHi: `${item.nameHi} [${group.nameHi}]: उपलब्ध सामान उदाहरण — ${item.examplesHi || item.examplesEn}। SETU सप्लायर टैब में स्थानीय दुकान से सीधा भाव पूछें।`,
+        contentEn: `${item.nameEn} supplies: ${item.examplesEn}.`,
+        priorityBoost: 1.0,
+      });
+    }
+  }
+
+  return docs;
+}
+
+const STATIC_TECHNICAL_DOCS = [
   {
     id: 'tech_ply_cement_wiring_paint',
     kind: 'TECH_GUIDE',
     category: 'carpenter',
-    title: 'मटेरियल तुलना व तकनीकी मानक (BWP vs MR, PPC vs OPC, वायर गेज, वाटरप्रूफिंग)',
+    title: 'मटेरियल तुलना व इंजीनियरिंग मानक (BWP vs MR, PPC vs OPC, वायर गेज, वाटरप्रूफिंग)',
     keywords: 'bwp mr hdhmr sagwan teak sheesham ppc opc fe500d fe550d mica acrylic veneer wire gauge mcb rccb seepage crack',
-    rateBenchmark: 'किचन सिंक/बाथरूम में BWP IS:710 मरीन प्लाई ही लगाएं; अलमारी/बेड में MR या HDHMR चलेगा। दीवार प्लास्टर के लिए PPC और भारी कॉलम के लिए OPC-53 सीमेंट बेहतर है। घर की मेन लाइन व AC के लिए 4.0 sq.mm FR-LSH कॉपर वायर + 30mA RCCB ज़रूरी है।',
-    contentHi: 'सही सामग्री चुनाव: नमी वाली जगह में IS:710 मरीन प्लाई या WPC ही चुनें; सीलन उखड़ने पर सीधा पेंट न करें बल्कि लोहे के ब्रश से स्क्रैपिंग -> डैम्पगार्ड प्राइमर -> 2 कोट वाटरप्रूफ पुट्टी -> इमल्शन पेंट लगाएं।',
-    contentEn: 'Engineering best practices: IS:710 BWP ply for wet zones, PPC cement for plaster/brickwork, 4.0sqmm copper + 30mA RCCB for heavy AC loads.',
+    rateBenchmark: 'किचन सिंक/बाथरूम में BWP IS:710 मरीन प्लाई; अलमारी/बेड में MR या HDHMR। प्लास्टर के लिए PPC व कॉलम के लिए OPC-53 सीमेंट। AC/मेन लाइन के लिए 4.0 sq.mm FR-LSH कॉपर वायर + 30mA RCCB।',
+    contentHi: 'नमी वाले हिस्से में BWP 710 प्लाई चुनें; सीलन उखड़ने पर पहले लीकेज ठीक करें, फिर वायर ब्रश -> डैम्पगार्ड प्राइमर -> 2 कोट वाटरप्रूफ पुट्टी -> इमल्शन लगाएं। 1,000 sq.ft आरसीसी मकान में ~410 बोरी सीमेंट, ~3,850 kg सरिया, ~1,350 cft रेत व ~1,150 cft गिट्टी लगती है।',
+    contentEn: 'IS:710 BWP marine ply for wet zones, PPC for masonry/plaster, OPC-53 for structural columns, 4.0sqmm FR-LSH + 30mA RCCB for AC loads.',
+    priorityBoost: 1.25,
   },
-  // 30k Bed & Budget Guide
+  {
+    id: 'tech_qci_assessor_tpi_guide',
+    kind: 'TECH_GUIDE',
+    category: 'audit_assessment',
+    title: 'QCI / REPL / QACA / BB / Ipsos / Kantar और फ्रीलांस असेसर मॉडल गाइड',
+    keywords: 'qci repl qaca bb ipsos kantar nsdc ncvet pmkvy ssc assessor tpi pmc mystery shopping capi survey field audit ta da भत्ता',
+    rateBenchmark: 'फ्रीलांस NSDC असेसर ₹1,800–₹3,500/बैच (+ TA/DA) • QCI/QACA ऑडिटर ₹2,500–₹6,500/दिन • TPI सिविल इंजीनियर ₹1,800–₹4,500/विजिट • CAPI सर्वेयर ₹80–₹350/सैंपल • मिस्ट्री ऑडिट ₹350–₹1,200/स्टोर',
+    contentHi: 'QCI, REPL, QACA, BB (मिस्ट्री ऑडिट), Ipsos व Kantar जैसी संस्थाएं दो तरह से जुड़ती हैं: (1) प्रोजेक्ट स्तर पर Flow 2 ("संपूर्ण टर्नकी प्रोजेक्ट → थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC व मार्केट रिसर्च") में एजेंसी/संस्था के रूप में; (2) फील्ड में काम करने वाले फ्रीलांस असेसर, TPI इंजीनियर, मिस्ट्री शॉपर और CAPI सर्वेयर Flow 1 ("कारीगर और सेवाएँ → थर्ड-पार्टी असेसमेंट, क्वालिटी ऑडिट और फील्ड रिसर्च") में प्रोफाइल बनाते हैं।',
+    contentEn: 'Agencies like QCI, REPL, QACA, BB, Ipsos & Kantar list institutional programs in Turnkey Projects (#9 Audit & Research), while individual freelance assessors, TPI engineers, mystery shoppers and field enumerators register in Services (#21 Assessment & Audit).',
+    priorityBoost: 1.45,
+  },
   {
     id: 'guide_30k_bed_furniture',
     kind: 'BUDGET_GUIDE',
     category: 'carpenter',
-    title: '₹15,000 से ₹40,000 बजट में बेड / अलमारी / किचन पैकेज गाइड',
+    title: '₹15,000 से ₹40,000 बजट में डबल बेड / अलमारी / किचन पैकेज गाइड',
     keywords: '30k 30000 25k 20k 15k 40k bed palang wardrobe kitchen budget quotation cost कितना',
-    rateBenchmark: '₹20,000-₹25,000 में मजबूत 6x6 डबल बॉक्स बेड (MR प्लाई + 0.8mm माइका + कारीगर); ₹28,000-₹35,000 में प्रीमियम 6x6.5 किंग बॉक्स बेड (Century BWP/BWR प्लाई + 1mm माइका + हाइड्रॉलिक स्टोरेज पंप + कारीगर); ₹40,000+ में असली सागवान/शीशम बेड तैयार होता है।',
-    contentHi: 'ग्राहक अगर 30k (₹30,000) में डबल बेड या फर्नीचर पूछे तो ₹28k-₹32k में BWR/MR प्लाई + 1mm टीक/वॉलनट सनमाइका + हैवी स्क्रू/हार्डवेयर + बढ़ई कारीगर समेत बढ़िया स्टोरेज बॉक्स बेड आराम से बन जाता है।',
-    contentEn: 'Budget guide: ₹28k-₹32k comfortably delivers a 6x6.5 storage double bed with quality plywood, 1mm laminate, and skilled carpenter labor.',
+    rateBenchmark: '₹20,000–₹25,000 में 6x6 डबल बॉक्स बेड (MR प्लाई + 0.8mm माइका + कारीगर); ₹28,000–₹35,000 में प्रीमियम 6x6.5 किंग बॉक्स बेड (BWR/BWP प्लाई + 1mm माइका + हाइड्रॉलिक स्टोरेज पंप + कारीगर); ₹40,000+ में सागवान/शीशम बेड।',
+    contentHi: '₹30,000 (30k) बजट में BWR/MR प्लाई + 1mm सनमाइका + हैवी हार्डवेयर + कारीगर लेबर समेत मजबूत 6x6.5 स्टोरेज बॉक्स बेड आराम से बनता है। ग्राहक 3-टाइप कोटेशन (सिर्फ कारीगर / माल+कारीगर / सिर्फ माल) तुरंत देख सकते हैं।',
+    contentEn: '₹28k–₹32k comfortably delivers a 6x6.5 storage bed with BWR/MR ply, 1mm laminate, fittings, and carpenter labor.',
+    priorityBoost: 1.25,
   },
-  // SETU Platform Escrow & Business Policy
+  {
+    id: 'guide_labour_bureau_cpwd',
+    kind: 'DOMAIN_RATES',
+    category: 'mason',
+    title: 'सरकारी श्रम ब्यूरो (Labour Bureau) और CPWD नई दिल्ली संदर्भ दरें',
+    keywords: 'cpwd dar dsr labour bureau government official wage rate दिल्ली सरकारी दिहाड़ी ग्रामीण',
+    rateBenchmark: `Labour Bureau ग्रामीण सर्वे (${rateReferences?.rows?.[0]?.period || '2026-09'}): ${rateReferences?.rows?.length || 0} राज्य-वार व्यवसाय | CPWD DAR नई दिल्ली: कारपेंटर ₹897/दिन, राजमिस्त्री ₹897/दिन, बेलदार ₹736/दिन`,
+    contentHi: 'SETU डेटाबेस में भारत सरकार श्रम ब्यूरो की राज्य-वार ग्रामीण मजदूरी दरें और CPWD दिल्ली दर विश्लेषण (Code 0111/0114/0123) संदर्भ हेतु उपलब्ध हैं। निजी घरेलू व कमर्शियल काम का अंतिम मूल्य शहर और काम के स्कोप अनुसार तय होता है।',
+    contentEn: 'GoI Labour Bureau state rural wages and CPWD Delhi Analysis of Rates benchmarks loaded for reference.',
+    priorityBoost: 1.15,
+  },
   {
     id: 'guide_setu_platform',
     kind: 'PLATFORM_RULES',
     category: 'general',
-    title: 'SETU प्लेटफॉर्म, एस्क्रो पेमेंट और 3 पार्टनर नेटवर्क नियम',
-    keywords: 'setu escrow otp payment commission booking guarantee partner work with us',
-    rateBenchmark: 'कैश बुकिंग पर न्यूनतम ₹35 प्लेटफॉर्म शुल्क; ऑनलाइन एस्क्रो बुकिंग पर 5% सुरक्षा टोकन। काम पूरा होने व ग्राहक OTP सत्यापन के बाद ही कारीगर को पेमेंट रिलीज़ होता है।',
-    contentHi: 'SETU पर 3 प्रकार के पार्टनर हैं: (1) सिंगल-स्किल कारीगर, (2) A-to-Z पूर्ण प्रोजेक्ट महा-ठेकेदार, (3) मटेरियल सप्लाई स्टोर। सभी का आधार/GST KYC एडमिन सत्यापित करता है।',
-    contentEn: 'SETU 3-pillar marketplace rules: Skilled Workers, A-to-Z Turnkey Contractors, Suppliers; 5% escrow or ₹35 cash fee; OTP-verified payout release.',
+    title: 'SETU 3-पिलर प्लेटफॉर्म, सुरक्षित एस्क्रो और 3-टाइप कोटेशन नियम',
+    keywords: 'setu escrow otp payment commission booking guarantee partner work with us 3 flow supplier turnkey',
+    rateBenchmark: 'कैश बुकिंग ₹35 शुल्क | ऑनलाइन एस्क्रो 5% सुरक्षा टोकन (OTP सत्यापन के बाद भुगतान रिलीज़) | सप्लायर कोटेशन "भाव पूछें" पारदर्शी मॉडल',
+    contentHi: 'SETU मार्केटप्लेस 3 मुख्य स्तंभों पर चलता है: (1) कारीगर और सेवाएँ (22 श्रेणियाँ, 156 कार्य — सिंगल स्किल, असेसर, इंजीनियर, घरेलू व डिजिटल), (2) संपूर्ण टर्नकी प्रोजेक्ट A-to-Z (9 समूह, 52 पूर्ण प्रोजेक्ट कॉन्ट्रैक्ट), (3) सामग्री व उपकरण सप्लायर (9 समूह, 40 सप्लाई श्रेणियाँ + काम से जुड़े सप्लायर लिंक)।',
+    contentEn: 'SETU 3 pillars: (1) 22 Skill Domains / 156 Roles, (2) 9 End-to-End Turnkey Project Groups / 52 Contract Types, (3) 40 Material & Equipment Supply Categories with transparent quote requests.',
+    priorityBoost: 1.1,
   },
 ];
 
+const BASE_KNOWLEDGE_DOCS = [
+  ...STATIC_TECHNICAL_DOCS,
+  ...buildCatalogRagDocs(),
+];
+
 // -----------------------------------------------------------------------------
-// 3. Dynamic Live Knowledge Index (Workers + Turnkey + Vendors + Admin Taught Rules)
+// 3. Dynamic Live Knowledge Index (Catalogs + Workers + Turnkey + Vendors + Admin Taught Rules)
 // -----------------------------------------------------------------------------
 class SetuRagIndex {
   constructor() {
@@ -300,10 +263,10 @@ class SetuRagIndex {
     const idx = this.docs.length;
     this.docs.push({
       ...doc,
-      tokens,
       termCounts,
-      docLen: tokens.length || 1,
+      docLen: Math.max(1, tokens.length),
     });
+
     for (const term of termCounts.keys()) {
       this.docFreq.set(term, (this.docFreq.get(term) || 0) + 1);
       if (!this.invertedIndex.has(term)) this.invertedIndex.set(term, []);
@@ -313,8 +276,8 @@ class SetuRagIndex {
 
   rebuild({ contractors = [], materials = [], taughtRules = [] } = {}) {
     this.docs = [];
-    this.invertedIndex.clear();
-    this.docFreq.clear();
+    this.invertedIndex = new Map();
+    this.docFreq = new Map();
 
     let staticCount = 0;
     let skilledCount = 0;
@@ -330,28 +293,28 @@ class SetuRagIndex {
     for (const rule of Array.isArray(taughtRules) ? taughtRules : []) {
       if (!rule || rule.active === false) continue;
       this.addDocToIndex({
-        id: `taught_${rule.customId || rule.id || taughtCount}`,
+        id: `taught_${rule.customId || rule._id || taughtCount}`,
         kind: 'ADMIN_TAUGHT',
         category: rule.category || 'general',
         city: rule.city || 'ALL_INDIA',
-        title: rule.topic || 'SETU एडमिन निर्देश',
-        keywords: `${rule.topic || ''} ${Array.isArray(rule.keywords) ? rule.keywords.join(' ') : (rule.keywords || '')} ${rule.category || ''} ${rule.city || ''}`,
+        title: rule.topic || 'SETU एडमिन नियम',
+        keywords: `${rule.topic || ''} ${(rule.keywords || []).join(' ')} ${rule.city || ''}`,
         rateBenchmark: rule.rateBenchmark || '',
-        contentHi: rule.contentHi || '',
+        contentHi: rule.contentHi || rule.contentEn || '',
         contentEn: rule.contentEn || rule.contentHi || '',
-        priorityBoost: 2.2,
+        priorityBoost: 1.9,
       });
       taughtCount += 1;
     }
 
     for (const c of Array.isArray(contractors) ? contractors : []) {
       if (!c) continue;
-      const isTurnkey = c.partnerTier === 'TURNKEY_CONTRACTOR' || c.category === 'turnkey_builder';
-      const rateInfo = [
-        c.dailyWageRate ? `दिहाड़ी ₹${c.dailyWageRate}/दिन` : '',
-        c.contractUnitRate ? `ठेका ₹${c.contractUnitRate} ${c.unitLabel || ''}` : '',
-        c.helperRate ? `हेल्पर ₹${c.helperRate}` : '',
-      ].filter(Boolean).join(' • ') || 'भाव पूछें';
+      const isTurnkey = c.partnerTier === 'TURNKEY_CONTRACTOR' || c.category === 'turnkey_builder' || c.category === 'project_contract';
+      const rateInfo = c.dailyWageRate
+        ? `दिहाड़ी ₹${c.dailyWageRate}/दिन`
+        : c.contractUnitRate
+        ? `₹${c.contractUnitRate} ${c.unitLabel || ''}`
+        : c.rateRangeHi || 'भाव पूछें';
       this.addDocToIndex({
         id: `pro_${c.customId || c.id || c._id}`,
         kind: isTurnkey ? 'LIVE_TURNKEY' : 'LIVE_SKILLED_WORKER',
@@ -360,9 +323,9 @@ class SetuRagIndex {
         city: c.city || '',
         locality: c.locality || '',
         title: c.name,
-        keywords: `${c.name} ${c.specialtyHindi || ''} ${c.mainCategory || ''} ${c.subCategory || ''} ${(c.skills || []).join(' ')} ${c.city || ''} ${c.locality || ''} ${isTurnkey ? 'turnkey a to z full project संपूर्ण ठेका' : ''}`,
+        keywords: `${c.name} ${c.specialtyHindi || ''} ${c.mainCategory || ''} ${c.subCategory || ''} ${(c.skills || []).join(' ')} ${c.city || ''} ${c.locality || ''} ${isTurnkey ? 'turnkey a to z full project संपूर्ण टर्नकी ठेका' : ''}`,
         rateBenchmark: rateInfo,
-        contentHi: `${c.name} (${c.specialtyHindi || c.category}) — क्षेत्र: ${c.locality || ''} ${c.city || 'भारत'} • अनुभव: ${c.experienceYears || 0} वर्ष • ${c.verified ? 'आधार सत्यापित ✓' : 'पंजीकृत'}`,
+        contentHi: `${c.name} (${c.specialtyHindi || c.category}) — क्षेत्र: ${c.locality || ''} ${c.city || 'भारत'} • ${c.bio || ''}`,
         contentEn: `${c.name} (${c.category}) at ${c.locality || ''}, ${c.city || ''}. Rate: ${rateInfo}`,
         entityRef: c,
         priorityBoost: c.verified ? 1.35 : 1.0,
@@ -373,16 +336,17 @@ class SetuRagIndex {
 
     for (const m of Array.isArray(materials) ? materials : []) {
       if (!m) continue;
+      const priceLabel = Number(m.sellingPrice) > 0 ? `₹${m.sellingPrice}/${m.unit || 'यूनिट'}` : 'भाव पूछें';
       this.addDocToIndex({
         id: `mat_${m.customId || m.id || m._id}`,
         kind: 'LIVE_SUPPLIER',
         category: m.category || 'general',
-        city: m.storeName || '',
-        title: `${m.name} (${m.brand || 'मानक'})`,
-        keywords: `${m.name} ${m.brand || ''} ${m.category || ''} ${m.storeName || ''} ${m.unit || ''} ${m.bulkOffer || ''}`,
-        rateBenchmark: `₹${m.sellingPrice} / ${m.unit || 'यूनिट'} (MRP ₹${m.mrp}) ${m.bulkOffer ? `• ${m.bulkOffer}` : ''}`,
-        contentHi: `${m.name} (${m.brand || 'Standard'}) — दुकान: ${m.storeName} • दाम: ₹${m.sellingPrice}/${m.unit} • ${m.inStock === false ? 'स्टॉक आउट' : 'उपलब्ध'}`,
-        contentEn: `${m.name} by ${m.brand || 'Standard'} at ${m.storeName}: ₹${m.sellingPrice}/${m.unit}`,
+        city: m.city || m.storeName || '',
+        title: `${m.name}${m.brand ? ` (${m.brand})` : ''}`,
+        keywords: `${m.name} ${m.brand || ''} ${m.category || ''} ${m.supplyCategoryId || ''} ${m.storeName || ''} ${m.unit || ''}`,
+        rateBenchmark: priceLabel,
+        contentHi: `${m.name} — दुकान: ${m.storeName || 'सप्लायर स्टोर'} • दाम: ${priceLabel}`,
+        contentEn: `${m.name} at ${m.storeName || 'Supplier Store'}: ${priceLabel}`,
         entityRef: m,
         priorityBoost: m.inStock === false ? 0.4 : 1.15,
       });
@@ -425,7 +389,6 @@ class SetuRagIndex {
       }
     }
 
-    // Fallback scan if query has rare words
     if (candidateIdxSet.size === 0) {
       for (let i = 0; i < Math.min(20, this.docs.length); i++) candidateIdxSet.add(i);
     }
@@ -442,14 +405,12 @@ class SetuRagIndex {
         score += idf * ((tf * (k1 + 1)) / denom);
       }
 
-      // Boost matching city/locality
       for (const lt of locTokens) {
-        if (lt.length >= 3 && (doc.city || '').toLowerCase().includes(lt) || (doc.locality || '').toLowerCase().includes(lt)) {
+        if (lt.length >= 3 && ((doc.city || '').toLowerCase().includes(lt) || (doc.locality || '').toLowerCase().includes(lt))) {
           score *= 1.35;
         }
       }
 
-      // Apply doc priority weight (Admin-taught rules & verified workers get priority)
       if (doc.priorityBoost) score *= doc.priorityBoost;
       scores[docIdx] = score;
     }
@@ -483,17 +444,17 @@ class SetuRagIndex {
 
     if (matchedTurnkey.length > 0) {
       ragSummaryLines.push(
-        `• [LIVE_TURNKEY] उपलब्ध A-to-Z महा-ठेकेदार: ${matchedTurnkey.map((t) => `${t.name} (${t.city || 'भोपाल'})`).join(', ')}`
+        `• [LIVE_TURNKEY] उपलब्ध टर्नकी प्रोजेक्ट पार्टनर: ${matchedTurnkey.map((t) => `${t.name} (${t.locality || t.city || 'भारत'})`).join(', ')}`
       );
     }
     if (matchedSkilled.length > 0) {
       ragSummaryLines.push(
-        `• [LIVE_WORKERS] उपलब्ध कारीगर: ${matchedSkilled.map((w) => `${w.name} (${w.dailyWageRate ? `₹${w.dailyWageRate}/दिन` : w.contractUnitRate ? `₹${w.contractUnitRate}` : 'भाव पूछें'})`).join(', ')}`
+        `• [LIVE_WORKERS] उपलब्ध विशेषज्ञ/कारीगर: ${matchedSkilled.map((w) => `${w.name} (${w.dailyWageRate ? `₹${w.dailyWageRate}/दिन` : w.contractUnitRate ? `₹${w.contractUnitRate}` : 'भाव पूछें'})`).join(', ')}`
       );
     }
     if (matchedSuppliers.length > 0) {
       ragSummaryLines.push(
-        `• [LIVE_SUPPLIERS] उपलब्ध सप्लायर सामान: ${matchedSuppliers.map((m) => `${m.name} ₹${m.sellingPrice}/${m.unit} (${m.storeName})`).join(', ')}`
+        `• [LIVE_SUPPLIERS] उपलब्ध सप्लायर सामान: ${matchedSuppliers.map((m) => `${m.name} (${Number(m.sellingPrice) > 0 ? `₹${m.sellingPrice}/${m.unit}` : 'भाव पूछें'} - ${m.storeName || ''})`).join(', ')}`
       );
     }
 
@@ -519,23 +480,24 @@ function analyzeCustomerDemand(latestUserMsg = '', { activeProjectType = '', has
 
   const hasBudgetNumber = /\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹/i.test(q) || Number(budget) > 0;
   const asksQuote = Boolean(quoteRequested) || /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|बिल|bill|total cost|kitna lagega|kitne me|कितने में|कितना खर्च|3-टाइप|3 type/i.test(q);
-  const asksRateCheckOnly = !asksQuote && !hasBudgetNumber && !hasPhoto && /रेट क्या|kya rate|bhav|भाव क्या|दिहाड़ी क्या|daily rate|charge kya|कितना चार्ज|फीस कितनी|vs|या कौन|better|अंतर|कैसे करें|how to/i.test(q);
-  const asksTurnkey = /a to z|a-to-z|turnkey|संपूर्ण|पूरा मकान|पूरा घर|पूरा प्रोजेक्ट|नींव से छत|चाबी तक|with material contractor|बड़ा ठेकेदार|महा-ठेकेदार/i.test(q);
-  const asksFindPartner = !asksQuote && !hasBudgetNumber && !hasPhoto && /(?:चाहिए|chahiye|batao|बताओ|भेजो|bhejo|दिखाओ|dikhao|नजदीकी|nearby|available|किसान|ट्रैक्टर|ड्राइवर|गार्ड|वकील|कुक|मैकेनिक|मेड|ब्यूटी|सैलून|दर्जी|दुकानदार|सप्लायर|ठेकेदार)/.test(q) && !/डिज़ाइन|design|मॉडल|model|फोटो|photo|render|दिखने/.test(q);
+  const asksRateCheckOnly = !asksQuote && !hasBudgetNumber && !hasPhoto && /रेट क्या|kya rate|bhav|भाव क्या|दिहाड़ी क्या|daily rate|charge kya|कितना चार्ज|फीस कितनी|किस हिसाब से|kaise rate|ta\/da|भत्ता|vs|या कौन|better|अंतर|कैसे करें|how to/i.test(q);
+  const asksAuditOrSurvey = /qci|repl|qaca|\bbb\b|ipsos|kantar|nsdc|ncvet|pmkvy|ssc|assessor|tpi|mystery|enumerator|capi|ऑडिट|असेसर|सर्वेयर|मिस्ट्री/i.test(q);
+  const asksTurnkey = /a to z|a-to-z|turnkey|संपूर्ण|पूरा मकान|पूरा घर|पूरा प्रोजेक्ट|नींव से छत|चाबी तक|with material contractor|बड़ा ठेकेदार|महा-ठेकेदार|टर्नकी/i.test(q);
+  const asksFindPartner = !asksQuote && !hasBudgetNumber && !hasPhoto && (asksAuditOrSurvey || /(?:चाहिए|chahiye|batao|बताओ|भेजो|bhejo|दिखाओ|dikhao|नजदीकी|nearby|available|कहां आएंगे|kaha aayenge|कहाँ आएंगे|किसान|ट्रैक्टर|ड्राइवर|गार्ड|वकील|कुक|मैकेनिक|मेड|ब्यूटी|सैलून|दर्जी|दुकानदार|सप्लायर|ठेकेदार|प्रॉपर्टी|वास्तु)/.test(q)) && !/डिज़ाइन|design|मॉडल|model|फोटो|photo|render|दिखने/.test(q);
   const asksVisual = hasPhoto || /डिज़ाइन|design|मॉडल|model|कैसा दिखे|कैसा लगेगा|फोटो|photo|बदल|रंग|कलर|सनमाइका|sunmica|look|3d|नक्शा/i.test(q);
   const asksRepair = /टपक|leak|सीलन|seepage|शॉर्ट|चिंगारी|spark|खराब|नहीं चल|जाम|broken|tut gaya|टूट|रिपेयर|repair|ठंडा नहीं/i.test(q);
 
   let demandMode = 'VISUAL_DESIGN';
-  if (asksTurnkey && !asksVisual) demandMode = 'TURNKEY_ATOZ';
+  if (asksAuditOrSurvey && !hasBudgetNumber) demandMode = asksTurnkey ? 'TURNKEY_ATOZ' : 'ONLY_RATE_INFO';
+  else if (asksTurnkey && !asksVisual) demandMode = 'TURNKEY_ATOZ';
   else if (hasBudgetNumber || asksQuote) demandMode = 'BUDGET_QUOTATION';
   else if (asksRepair && !asksVisual) demandMode = 'REPAIR_SOS';
   else if (asksRateCheckOnly) demandMode = 'ONLY_RATE_INFO';
   else if (asksFindPartner) demandMode = 'FIND_PRO_OR_SUPPLIER';
   else if (asksVisual) demandMode = 'VISUAL_DESIGN';
 
-  // Detect conversational register so AI adapts voice/style to each customer individually
   const isPureEnglish = /^[a-zA-Z0-9\s.,?!₹/\-()]+$/.test(raw) && !/\b(?:bhai|bhaiya|yaar|kya|hai|me|ka|ki|ke|bana|chahiye|kitna|paisa|dikhao|bolo|karo|suno)\b/i.test(q);
-  const isCasualHinglish = /[a-zA-Z]/.test(raw) && /\b(?:bhai|bhaiya|yaar|boss|sir|kya|hai|h|me|mein|ka|ki|ke|ko|bana|bna|chahiye|kitna|paisa|rate|kotion|cotion|bro|dost|plz|please)\b/i.test(q);
+  const isCasualHinglish = /[a-zA-Z]/.test(raw) && /\b(?:bhai|bhaiya|yaar|boss|sir|kya|hai|h|me|mein|ka|ki|ke|ko|bana|bna|chahiye|kitna|paisa|rate|kotion|cotion|bro|dost|plz|please|kha|kaha)\b/i.test(q);
   const toneStyle = isPureEnglish ? 'ENGLISH_CLEAR' : isCasualHinglish ? 'FRIENDLY_HINGLISH' : 'WARM_DESI_HINDI';
 
   return {
@@ -544,6 +506,7 @@ function analyzeCustomerDemand(latestUserMsg = '', { activeProjectType = '', has
     hasBudgetNumber,
     asksQuote,
     asksRateCheckOnly,
+    asksAuditOrSurvey,
     asksTurnkey,
     asksFindPartner,
     asksVisual,
@@ -557,10 +520,29 @@ function analyzeCustomerDemand(latestUserMsg = '', { activeProjectType = '', has
 // -----------------------------------------------------------------------------
 function inspectWebsiteCodebaseForAdmin(query = '') {
   const q = String(query || '').toLowerCase();
+  const totalSkillGroups = (skillCatalog.groups || []).length;
+  const totalSkillSubs = (skillCatalog.groups || []).reduce((a, g) => a + (g.subcategories || []).length, 0);
+  const subsWithRates = (skillCatalog.groups || []).reduce(
+    (a, g) => a + (g.subcategories || []).filter((s) => Boolean(s.rateRangeHi)).length,
+    0
+  );
+  const totalProjectGroups = (projectCatalog.groups || []).length;
+  const totalProjectItems = (projectCatalog.groups || []).reduce((a, g) => a + (g.items || []).length, 0);
+  const totalSupplyCategories = (supplyCatalog.groups || []).reduce((a, g) => a + (g.items || []).length, 0);
+
   const report = {
     scannedAt: new Date().toISOString(),
     frontendFiles: 0,
     backendFiles: 0,
+    catalogStats: {
+      totalSkillGroups,
+      totalSkillSubs,
+      subsWithRates,
+      rateCoveragePct: totalSkillSubs > 0 ? Math.round((subsWithRates / totalSkillSubs) * 100) : 0,
+      totalProjectGroups,
+      totalProjectItems,
+      totalSupplyCategories,
+    },
     categoryParityOk: true,
     parityWarnings: [],
     matchedFiles: [],
@@ -585,24 +567,23 @@ function inspectWebsiteCodebaseForAdmin(query = '') {
     report.frontendFiles = srcList.length;
     report.backendFiles = beList.length;
 
-    // Parity check: verify tradeRateRules VALID_CONTRACTOR_CATEGORIES covers serviceCatalog canonical ids
-    const catalogPath = path.join(ROOT_DIR, 'src', 'data', 'serviceCatalog.ts');
     const rulesPath = path.join(ROOT_DIR, 'backend', 'tradeRateRules.js');
-    if (fs.existsSync(catalogPath) && fs.existsSync(rulesPath)) {
-      const catText = fs.readFileSync(catalogPath, 'utf8');
+    if (fs.existsSync(rulesPath)) {
       const rulesText = fs.readFileSync(rulesPath, 'utf8');
-      const canonicalMatches = Array.from(catText.matchAll(/canonicalTradeId:\s*'([a-z_]+)'/g)).map((m) => m[1]);
-      const uniqueCanonicals = Array.from(new Set(canonicalMatches));
+      const uniqueCanonicals = Array.from(
+        new Set((skillCatalog.groups || []).flatMap((g) => (g.subcategories || []).map((s) => s.canonicalTradeId)))
+      ).filter(Boolean);
       for (const cid of uniqueCanonicals) {
         if (!rulesText.includes(`'${cid}'`)) {
           report.categoryParityOk = false;
           report.parityWarnings.push(`Missing canonical trade '${cid}' in backend/tradeRateRules.js`);
         }
       }
-      report.highlights.push(`Service Catalog Categories Synced: ${uniqueCanonicals.length} canonical trades verified.`);
+      report.highlights.push(
+        `All-India Catalog Verified: ${totalSkillGroups} Skill Groups (${totalSkillSubs} roles, ${report.catalogStats.rateCoveragePct}% rate coverage) • ${totalProjectGroups} Turnkey Groups (${totalProjectItems} contracts) • ${totalSupplyCategories} Supply Categories.`
+      );
     }
 
-    // Check webBackHandler usage
     const backHandlerPath = path.join(ROOT_DIR, 'src', 'utils', 'webBackHandler.ts');
     if (fs.existsSync(backHandlerPath)) {
       report.highlights.push('Mobile Web Back Button & Refresh Restoration module active (src/utils/webBackHandler.ts).');
@@ -610,11 +591,10 @@ function inspectWebsiteCodebaseForAdmin(query = '') {
       report.parityWarnings.push('src/utils/webBackHandler.ts missing!');
     }
 
-    // Topic-targeted safe read-only file preview when Admin asks about specific areas
     const keywordMap = [
       { test: /back|route|refresh|navigation|मॉडल|रूटिंग/, file: 'src/utils/webBackHandler.ts' },
       { test: /auth|login|otp|firebase|पासवर्ड|सुरक्षा/, file: 'src/components/AuthLandingScreen.tsx' },
-      { test: /rag|ai|chat|setu ai|वॉइस|voice/, file: 'backend/setuRagEngine.js' },
+      { test: /rag|ai|chat|setu ai|वॉइस|voice|qci|assessor/, file: 'backend/setuRagEngine.js' },
       { test: /category|श्रेणी|turnkey|a to z|supplier|सप्लायर/, file: 'src/data/serviceCatalog.ts' },
       { test: /partner|registration|फॉर्म|form/, file: 'src/components/PartnerRegistrationModal.tsx' },
       { test: /admin|hero|audit/, file: 'backend/adminHeroEngine.js' },

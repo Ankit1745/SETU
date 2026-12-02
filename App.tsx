@@ -40,6 +40,7 @@ import {
   Contractor,
   MaterialItem,
   JobRequest,
+  SupplierProfile,
 } from './src/data/mockData';
 import { COLORS } from './src/theme/colors';
 import { useResponsive } from './src/hooks/useResponsive';
@@ -222,6 +223,7 @@ export default function App() {
 
   const [contractors, setContractors] = useState<Contractor[]>(INITIAL_CONTRACTORS);
   const [materials, setMaterials] = useState<MaterialItem[]>(INITIAL_MATERIALS);
+  const [supplierProfiles, setSupplierProfiles] = useState<SupplierProfile[]>([]);
   const [jobRequests, setJobRequests] = useState<JobRequest[]>(INITIAL_JOB_REQUESTS);
   const [notifications, setNotifications] = useState<SetuNotificationItem[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
@@ -253,9 +255,10 @@ export default function App() {
     }
 
     (async () => {
-      const [liveContractors, liveMaterials] = await Promise.all([
+      const [liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
         ApiService.getContractors(),
         ApiService.getMaterials(),
+        ApiService.getSupplierProfiles(),
       ]);
       if (cancelled) return;
       if (Array.isArray(liveContractors) && liveContractors.length > 0) {
@@ -271,6 +274,9 @@ export default function App() {
           const normalized = liveMaterials.map((m: any) => ({ ...m, id: m.id || m.customId }));
           return [...normalized, ...prev.filter((p) => !seen.has(p.id))];
         });
+      }
+      if (Array.isArray(liveSuppliers) && liveSuppliers.length > 0) {
+        setSupplierProfiles(liveSuppliers);
       }
       void refreshNotifications();
     })();
@@ -573,6 +579,7 @@ export default function App() {
 
     const newJob: JobRequest = {
       id: bookingDetails.id || 'jr_' + Date.now(),
+      contractorId: bookingDetails.contractorId || '',
       customerName: currentUser ? currentUser.name : bookingDetails.customerName || 'ग्राहक',
       workType: workTitle,
       location: addressText,
@@ -580,7 +587,7 @@ export default function App() {
       hiringType: modeLabel,
       budgetOffer: laborAmount,
       description: bookingDetails.description || 'साइट पर काम का अनुरोध।',
-      status: 'PENDING',
+      status: bookingDetails.status === 'REQUESTED' || bookingDetails.isQuoteRequest ? 'REQUESTED' : 'PENDING',
     };
     setJobRequests((prev) => [newJob, ...prev]);
 
@@ -914,6 +921,8 @@ export default function App() {
           <CustomerHome
             contractors={contractors}
             materials={materials}
+            supplierProfiles={supplierProfiles}
+            savedRequests={jobRequests}
             currentLocation={currentLocation}
             isLocationPickerOpen={showLocationPicker}
             onOpenLocationPicker={() => setShowLocationPicker(true)}

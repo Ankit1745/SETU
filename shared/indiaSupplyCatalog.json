@@ -1,0 +1,1354 @@
+{
+  "groups": [
+    {
+      "id": "construction",
+      "nameHi": "निर्माण और इंटीरियर",
+      "items": [
+        {
+          "id": "civil",
+          "nameHi": "सीमेंट, गिट्टी और चिनाई",
+          "nameEn": "Civil and masonry",
+          "examplesEn": "cement, sand, aggregate, bricks, blocks",
+          "examplesHi": "सीमेंट, रेत, गिट्टी, ईंट, ब्लॉक",
+          "legacyCategory": "mason"
+        },
+        {
+          "id": "steel",
+          "nameHi": "सरिया और स्ट्रक्चरल स्टील",
+          "nameEn": "Rebar and structural steel",
+          "examplesEn": "TMT bars, sections, binding wire, fasteners",
+          "examplesHi": "TMT सरिया, सेक्शन, बाइंडिंग वायर, फास्टनर",
+          "legacyCategory": "welder"
+        },
+        {
+          "id": "wood",
+          "nameHi": "लकड़ी, प्लाई और हार्डवेयर",
+          "nameEn": "Timber, boards and fittings",
+          "examplesEn": "plywood, timber, laminate, hinges, adhesives",
+          "examplesHi": "प्लाई, लकड़ी, लैमिनेट, कब्जे, गोंद",
+          "legacyCategory": "carpenter"
+        },
+        {
+          "id": "electrical",
+          "nameHi": "बिजली और लाइटिंग",
+          "nameEn": "Electrical and lighting",
+          "examplesEn": "cables, switches, breakers, conduits, lights",
+          "examplesHi": "केबल, स्विच, ब्रेकर, कंड्यूट, लाइट",
+          "legacyCategory": "electrician"
+        },
+        {
+          "id": "plumbing",
+          "nameHi": "प्लंबिंग और सेनेटरी",
+          "nameEn": "Plumbing and sanitaryware",
+          "examplesEn": "pipes, fittings, valves, tanks, sanitaryware",
+          "examplesHi": "पाइप, फिटिंग, वाल्व, टंकी, सेनेटरीवेयर",
+          "legacyCategory": "plumber"
+        },
+        {
+          "id": "paint",
+          "nameHi": "पेंट, सीलेंट और वॉटरप्रूफिंग",
+          "nameEn": "Paints and waterproofing",
+          "examplesEn": "primer, paint, putty, membrane, sealant",
+          "examplesHi": "प्राइमर, पेंट, पुट्टी, मेम्ब्रेन, सीलेंट",
+          "legacyCategory": "painter"
+        },
+        {
+          "id": "surface",
+          "nameHi": "टाइल, पत्थर और फॉल्स सीलिंग",
+          "nameEn": "Tiles, stone and ceilings",
+          "examplesEn": "tiles, grout, adhesive, gypsum, grid",
+          "examplesHi": "टाइल, ग्राउट, एडहेसिव, जिप्सम, ग्रिड",
+          "legacyCategory": "tiling"
+        },
+        {
+          "id": "glazing",
+          "nameHi": "ग्लास, एल्युमिनियम और uPVC",
+          "nameEn": "Glass, aluminium and uPVC",
+          "examplesEn": "glass, glazing profiles, uPVC, gaskets",
+          "examplesHi": "ग्लास, प्रोफाइल, uPVC, गैस्केट",
+          "legacyCategory": "aluminium_upvc"
+        },
+        {
+          "id": "plant",
+          "nameHi": "निर्माण मशीन और साइट उपकरण",
+          "nameEn": "Site equipment and machinery",
+          "examplesEn": "excavator, crane, mixer, scaffolding, compactor",
+          "examplesHi": "एक्सकेवेटर, क्रेन, मिक्सर, स्कैफोल्डिंग, कम्पैक्टर",
+          "legacyCategory": "labor"
+        },
+        {
+          "id": "survey",
+          "nameHi": "सर्वे, ड्राफ्टिंग और टेस्टिंग उपकरण",
+          "nameEn": "Survey, drafting and testing",
+          "examplesEn": "level, total station, measuring tape, test kits",
+          "examplesHi": "लेवल, टोटल स्टेशन, मेजरिंग टेप, टेस्ट किट",
+          "legacyCategory": "mason"
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "nameHi": "इवेंट और हॉस्पिटैलिटी",
+      "items": [
+        {
+          "id": "decor",
+          "nameHi": "टेंट, स्टेज, फर्नीचर और सजावट",
+          "nameEn": "Tent, stage, furniture and décor",
+          "examplesEn": "pandal, truss, chairs, tables, drapes, signage",
+          "examplesHi": "पंडाल, ट्रस, कुर्सी, टेबल, पर्दे, साइनेज",
+          "legacyCategory": "wedding_tent"
+        },
+        {
+          "id": "av",
+          "nameHi": "साउंड, लाइट, कैमरा और AV",
+          "nameEn": "Audio, lighting, cameras and AV",
+          "examplesEn": "PA, microphones, LEDs, cameras, tripods",
+          "examplesHi": "PA, माइक, LED, कैमरा, ट्राइपॉड",
+          "legacyCategory": "wedding_photo"
+        },
+        {
+          "id": "catering",
+          "nameHi": "कैटरिंग, बर्तन और रसोई उपकरण",
+          "nameEn": "Catering and kitchen equipment",
+          "examplesEn": "cookware, burners, serving counters, tableware",
+          "examplesHi": "बर्तन, बर्नर, सर्विंग काउंटर, टेबलवेयर",
+          "legacyCategory": "caterer"
+        },
+        {
+          "id": "food",
+          "nameHi": "खाद्य सामग्री और फूड प्रोसेसिंग",
+          "nameEn": "Food ingredients and production",
+          "examplesEn": "grains, oils, dairy, baking ingredients, mills",
+          "examplesHi": "अनाज, तेल, डेयरी, बेकिंग सामग्री, मिल उपकरण",
+          "legacyCategory": "hospitality_retail"
+        },
+        {
+          "id": "cold",
+          "nameHi": "कोल्ड चेन और रेफ्रिजरेशन",
+          "nameEn": "Cold chain and refrigeration",
+          "examplesEn": "freezer, cold-room panels, temp loggers, crates",
+          "examplesHi": "फ्रीजर, कोल्ड रूम पैनल, तापमान लॉगर, क्रेट",
+          "legacyCategory": "ac_repair"
+        }
+      ]
+    },
+    {
+      "id": "maintenance",
+      "nameHi": "रिपेयर और रखरखाव",
+      "items": [
+        {
+          "id": "fasteners",
+          "nameHi": "हैंड टूल, हार्डवेयर और फास्टनर",
+          "nameEn": "Hand tools and fasteners",
+          "examplesEn": "hand tools, drill bits, screws, locks",
+          "examplesHi": "हैंड टूल, ड्रिल बिट, स्क्रू, ताले",
+          "legacyCategory": "general"
+        },
+        {
+          "id": "appliance",
+          "nameHi": "AC और उपकरण स्पेयर",
+          "nameEn": "HVAC and appliance spares",
+          "examplesEn": "filters, fan motors, belts, compressors, spares",
+          "examplesHi": "फिल्टर, फैन मोटर, बेल्ट, कम्प्रेसर, स्पेयर",
+          "legacyCategory": "ac_repair"
+        },
+        {
+          "id": "auto",
+          "nameHi": "वाहन स्पेयर और गैराज उपकरण",
+          "nameEn": "Vehicle spares and garage",
+          "examplesEn": "tyres, filters, lubricants, batteries, jacks",
+          "examplesHi": "टायर, फिल्टर, लुब्रिकेंट, बैटरी, जैक",
+          "legacyCategory": "auto_transport"
+        },
+        {
+          "id": "clean",
+          "nameHi": "सफाई और हाइजीन",
+          "nameEn": "Cleaning and hygiene",
+          "examplesEn": "mops, vacuum, detergents, sanitizers",
+          "examplesHi": "मॉप, वैक्यूम, डिटर्जेंट, सैनिटाइजर",
+          "legacyCategory": "home_care"
+        },
+        {
+          "id": "safety",
+          "nameHi": "साइट सुरक्षा और PPE",
+          "nameEn": "Safety and protective equipment",
+          "examplesEn": "helmets, gloves, harnesses, barricades",
+          "examplesHi": "हेलमेट, दस्ताने, हार्नेस, बैरिकेड",
+          "legacyCategory": "general"
+        },
+        {
+          "id": "pest",
+          "nameHi": "पेस्ट नियंत्रण सामग्री और उपकरण",
+          "nameEn": "Pest-control equipment",
+          "examplesEn": "sealed traps, monitoring stations, sprayers, PPE",
+          "examplesHi": "ट्रैप, मॉनिटरिंग स्टेशन, स्प्रेयर, PPE",
+          "legacyCategory": "home_care"
+        }
+      ]
+    },
+    {
+      "id": "industrial",
+      "nameHi": "इंडस्ट्रियल, यूटिलिटी और ऊर्जा",
+      "items": [
+        {
+          "id": "machining",
+          "nameHi": "इंडस्ट्रियल मशीन, कटिंग और वेल्डिंग",
+          "nameEn": "Industrial and fabrication supplies",
+          "examplesEn": "machine tooling, bearings, welding consumables, gauges",
+          "examplesHi": "मशीन टूलिंग, बेयरिंग, वेल्डिंग सामग्री, गेज",
+          "legacyCategory": "industrial"
+        },
+        {
+          "id": "solar",
+          "nameHi": "सोलर और बैकअप पावर",
+          "nameEn": "Solar and backup power",
+          "examplesEn": "PV modules, inverters, chargers, mounting structures, batteries",
+          "examplesHi": "PV मॉड्यूल, इन्वर्टर, चार्जर, माउंटिंग, बैटरी",
+          "legacyCategory": "industrial"
+        },
+        {
+          "id": "water",
+          "nameHi": "पंप, फिल्ट्रेशन और जल उपकरण",
+          "nameEn": "Pumps and water treatment",
+          "examplesEn": "pumps, membranes, filters, irrigation fittings",
+          "examplesHi": "पंप, मेम्ब्रेन, फिल्टर, सिंचाई फिटिंग",
+          "legacyCategory": "plumber"
+        },
+        {
+          "id": "fire",
+          "nameHi": "फायर और साइट सुरक्षा सिस्टम",
+          "nameEn": "Fire safety systems",
+          "examplesEn": "detectors, alarms, extinguishers, hydrant fittings",
+          "examplesHi": "डिटेक्टर, अलार्म, अग्निशामक, हाइड्रेंट फिटिंग",
+          "legacyCategory": "industrial"
+        },
+        {
+          "id": "security",
+          "nameHi": "CCTV, एक्सेस और अलार्म",
+          "nameEn": "CCTV, access and alarms",
+          "examplesEn": "cameras, recorders, access readers, mounts",
+          "examplesHi": "कैमरा, रिकॉर्डर, एक्सेस रीडर, माउंट",
+          "legacyCategory": "electrician"
+        },
+        {
+          "id": "handling",
+          "nameHi": "पैकिंग, स्टोरेज और लिफ्टिंग",
+          "nameEn": "Packing, storage and lifting",
+          "examplesEn": "boxes, racks, pallets, straps, forklift, trolleys",
+          "examplesHi": "बॉक्स, रैक, पैलेट, स्ट्रैप, फोर्कलिफ्ट, ट्रॉली",
+          "legacyCategory": "auto_transport"
+        }
+      ]
+    },
+    {
+      "id": "farm",
+      "nameHi": "कृषि, बागवानी और पशुपालन",
+      "items": [
+        {
+          "id": "farm",
+          "nameHi": "कृषि औजार, बीज और सिंचाई",
+          "nameEn": "Farm and irrigation supplies",
+          "examplesEn": "seed, tools, drip lines, sprayers, farm implements",
+          "examplesHi": "बीज, औजार, ड्रिप लाइन, स्प्रेयर, कृषि यंत्र",
+          "legacyCategory": "industrial"
+        },
+        {
+          "id": "garden",
+          "nameHi": "नर्सरी और बागवानी",
+          "nameEn": "Nursery and garden supplies",
+          "examplesEn": "plants, media, pots, trays, shade net",
+          "examplesHi": "पौधे, ग्रोइंग मीडियम, गमले, ट्रे, शेड नेट",
+          "legacyCategory": "home_care"
+        },
+        {
+          "id": "livestock",
+          "nameHi": "पशुपालन, डेयरी और मत्स्य उपकरण",
+          "nameEn": "Livestock, dairy and fishery",
+          "examplesEn": "feeders, milking equipment, aerators, tanks",
+          "examplesHi": "फीडर, दूध निकालने के उपकरण, एरेटर, टैंक",
+          "legacyCategory": "industrial"
+        }
+      ]
+    },
+    {
+      "id": "creative",
+      "nameHi": "कपड़ा, क्राफ्ट और मीडिया",
+      "items": [
+        {
+          "id": "textile",
+          "nameHi": "कपड़ा, धागा और सिलाई",
+          "nameEn": "Textile and sewing",
+          "examplesEn": "fabric, thread, needles, patterns, machines",
+          "examplesHi": "कपड़ा, धागा, सुई, पैटर्न, सिलाई मशीन",
+          "legacyCategory": "general"
+        },
+        {
+          "id": "craft",
+          "nameHi": "क्राफ्ट, ज्वेलरी और पॉटरी",
+          "nameEn": "Craft, jewellery and pottery",
+          "examplesEn": "clay, cane, beads, tools, finishing supplies",
+          "examplesHi": "मिट्टी, बेंत, बीड्स, औजार, फिनिशिंग सामग्री",
+          "legacyCategory": "general"
+        },
+        {
+          "id": "print",
+          "nameHi": "प्रिंटिंग, साइनेज और स्टेशनरी",
+          "nameEn": "Printing, signage and stationery",
+          "examplesEn": "paper, inks, vinyl, boards, office supplies",
+          "examplesHi": "कागज, इंक, विनाइल, बोर्ड, स्टेशनरी",
+          "legacyCategory": "general"
+        },
+        {
+          "id": "digital",
+          "nameHi": "कंप्यूटर, नेटवर्क और डिजिटल उपकरण",
+          "nameEn": "Computers, networking and digital",
+          "examplesEn": "computers, routers, storage, displays, licensed software",
+          "examplesHi": "कंप्यूटर, राउटर, स्टोरेज, डिस्प्ले, लाइसेंस वाला सॉफ्टवेयर",
+          "legacyCategory": "it_digital"
+        }
+      ]
+    },
+    {
+      "id": "care",
+      "nameHi": "ब्यूटी, देखभाल और शिक्षा",
+      "items": [
+        {
+          "id": "beauty",
+          "nameHi": "सैलून और ब्यूटी सामग्री",
+          "nameEn": "Salon and beauty supplies",
+          "examplesEn": "cosmetics, grooming tools, salon disposables",
+          "examplesHi": "कॉस्मेटिक्स, ग्रूमिंग टूल, सैलून डिस्पोजेबल",
+          "legacyCategory": "beauty_wellness"
+        },
+        {
+          "id": "care",
+          "nameHi": "दैनिक देखभाल और एक्सेसिबिलिटी",
+          "nameEn": "Care and accessibility",
+          "examplesEn": "mobility aids, hygiene supplies, ramps, pet-care supplies",
+          "examplesHi": "मोबिलिटी एड, हाइजीन सामग्री, रैम्प, पेट-केयर सामान",
+          "legacyCategory": "home_care"
+        },
+        {
+          "id": "training",
+          "nameHi": "शिक्षा, फिटनेस और ट्रेनिंग उपकरण",
+          "nameEn": "Education, fitness and training",
+          "examplesEn": "learning kits, instruments, mats, sports gear",
+          "examplesHi": "लर्निंग किट, वाद्य, मैट, खेल उपकरण",
+          "legacyCategory": "education"
+        }
+      ]
+    },
+    {
+      "id": "other",
+      "nameHi": "अन्य सप्लाई",
+      "items": [
+        {
+          "id": "other",
+          "nameHi": "अन्य या कस्टम सप्लाई",
+          "nameEn": "Other or custom supply",
+          "examplesEn": "specify the item, tool or consumable",
+          "examplesHi": "सामान, औजार या कंज्यूमेबल का नाम दें",
+          "legacyCategory": "general"
+        }
+      ]
+    },
+    {
+      "id": "audit_medical",
+      "nameHi": "ऑडिट, टेस्टिंग उपकरण, लैब और मेडिकल सप्लाई",
+      "items": [
+        {
+          "id": "audit_kit",
+          "nameHi": "ऑडिट, NDT टेस्टिंग, सर्वे और फील्ड किट",
+          "nameEn": "Audit, NDT Testing, Survey & Field Kits",
+          "examplesEn": "rebound hammer, lux meter, thermal camera, measuring wheel, safety vest, tablet stand",
+          "examplesHi": "रिबाउंड हैमर (NDT), लक्स मीटर, थर्मल कैमरा, मेजरिंग व्हील, रिफ्लेक्टिव जैकेट, टैबलेट लॉगर",
+          "legacyCategory": "mason"
+        },
+        {
+          "id": "lab_medical_pack",
+          "nameHi": "लैब सैंपलिंग, फर्स्ट-एड और होम मेडिकल सामग्री",
+          "nameEn": "Lab Sampling, First-Aid & Home Medical Supplies",
+          "examplesEn": "vacutainer tubes, ice-box cooler, BP cuff, oximeter, dressing gauze, gloves",
+          "examplesHi": "वैक्यूटेनर ट्यूब, कोल्ड-चेन आइस बॉक्स, BP कफ, ऑक्सीमीटर, बैंडेज, मेडिकल ग्लव्स",
+          "legacyCategory": "home_care"
+        }
+      ]
+    }
+  ],
+  "serviceSupplies": {
+    "const_civil_contractor": [
+      "civil",
+      "steel",
+      "plant",
+      "safety"
+    ],
+    "const_architect": [
+      "survey",
+      "digital",
+      "print"
+    ],
+    "const_interior_modular": [
+      "wood",
+      "surface",
+      "paint",
+      "electrical",
+      "glazing"
+    ],
+    "const_electrical_new": [
+      "electrical",
+      "safety"
+    ],
+    "const_plumbing_new": [
+      "plumbing",
+      "water"
+    ],
+    "const_carpenter_new": [
+      "wood",
+      "fasteners"
+    ],
+    "const_painter": [
+      "paint",
+      "safety"
+    ],
+    "const_tile_marble": [
+      "surface",
+      "fasteners"
+    ],
+    "const_pop_ceiling": [
+      "surface",
+      "electrical"
+    ],
+    "const_sariya_grill": [
+      "steel",
+      "machining",
+      "fasteners"
+    ],
+    "const_aluminium_upvc": [
+      "glazing",
+      "fasteners"
+    ],
+    "const_waterproofing": [
+      "paint",
+      "plumbing"
+    ],
+    "const_labor_jcb": [
+      "plant",
+      "safety"
+    ],
+    "const_other": [
+      "other"
+    ],
+    "rep_electrician": [
+      "electrical",
+      "fasteners"
+    ],
+    "rep_plumber": [
+      "plumbing",
+      "water"
+    ],
+    "rep_carpenter": [
+      "wood",
+      "fasteners"
+    ],
+    "rep_ac_cooling": [
+      "appliance",
+      "electrical"
+    ],
+    "rep_appliance": [
+      "appliance",
+      "electrical",
+      "fasteners"
+    ],
+    "rep_laptop_mobile": [
+      "digital",
+      "fasteners"
+    ],
+    "rep_cctv_biometric": [
+      "security",
+      "digital",
+      "electrical"
+    ],
+    "rep_handyman": [
+      "fasteners",
+      "electrical",
+      "plumbing"
+    ],
+    "rep_other": [
+      "other"
+    ],
+    "ev_planner": [
+      "decor",
+      "av",
+      "catering",
+      "print"
+    ],
+    "ev_tent_stage": [
+      "decor",
+      "av",
+      "safety"
+    ],
+    "ev_caterer": [
+      "catering",
+      "food",
+      "cold"
+    ],
+    "ev_photo_drone": [
+      "av",
+      "digital"
+    ],
+    "ev_makeup": [
+      "beauty"
+    ],
+    "ev_mehndi": [
+      "beauty",
+      "craft"
+    ],
+    "ev_dj_sound": [
+      "av",
+      "electrical"
+    ],
+    "ev_band_dhol": [
+      "av",
+      "decor"
+    ],
+    "ev_anchor_host": [
+      "av",
+      "print"
+    ],
+    "ev_other": [
+      "other"
+    ],
+    "it_video_editor": [
+      "digital",
+      "av"
+    ],
+    "it_graphic_ui": [
+      "digital",
+      "print"
+    ],
+    "it_web_dev": [
+      "digital"
+    ],
+    "it_mobile_app": [
+      "digital"
+    ],
+    "it_erp_software": [
+      "digital"
+    ],
+    "it_digital_marketing": [
+      "digital",
+      "print"
+    ],
+    "it_content_voice": [
+      "digital",
+      "av"
+    ],
+    "it_other": [
+      "other"
+    ],
+    "hosp_chef": [
+      "catering",
+      "food",
+      "cold"
+    ],
+    "hosp_barista_tandoor": [
+      "catering",
+      "food"
+    ],
+    "hosp_waiter_steward": [
+      "catering",
+      "clean"
+    ],
+    "hosp_receptionist": [
+      "digital",
+      "print"
+    ],
+    "hosp_retail_sales": [
+      "handling",
+      "digital",
+      "print"
+    ],
+    "hc_deep_cleaning": [
+      "clean",
+      "safety"
+    ],
+    "hc_sofa_tank": [
+      "clean",
+      "water"
+    ],
+    "hc_pest_control": [
+      "pest",
+      "safety"
+    ],
+    "hc_home_cook": [
+      "food",
+      "catering"
+    ],
+    "hc_maid_housekeeping": [
+      "clean",
+      "safety"
+    ],
+    "hc_elderly_nanny": [
+      "care",
+      "clean"
+    ],
+    "hc_gardener": [
+      "garden",
+      "farm"
+    ],
+    "hc_other": [
+      "other"
+    ],
+    "auto_car_mech": [
+      "auto",
+      "fasteners"
+    ],
+    "auto_bike_mech": [
+      "auto",
+      "fasteners"
+    ],
+    "auto_ac_electrician": [
+      "auto",
+      "appliance",
+      "electrical"
+    ],
+    "auto_puncture_roadside": [
+      "auto",
+      "safety"
+    ],
+    "auto_car_wash": [
+      "clean",
+      "auto"
+    ],
+    "auto_driver": [
+      "auto",
+      "safety"
+    ],
+    "auto_packers_tempo": [
+      "handling",
+      "auto"
+    ],
+    "auto_other": [
+      "other"
+    ],
+    "bw_salon_women": [
+      "beauty",
+      "clean"
+    ],
+    "bw_salon_men": [
+      "beauty",
+      "clean"
+    ],
+    "bw_massage_spa": [
+      "beauty",
+      "clean"
+    ],
+    "bw_yoga_fitness": [
+      "training"
+    ],
+    "bw_physio_nurse": [
+      "care",
+      "clean"
+    ],
+    "bw_other": [
+      "other"
+    ],
+    "biz_receptionist": [
+      "digital",
+      "print"
+    ],
+    "biz_data_entry": [
+      "digital",
+      "print"
+    ],
+    "biz_ca_gst": [
+      "digital",
+      "print"
+    ],
+    "biz_lawyer": [
+      "digital",
+      "print"
+    ],
+    "biz_rto_docs": [
+      "digital",
+      "print"
+    ],
+    "biz_insurance_loan": [
+      "digital",
+      "print"
+    ],
+    "biz_security_guard": [
+      "security",
+      "safety"
+    ],
+    "biz_other": [
+      "other"
+    ],
+    "edu_driving": [
+      "auto",
+      "training"
+    ],
+    "edu_home_tutor": [
+      "training",
+      "print"
+    ],
+    "edu_competitive": [
+      "training",
+      "print"
+    ],
+    "edu_spoken_english": [
+      "training",
+      "digital"
+    ],
+    "edu_music_dance": [
+      "training",
+      "av"
+    ],
+    "edu_computer_coding": [
+      "digital",
+      "training"
+    ],
+    "edu_other": [
+      "other"
+    ],
+    "ind_heavy_welder": [
+      "machining",
+      "steel",
+      "safety"
+    ],
+    "ind_cnc_lathe": [
+      "machining",
+      "safety"
+    ],
+    "ind_hvac_cold": [
+      "appliance",
+      "cold"
+    ],
+    "ind_solar": [
+      "solar",
+      "electrical"
+    ],
+    "ind_borewell": [
+      "water",
+      "plant"
+    ],
+    "ind_other": [
+      "other"
+    ],
+    "custom_skill": [
+      "other"
+    ],
+    "farming_tractor": [
+      "farm",
+      "auto",
+      "safety"
+    ],
+    "farming_field": [
+      "farm",
+      "safety"
+    ],
+    "farming_nursery": [
+      "garden",
+      "farm"
+    ],
+    "farming_irrigator": [
+      "farm",
+      "water"
+    ],
+    "farming_livestock": [
+      "livestock",
+      "food"
+    ],
+    "farming_fishing": [
+      "livestock",
+      "water"
+    ],
+    "farming_grading": [
+      "handling",
+      "food"
+    ],
+    "textile_tailor": [
+      "textile"
+    ],
+    "textile_embroidery": [
+      "textile",
+      "craft"
+    ],
+    "textile_weaver": [
+      "textile"
+    ],
+    "textile_garment": [
+      "textile",
+      "print"
+    ],
+    "textile_dye": [
+      "textile",
+      "safety"
+    ],
+    "textile_leather": [
+      "textile",
+      "craft",
+      "fasteners"
+    ],
+    "craft_pottery": [
+      "craft",
+      "safety"
+    ],
+    "craft_bamboo": [
+      "craft",
+      "fasteners"
+    ],
+    "craft_jewelry": [
+      "craft",
+      "safety"
+    ],
+    "craft_carving": [
+      "craft",
+      "wood",
+      "fasteners"
+    ],
+    "craft_printing": [
+      "print",
+      "fasteners"
+    ],
+    "craft_sign": [
+      "print",
+      "glazing",
+      "electrical"
+    ],
+    "energy_solar": [
+      "solar",
+      "electrical"
+    ],
+    "energy_ev": [
+      "solar",
+      "electrical"
+    ],
+    "energy_pump": [
+      "water",
+      "machining"
+    ],
+    "energy_filter": [
+      "water",
+      "plumbing"
+    ],
+    "energy_waste": [
+      "handling",
+      "clean",
+      "safety"
+    ],
+    "energy_fire": [
+      "fire",
+      "safety"
+    ],
+    "warehouse_warehouse": [
+      "handling",
+      "digital"
+    ],
+    "warehouse_forklift": [
+      "handling",
+      "auto",
+      "safety"
+    ],
+    "warehouse_courier": [
+      "handling",
+      "auto"
+    ],
+    "warehouse_dispatch": [
+      "digital",
+      "handling"
+    ],
+    "warehouse_rigging": [
+      "handling",
+      "plant",
+      "safety"
+    ],
+    "warehouse_equipment": [
+      "handling",
+      "plant"
+    ],
+    "food_processing_bakery": [
+      "food",
+      "catering"
+    ],
+    "food_processing_mill": [
+      "food",
+      "machining"
+    ],
+    "food_processing_preserve": [
+      "food",
+      "catering",
+      "handling"
+    ],
+    "food_processing_pack": [
+      "handling",
+      "print"
+    ],
+    "food_processing_quality": [
+      "survey",
+      "clean",
+      "safety"
+    ],
+    "food_processing_cold": [
+      "cold",
+      "handling"
+    ],
+    "technical_survey": [
+      "survey",
+      "safety"
+    ],
+    "technical_quantity": [
+      "survey",
+      "digital"
+    ],
+    "technical_cad": [
+      "digital",
+      "survey"
+    ],
+    "technical_supervisor": [
+      "survey",
+      "safety"
+    ],
+    "technical_testing": [
+      "survey",
+      "safety"
+    ],
+    "technical_safety": [
+      "safety",
+      "fire"
+    ],
+    "care_support_senior": [
+      "care",
+      "clean"
+    ],
+    "care_support_child": [
+      "care",
+      "training",
+      "clean"
+    ],
+    "care_support_access": [
+      "care"
+    ],
+    "care_support_language": [
+      "digital",
+      "print"
+    ],
+    "care_support_community": [
+      "digital",
+      "print",
+      "safety"
+    ],
+    "care_support_pet": [
+      "care",
+      "clean"
+    ],
+    "agri_drone_pilot": [
+      "farm",
+      "digital",
+      "safety"
+    ],
+    "util_solar_cleaning": [
+      "solar",
+      "clean",
+      "safety"
+    ],
+    "health_lab_phlebo": [
+      "lab_medical_pack",
+      "care",
+      "safety"
+    ],
+    "assessor_skill_nsdc": [
+      "audit_kit",
+      "digital",
+      "training"
+    ],
+    "audit_qci_inspection": [
+      "audit_kit",
+      "survey",
+      "safety"
+    ],
+    "audit_infra_tpi": [
+      "audit_kit",
+      "survey",
+      "civil",
+      "safety"
+    ],
+    "research_market_surveyor": [
+      "digital",
+      "print",
+      "audit_kit"
+    ],
+    "audit_mystery_retail": [
+      "digital",
+      "print",
+      "audit_kit"
+    ],
+    "audit_kyc_bgv": [
+      "digital",
+      "print",
+      "audit_kit"
+    ],
+    "audit_agri_crop_check": [
+      "audit_kit",
+      "farm",
+      "survey"
+    ],
+    "audit_other": [
+      "audit_kit",
+      "digital",
+      "safety"
+    ],
+    "prop_rental_broker": [
+      "print",
+      "digital",
+      "survey"
+    ],
+    "prop_registry_doc": [
+      "print",
+      "digital"
+    ],
+    "prop_valuation_engineer": [
+      "survey",
+      "audit_kit",
+      "print"
+    ],
+    "prop_vastu_consultant": [
+      "survey",
+      "print",
+      "craft"
+    ],
+    "prop_society_manager": [
+      "clean",
+      "safety",
+      "security",
+      "electrical"
+    ],
+    "prop_other": [
+      "print",
+      "survey",
+      "digital"
+    ]
+  },
+  "projectSupplies": {
+    "house": [
+      "civil",
+      "steel",
+      "wood",
+      "electrical",
+      "plumbing",
+      "paint",
+      "surface",
+      "glazing",
+      "plant",
+      "safety"
+    ],
+    "apartments": [
+      "civil",
+      "steel",
+      "plant",
+      "electrical",
+      "plumbing",
+      "fire",
+      "surface",
+      "safety"
+    ],
+    "renovation": [
+      "plant",
+      "wood",
+      "paint",
+      "surface",
+      "electrical",
+      "plumbing"
+    ],
+    "interiors": [
+      "wood",
+      "surface",
+      "paint",
+      "electrical",
+      "glazing"
+    ],
+    "commercial_fitout": [
+      "wood",
+      "electrical",
+      "glazing",
+      "fire",
+      "surface",
+      "decor"
+    ],
+    "prefab": [
+      "steel",
+      "civil",
+      "glazing",
+      "plant",
+      "electrical"
+    ],
+    "demolition": [
+      "plant",
+      "handling",
+      "safety"
+    ],
+    "wedding": [
+      "decor",
+      "catering",
+      "food",
+      "av",
+      "print",
+      "beauty"
+    ],
+    "corporate_event": [
+      "decor",
+      "av",
+      "print",
+      "catering",
+      "digital"
+    ],
+    "exhibition": [
+      "decor",
+      "print",
+      "av",
+      "electrical",
+      "safety"
+    ],
+    "festival": [
+      "decor",
+      "av",
+      "food",
+      "print",
+      "safety"
+    ],
+    "sports_event": [
+      "training",
+      "av",
+      "decor",
+      "print",
+      "safety"
+    ],
+    "private_event": [
+      "decor",
+      "catering",
+      "av",
+      "food"
+    ],
+    "roads": [
+      "civil",
+      "steel",
+      "plant",
+      "safety",
+      "survey"
+    ],
+    "water": [
+      "plumbing",
+      "water",
+      "civil",
+      "plant",
+      "safety"
+    ],
+    "earthwork": [
+      "plant",
+      "survey",
+      "safety"
+    ],
+    "industrial_civil": [
+      "civil",
+      "steel",
+      "plant",
+      "fire",
+      "electrical"
+    ],
+    "landscape": [
+      "garden",
+      "farm",
+      "water",
+      "civil"
+    ],
+    "solar": [
+      "solar",
+      "electrical",
+      "steel",
+      "safety"
+    ],
+    "mep": [
+      "electrical",
+      "appliance",
+      "plumbing",
+      "fire"
+    ],
+    "fire": [
+      "fire",
+      "electrical",
+      "plumbing",
+      "safety"
+    ],
+    "automation": [
+      "security",
+      "digital",
+      "electrical"
+    ],
+    "water_plant": [
+      "water",
+      "plumbing",
+      "machining",
+      "electrical"
+    ],
+    "ev_charging": [
+      "solar",
+      "electrical",
+      "civil"
+    ],
+    "power": [
+      "solar",
+      "electrical",
+      "fire",
+      "safety"
+    ],
+    "production": [
+      "machining",
+      "electrical",
+      "handling",
+      "safety"
+    ],
+    "steel_structure": [
+      "steel",
+      "machining",
+      "plant",
+      "safety"
+    ],
+    "cold_chain": [
+      "cold",
+      "appliance",
+      "electrical",
+      "handling"
+    ],
+    "commercial_kitchen": [
+      "catering",
+      "cold",
+      "fire",
+      "plumbing"
+    ],
+    "assembly": [
+      "machining",
+      "electrical",
+      "digital",
+      "safety"
+    ],
+    "facility": [
+      "clean",
+      "security",
+      "plumbing",
+      "electrical",
+      "safety"
+    ],
+    "staffing": [
+      "print",
+      "digital",
+      "safety"
+    ],
+    "relocation": [
+      "handling",
+      "auto",
+      "safety"
+    ],
+    "transport": [
+      "auto",
+      "handling",
+      "digital"
+    ],
+    "waste": [
+      "handling",
+      "clean",
+      "safety"
+    ],
+    "annual_maintenance": [
+      "fasteners",
+      "electrical",
+      "plumbing",
+      "appliance",
+      "safety"
+    ],
+    "software": [
+      "digital"
+    ],
+    "ecommerce": [
+      "digital",
+      "handling",
+      "print"
+    ],
+    "marketing": [
+      "digital",
+      "print",
+      "av"
+    ],
+    "media": [
+      "av",
+      "digital"
+    ],
+    "network": [
+      "digital",
+      "security",
+      "electrical"
+    ],
+    "irrigation": [
+      "farm",
+      "water",
+      "plumbing"
+    ],
+    "greenhouse": [
+      "garden",
+      "farm",
+      "steel",
+      "water"
+    ],
+    "dairy": [
+      "livestock",
+      "food",
+      "cold",
+      "water"
+    ],
+    "food_processing": [
+      "food",
+      "machining",
+      "catering",
+      "handling",
+      "cold"
+    ],
+    "aquaculture": [
+      "livestock",
+      "water",
+      "farm",
+      "safety"
+    ],
+    "tpi_infra_audit": [
+      "audit_kit",
+      "survey",
+      "safety",
+      "digital"
+    ],
+    "skill_assessment_drive": [
+      "audit_kit",
+      "digital",
+      "print",
+      "training"
+    ],
+    "market_consumer_study": [
+      "digital",
+      "print",
+      "audit_kit"
+    ],
+    "retail_brand_mystery": [
+      "digital",
+      "print",
+      "audit_kit"
+    ],
+    "esg_iso_safety_audit": [
+      "audit_kit",
+      "safety",
+      "fire",
+      "water"
+    ],
+    "field_verification_drive": [
+      "digital",
+      "audit_kit",
+      "print"
+    ]
+  }
+}

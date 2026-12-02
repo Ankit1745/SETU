@@ -23,6 +23,7 @@ interface CascadingCategoryDropdownsProps {
   selectedMainId: string;
   selectedSubId: string;
   customWorkText?: string;
+  categories?: MainServiceCategory[];
   onChangeMain: (main: MainServiceCategory, defaultSub: ServiceSubcategoryItem) => void;
   onChangeSub: (sub: ServiceSubcategoryItem) => void;
   onChangeCustomWork?: (txt: string) => void;
@@ -33,6 +34,7 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
   selectedMainId,
   selectedSubId,
   customWorkText = '',
+  categories = SERVICE_CATEGORIES,
   onChangeMain,
   onChangeSub,
   onChangeCustomWork,
@@ -44,7 +46,7 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
   const { getModalStyles } = useResponsive();
   const modalResp = getModalStyles({ maxWidth: 560, fixedHeight: true, mobileHeight: '82%', desktopHeight: '78%' });
 
-  const activeMain = useMemo(() => getMainCategoryById(selectedMainId), [selectedMainId]);
+  const activeMain = useMemo(() => getMainCategoryById(selectedMainId, categories), [selectedMainId, categories]);
   const activeSub = useMemo(
     () => activeMain.subcategories.find((s) => s.id === selectedSubId) || activeMain.subcategories[0],
     [activeMain, selectedSubId]
@@ -52,14 +54,14 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
 
   const filteredMains = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    if (!q) return SERVICE_CATEGORIES;
-    return SERVICE_CATEGORIES.filter(
+    if (!q) return categories;
+    return categories.filter(
       (m) =>
         m.nameEn.toLowerCase().includes(q) ||
         m.nameHi.toLowerCase().includes(q) ||
         m.subcategories.some((s) => s.nameEn.toLowerCase().includes(q) || s.nameHi.toLowerCase().includes(q))
     );
-  }, [searchTerm]);
+  }, [searchTerm, categories]);
 
   const filteredSubs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -156,8 +158,8 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                 <Text style={styles.modalTitle}>
                   {openDropdown === 'MAIN'
                     ? isEn
-                      ? 'Select Main Category (1–12)'
-                      : 'मुख्य श्रेणी चुनें (सभी 12 श्रेणियाँ)'
+                      ? `Select Main Category (${categories.length})`
+                      : `मुख्य श्रेणी चुनें (सभी ${categories.length} श्रेणियाँ)`
                     : `${activeMain.number}. ${isEn ? activeMain.nameEn : activeMain.nameHi}`}
                 </Text>
                 <Text style={styles.modalSub}>
@@ -240,6 +242,11 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                             {sub.nameEn}
                           </Text>
                           <Text style={styles.optionSub}>{sub.nameHi}</Text>
+                          {Boolean(sub.rateRangeHi) && (
+                            <Text style={[styles.optionSub, { color: '#0369A1', fontWeight: '700', marginTop: 2 }]} numberOfLines={1}>
+                              {sub.rateRangeHi}
+                            </Text>
+                          )}
                         </View>
                         {isSelected && <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />}
                       </TouchableOpacity>

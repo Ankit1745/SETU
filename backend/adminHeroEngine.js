@@ -245,13 +245,18 @@ async function handleAdminHeroCommand(commandText = '', snapshot) {
   } else if (asksBusinessHero) {
     mode = 'BUSINESS_GROWTH_STRATEGY';
     const { skilledWorkers, turnkeyContractors, supplierStores, materialItems } = audit.tierBreakdown;
+    const cs = audit.codeInspection?.catalogStats || {};
     replyLines = [
-      `👑 **जी बॉस! SETU बिज़नेस ग्रोथ व मुनाफ़ा रणनीति (COO निर्णय रिपोर्ट):**`,
+      `👑 **जी बॉस! SETU 10x बिज़नेस ग्रोथ व मुनाफ़ा रणनीति (COO निर्णय रिपोर्ट):**`,
       ``,
-      `📊 **वर्तमान 3-पिलर पार्टनर नेटवर्क:**`,
-      `• **1. सिंगल-स्किल कारीगर:** ${skilledWorkers} पंजीकृत`,
-      `• **2. A-to-Z पूर्ण प्रोजेक्ट महा-ठेकेदार:** ${turnkeyContractors} पंजीकृत ${turnkeyContractors === 0 ? '⚠️ (ग्राहकों को बड़े ठेके देने के लिए अभी 5-10 बड़े ठेकेदार जोड़ना सबसे बड़ा मौका है!)' : '✅'}`,
-      `• **3. मटेरियल सप्लाई स्टोर्स:** ${supplierStores} दुकानें (${materialItems} उत्पाद)`,
+      `📊 **वर्तमान 3-पिलर पार्टनर नेटवर्क व भारत-स्तरीय कैटलॉग:**`,
+      `• **कैटलॉग कवरेज:** ${cs.totalSkillGroups || 22} सेवा श्रेणियाँ (${cs.totalSkillSubs || 156} कार्य, ${cs.rateCoveragePct || 100}% भारतीय दर मानक) • ${cs.totalProjectGroups || 9} टर्नकी समूह (${cs.totalProjectItems || 52} प्रोजेक्ट) • ${cs.totalSupplyCategories || 40} सप्लाई श्रेणियाँ`,
+      `• **1. सिंगल-स्किल कारीगर / विशेषज्ञ / फ्रीलांस असेसर:** ${skilledWorkers} पंजीकृत`,
+      `• **2. संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर (A-to-Z व TPI/Audit एजेंसियाँ):** ${turnkeyContractors} पंजीकृत ${turnkeyContractors === 0 ? '⚠️ (बड़े ठेके व ऑडिट प्रोजेक्ट्स के लिए टर्नकी/एजेंसी जोड़ना सबसे बड़ा अवसर है!)' : '✅'}`,
+      `• **3. सामग्री व उपकरण सप्लाई स्टोर्स:** ${supplierStores} दुकानें (${materialItems} उत्पाद)`,
+      ``,
+      `💡 **बिज़नेस को तेज़ी से आगे बढ़ाने के प्रमुख एक्शन प्लान (QCI/Assessor + Turnkey):**`,
+      `• **QCI / REPL / QACA / Ipsos / Kantar और फ्रीलांस असेसर नेटवर्क:** श्रेणी #21 में ToA-प्रमाणित फ्रीलांस असेसर, TPI इंजीनियर व CAPI सर्वेयर जोड़कर समूह #9 टर्नकी ऑडिट प्रोजेक्ट्स से आवर्ती B2B आय पाएं।`,
       ``,
       `💡 **बिज़नेस को तेज़ी से आगे बढ़ाने के मेरे 4 एक्शन प्लान:**`,
       `1. **A-to-Z हाई-वैल्यू कमिशन फोकस:** ₹15 लाख के मकान या ₹5 लाख के शादी पैकेज पर 5% एस्क्रो = ₹25,000–₹75,000 प्रति डील आय! तुरंत लोकल सिविल व वेडिंग ठेकेदारों को "A-to-Z महा-ठेकेदार" श्रेणी में ऑनबोर्ड करें।`,
@@ -283,8 +288,9 @@ async function handleAdminHeroCommand(commandText = '', snapshot) {
       ? `\n📂 **जाँची गई संबंधित फ़ाइलें:** ${audit.codeInspection.matchedFiles.map((f) => `${f.file} (${f.lines} पंक्तियाँ, ${f.sizeKb}KB)`).join(' • ')}`
       : '';
     replyLines = [
-      `🛡️ **जी बॉस! संपूर्ण वेबसाइट कोड रीड, RAG व सुरक्षा ऑडिट (स्कोर: ${audit.overallScore}/100):**`,
+      `🛡️ **जी बॉस! संपूर्ण वेबसाइट कोड रीड, कैटलॉग, RAG व सुरक्षा ऑडिट (स्कोर: ${audit.overallScore}/100):**`,
       `• **कोडबेस स्कैन:** ${audit.codeInspection.frontendFiles} Frontend + ${audit.codeInspection.backendFiles} Backend मॉड्यूल • श्रेणी सिंक: ${audit.codeInspection.categoryParityOk ? '✅ 100% सटीक' : '⚠️ अंतर मिला'}`,
+      `• **भारत-स्तरीय डेटा:** ${audit.codeInspection.catalogStats?.totalSkillGroups || 22} सेवा समूह (${audit.codeInspection.catalogStats?.totalSkillSubs || 156} उप-श्रेणियाँ, ${audit.codeInspection.catalogStats?.rateCoveragePct || 100}% दरें) • ${audit.codeInspection.catalogStats?.totalProjectItems || 52} टर्नकी प्रोजेक्ट • ${audit.codeInspection.catalogStats?.totalSupplyCategories || 40} सप्लाई`,
       `• **SETU Sovereign RAG:** ✅ सक्रिय (${audit.ragStats?.totalDocs || 0} इंडेक्स्ड डॉक्स • ${audit.ragStats?.uniqueTerms || 0} कीवर्ड्स)`,
       `• **डेटाबेस:** ${snapshot.dbStatus.activeEngine} ${snapshot.dbStatus.isMongoConnected ? '✅' : '⚠️'}`,
       `• **Python सुरक्षा ऑडिट:** ${audit.pythonAudit.securityScore ?? 100}/100 (${audit.pythonAudit.summary || 'Clean'})`,

@@ -349,13 +349,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       .filter(Boolean)
       .join('\n');
 
+    const isTurnkeyOrQuoteReq = Boolean(isQuoteInquiryMode || contractor.category === 'project_contract' || bookingMode === 'भाव_पूछें');
+
     onConfirmBooking({
       contractorId: contractor.id,
       contractorName: contractor.name,
       category: contractor.category,
-      bookingMode: isQuoteInquiryMode ? 'भाव_पूछें' : activeMode.backendBookingMode,
-      workType: isQuoteInquiryMode
-        ? `भाव पूछें (${tradeProfile.nameHindi})`
+      isQuoteRequest: isTurnkeyOrQuoteReq,
+      status: isTurnkeyOrQuoteReq ? 'REQUESTED' : 'PENDING',
+      bookingMode: isTurnkeyOrQuoteReq ? 'भाव_पूछें' : activeMode.backendBookingMode,
+      workType: isTurnkeyOrQuoteReq
+        ? `कोटेशन अनुरोध (${contractor.specialtyHindi || tradeProfile.nameHindi})`
         : `${tradeProfile.nameHindi} — ${activeMode.labelHi}`,
       paymentMethod,
       totalLaborAmount,
@@ -1116,12 +1120,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {/* Confirm & Book */}
             <TouchableOpacity
-              style={[styles.submitBtn, paymentMethod === 'CASH' && styles.submitBtnCash]}
+              style={[styles.submitBtn, (paymentMethod === 'CASH' || isQuoteInquiryMode || contractor.category === 'project_contract') && styles.submitBtnCash]}
               onPress={handleBookingSubmit}
               activeOpacity={0.85}
             >
               <Text style={styles.submitBtnText}>
-                {paymentMethod === 'CASH'
+                {isQuoteInquiryMode || contractor.category === 'project_contract'
+                  ? (isHindi ? '📩 कोटेशन अनुरोध भेजें (पुष्टि नहीं) ➔' : 'Send Quotation Request (Unconfirmed) ➔')
+                  : paymentMethod === 'CASH'
                   ? (isHindi ? '✓ नकद बुकिंग कन्फर्म करें (₹0 अग्रिम) ➔' : 'Confirm Cash Booking (₹0 Due Now) ➔')
                   : (isHindi ? `सुरक्षित ऑनलाइन एस्क्रो टोकन दें (₹${escrowAdvanceToken}) ➔` : `Pay Escrow Token (₹${escrowAdvanceToken}) ➔`)}
               </Text>

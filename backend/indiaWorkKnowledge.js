@@ -1,0 +1,181 @@
+const { groups, rateModes } = require('../shared/indiaProjectCatalog.json');
+const rateReferences = require('../shared/indiaRateReferences.json');
+const skillCatalog = require('../shared/indiaSkillCatalog.json');
+const supplyCatalog = require('../shared/indiaSupplyCatalog.json');
+const suppliesById = new Map(supplyCatalog.groups.flatMap((group) => group.items).map((entry) => [entry.id, entry]));
+
+function normalized(value) {
+  return String(value || '').normalize('NFKC').toLowerCase().replace(/[‐‑–—-]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function containsPhrase(text, term) {
+  const needle = normalized(term);
+  if (!needle) return false;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('(?:^|[^\\p{L}\\p{M}\\p{N}])' + escaped + '(?:$|[^\\p{L}\\p{M}\\p{N}])', 'u').test(text);
+}
+
+const fullScope = /turnkey|end to end|a[ -]?to[ -]?z|full contract|complete contract|design.build|\bepc\b|zero se|shuru se|नींव से|शुरू से|टर्नकी|(?:poora|pura|पूरे|पूरा|पूरी|संपूर्ण)[^.!?]{0,32}(?:contract|project|kaam|ठेका|प्रोजेक्ट|काम)/;
+const pricing = /(?:\brate\b|rates|price|charge|quote|estimate|cost|budget|per day|दिहाड़ी|दर|रेट|भाव|कीमत|बजट|कोटेशन|कितना|किस हिसाब|ta\/da|भत्ता)/;
+const labourTrades = [
+  ['Carpenter', /carpenter|carpentry|बढ़ई|कारपेंटर/],
+  ['Mason', /mason|bricklayer|राजमिस्त्री|मिस्त्री/],
+  ['Plumbers', /plumber|plumbing|प्लंबर/],
+  ['Electrician', /electrician|बिजली का कारीगर|इलेक्ट्रीशियन/],
+  ['Weavers', /weaver|weaving|बुनकर/],
+];
+
+const supplyIntent = /\b(?:materials?|supplies|supplier|equipment|consumables|tools|samaan|saman|kachcha maal|kiraye)\b|सामग्री|उपकरण|औजार|औज़ार|सप्लायर|सामान|कच्चा माल|किराये/;
+const commonServiceAliases = {
+  const_carpenter_new: ['carpenter', 'carpentry', 'badhai', 'बढ़ई'],
+  const_civil_contractor: ['mason', 'mistri', 'rajmistri', 'राजमिस्त्री', 'मिस्त्री'],
+  const_tile_marble: ['tile fitting', 'tiling', 'tile installation', 'टाइल फिटिंग', 'टाइल लगाने'],
+  const_electrical_new: ['electrician', 'wiring', 'बिजली फिटिंग', 'वायरिंग'],
+  const_plumbing_new: ['plumber', 'plumbing', 'pipe fitting', 'प्लंबर', 'प्लंबिंग'],
+  const_painter: ['painter', 'wall painting', 'putty', 'पेंटर', 'रंगाई', 'पुट्टी'],
+  rep_ac_cooling: ['ac repair', 'ac service', 'एसी रिपेयर', 'एसी गैस'],
+  ev_caterer: ['catering', 'halwai', 'कैटरिंग', 'हलवाई'],
+  textile_tailor: ['tailor', 'stitching', 'silai', 'दर्जी', 'सिलाई'],
+  agri_drone_pilot: ['agri drone', 'drone spray', 'ड्रोन स्प्रे', 'कृषि ड्रोन'],
+  util_solar_cleaning: ['solar cleaning', 'solar panel cleaning', 'सोलर सफाई'],
+  health_lab_phlebo: ['blood sample', 'phlebotomist', 'ब्लड सैंपल', 'लैब सैंपल'],
+  assessor_skill_nsdc: ['freelance assessor', 'freelancer assessor', 'nsdc freelancer assessor', 'nsdc assessor', 'assessor', 'nsdc', 'ncvet', 'pmkvy', 'ssc assessor', 'फ्रीलांस असेसर', 'असेसर', 'कौशल मूल्यांकन'],
+  audit_qci_inspection: ['qci', 'qaca', 'nabet', 'quality auditor', 'थर्ड पार्टी ऑडिट', 'गुणवत्ता ऑडिटर'],
+  audit_infra_tpi: ['repl', 'tpi', 'third party inspection', 'pmc engineer', 'टीपीआई'],
+  research_market_surveyor: ['ipsos', 'kantar', 'nielsen', 'capi', 'enumerator', 'field surveyor', 'मार्केट सर्वे'],
+  audit_mystery_retail: ['bb audit', 'mystery shopping', 'mystery audit', 'brand audit', 'मिस्ट्री ऑडिट', 'मिस्ट्री शॉपिंग'],
+  audit_kyc_bgv: ['kyc verifier', 'bgv', 'asset verification', 'केवाईसी वेरिफिकेशन'],
+  audit_agri_crop_check: ['crop cutting', 'cce', 'warehouse audit', 'फसल कटाई जांच'],
+  prop_rental_broker: ['property broker', 'rental broker', 'फ्लैट किराया', 'प्रॉपर्टी डीलर'],
+  prop_registry_doc: ['registry', 'mutation', 'नामांतरण', 'रजिस्ट्री'],
+  prop_valuation_engineer: ['valuation', 'वैल्यूएशन', 'प्रॉपर्टी वैल्यू'],
+  prop_vastu_consultant: ['vastu', 'वास्तु'],
+};
+
+function formatSupplies(workId, project, isEn) {
+  const ids = (project ? supplyCatalog.projectSupplies : supplyCatalog.serviceSupplies)[workId] || [];
+  return ids.map((id) => suppliesById.get(id)).filter(Boolean)
+    .map((entry) => (isEn ? entry.nameEn + ' — ' + entry.examplesEn : entry.nameHi + ' — ' + entry.examplesHi)).join('\n');
+}
+
+function findMatchingSkillSubcategory(text) {
+  return skillCatalog.groups.flatMap((group) =>
+    group.subcategories.flatMap((item) =>
+      [item.nameEn, item.nameHi, ...item.nameEn.split(/\s+(?:and|&)\s+|\s+\/\s+/), ...(commonServiceAliases[item.id] || [])]
+        .filter((term) => containsPhrase(text, term))
+        .map((term) => ({ item, group, weight: term.length }))
+    )
+  ).sort((a, b) => b.weight - a.weight)[0];
+}
+
+function buildCatalogReply(query, language) {
+  const text = normalized(query);
+  const isEn = language === 'en';
+  const asksSupplies = supplyIntent.test(text) && (!pricing.test(text) || /which|what|list|क्या|कौन|ज़रूरत|जरूरत|सूची/.test(text));
+  const projectMatch = groups.flatMap((group) =>
+    group.items.flatMap((item) => item.aliases.filter((alias) => containsPhrase(text, alias)).map((alias) => ({ group, item, weight: alias.length })))
+  ).sort((a, b) => b.weight - a.weight)[0];
+
+  const skillMatch = findMatchingSkillSubcategory(text);
+  const asksWhichCategoryForInstitutions = /(?:qci|repl|qaca|\bbb\b|ipsos|kantar|assessor|असेसर)/i.test(text) && /(?:कहाँ|कहा|kha|kaha|where|which category|किस श्रेणी)/i.test(text);
+
+  if (asksWhichCategoryForInstitutions) {
+    return isEn
+      ? [
+          'SETU routes Quality Audits, Assessment & Market Research cleanly across two pillars:',
+          '1. **Institutional Agencies (QCI, REPL, QACA, BB, Ipsos, Kantar scale):** Listed under **Flow 2: End-to-End Turnkey Projects → Third-Party Quality Audit, TPI, PMC & Market Research** (`audit_research`, 6 turnkey contract models: TPI/QA Infra Audits, SSC/QACA Skill Assessment Drives, Ipsos/Kantar CAPI Surveys, Multi-City Mystery Shopping, ESG/ISO/FSSAI Audits, KYC Drives).',
+          '2. **Freelance Assessors, TPI Engineers & Enumerators:** Listed under **Flow 1: Skilled Services → Third-Party Assessment, Quality Audit & Field Research** (`audit_assessment`, 8 individual profiles with per-batch/man-day/sample + TA/DA billing).',
+        ].join('\n\n')
+      : [
+          'SETU पर **QCI, REPL, QACA, BB, Ipsos, Kantar** जैसी कंपनियाँ और **फ्रीलांस असेसर** दोनों बिल्कुल स्पष्ट जगहों पर आते हैं:',
+          '• **1. कंपनियाँ व बड़ी एजेंसियाँ (QCI / REPL / QACA / BB / Ipsos / Kantar):** यह **Flow 2 — संपूर्ण टर्नकी प्रोजेक्ट (A-to-Z)** के समूह #9 **"थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च प्रोजेक्ट्स"** में आती हैं जहाँ वे पूरा TPI, असेसमेंट या सर्वे प्रोजेक्ट कॉन्ट्रैक्ट लेती हैं।',
+          '• **2. फ्रीलांस असेसर, TPI इंजीनियर, मिस्ट्री शॉपर और फील्ड सर्वेयर:** यह **Flow 1 — कारीगर और सेवाएँ** की श्रेणी #21 **"थर्ड-पार्टी असेसमेंट, क्वालिटी ऑडिट और फील्ड रिसर्च"** में अपनी व्यक्तिगत प्रोफाइल बनाते हैं (प्रति बैच ₹1,800–₹3,500, प्रति सैंपल ₹80–₹350 या प्रति विजिट + वास्तविक TA/DA नियम अनुसार)।',
+        ].join('\n\n');
+  }
+
+  const prefersIndividualSkill = Boolean(skillMatch && /(?:freelanc|फ्रीलांस|individual|व्यक्तिगत|असेसर)/i.test(text) && !fullScope.test(text));
+  const namedProject = projectMatch && !prefersIndividualSkill && (!/only|sirf|सिर्फ|केवल/.test(text) ||
+    fullScope.test(text));
+  if (fullScope.test(text) || (namedProject && (!skillMatch || projectMatch.weight >= skillMatch.weight))) {
+    if (!projectMatch) {
+      return isEn
+        ? 'Which end-to-end turnkey project do you need? Tell me the city and whether it is a house, event, interior, infrastructure, engineering, industrial setup, managed service, digital project, farm project, or TPI/Audit/Market Research project.'
+        : 'कौन सा संपूर्ण टर्नकी प्रोजेक्ट चाहिए? शहर और काम बताइए: मकान, इवेंट, इंटीरियर, इंफ्रास्ट्रक्चर, इंजीनियरिंग, इंडस्ट्रियल, मैनेज्ड सर्विस, डिजिटल, कृषि या क्वालिटी ऑडिट/मार्केट रिसर्च प्रोजेक्ट।';
+    }
+    const { group, item } = projectMatch;
+    const basis = group.rateModeIds.map((id) => rateModes[id]?.[isEn ? 0 : 1] || id).join(' • ');
+    if (asksSupplies) {
+      const intro = isEn ? 'Typical supplies and equipment' : 'आवश्यक सामग्री और उपकरण';
+      return (isEn ? item.nameEn : item.nameHi) + '\n\n' + intro + '\n' + formatSupplies(item.id, true, isEn) +
+        (isEn ? '\nConfirm quantities and inclusions in the quote. Check SETU supplier listings for local stock.' : '\nमात्रा और शामिल सामग्री कोटेशन में तय करें। स्थानीय स्टॉक के लिए SETU की सप्लायर लिस्टिंग देखें।');
+    }
+    const bmLine = item.benchmarkRangeHi ? (isEn ? `\nIndia Benchmark: ${item.benchmarkRangeHi}` : `\nभारतीय मानक रेंज: ${item.benchmarkRangeHi}`) : '';
+    return isEn
+      ? `${item.nameEn}\n\nScope to agree: ${item.scopeEn || group.scopeEn}.${bmLine}\nQuote basis: ${basis}.\nShare the project city, scale, timeline, and inclusions to receive a transparent quotation.`
+      : `${item.nameHi}\n\nकार्य स्कोप: ${item.scopeSummaryProHi || item.scopeHi || group.scopeHi}${bmLine}\nदर के तरीके: ${basis}।\nसही कोटेशन पाने के लिए शहर, आकार/संख्या और समय-सीमा बताइए।`;
+  }
+
+  if (asksSupplies && skillMatch) {
+    const { item } = skillMatch;
+    return (isEn ? item.nameEn : item.nameHi) + '\n\n' + formatSupplies(item.id, false, isEn) +
+      (isEn ? '\nConfirm exact quantities and local stock ("Ask Rate") with SETU suppliers.' : '\nमात्रा और स्थानीय स्टॉक के लिए SETU सप्लायर प्रोफाइल पर सीधा "भाव पूछें"।');
+  }
+
+  const trade = labourTrades.find(([, pattern]) => pattern.test(text));
+  if (!pricing.test(text) && !/skill catalog|service categories|हुनर श्रेणी|काम की श्रेणी/.test(text) && !skillMatch) return null;
+
+  if (trade && /cpwd|dsr|dar|सरकारी दर/.test(text)) {
+    const cityRates = (rateReferences.cityReferences || []).filter((row) =>
+      row.occupation.toLowerCase().includes(trade[0].toLowerCase()) &&
+      [row.city, ...row.aliases].some((alias) => containsPhrase(text, alias)));
+    if (!cityRates.length) {
+      return isEn
+        ? 'Which city do you need a public-works rate for? Official CPWD DAR reference rates are available for New Delhi.'
+        : 'सरकारी कार्य संदर्भ दर किस शहर की चाहिए? नई दिल्ली के लिए आधिकारिक CPWD DAR संदर्भ दरें उपलब्ध हैं।';
+    }
+    return cityRates.map((row) => `${row.city} • ${row.occupation} • ₹${row.amount}/${row.unit} (${row.reference}, code ${row.code}).\n${row.url}`).join('\n') +
+      (isEn ? '\nThis is a dated public-works reference. Request a local quote for private jobs.' : '\nयह सरकारी कार्य का आधिकारिक संदर्भ है। अपने कार्य के अनुसार स्थानीय कोटेशन लें।');
+  }
+
+  if (trade && /rural|state benchmark|labour bureau|ग्रामीण|श्रम ब्यूरो/.test(text)) {
+    const stateAliases = { 'मध्य प्रदेश': 'Madhya Pradesh', 'महाराष्ट्र': 'Maharashtra', 'उत्तर प्रदेश': 'Uttar Pradesh', 'राजस्थान': 'Rajasthan', 'बिहार': 'Bihar', 'गुजरात': 'Gujarat', 'केरल': 'Kerala', 'कर्नाटक': 'Karnataka', 'हरियाणा': 'Haryana', 'पंजाब': 'Punjab', 'पश्चिम बंगाल': 'West Bengal' };
+    const hintedState = Object.entries(stateAliases).find(([alias]) => containsPhrase(text, alias))?.[1];
+    const row = (rateReferences.rows || []).find((entry) => entry.occupation === trade[0] &&
+      (entry.state === hintedState || containsPhrase(text, entry.state)));
+    if (row) {
+      const values = [[isEn ? 'Men' : 'पुरुष', row.men], [isEn ? 'Women' : 'महिला', row.women]]
+        .filter(([, value]) => value != null).map(([label, value]) => `${label} ₹${value}${isEn ? '/day' : '/दिन'}`).join(' • ');
+      return `${row.state} • ${row.occupation} • ${row.period}\n${values}\n` +
+        (isEn ? 'Official Labour Bureau rural survey reference. City market quotes depend on scope & city.' : 'यह भारत सरकार श्रम ब्यूरो का ग्रामीण सर्वे संदर्भ है। शहर की बाजार दर काम व नगर के अनुसार तय होती है।') +
+        `\n${rateReferences.url}`;
+    }
+    return isEn ? 'Which Indian state should I check in the Labour Bureau survey?' : 'श्रम ब्यूरो ग्रामीण दिहाड़ी का संदर्भ किस राज्य के लिए चाहिए?';
+  }
+
+  if (skillMatch && (pricing.test(text) || /किस हिसाब|कैसे|policy|ta\/da|bhav|rate|bio|details|कहाँ/.test(text))) {
+    const { item, group } = skillMatch;
+    const modes = (group.billingModeIds || []).map((id) => skillCatalog.billingModes?.[id]?.[isEn ? 0 : 1] || id).join(' • ');
+    const lines = [
+      `**${isEn ? item.nameEn : item.nameHi}** (${isEn ? group.nameEn : group.nameHi})`,
+      item.rateRangeHi ? `💰 **भारतीय बाजार मानक दरें:** ${item.rateRangeHi}` : '',
+      item.billingBasisHi ? `📏 **बिलिंग तरीका:** ${item.billingBasisHi}` : '',
+      item.daNoteHi ? `🚕 **TA/DA व शर्तें:** ${item.daNoteHi}` : (group.daPolicyHi ? `🚕 **TA/DA व शर्तें:** ${group.daPolicyHi}` : ''),
+      item.professionalBioHi ? `🛠️ **कार्य दायरा:** ${item.professionalBioHi}` : '',
+      modes ? `📋 **स्वीकार्य दर इकाइयाँ:** ${modes}` : '',
+    ].filter(Boolean);
+    return lines.join('\n');
+  }
+
+  if (/skill catalog|service categories|हुनर श्रेणी|काम की श्रेणी/.test(text)) {
+    return skillCatalog.groups.map((group) => `${group.number}. ${group.nameEn} / ${group.nameHi}`).join('\n');
+  }
+
+  if (trade && /market rate|city rate|current rate|local rate|बाजार भाव|शहर का भाव|अभी का रेट/.test(text)) {
+    return isEn
+      ? 'Check SETU City Rates or select any service subcategory to view researched All-India benchmarks and request transparent local quotes.'
+      : 'SETU की किसी भी श्रेणी/उप-श्रेणी में भारत मानक दरें देखें या अपना शहर व कार्य विवरण देकर सीधा स्थानीय कोटेशन मांगें।';
+  }
+  return null;
+}
+
+module.exports = { buildCatalogReply };

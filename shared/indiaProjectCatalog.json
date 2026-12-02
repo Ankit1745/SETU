@@ -1,0 +1,896 @@
+{
+  "rateModes": {
+    "fixed": [
+      "Fixed amount per project",
+      "पूरे प्रोजेक्ट का फिक्स बजट"
+    ],
+    "milestone": [
+      "Stage-wise milestone payments",
+      "स्टेज पूरा होने पर भुगतान"
+    ],
+    "boq": [
+      "BOQ / measured item rates",
+      "BOQ / मापी गई मात्रा के हिसाब से"
+    ],
+    "sqft": [
+      "Per sq ft of agreed built-up area",
+      "तय बिल्ट-अप क्षेत्र का प्रति वर्ग फुट"
+    ],
+    "event": [
+      "Per event / function day",
+      "प्रति इवेंट / फंक्शन दिन"
+    ],
+    "guest": [
+      "Per guest or plate (agreed scope)",
+      "तय सेवाओं के लिए प्रति मेहमान / प्लेट"
+    ],
+    "capacity": [
+      "Per kW or specified capacity",
+      "प्रति kW या तय क्षमता"
+    ],
+    "monthly": [
+      "Monthly retainer / AMC",
+      "मासिक रिटेनर / AMC"
+    ],
+    "shift": [
+      "Per staffed shift",
+      "प्रति स्टाफ शिफ्ट"
+    ],
+    "trip": [
+      "Per trip or vehicle",
+      "प्रति ट्रिप या गाड़ी"
+    ],
+    "area": [
+      "Per acre or agreed site area",
+      "प्रति एकड़ या तय क्षेत्र"
+    ],
+    "audit": [
+      "Per site audit / inspection report (+ TA/DA)",
+      "प्रति साइट ऑडिट / निरीक्षण रिपोर्ट (+ TA/DA)"
+    ],
+    "sample": [
+      "Per verified research interview / CAPI sample",
+      "प्रति सत्यापित रिसर्च इंटरव्यू / सैंपल"
+    ],
+    "assessment": [
+      "Per training center audit / assessment batch (+ TA/DA)",
+      "प्रति प्रशिक्षण केंद्र ऑडिट / असेसमेंट बैच (+ TA/DA)"
+    ]
+  },
+  "groups": [
+    {
+      "id": "building",
+      "nameEn": "Building, renovation & interiors",
+      "nameHi": "भवन निर्माण, रीमॉडलिंग व संपूर्ण इंटीरियर (टर्नकी)",
+      "rateModeIds": [
+        "sqft",
+        "boq",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Site survey, drawings, BOQ, labour/material responsibilities, testing and handover",
+      "scopeHi": "साइट सर्वे, नक्शा, BOQ, मजदूरी/माल की जिम्मेदारी, जांच और हैंडओवर",
+      "items": [
+        {
+          "id": "house",
+          "nameEn": "Full house / villa construction",
+          "nameHi": "संपूर्ण मकान / विला टर्नकी निर्माण (नींव से चाबी तक)",
+          "aliases": [
+            "full house",
+            "turnkey house",
+            "ghar banwana",
+            "pura ghar",
+            "poora ghar",
+            "makaan ka poora",
+            "पूरा घर",
+            "पूरा मकान",
+            "नींव से",
+            "ghar banane ka contract",
+            "makaan banane ka contract",
+            "घर बनाने का ठेका",
+            "मकान बनाने का ठेका",
+            "ghar ka full contract",
+            "ghar ka pura theka"
+          ],
+          "scopeEn": "Site survey, drawings and permit responsibility, excavation and foundation, structure, masonry, electrical/plumbing, finishes, testing, snag list and handover",
+          "scopeHi": "साइट सर्वे, नक्शा और अनुमति की जिम्मेदारी, खुदाई और नींव, स्ट्रक्चर, चिनाई, बिजली-प्लंबिंग, फिनिशिंग, जांच, बाकी काम की सूची और हैंडओवर",
+          "benchmarkRangeHi": "₹1,650 – ₹2,450 / sq.ft (मटेरियल सहित संपूर्ण निर्माण) • ₹240 – ₹340 / sq.ft (केवल लेबर)",
+          "scopeSummaryProHi": "नींव खुदाई से RCC ढांचा, बिजली-प्लंबिंग, टाइल-पेंट और अंतिम चाबी हैंडओवर तक माइलस्टोन टर्नकी अनुबंध।"
+        },
+        {
+          "id": "apartments",
+          "nameEn": "Apartment / housing development",
+          "nameHi": "अपार्टमेंट / हाउसिंग निर्माण",
+          "aliases": [
+            "apartment construction",
+            "housing project",
+            "फ्लैट बिल्डिंग"
+          ],
+          "benchmarkRangeHi": "₹1,750 – ₹2,800 / sq.ft (RERA-मानक मल्टी-फ्लोर टर्नकी निर्माण)",
+          "scopeSummaryProHi": "स्ट्रक्चरल इंजीनियरिंग, लिफ्ट शाफ्ट, फायर NOC, STP, पार्किंग व साझा सुविधाओं सहित पूर्ण प्रोजेक्ट निष्पादन।"
+        },
+        {
+          "id": "renovation",
+          "nameEn": "Whole-home renovation",
+          "nameHi": "पूर्ण घर / भवन रीमॉडलिंग व रेनोवेशन कॉन्ट्रैक्ट",
+          "aliases": [
+            "full renovation",
+            "whole-home renovation",
+            "घर का पूरा रेनोवेशन"
+          ],
+          "benchmarkRangeHi": "₹750 – ₹1,650 / sq.ft (पूर्ण रीमॉडलिंग व स्ट्रक्चरल सुधार)",
+          "scopeSummaryProHi": "पुरानी तोड़-फोड़, वॉटरप्रूफिंग, री-वायरिंग, फ्लोरिंग और आधुनिक फिनिशिंग का समयबद्ध एकमुश्त अनुबंध।"
+        },
+        {
+          "id": "interiors",
+          "nameEn": "Complete interior fit-out",
+          "nameHi": "पूरा इंटीरियर फिट-आउट",
+          "aliases": [
+            "turnkey interior",
+            "complete interior",
+            "पूरा इंटीरियर",
+            "full interior"
+          ],
+          "benchmarkRangeHi": "₹1,200 – ₹2,600 / sq.ft (डिज़ाइन से चाबी तक संपूर्ण इंटीरियर)",
+          "scopeSummaryProHi": "3D रेंडर, मॉड्यूलर किचन, वार्डरोब, फॉल्स सीलिंग, सॉफ्ट फर्निशिंग और लाइटिंग सहित एकल-बिंदु अनुबंध।"
+        },
+        {
+          "id": "commercial_fitout",
+          "nameEn": "Office, shop and restaurant fit-out",
+          "nameHi": "ऑफिस, दुकान और रेस्टोरेंट का पूरा सेटअप",
+          "aliases": [
+            "office fit-out",
+            "shop setup",
+            "restaurant fit-out",
+            "पूरा ऑफिस सेटअप"
+          ],
+          "benchmarkRangeHi": "₹1,100 – ₹2,400 / sq.ft (ऑफिस, शोरूम, क्लिनिक या कैफे सेटअप)",
+          "scopeSummaryProHi": "HVAC डक्टिंग, सर्वर-नेटवर्क, ग्लास पार्टीशन, ब्रांड साइनेज, लाइटिंग और फायर अलार्म सहित समयबद्ध हैंडओवर।"
+        },
+        {
+          "id": "prefab",
+          "nameEn": "Prefabricated / modular building",
+          "nameHi": "प्रीफैब / मॉड्यूलर भवन",
+          "aliases": [
+            "prefab construction",
+            "modular building",
+            "प्रीफैब भवन"
+          ],
+          "benchmarkRangeHi": "₹950 – ₹1,750 / sq.ft (मॉड्यूलर केबिन / LGSF प्री-फैब स्ट्रक्चर)",
+          "scopeSummaryProHi": "फाउंडेशन पेडस्टल, स्टील फ्रेम, PUF इंसुलेटेड पैनल व ड्राई-फिनिशिंग सहित त्वरित स्थापना।"
+        },
+        {
+          "id": "demolition",
+          "nameEn": "Demolition and debris removal",
+          "nameHi": "पूरी तोड़फोड़ और मलबा हटाना",
+          "aliases": [
+            "demolition contract",
+            "building demolition",
+            "मलबा हटाना"
+          ],
+          "benchmarkRangeHi": "₹45 – ₹110 / sq.ft (अथवा उपयोग योग्य स्क्रैप क्रेडिट समायोजन)",
+          "scopeSummaryProHi": "समीपवर्ती इमारतों की सुरक्षा, JCB-कटर तोड़फोड़, मलबा ढुलाई और समतल प्लॉट हैंडओवर।"
+        }
+      ]
+    },
+    {
+      "id": "events",
+      "nameEn": "Events & hospitality projects",
+      "nameHi": "शादी, कॉर्पोरेट इवेंट व मेला प्रोडक्शन (टर्नकी)",
+      "rateModeIds": [
+        "event",
+        "guest",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Dates, venue, guest count, catering, décor, AV, logistics and teardown",
+      "scopeHi": "तारीख, वेन्यू, मेहमान, खानपान, सजावट, AV, लॉजिस्टिक्स और समापन",
+      "items": [
+        {
+          "id": "wedding",
+          "nameEn": "Wedding A-to-Z management",
+          "nameHi": "संपूर्ण शाही शादी व डेस्टिनेशन इवेंट मैनेजमेंट (A-to-Z)",
+          "aliases": [
+            "full wedding",
+            "wedding organiser",
+            "wedding organizer",
+            "wedding planner",
+            "puri shadi",
+            "poori shaadi",
+            "shadi ka pura",
+            "shaadi ka poora",
+            "पूरी शादी",
+            "वेडिंग प्लानर",
+            "shadi ka full contract",
+            "shadi ka poora theka",
+            "शादी का पूरा ठेका",
+            "शादी का पूरा इंतजाम"
+          ],
+          "scopeEn": "Planning and vendor coordination, venue and dates, guest count, catering, décor, sound/lighting, guest logistics, photo/video and teardown",
+          "scopeHi": "प्लानिंग और वेंडर मैनेजमेंट, वेन्यू और तारीख, मेहमानों की संख्या, खानपान, सजावट, साउंड-लाइट, मेहमानों की व्यवस्था, फोटो-वीडियो और समापन",
+          "benchmarkRangeHi": "₹3.5 लाख – ₹35 लाख+ (संपूर्ण वेडिंग प्रोडक्शन व मेहमान आवभगत)",
+          "scopeSummaryProHi": "वेन्यू सजावट, कैटरिंग, लाइट-साउंड, लॉजिस्टिक्स, मेकअप-फोटो समन्वय और संपूर्ण समारोह प्रबंधन।"
+        },
+        {
+          "id": "corporate_event",
+          "nameEn": "Corporate conference / summit",
+          "nameHi": "कॉर्पोरेट कॉन्फ्रेंस / समिट",
+          "aliases": [
+            "corporate event",
+            "conference management",
+            "कॉन्फ्रेंस मैनेजमेंट"
+          ],
+          "benchmarkRangeHi": "₹1.5 लाख – ₹25 लाख+ (कॉन्फ्रेंस, प्रोडक्ट लॉन्च या डीलर मीट)",
+          "scopeSummaryProHi": "स्टेज LED वॉल, रजिस्ट्रेशन डेस्क, गेस्ट ट्रांसफर, AV प्रसारण और पोस्ट-इवेंट रिपोर्टिंग सहित टर्नकी।"
+        },
+        {
+          "id": "exhibition",
+          "nameEn": "Exhibition / trade show production",
+          "nameHi": "प्रदर्शनी / ट्रेड शो प्रोडक्शन",
+          "aliases": [
+            "trade show",
+            "exhibition management",
+            "प्रदर्शनी"
+          ],
+          "benchmarkRangeHi": "₹850 – ₹2,200 / sq.ft (स्टॉल फैब्रिकेशन) • ₹2.5 लाख+ पूर्ण पवेलियन",
+          "scopeSummaryProHi": "3D स्टॉल डिज़ाइन, कार्पेट, लाइटिंग, डिस्प्ले कियोस्क, बिजली लोड समन्वय व डिसमैंटलिंग।"
+        },
+        {
+          "id": "festival",
+          "nameEn": "Festival / public event production",
+          "nameHi": "मेला / सांस्कृतिक आयोजन",
+          "aliases": [
+            "festival management",
+            "public event",
+            "मेला आयोजन"
+          ],
+          "benchmarkRangeHi": "₹2 लाख – ₹30 लाख+ (मेला, कॉन्सर्ट या सांस्कृतिक महोत्सव)",
+          "scopeSummaryProHi": "बैरियर, क्राउड कंट्रोल, साउंड-स्टेज, जनरेटर, सुरक्षा लाइसेंस समन्वय व स्वच्छता प्रबंधन।"
+        },
+        {
+          "id": "private_event",
+          "nameEn": "Party / social function A-to-Z",
+          "nameHi": "पार्टी / सामाजिक समारोह A-to-Z",
+          "aliases": [
+            "party organiser",
+            "complete event",
+            "event organiser",
+            "event organizer",
+            "event management",
+            "पूरे इवेंट",
+            "इवेंट ऑर्गनाइजर"
+          ],
+          "benchmarkRangeHi": "₹45,000 – ₹4.5 लाख (सगाई, जन्मदिन, एनीवर्सरी या गृह-प्रवेश टर्नकी)",
+          "scopeSummaryProHi": "थीम डेकोरेशन, स्नैक्स-डिनर कैटरिंग, फोटोग्राफी, एंकर और म्यूजिक एक पैकेज में।"
+        },
+        {
+          "id": "sports_event",
+          "nameEn": "Sports tournament management",
+          "nameHi": "खेल टूर्नामेंट मैनेजमेंट",
+          "aliases": [
+            "tournament management",
+            "sports event",
+            "टूर्नामेंट आयोजन"
+          ],
+          "benchmarkRangeHi": "₹1.2 लाख – ₹18 लाख+ (लीग टूर्नामेंट / मैराथन टर्नकी प्रबंधन)",
+          "scopeSummaryProHi": "मैदान मार्किंग, रेफरी टीम, टाइमिंग चिप/स्कोरबोर्ड, मेडिकल एम्बुलेंस, ट्रॉफी व लाइव स्ट्रीमिंग।"
+        }
+      ]
+    },
+    {
+      "id": "infrastructure",
+      "nameEn": "Civil infrastructure & utilities",
+      "nameHi": "सिविल इंफ्रास्ट्रक्चर और यूटिलिटी",
+      "rateModeIds": [
+        "boq",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Survey, drawings, utility interfaces, bill of quantities, testing and handover",
+      "scopeHi": "सर्वे, ड्रॉइंग, साइट सुविधाएं, BOQ, टेस्टिंग और हैंडओवर",
+      "items": [
+        {
+          "id": "roads",
+          "nameEn": "Road, paving and parking",
+          "nameHi": "सड़क, पेविंग और पार्किंग",
+          "aliases": [
+            "road construction",
+            "road contract",
+            "सड़क निर्माण"
+          ],
+          "benchmarkRangeHi": "₹18 लाख – ₹85 लाख+ (प्रति किलोमीटर WBM / डामर / CC रोड व नाली टर्नकी)",
+          "scopeSummaryProHi": "मिट्टी-रोलिंग जांच, लेयर टेस्टिंग, क्रॉस-ड्रेन, स्ट्रीट पोल व रोड मार्किंग सहित BOQ निष्पादन।"
+        },
+        {
+          "id": "water",
+          "nameEn": "Water supply, sewerage and drainage",
+          "nameHi": "पानी, सीवर और ड्रेनेज प्रोजेक्ट",
+          "aliases": [
+            "sewerage",
+            "water supply project",
+            "ड्रेनेज प्रोजेक्ट"
+          ],
+          "benchmarkRangeHi": "₹8 लाख – ₹60 लाख+ (ओवरहेड टैंक, पाइपलाइन नेटवर्क व ड्रेनेज)",
+          "scopeSummaryProHi": "हाइड्रो-प्रेशर टेस्ट, HDPE/DI पाइपलाइन ट्रेंचिंग, वाल्व चैंबर व कमीशनिंग प्रमाणपत्र।"
+        },
+        {
+          "id": "earthwork",
+          "nameEn": "Earthwork and site development",
+          "nameHi": "खुदाई और साइट डेवलपमेंट",
+          "aliases": [
+            "site development",
+            "earthwork contract",
+            "साइट डेवलपमेंट"
+          ],
+          "benchmarkRangeHi": "₹15 – ₹42 / घन फुट (कटिंग-फिलिंग व कॉम्पैक्शन) • BOQ अनुसार",
+          "scopeSummaryProHi": "भू-सर्वे, लेवल कटिंग, रॉक ब्रेकिंग, JCB-डम्पर लोडिंग और 95% प्रोक्टर कॉम्पैक्शन।"
+        },
+        {
+          "id": "industrial_civil",
+          "nameEn": "Factory building / warehouse shell",
+          "nameHi": "फैक्ट्री भवन / वेयरहाउस निर्माण",
+          "aliases": [
+            "warehouse construction",
+            "factory building",
+            "वेयरहाउस निर्माण"
+          ],
+          "benchmarkRangeHi": "₹1,100 – ₹1,950 / sq.ft (हेवी लोड मशीन फाउंडेशन व ट्रिमिक्स फ्लोरिंग)",
+          "scopeSummaryProHi": "पाइलिंग, M30/M35 RCC फ्लोर, लोडिंग डॉक व रिटेनिंग वॉल सहित औद्योगिक सिविल प्रोजेक्ट।"
+        },
+        {
+          "id": "landscape",
+          "nameEn": "Landscape / park development",
+          "nameHi": "लैंडस्केप / पार्क डेवलपमेंट",
+          "aliases": [
+            "landscape project",
+            "park development",
+            "पार्क डेवलपमेंट"
+          ],
+          "benchmarkRangeHi": "₹180 – ₹650 / sq.ft (पार्क, टाउनशिप लैंडस्केप व स्प्रिंकलर सिंचाई)",
+          "scopeSummaryProHi": "सॉफ्टस्केप पौधारोपण, पाथवे पेवर, गज़ेबो, फाउंटेन व लो-वोल्टेज गार्डन लाइटिंग।"
+        }
+      ]
+    },
+    {
+      "id": "engineering",
+      "nameEn": "Engineering systems & energy",
+      "nameHi": "इंजीनियरिंग सिस्टम और ऊर्जा",
+      "rateModeIds": [
+        "boq",
+        "capacity",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Capacity, equipment specification, installation, commissioning and maintenance option",
+      "scopeHi": "क्षमता, उपकरण स्पेसिफिकेशन, इंस्टॉलेशन, कमीशनिंग और मेंटेनेंस विकल्प",
+      "items": [
+        {
+          "id": "solar",
+          "nameEn": "Solar EPC / rooftop installation",
+          "nameHi": "सोलर EPC / रूफटॉप इंस्टॉलेशन",
+          "aliases": [
+            "solar epc",
+            "rooftop solar",
+            "सोलर प्लांट"
+          ],
+          "benchmarkRangeHi": "₹38,000 – ₹54,000 / kW (कमर्शियल व इंडस्ट्रियल टर्नकी सोलर प्लांट)",
+          "scopeSummaryProHi": "स्ट्रक्चरल डिज़ाइन, Tier-1 पैनल, इन्वर्टर, अर्थिंग, नेट-मीटरिंग अप्रूवल व O&M हैंडओवर।"
+        },
+        {
+          "id": "mep",
+          "nameEn": "Complete MEP / HVAC systems",
+          "nameHi": "पूरा MEP / HVAC सिस्टम",
+          "aliases": [
+            "mep contract",
+            "hvac project",
+            "central air conditioning",
+            "सेंट्रल एसी"
+          ],
+          "benchmarkRangeHi": "₹350 – ₹780 / sq.ft (कम्प्लीट मैकेनिकल, इलेक्ट्रिकल व प्लंबिंग पैकेज)",
+          "scopeSummaryProHi": "ट्रांसफॉर्मर, LT/HT पैनल, चिलर डक्ट, प्लंबिंग, पंप रूम व कमिशनिंग टेस्ट रिपोर्ट।"
+        },
+        {
+          "id": "fire",
+          "nameEn": "Fire detection and suppression system",
+          "nameHi": "फायर अलार्म और फायर फाइटिंग सिस्टम",
+          "aliases": [
+            "fire fighting project",
+            "fire protection system",
+            "फायर फाइटिंग"
+          ],
+          "benchmarkRangeHi": "₹95 – ₹240 / sq.ft (फायर फाइटिंग हाइड्रेंट, स्प्रिंकलर व NOC कम्प्लायंस)",
+          "scopeSummaryProHi": "स्प्रिंकलर ग्रिड, जॉकी/डीज़ल फायर पंप, स्मोक अलार्म पैनल व फायर डिपार्टमेंट NOC समन्वय।"
+        },
+        {
+          "id": "automation",
+          "nameEn": "Building automation, CCTV and access",
+          "nameHi": "बिल्डिंग ऑटोमेशन, CCTV और एक्सेस",
+          "aliases": [
+            "building automation",
+            "cctv project",
+            "access control project",
+            "पूरा सीसीटीवी"
+          ],
+          "benchmarkRangeHi": "₹1.5 लाख – ₹18 लाख+ (स्मार्ट होम, BMS, CCTV व गेट एक्सेस इंटीग्रेशन)",
+          "scopeSummaryProHi": "सीन कंट्रोल लाइटिंग, स्मार्ट लॉक, IP नेटवर्क रैक, बायोमेट्रिक व सेंट्रल कंट्रोल डैशबोर्ड।"
+        },
+        {
+          "id": "water_plant",
+          "nameEn": "STP / ETP / commercial water treatment",
+          "nameHi": "STP / ETP / कमर्शियल वाटर ट्रीटमेंट",
+          "aliases": [
+            "stp project",
+            "etp project",
+            "water treatment plant"
+          ],
+          "benchmarkRangeHi": "₹3.5 लाख – ₹35 लाख+ (STP / ETP / WTP क्षमता अनुसार टर्नकी प्लांट)",
+          "scopeSummaryProHi": "टैंक सिविल-मैकेनिकल निर्माण, ब्लोअर, डोज़िंग पंप, लैब टेस्टिंग व ऑपरेटर प्रशिक्षण।"
+        },
+        {
+          "id": "ev_charging",
+          "nameEn": "EV charging infrastructure",
+          "nameHi": "EV चार्जिंग इंफ्रास्ट्रक्चर",
+          "aliases": [
+            "ev charging project",
+            "charging station setup",
+            "चार्जिंग स्टेशन सेटअप"
+          ],
+          "benchmarkRangeHi": "₹1.8 लाख – ₹28 लाख+ (DC फास्ट चार्जर स्टेशन व सोसायटी हब टर्नकी)",
+          "scopeSummaryProHi": "ट्रांसफॉर्मर लोड स्वीकृति, फाउंडेशन, OCPP सॉफ्टवेयर सेटअप, कैनोपी व सुरक्षा पैनल।"
+        },
+        {
+          "id": "power",
+          "nameEn": "Electrical substation and backup power",
+          "nameHi": "सबस्टेशन और बैकअप पावर",
+          "aliases": [
+            "substation project",
+            "backup power project",
+            "सबस्टेशन"
+          ],
+          "benchmarkRangeHi": "₹2.5 लाख – ₹35 लाख+ (DG बैकअप, UPS बैंक्स, स्टेबलाइज़र व HT/LT पैनल)",
+          "scopeSummaryProHi": "साउंडप्रूफ अकॉस्टिक केबिन, ऑटो ट्रांसफर स्विच (AMF), केबल ट्रेंच व लोड बैंक टेस्ट।"
+        }
+      ]
+    },
+    {
+      "id": "industrial",
+      "nameEn": "Industrial setup & fabrication",
+      "nameHi": "इंडस्ट्रियल सेटअप और फैब्रिकेशन",
+      "rateModeIds": [
+        "boq",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Capacity, supply and installation scope, acceptance tests, documentation and handover",
+      "scopeHi": "क्षमता, सप्लाई और इंस्टॉलेशन, स्वीकृति जांच, दस्तावेज और हैंडओवर",
+      "items": [
+        {
+          "id": "production",
+          "nameEn": "Factory line and machine commissioning",
+          "nameHi": "फैक्ट्री लाइन और मशीन कमीशनिंग",
+          "aliases": [
+            "production line setup",
+            "plant commissioning",
+            "मशीन कमीशनिंग"
+          ],
+          "benchmarkRangeHi": "₹8 लाख – ₹1.5 करोड़+ (मशीनरी लाइन, पावर, डक्टिंग व प्लांट कमीशनिंग)",
+          "scopeSummaryProHi": "यूटिलिटी पाइपलाइन, कन्वेयर फिटिंग, सुरक्षा गार्डिंग, ट्रायल रन और 72-घंटे आउटपुट टेस्ट।"
+        },
+        {
+          "id": "steel_structure",
+          "nameEn": "Steel building / PEB installation",
+          "nameHi": "स्टील बिल्डिंग / PEB इंस्टॉलेशन",
+          "aliases": [
+            "peb project",
+            "pre engineered building",
+            "स्टील शेड प्रोजेक्ट"
+          ],
+          "benchmarkRangeHi": "₹95 – ₹145 / kg या ₹600 – ₹1,050 / sq.ft (PEB फैक्ट्री शेड व ट्रस)",
+          "scopeSummaryProHi": "डिज़ाइन ड्रॉइंग, एंकर बोल्ट, फैक्ट्री-फैब्रिकेटेड I-बीम, पफ/जीआई शीट व टर्बो वेंटिलेटर।"
+        },
+        {
+          "id": "cold_chain",
+          "nameEn": "Cold storage / refrigeration plant",
+          "nameHi": "कोल्ड स्टोरेज / रेफ्रिजरेशन प्लांट",
+          "aliases": [
+            "cold storage setup",
+            "cold chain project",
+            "कोल्ड स्टोरेज"
+          ],
+          "benchmarkRangeHi": "₹9 लाख – ₹75 लाख+ (कंट्रोल्ड एटमॉस्फियर व मल्टी-कमोडिटी कोल्ड स्टोरेज)",
+          "scopeSummaryProHi": "PUF पैनल चैंबर, बित्ज़र/इमर्सन कंप्रेसर, इवेपोरेटर, डेटा लॉगर व लोडिंग बे।"
+        },
+        {
+          "id": "commercial_kitchen",
+          "nameEn": "Commercial kitchen setup",
+          "nameHi": "कमर्शियल किचन का पूरा सेटअप",
+          "aliases": [
+            "commercial kitchen setup",
+            "cloud kitchen setup",
+            "कमर्शियल किचन सेटअप"
+          ],
+          "benchmarkRangeHi": "₹3.5 लाख – ₹28 लाख+ (SS-304 होटल/कैंटीन/बेस किचन टर्नकी)",
+          "scopeSummaryProHi": "SS बर्नर रेंज, एग्जॉस्ट हुड, फ्रेश-एयर डक्टिंग, कॉपर LPG बैंक पाइपलाइन व फायर सप्रेशन।"
+        },
+        {
+          "id": "assembly",
+          "nameEn": "Industrial electrical / automation integration",
+          "nameHi": "इंडस्ट्रियल इलेक्ट्रिकल / ऑटोमेशन इंटीग्रेशन",
+          "aliases": [
+            "industrial automation project",
+            "industrial electrical project",
+            "इंडस्ट्रियल ऑटोमेशन"
+          ],
+          "benchmarkRangeHi": "₹4 लाख – ₹45 लाख+ (वर्कशॉप, सर्विस सेंटर या असेंबली लाइन सेटअप)",
+          "scopeSummaryProHi": "टू-पोस्ट लिफ्ट/न्यूमैटिक एयर लाइन, वर्कबेंच, ईपॉक्सी फ्लोरिंग व सुरक्षा लाइटिंग।"
+        }
+      ]
+    },
+    {
+      "id": "managed",
+      "nameEn": "Managed services & logistics",
+      "nameHi": "मैनेज्ड सर्विसेज और लॉजिस्टिक्स",
+      "rateModeIds": [
+        "monthly",
+        "shift",
+        "trip",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Sites, staffing or fleet volume, service levels, exclusions and reporting",
+      "scopeHi": "साइट, स्टाफ या वाहन संख्या, सेवा स्तर, शामिल/अलग खर्च और रिपोर्ट",
+      "items": [
+        {
+          "id": "facility",
+          "nameEn": "Integrated facility management",
+          "nameHi": "पूरी फैसिलिटी मैनेजमेंट",
+          "aliases": [
+            "facility management",
+            "फैसिलिटी मैनेजमेंट"
+          ],
+          "benchmarkRangeHi": "₹45,000 – ₹4.5 लाख / माह (मेनटेनेंस, हाउसकीपिंग, सुरक्षा व माली AMC)",
+          "scopeSummaryProHi": "24x7 शिफ्ट रोस्टर, चेकलिस्ट लॉगबुक, बायोमेट्रिक हाजिरी और मासिक SLA स्कोरकार्ड।"
+        },
+        {
+          "id": "staffing",
+          "nameEn": "Staffing / manpower outsourcing",
+          "nameHi": "मैनपावर आउटसोर्सिंग",
+          "aliases": [
+            "manpower outsourcing",
+            "staffing contract",
+            "मैनपावर ठेका"
+          ],
+          "benchmarkRangeHi": "₹16,000 – ₹35,000 / प्रति तैनात स्टाफ / माह (+ वैधानिक PF/ESIC कम्प्लायंस)",
+          "scopeSummaryProHi": "भर्ती, बैकग्राउंड/पुलिस वेरिफिकेशन, पेरोल, स्टैट्यूटरी रिटर्न व समय पर प्रतिस्थापन गारंटी।"
+        },
+        {
+          "id": "relocation",
+          "nameEn": "Office / home relocation A-to-Z",
+          "nameHi": "ऑफिस / घर शिफ्टिंग A-to-Z",
+          "aliases": [
+            "packers and movers",
+            "office relocation",
+            "घर शिफ्टिंग"
+          ],
+          "benchmarkRangeHi": "₹18,000 – ₹3.5 लाख+ (कंपनी/फैक्ट्री या बड़े घर का अंत-से-अंत रीलोकेशन)",
+          "scopeSummaryProHi": "IT सर्वर/मशीन डिस्कनेक्शन, लकड़ी क्रेट पैकिंग, GPS ट्रक ट्रैकिंग व नए स्थल पर री-इंस्टॉल।"
+        },
+        {
+          "id": "transport",
+          "nameEn": "Fleet and employee transport",
+          "nameHi": "फ्लीट और कर्मचारी ट्रांसपोर्ट",
+          "aliases": [
+            "fleet contract",
+            "employee transport",
+            "स्टाफ ट्रांसपोर्ट"
+          ],
+          "benchmarkRangeHi": "₹45,000 – ₹2.5 लाख / वाहन / माह या प्रति-रूट कॉन्ट्रैक्ट",
+          "scopeSummaryProHi": "निर्धारित समय पर वाहन उपलब्धता, ड्राइवर अनुशासन, ईंधन लॉग व GPS लाइव ट्रैकिंग रिपोर्ट।"
+        },
+        {
+          "id": "waste",
+          "nameEn": "Waste collection and site services",
+          "nameHi": "कचरा संग्रह और साइट सर्विसेज",
+          "aliases": [
+            "waste collection contract",
+            "waste management contract",
+            "कचरा प्रबंधन ठेका"
+          ],
+          "benchmarkRangeHi": "₹25,000 – ₹2.2 लाख / माह (कैंपस कचरा पृथक्करण, कम्पोस्ट व बायोमेडिकल समन्वय)",
+          "scopeSummaryProHi": "गीला-सूखा सेग्रिगेशन, ई-वेस्ट व स्क्रैप सर्टिफाइड डिस्पोसल तथा मासिक वज़न मैनिफेस्ट।"
+        },
+        {
+          "id": "annual_maintenance",
+          "nameEn": "Multi-trade annual maintenance (AMC)",
+          "nameHi": "मल्टी-ट्रेड वार्षिक मेंटेनेंस (AMC)",
+          "aliases": [
+            "annual maintenance contract",
+            "multi trade amc",
+            "सालाना मेंटेनेंस ठेका"
+          ],
+          "benchmarkRangeHi": "₹15,000 – ₹3.5 लाख / वर्ष (लिफ्ट, HVAC, इलेक्ट्रिकल, प्लंबिंग, सोलर AMC)",
+          "scopeSummaryProHi": "मासिक प्रिवेंटिव चेकअप, 4-घंटे ब्रेक-डाउन SLA और उपकरण स्वास्थ्य लॉग रिपोर्ट।"
+        }
+      ]
+    },
+    {
+      "id": "digital",
+      "nameEn": "Digital delivery & media",
+      "nameHi": "डिजिटल डिलीवरी और मीडिया",
+      "rateModeIds": [
+        "milestone",
+        "monthly",
+        "event",
+        "fixed"
+      ],
+      "scopeEn": "Deliverables, integrations, ownership, acceptance tests and handover/support",
+      "scopeHi": "डिलीवरी, इंटीग्रेशन, मालिकाना हक, स्वीकृति जांच और सपोर्ट",
+      "items": [
+        {
+          "id": "software",
+          "nameEn": "Software / app / ERP delivery",
+          "nameHi": "सॉफ्टवेयर / ऐप / ERP की पूरी डिलीवरी",
+          "aliases": [
+            "software project",
+            "erp implementation",
+            "app development project",
+            "पूरा सॉफ्टवेयर"
+          ],
+          "benchmarkRangeHi": "₹60,000 – ₹12 लाख+ (SaaS, ERP, CRM व पोर्टल डेवलपमेंट टर्नकी)",
+          "scopeSummaryProHi": "SRS डिज़ाइन, UI/UX प्रोटोटाइप, क्लाउड आर्किटेक्चर, सिक्योरिटी टेस्ट, डिप्लॉय व दस्तावेज़।"
+        },
+        {
+          "id": "ecommerce",
+          "nameEn": "E-commerce launch",
+          "nameHi": "ई-कॉमर्स लॉन्च",
+          "aliases": [
+            "ecommerce setup",
+            "e-commerce launch",
+            "ई-कॉमर्स सेटअप"
+          ],
+          "benchmarkRangeHi": "₹35,000 – ₹4.5 लाख+ (मल्टी-वेंडर या D2C ई-कॉमर्स + पेमेंट/शिपिंग इंटीग्रेशन)",
+          "scopeSummaryProHi": "Razorpay/PayU गेटवे, Delhivery/Shiprocket कूरियर API, GST बिल व एडमिन पैनल।"
+        },
+        {
+          "id": "marketing",
+          "nameEn": "Brand launch / campaign management",
+          "nameHi": "ब्रांड लॉन्च / कैंपेन मैनेजमेंट",
+          "aliases": [
+            "brand launch",
+            "marketing campaign management",
+            "ब्रांड लॉन्च"
+          ],
+          "benchmarkRangeHi": "₹25,000 – ₹1.8 लाख / माह (संपूर्ण डिजिटल ब्रांड निर्माण व ग्रोथ रिटेनर)",
+          "scopeSummaryProHi": "ब्रांडिंग, क्रिएटिव प्रोडक्शन, Meta-Google-YouTube Ads, CRM ऑटोमेशन व मासिक लीड ROI।"
+        },
+        {
+          "id": "media",
+          "nameEn": "Film / video production",
+          "nameHi": "फिल्म / वीडियो का पूरा प्रोडक्शन",
+          "aliases": [
+            "film production",
+            "video production package",
+            "फिल्म प्रोडक्शन"
+          ],
+          "benchmarkRangeHi": "₹40,000 – ₹8.5 लाख+ (कॉर्पोरेट फिल्म, विज्ञापन शूट व पोस्ट-प्रोडक्शन)",
+          "scopeSummaryProHi": "स्क्रिप्टिंग, कास्टिंग, लोकेशन, 4K रेड/सोनी कैमरा यूनिट, कलर ग्रेडिंग व मास्टर डिलीवरी।"
+        },
+        {
+          "id": "network",
+          "nameEn": "Office IT / network rollout",
+          "nameHi": "ऑफिस IT और नेटवर्क रोलआउट",
+          "aliases": [
+            "network rollout",
+            "it infrastructure setup",
+            "ऑफिस नेटवर्क सेटअप"
+          ],
+          "benchmarkRangeHi": "₹45,000 – ₹9.5 लाख+ (ऑफिस/कैंपस फाइबर LAN, Wi-Fi, CCTV व इंटरकॉम)",
+          "scopeSummaryProHi": "स्ट्रक्चर्ड CAT6 केबलिंग, सर्वर रैक ड्रेसिंग, फायरवॉल राउटर व पोर्ट-मैप डॉक्यूमेंटेशन।"
+        }
+      ]
+    },
+    {
+      "id": "farm",
+      "nameEn": "Agriculture & allied projects",
+      "nameHi": "कृषि और संबंधित प्रोजेक्ट",
+      "rateModeIds": [
+        "boq",
+        "area",
+        "milestone",
+        "fixed"
+      ],
+      "scopeEn": "Site and land area, equipment and inputs, commissioning and training",
+      "scopeHi": "साइट और जमीन, उपकरण और इनपुट, कमीशनिंग और ट्रेनिंग",
+      "items": [
+        {
+          "id": "irrigation",
+          "nameEn": "Drip irrigation / farm water system",
+          "nameHi": "ड्रिप सिंचाई / फार्म पानी सिस्टम",
+          "aliases": [
+            "drip irrigation project",
+            "ड्रिप सिंचाई प्रोजेक्ट"
+          ],
+          "benchmarkRangeHi": "₹35,000 – ₹1.1 लाख / एकड़ (बोरवेल/तालाब से ड्रिप-स्प्रिंकलर टर्नकी नेटवर्क)",
+          "scopeSummaryProHi": "हाइड्रोलिक प्रेशर डिज़ाइन, मेनलाइन ट्रेंचिंग, सैंड-स्क्रीन फिल्टर व फर्टिगेशन सेटअप।"
+        },
+        {
+          "id": "greenhouse",
+          "nameEn": "Polyhouse / greenhouse construction",
+          "nameHi": "पॉलीहाउस / ग्रीनहाउस निर्माण",
+          "aliases": [
+            "polyhouse project",
+            "greenhouse setup",
+            "पॉलीहाउस"
+          ],
+          "benchmarkRangeHi": "₹750 – ₹1,450 / sq.m (पॉलीहाउस/शेडनेट स्ट्रक्चर, फॉगर व बेड सेटअप)",
+          "scopeSummaryProHi": "GI हॉट-डिप गल्वानाइज्ड पाइप स्ट्रक्चर, UV-200 माइक्रोन फिल्म व ऑटोमैटिक क्लाइमेट सिस्टम।"
+        },
+        {
+          "id": "dairy",
+          "nameEn": "Dairy / livestock unit setup",
+          "nameHi": "डेयरी / पशुपालन यूनिट सेटअप",
+          "aliases": [
+            "dairy farm setup",
+            "dairy unit project",
+            "डेयरी सेटअप"
+          ],
+          "benchmarkRangeHi": "₹3.5 लाख – ₹35 लाख+ (आधुनिक डेयरी/पोल्ट्री शेड, चारा कटर व मिल्किंग सेटअप)",
+          "scopeSummaryProHi": "हवादार शेड, रबर मैट फ्लोरिंग, पानी ड्रिंकर लाइन, मिल्किंग मशीन व बल्क कूलर इंस्टॉलेशन।"
+        },
+        {
+          "id": "food_processing",
+          "nameEn": "Food processing unit setup",
+          "nameHi": "फूड प्रोसेसिंग यूनिट सेटअप",
+          "aliases": [
+            "food processing setup",
+            "फूड प्रोसेसिंग प्लांट"
+          ],
+          "benchmarkRangeHi": "₹4.5 लाख – ₹65 लाख+ (दाल/आटा/मसाला/डेयरी/पैक फूड लाइन टर्नकी)",
+          "scopeSummaryProHi": "ग्रेडिंग से ग्राइंडिंग व पैकिंग मशीन इरेक्शन, FSSAI लेआउट और ट्रायल प्रोडक्शन बैच।"
+        },
+        {
+          "id": "aquaculture",
+          "nameEn": "Aquaculture / fish farm setup",
+          "nameHi": "मछली पालन यूनिट सेटअप",
+          "aliases": [
+            "fish farm setup",
+            "aquaculture project",
+            "मछली पालन सेटअप"
+          ],
+          "benchmarkRangeHi": "₹2.5 लाख – ₹28 लाख+ (मछली/झींगा तालाब लाइनिंग, एरेटर व बायोफ्लॉक प्लांट)",
+          "scopeSummaryProHi": "तालाब खुदाई, HDPE लाइनर, पैडल-व्हील एरेटर, सौर पंप व जल परीक्षण किट हैंडओवर।"
+        }
+      ]
+    },
+    {
+      "id": "audit_research",
+      "nameEn": "Third-Party Quality Audit, TPI, PMC & Market Research",
+      "nameHi": "थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च प्रोजेक्ट्स (QCI/REPL/QACA/Ipsos)",
+      "rateModeIds": [
+        "audit",
+        "sample",
+        "assessment",
+        "milestone",
+        "monthly",
+        "fixed"
+      ],
+      "scopeEn": "Audit methodology, certified assessor/enumerator mobilization across districts, geo-tagged digital evidence, multi-tier QC check, MIS dashboard and final sign-off",
+      "scopeHi": "ऑडिट मेथडोलॉजी, जिलों में प्रमाणित असेसर/सर्वेयर टीम मोबिलाइजेशन, जियो-टैग्ड डिजिटल साक्ष्य, बहु-स्तरीय गुणवत्ता जांच (QC), लाइव MIS डैशबोर्ड व अंतिम प्रमाणन रिपोर्ट",
+      "items": [
+        {
+          "id": "tpi_infra_audit",
+          "nameEn": "Third-Party Infrastructure & Public Scheme TPI / QA",
+          "nameHi": "इन्फ्रास्ट्रक्चर व सरकारी योजना थर्ड-पार्टी क्वालिटी ऑडिट / TPI (QCI/REPL मॉडल)",
+          "aliases": [
+            "qci",
+            "repl",
+            "tpi",
+            "third party inspection",
+            "infra audit",
+            "pmc",
+            "quality audit",
+            "जल जीवन",
+            "सड़क जांच"
+          ],
+          "scopeEn": "Site field engineers mobilization, material & workmanship QA tests, geo-tagged snag reporting, RA bill verification and client MIS review",
+          "scopeHi": "प्रोजेक्ट जिलों में क्वालिटी इंजीनियर तैनात करना, सड़क-निर्माण-पाइपलाइन सैंपल टेस्टिंग, जियो-टैग्ड त्रुटि रिपोर्ट, बिल मिलान और नियमित PMC/TPI समीक्षा।",
+          "benchmarkRangeHi": "₹1,800 – ₹4,800 / साइट विजिट • कुल प्रोजेक्ट का 1.2% – 3.5% TPI/PMC कॉन्ट्रैक्ट (+ TA/DA)",
+          "scopeSummaryProHi": "सरकारी विभागों, स्मार्ट सिटी, जल जीवन मिशन व बड़े बिल्डरों के लिए स्वतंत्र गुणवत्ता नियंत्रण (TPI) और प्रोजेक्ट प्रबंधन।"
+        },
+        {
+          "id": "skill_assessment_drive",
+          "nameEn": "Skill Assessment & Training Center Audit Program (QACA/SSC)",
+          "nameHi": "राष्ट्रीय/राज्य कौशल मूल्यांकन व प्रशिक्षण केंद्र ऑडिट प्रोग्राम (QACA / NSDC / SSC मॉडल)",
+          "aliases": [
+            "qaca",
+            "nsdc",
+            "ncvet",
+            "pmkvy",
+            "ssc",
+            "assessor",
+            "assessment agency",
+            "skill center audit",
+            "कौशल विकास असेसमेंट"
+          ],
+          "scopeEn": "Certified assessor deployment, training center infrastructure/biometric verification, practical exam supervision, result moderation and compliance audit",
+          "scopeHi": "ToA-प्रमाणित फ्रीलांस असेसर पैनल आवंटन, प्रशिक्षण केंद्र लैब/उपकरण सत्यापन, लाइव बायोमेट्रिक व वीडियो परीक्षा, और समयबद्ध परिणाम अपलोड।",
+          "benchmarkRangeHi": "₹2,000 – ₹4,500 / केंद्र ऑडिट या ₹80 – ₹180 / कैंडिडेट बल्क ड्राइव (+ वास्तविक TA/DA)",
+          "scopeSummaryProHi": "एजेंसियों व सरकारी कौशल मिशनों के लिए पैन-इंडिया असेसमेंट निष्पादन, केंद्र ग्रेडिंग व पारदर्शी परीक्षा प्रबंधन।"
+        },
+        {
+          "id": "market_consumer_study",
+          "nameEn": "Pan-India Market Research, Consumer & Social Field Survey (Ipsos/Kantar)",
+          "nameHi": "पैन-इंडिया मार्केट रिसर्च, कंज्यूमर व सोशल फील्ड सर्वे प्रोजेक्ट (Ipsos / Kantar मॉडल)",
+          "aliases": [
+            "ipsos",
+            "kantar",
+            "nielsen",
+            "market research",
+            "capi survey",
+            "field survey",
+            "consumer survey",
+            "voter survey",
+            "मार्केट सर्वे"
+          ],
+          "scopeEn": "Sampling design, bilingual questionnaire scripting on CAPI, regional enumerator training, 20% back-check QC, audio audit and final tabulated insights",
+          "scopeHi": "सैंपल डिज़ाइन, CAPI मोबाइल सर्वे स्क्रिप्टिंग, क्षेत्रीय सर्वेयर प्रशिक्षण, GPS/ऑडियो द्वारा 20% बैक-चेक क्वालिटी कंट्रोल और डेटा विश्लेषण रिपोर्ट।",
+          "benchmarkRangeHi": "₹120 – ₹450 / वैलिड सैंपल (500–25,000+ सैंपल स्केल पर प्रोजेक्ट टर्नकी)",
+          "scopeSummaryProHi": "कंज्यूमर ब्रांड्स, NGO, मीडिया और चुनाव सर्वे के लिए बहु-राज्यीय सटीक प्राइमरी डेटा कलेक्शन एवं रिसर्च रिपोर्टिंग।"
+        },
+        {
+          "id": "retail_brand_mystery",
+          "nameEn": "Multi-City Mystery Shopping, Dealer & Retail Brand Audit (BB Model)",
+          "nameHi": "मल्टी-सिटी मिस्ट्री ऑडिट, डीलर नेटवर्क व ब्रांड मर्चेंडाइजिंग प्रोग्राम (BB / ब्रांड ऑडिट मॉडल)",
+          "aliases": [
+            "bb",
+            "bare international",
+            "mystery audit",
+            "mystery shopping",
+            "brand audit",
+            "retail audit",
+            "dealer audit",
+            "मिस्ट्री शॉपिंग"
+          ],
+          "scopeEn": "City-wise shopper selection, SOP briefing, undercover visit & interaction scoring, display/stock verification and consolidated city dashboard",
+          "scopeHi": "शहर-वार मिस्ट्री शॉपर्स चयन, गोपनीय स्टोर/शोरूम विजिट, सेवा-व्यवहार व डिस्प्ले मानक स्कोरिंग, बिल साक्ष्य और समेकित डैशबोर्ड।",
+          "benchmarkRangeHi": "₹450 – ₹1,400 / आउटलेट ऑडिट (+ प्रति स्टोर वास्तविक खरीद व्यय रीइंबर्समेंट)",
+          "scopeSummaryProHi": "बैंकों, ऑटो डीलरों, रिटेल चेन व होटलों के लिए देशभर में ग्राहक अनुभव और ब्रांड अनुपालन का गोपनीय मूल्यांकन।"
+        },
+        {
+          "id": "esg_iso_safety_audit",
+          "nameEn": "Industrial Safety, ISO, FSSAI & ESG Compliance Audit Project",
+          "nameHi": "कारखाना सुरक्षा, ISO, पर्यावरण (ESG) व खाद्य सुरक्षा (FSSAI) कम्प्लायंस ऑडिट प्रोजेक्ट",
+          "aliases": [
+            "iso audit",
+            "fssai audit",
+            "esg audit",
+            "factory safety audit",
+            "ehs audit",
+            "फैक्ट्री ऑडिट"
+          ],
+          "scopeEn": "Facility risk inspection, statutory document gap analysis, fire & environmental compliance scoring, corrective action plan (CAPA) and certification prep",
+          "scopeHi": "फैक्ट्री सुरक्षा व अग्नि मानक निरीक्षण, कानूनी दस्तावेज़ गैप विश्लेषण, ISO/FSSAI चेकलिस्ट स्कोरिंग और सुधार कार्य योजना (CAPA)।",
+          "benchmarkRangeHi": "₹8,500 – ₹65,000 / यूनिट ऑडिट (प्लांट आकार व मल्टी-लोकेशन पैकेज अनुसार)",
+          "scopeSummaryProHi": "विनिर्माण इकाइयों, गोदामों व खाद्य कंपनियों के लिए प्रमाणन-पूर्व ऑडिट और मानक अनुपालन प्रबंधन।"
+        },
+        {
+          "id": "field_verification_drive",
+          "nameEn": "Large-Scale KYC, Asset, Insurance & Warehouse Stock Audit Drive",
+          "nameHi": "बड़े पैमाने पर बैंकिंग KYC, लोन एसेट, बीमा व गोदाम स्टॉक सत्यापन प्रोजेक्ट",
+          "aliases": [
+            "kyc drive",
+            "asset verification",
+            "stock audit",
+            "warehouse audit",
+            "bgv drive",
+            "बैंक एसेट जांच"
+          ],
+          "scopeEn": "District agent routing, geo-fenced photo/video verification, physical stock weighment/count matching, TAT SLA tracking and API/MIS delivery",
+          "scopeHi": "जिला-वार वेरिफिकेशन एजेंट असाइनमेंट, लाइव GPS फोटो साक्ष्य, गोदाम तौल-गिनती मिलान व निर्धारित 24–48 घंटे SLA डिलीवरी।",
+          "benchmarkRangeHi": "₹150 – ₹450 / केस या ₹45,000 – ₹5 लाख+ मासिक डिस्ट्रिक्ट वॉल्यूम कॉन्ट्रैक्ट",
+          "scopeSummaryProHi": "NBFC, बैंक, एग्री-लेंडर्स व बीमा कंपनियों के लिए पैन-इंडिया फिजिकल वेरिफिकेशन एवं रिस्क ऑडिट सेवा।"
+        }
+      ]
+    }
+  ]
+}

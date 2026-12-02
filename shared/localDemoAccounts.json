@@ -1,0 +1,80 @@
+[
+  {
+    "id": "DEMO-CUS-01",
+    "name": "Demo Customer 1",
+    "role": "CUSTOMER",
+    "phone": "0000000011",
+    "category": ""
+  },
+  {
+    "id": "DEMO-CUS-02",
+    "name": "Demo Customer 2",
+    "role": "CUSTOMER",
+    "phone": "0000000012",
+    "category": ""
+  },
+  {
+    "id": "DEMO-PRO-01",
+    "name": "Demo Karigar 1",
+    "role": "CONTRACTOR",
+    "phone": "0000000021",
+    "category": "carpenter"
+  },
+  {
+    "id": "DEMO-PRO-02",
+    "name": "Demo Karigar 2",
+    "role": "CONTRACTOR",
+    "phone": "0000000022",
+    "category": "plumber"
+  },
+  {
+    "id": "DEMO-PRJ-01",
+    "name": "Demo Full Project Contractor 1",
+    "role": "CONTRACTOR",
+    "phone": "0000000031",
+    "category": "project_contract",
+    "projectWorkId": "house",
+    "pricingMode": "project_boq",
+    "mainCategory": "project_building"
+  },
+  {
+    "id": "DEMO-PRJ-02",
+    "name": "Demo Full Project Contractor 2",
+    "role": "CONTRACTOR",
+    "phone": "0000000032",
+    "category": "project_contract",
+    "projectWorkId": "wedding",
+    "pricingMode": "project_event",
+    "mainCategory": "project_events"
+  },
+  {
+    "id": "DEMO-VEN-01",
+    "name": "Demo Supplier 1",
+    "role": "VENDOR",
+    "phone": "0000000041",
+    "category": "",
+    "supplierCategoryId": "civil"
+  },
+  {
+    "id": "DEMO-VEN-02",
+    "name": "Demo Supplier 2",
+    "role": "VENDOR",
+    "phone": "0000000042",
+    "category": "",
+    "supplierCategoryId": "decor"
+  },
+  {
+    "id": "DEMO-ADM-01",
+    "name": "Demo Admin 1",
+    "role": "ADMIN",
+    "phone": "0000000051",
+    "category": ""
+  },
+  {
+    "id": "DEMO-ADM-02",
+    "name": "Demo Admin 2",
+    "role": "ADMIN",
+    "phone": "0000000052",
+    "category": ""
+  }
+]

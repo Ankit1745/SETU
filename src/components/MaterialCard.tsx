@@ -12,8 +12,9 @@ interface MaterialCardProps {
 export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart }) => {
   const safeMrp = Number(item.mrp) || 0;
   const safePrice = Math.max(0, Number(item.sellingPrice) || 0);
+  const isQuoteOnly = Boolean(item.quoteOnly || safePrice <= 0);
   const discountPercent =
-    safeMrp > 0 && safeMrp > safePrice
+    !isQuoteOnly && safeMrp > 0 && safeMrp > safePrice
       ? Math.round(((safeMrp - safePrice) / safeMrp) * 100)
       : 0;
 
@@ -41,8 +42,16 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart })
         </Text>
 
         <View style={styles.priceRow}>
-          <Text style={styles.sellingPrice}>₹{item.sellingPrice}</Text>
-          <Text style={styles.mrpText}>₹{item.mrp}</Text>
+          {isQuoteOnly ? (
+            <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#FDE68A' }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>भाव पूछें</Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.sellingPrice}>₹{safePrice}</Text>
+              {safeMrp > safePrice && <Text style={styles.mrpText}>₹{safeMrp}</Text>}
+            </>
+          )}
           <Text style={styles.unitText}>{item.unit}</Text>
         </View>
 
@@ -63,12 +72,12 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart })
         </View>
 
         <TouchableOpacity
-          style={styles.orderButton}
+          style={[styles.orderButton, isQuoteOnly && { backgroundColor: '#0F766E' }]}
           onPress={() => onAddToCart(item)}
           activeOpacity={0.8}
         >
-          <MaterialCommunityIcons name="cart-plus" size={15} color="#FFFFFF" />
-          <Text style={styles.orderButtonText}>मटेरियल ऑर्डर करें</Text>
+          <MaterialCommunityIcons name={isQuoteOnly ? 'message-text-outline' : 'cart-plus'} size={15} color="#FFFFFF" />
+          <Text style={styles.orderButtonText}>{isQuoteOnly ? 'सामान का भाव पूछें' : 'मटेरियल ऑर्डर करें'}</Text>
         </TouchableOpacity>
       </View>
     </View>

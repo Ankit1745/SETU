@@ -73,6 +73,27 @@ const TECHNICAL_KNOWLEDGE_BASE = [
 2. Wire-brush flaking spots -> 1 coat damp-barrier primer -> 2 coats waterproof wall putty -> fine sanding.
 3. Finish interior walls with 2 coats washable emulsion (~110 sq.ft/L double coat) and exterior with weather-shield coating.`,
   },
+  {
+    id: 'qci_assessor_tpi',
+    test: /(qci|repl|qaca|\bbb\b|ipsos|kantar|assessor|असेसर|ऑडिट|tpi|mystery|capi|surveyor)/i,
+    testCompare: /(कहां|कहा|कैसे|रेट|rate|ta\/da|भत्ता|बैच|batch|किधर|join|company|एजेंसी)/i,
+    hi: `📋 **थर्ड-पार्टी ऑडिट, रिसर्च एजेंसी व फ्रीलांस असेसर गाइड:**
+• **एजेंसी प्रोजेक्ट (QCI / REPL / QACA / BB / Ipsos / Kantar):** Flow 2 ("संपूर्ण टर्नकी प्रोजेक्ट → थर्ड-पार्टी क्वालिटी ऑडिट, TPI, PMC और मार्केट रिसर्च") में टर्नकी ऑडिट कॉन्ट्रैक्ट के रूप में आते हैं।
+• **फ्रीलांस असेसर / इंस्पेक्टर / सर्वेयर:** Flow 1 → श्रेणी #21 में जुड़ते हैं। मानक दरें: NSDC असेसर ₹1,800–₹3,500/बैच • QCI/QACA ₹2,500–₹6,500/दिन • TPI सिविल ₹1,800–₹4,500/विजिट • CAPI सर्वे ₹80–₹350/सैंपल (+ आउटस्टेशन यात्रा TA/DA अलग)।`,
+    en: `📋 **Audit, TPI & Assessment Ecosystem Guide:**
+• **Agencies (QCI, REPL, QACA, BB, Ipsos, Kantar):** Engage via Flow 2 (Turnkey → Third-Party Quality Audit, TPI & Research).
+• **Freelance Assessors & Surveyors:** Register under Flow 1 (#21 Assessment & Audit) with transparent per-batch / man-day / sample rates plus outstation TA/DA.`,
+  },
+  {
+    id: 'property_registry_vastu',
+    test: /(रजिस्ट्री|नामांतरण|वास्तु|वैल्यूएशन|ब्रोकर|registry|mutation|vastu|valuation|property)/i,
+    testCompare: /(रेट|rate|कितना|कैसे|फीस|fee|ब्रोकरेज|brokerage|नक्शा)/i,
+    hi: `🏛️ **प्रॉपर्टी, रजिस्ट्री, वैल्यूएशन व वास्तु मानक गाइड:**
+• **रजिस्ट्री व नामांतरण ड्राफ्टिंग:** सेवा शुल्क ₹2,500–₹8,500 (+ सरकारी ई-स्टाम्प व चालान वास्तविक रसीद अनुसार)।
+• **बैंक प्रॉपर्टी वैल्यूएशन:** ₹2,000–₹6,000 (आवासीय) • ₹6,000+ (कमर्शियल चार्टर्ड इंजीनियर रिपोर्ट)।
+• **वास्तु कंसल्टेशन:** ₹2,100–₹11,000 (ऑन-साइट) • **किराया/सेल ब्रोकरेज:** तय 15–30 दिन किराया या 1%–2% सौदा फाइनल होने पर।`,
+    en: `🏛️ **Property, Registry & Vastu Standards:** Registry/mutation service ₹2,500–₹8,500 (+ statutory stamp duty), bank valuation ₹2,000–₹6,000, on-site Vastu ₹2,100–₹11,000.`,
+  },
 ];
 
 function matchDomainKnowledgeReply(query = '', language = 'hi') {

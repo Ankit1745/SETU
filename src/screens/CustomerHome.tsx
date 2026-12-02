@@ -19,6 +19,8 @@ import {
   MaterialItem,
   MegaContract,
   QuickServiceItem,
+  JobRequest,
+  SupplierProfile,
 } from '../data/mockData';
 import { showAppAlert } from '../utils/appAlert';
 import { ContractorCard } from '../components/ContractorCard';
@@ -36,15 +38,24 @@ import { useResponsive } from '../hooks/useResponsive';
 import { normalizeTradeCategory } from '../data/tradeRateConfig';
 import {
   SERVICE_CATEGORIES,
+  PROJECT_SERVICE_CATEGORIES,
+  ALL_SERVICE_CATEGORIES,
+  SUPPLIER_STORE_CATEGORIES,
   ServiceSubcategoryItem,
   getMainCategoryById,
+  getSupplierCategoryById,
 } from '../data/serviceCatalog';
+import { SupplyCategoryPicker } from '../components/SupplyCategoryPicker';
+import { WorkSupplyList } from '../components/WorkSupplyList';
+import { getWorkSupplyIds, matchesSupplyCategory, getSupplyCategory } from '../data/supplyCatalog';
 import { CascadingCategoryDropdowns } from '../components/CascadingCategoryDropdowns';
 import { pushBackHandler } from '../utils/webBackHandler';
 
 interface CustomerHomeProps {
   contractors: Contractor[];
   materials?: MaterialItem[];
+  supplierProfiles?: SupplierProfile[];
+  savedRequests?: JobRequest[];
   currentLocation: string;
   isLocationPickerOpen?: boolean;
   onOpenLocationPicker: () => void;
@@ -101,6 +112,8 @@ function safeLocalRemove(key: string): void {
 export const CustomerHome: React.FC<CustomerHomeProps> = ({
   contractors,
   materials = INITIAL_MATERIALS,
+  supplierProfiles = [],
+  savedRequests = [],
   currentLocation,
   isLocationPickerOpen = false,
   onOpenLocationPicker,
@@ -128,6 +141,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const postModalResponsive = getModalStyles({ maxWidth: 620 });
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [marketFlow, setMarketFlow] = useState<'SERVICES' | 'TURNKEY' | 'SUPPLIERS'>('SERVICES');
+  const [selectedSupplyCatId, setSelectedSupplyCatId] = useState<string>('civil');
+  const [selectedSupplierShop, setSelectedSupplierShop] = useState<SupplierProfile | null>(null);
+  const [quoteMaterialItem, setQuoteMaterialItem] = useState<MaterialItem | null>(null);
+  const [quoteQtyText, setQuoteQtyText] = useState('10');
+  const [quoteCityText, setQuoteCityText] = useState('');
+  const [quoteNoteText, setQuoteNoteText] = useState('');
   const [selectedNeed, setSelectedNeed] = useState<'ALL' | 'QUICK' | 'CONSTRUCTION' | 'WEDDING' | 'MATERIALS'>('ALL');
   const [selectedTierFilter, setSelectedTierFilter] = useState<'ALL' | 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR'>(() => {
     const saved = safeSessionGet('setu_home_tier_filter');
@@ -341,13 +361,39 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     }
   }, [selectedContractorForBooking]);
 
-  // Dynamic filter for contractors based on Selected Need, Tier, Category, and Rate Type
+  React.useEffect(() => {
+    if (selectedSupplierShop) {
+      return pushBackHandler('supplier_shop', () => {
+        setSelectedSupplierShop(null);
+        return true;
+      }, 'supplier=' + selectedSupplierShop.id);
+    }
+  }, [selectedSupplierShop]);
+
+  React.useEffect(() => {
+    if (quoteMaterialItem) {
+      return pushBackHandler('material_quote', () => {
+        setQuoteMaterialItem(null);
+        return true;
+      }, 'matquote=' + quoteMaterialItem.id);
+    }
+  }, [quoteMaterialItem]);
+
+  // Dynamic filter for contractors across Flow 1 (Skilled) & Flow 2 (Turnkey)
   const filteredContractors = contractors.filter((c) => {
     const cat = c.category || 'general';
     const normProCat = normalizeTradeCategory(cat);
-    const isTurnkeyPro = c.partnerTier === 'TURNKEY_CONTRACTOR' || normProCat === 'turnkey_builder';
-    if (selectedTierFilter === 'TURNKEY_CONTRACTOR' && !isTurnkeyPro) return false;
-    if (selectedTierFilter === 'SKILLED_WORKER' && isTurnkeyPro) return false;
+    const isTurnkeyPro =
+      c.partnerTier === 'TURNKEY_CONTRACTOR' ||
+      normProCat === 'turnkey_builder' ||
+      cat === 'project_contract';
+
+    if (marketFlow === 'TURNKEY') {
+      if (!isTurnkeyPro) return false;
+    } else if (marketFlow === 'SERVICES') {
+      if (selectedTierFilter === 'TURNKEY_CONTRACTOR' && !isTurnkeyPro) return false;
+      if (selectedTierFilter === 'SKILLED_WORKER' && isTurnkeyPro) return false;
+    }
     // 1. Need filter
     if (selectedNeed === 'QUICK' && !c.isQuickAvailable) return false;
     if (
@@ -372,7 +418,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         return false;
       }
     } else if (selectedMainCategory !== 'all') {
-      const mainObj = getMainCategoryById(selectedMainCategory);
+      const activePool = marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES;
+      const mainObj = getMainCategoryById(selectedMainCategory, activePool);
       const allowedCanonicals = mainObj.subcategories.map((s) => s.canonicalTradeId);
       const matchesMainField = c.mainCategory === selectedMainCategory;
       const matchesCanonical = allowedCanonicals.includes(normProCat);
@@ -641,17 +688,124 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         </View>
           </View>
 
-        {/* 2. 12 MAIN CATEGORIES & CASCADING SUBCATEGORIES FILTER */}
+        {/* 2. 3-FLOW MARKETPLACE SWITCHER + HOMEPAGE TURNKEY CARD + CASCADING CATEGORIES */}
         <View style={[styles.categoriesSection, isTabletOrDesktop && styles.categoriesSectionDesktop]}>
-          {(() => {
+          {/* Dedicated Homepage Entry Card for Flow 2: End-to-End Turnkey Contracts */}
+          <TouchableOpacity
+            onPress={() => {
+              setMarketFlow('TURNKEY');
+              setSelectedTierFilter('TURNKEY_CONTRACTOR');
+              setSelectedMainCategory(PROJECT_SERVICE_CATEGORIES[0]?.id || 'all');
+              setSelectedSubCategory(null);
+              setSelectedCategory('all');
+            }}
+            activeOpacity={0.9}
+            style={{
+              backgroundColor: '#0F172A',
+              borderRadius: 12,
+              padding: 13,
+              marginBottom: 12,
+              borderWidth: 1.5,
+              borderColor: marketFlow === 'TURNKEY' ? '#F59E0B' : '#334155',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                <Text style={{ color: '#FBBF24', fontSize: 13.5, fontWeight: '900' }}>
+                  🏢 {language === 'en' ? 'End-to-End Turnkey Projects (A-to-Z)' : 'संपूर्ण टर्नकी प्रोजेक्ट (A-to-Z कॉन्ट्रैक्ट)'}
+                </Text>
+                <View style={{ backgroundColor: '#1E293B', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ color: '#38BDF8', fontSize: 10, fontWeight: '800' }}>
+                    {PROJECT_SERVICE_CATEGORIES.length} समूह • {PROJECT_SERVICE_CATEGORIES.reduce((a, g) => a + g.subcategories.length, 0)} प्रोजेक्ट
+                  </Text>
+                </View>
+              </View>
+              <Text style={{ color: '#CBD5E1', fontSize: 11.5, lineHeight: 16 }}>
+                {language === 'en'
+                  ? 'Houses, Interiors, Weddings, Solar, Industrial PEB & QCI/TPI/Ipsos Audit Drives — full scope & transparent quotes.'
+                  : 'पूरा घर निर्माण, शादी इवेंट, सोलर, फैक्ट्री या थर्ड-पार्टी क्वालिटी ऑडिट/मार्केट रिसर्च (QCI/REPL/QACA/Ipsos) — सर्वे से हैंडओवर तक।'}
+              </Text>
+            </View>
+            <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}>
+              <Text style={{ color: '#0F172A', fontSize: 11.5, fontWeight: '900' }}>
+                {language === 'en' ? 'Explore ➔' : 'खोलें ➔'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Primary 3-Flow Tabs */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
+          >
+            {[
+              {
+                id: 'SERVICES' as const,
+                label: language === 'en' ? `👷 Skills & Services (${SERVICE_CATEGORIES.length})` : `👷 कारीगर और सेवाएँ (${SERVICE_CATEGORIES.length} श्रेणियाँ)`,
+                color: '#2563EB',
+              },
+              {
+                id: 'TURNKEY' as const,
+                label: language === 'en' ? `🏢 Turnkey Projects (${PROJECT_SERVICE_CATEGORIES.length})` : `🏢 टर्नकी प्रोजेक्ट A-to-Z (${PROJECT_SERVICE_CATEGORIES.length})`,
+                color: '#7C3AED',
+              },
+              {
+                id: 'SUPPLIERS' as const,
+                label: language === 'en' ? `🏪 Material Suppliers (${SUPPLIER_STORE_CATEGORIES.length})` : `🏪 सामग्री सप्लायर (${SUPPLIER_STORE_CATEGORIES.length})`,
+                color: '#0F766E',
+              },
+            ].map((tab) => {
+              const active = marketFlow === tab.id;
+              return (
+                <TouchableOpacity
+                  key={tab.id}
+                  onPress={() => {
+                    setMarketFlow(tab.id);
+                    if (tab.id === 'SERVICES') {
+                      setSelectedTierFilter('ALL');
+                      setSelectedMainCategory('all');
+                      setSelectedSubCategory(null);
+                      setSelectedCategory('all');
+                    } else if (tab.id === 'TURNKEY') {
+                      setSelectedTierFilter('TURNKEY_CONTRACTOR');
+                      setSelectedMainCategory('all');
+                      setSelectedSubCategory(null);
+                      setSelectedCategory('all');
+                    }
+                  }}
+                  activeOpacity={0.85}
+                  style={{
+                    paddingHorizontal: 13,
+                    paddingVertical: 8,
+                    borderRadius: 999,
+                    backgroundColor: active ? tab.color : '#FFFFFF',
+                    borderWidth: 1.5,
+                    borderColor: active ? tab.color : '#CBD5E1',
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : '#1E293B' }}>
+                    {tab.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+
+          {marketFlow !== 'SUPPLIERS' && (() => {
+            const activeCatalogList = marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES;
             const catList = [
               {
                 id: 'all',
                 label:
-                  language === 'hi'
-                    ? `🌟 सभी ${SERVICE_CATEGORIES.length} श्रेणियाँ`
-                    : `🌟 All ${SERVICE_CATEGORIES.length} Categories`,
-                color: COLORS.primary,
+                  language === 'en'
+                    ? `🌟 All ${activeCatalogList.length} ${marketFlow === 'TURNKEY' ? 'Project Groups' : 'Categories'}`
+                    : `🌟 सभी ${activeCatalogList.length} ${marketFlow === 'TURNKEY' ? 'प्रोजेक्ट समूह' : 'श्रेणियाँ'}`,
+                color: marketFlow === 'TURNKEY' ? '#7C3AED' : COLORS.primary,
                 action: () => {
                   setSelectedMainCategory('all');
                   setSelectedSubCategory(null);
@@ -659,9 +813,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   setSelectedNeed('ALL');
                 },
               },
-              ...SERVICE_CATEGORIES.map((mc) => ({
+              ...activeCatalogList.map((mc) => ({
                 id: mc.id,
-                label: `${mc.number}. ${language === 'en' ? mc.nameEn : mc.nameHi.split('-')[0].trim()}`,
+                label: `${mc.number}. ${language === 'en' ? mc.nameEn : mc.nameHi.split('(')[0].split('-')[0].trim()}`,
                 color: mc.color,
                 action: () => {
                   setSelectedMainCategory(mc.id);
@@ -672,7 +826,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               })),
             ];
             const activeMainObj =
-              selectedMainCategory !== 'all' ? getMainCategoryById(selectedMainCategory) : null;
+              selectedMainCategory !== 'all' ? getMainCategoryById(selectedMainCategory, activeCatalogList) : null;
 
             return (
               <View>
@@ -797,6 +951,54 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       );
                     })}
                   </ScrollView>
+                )}
+
+                {/* Researched India Benchmark Rates, DA Policy & Work-to-Supply Links */}
+                {(selectedSubCategory || activeMainObj) && (
+                  <View
+                    style={{
+                      marginTop: 10,
+                      backgroundColor: '#F8FAFC',
+                      borderWidth: 1.5,
+                      borderColor: '#CBD5E1',
+                      borderRadius: 12,
+                      padding: 12,
+                    }}
+                  >
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A' }}>
+                      📊 {selectedSubCategory ? (language === 'en' ? selectedSubCategory.nameEn : selectedSubCategory.nameHi) : (language === 'en' ? activeMainObj?.nameEn : activeMainObj?.nameHi)}
+                    </Text>
+                    {Boolean(selectedSubCategory?.rateRangeHi || activeMainObj?.rateModelSummaryHi) && (
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0369A1', marginTop: 4 }}>
+                        💰 मानक भारतीय दरें: {selectedSubCategory?.rateRangeHi || activeMainObj?.rateModelSummaryHi}
+                      </Text>
+                    )}
+                    {Boolean(selectedSubCategory?.billingBasisHi) && (
+                      <Text style={{ fontSize: 12, color: '#334155', marginTop: 3, lineHeight: 17 }}>
+                        📏 बिलिंग आधार: {selectedSubCategory?.billingBasisHi}
+                      </Text>
+                    )}
+                    {Boolean(selectedSubCategory?.daNoteHi || activeMainObj?.daPolicyHi) && (
+                      <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 3, lineHeight: 16 }}>
+                        🚕 शर्तें / TA-DA: {selectedSubCategory?.daNoteHi || activeMainObj?.daPolicyHi}
+                      </Text>
+                    )}
+                    {Boolean(selectedSubCategory?.professionalBioHi) && (
+                      <Text style={{ fontSize: 11.5, color: '#0F766E', marginTop: 4, fontWeight: '700' }}>
+                        🛠️ {selectedSubCategory?.professionalBioHi}
+                      </Text>
+                    )}
+                    {selectedSubCategory && (
+                      <WorkSupplyList
+                        ids={getWorkSupplyIds(selectedSubCategory.id, marketFlow === 'TURNKEY')}
+                        isEn={language === 'en'}
+                        onSelectSupply={(supplyId) => {
+                          setSelectedSupplyCatId(supplyId);
+                          setMarketFlow('SUPPLIERS');
+                        }}
+                      />
+                    )}
+                  </View>
                 )}
               </View>
             );
@@ -999,17 +1201,22 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             })}
           </ScrollView>
 
+          {marketFlow !== 'SUPPLIERS' && (
+            <>
           <View style={styles.prosHeaderRow}>
             <View>
               <Text style={styles.prosSectionTitle}>
-                {selectedTierFilter === 'TURNKEY_CONTRACTOR'
+                {marketFlow === 'TURNKEY' || selectedTierFilter === 'TURNKEY_CONTRACTOR'
                   ? language === 'en'
-                    ? 'A-to-Z Complete Project Contractors'
-                    : 'पूर्ण प्रोजेक्ट (A-to-Z) महा-ठेकेदार'
+                    ? 'End-to-End Turnkey Project Contractors (A-to-Z)'
+                    : 'संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसियाँ (A-to-Z)'
                   : t.nearbyTitle}
               </Text>
               <Text style={styles.prosSectionSub}>
-                {filteredContractors.length} {language === 'hi' ? 'सत्यापित कारीगर उपलब्ध (15 मिनट आगमन)' : 'Verified pros available (15m arrival)'}
+                {filteredContractors.length}{' '}
+                {marketFlow === 'TURNKEY'
+                  ? language === 'en' ? 'turnkey project contractors available' : 'टर्नकी प्रोजेक्ट पार्टनर उपलब्ध'
+                  : language === 'hi' ? 'सत्यापित कारीगर / विशेषज्ञ उपलब्ध' : 'Verified pros available'}
               </Text>
             </View>
           </View>
@@ -1078,23 +1285,50 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               ))}
             </View>
           )}
+            </>
+          )}
 
-          {/* 6. LIVE SUPPLIER RAW MATERIALS SHOWROOM (Auto-updated as shops add stock) */}
-          {materials.length > 0 && (() => {
+          {/* 6. FLOW 3: MATERIAL & EQUIPMENT SUPPLIERS (40 Categories + Shop Profiles + "भाव पूछें") */}
+          {(marketFlow === 'SUPPLIERS' || materials.length > 0 || supplierProfiles.length > 0) && (() => {
+            const linkedWorkSupplySet = selectedSubCategory
+              ? new Set(getWorkSupplyIds(selectedSubCategory.id, marketFlow === 'TURNKEY'))
+              : new Set<string>();
+
+            const activeSupplySet =
+              marketFlow === 'SUPPLIERS'
+                ? new Set([selectedSupplyCatId])
+                : linkedWorkSupplySet;
+
+            const matchingSuppliers = supplierProfiles.filter((sp) => {
+              if (marketFlow === 'SUPPLIERS') {
+                return sp.supplyCategoryId === selectedSupplyCatId;
+              }
+              if (linkedWorkSupplySet.size > 0) {
+                return linkedWorkSupplySet.has(sp.supplyCategoryId);
+              }
+              return false;
+            });
+
             const visibleMaterials = materials.filter((m) => {
               if (m.inStock === false) return false;
-              if (selectedSubCategory || selectedCategory !== 'all') {
-                const rawMatCat = String(m.category || 'general').toLowerCase();
-                if (rawMatCat !== 'general') {
-                  const targetCat = selectedSubCategory?.canonicalTradeId || selectedCategory;
-                  const normSel = normalizeTradeCategory(targetCat);
-                  const matCat = normalizeTradeCategory(rawMatCat);
-                  if (matCat !== normSel) return false;
+              if (marketFlow === 'SUPPLIERS') {
+                if (!matchesSupplyCategory(m, activeSupplySet)) return false;
+              } else if (selectedSubCategory || selectedCategory !== 'all') {
+                if (linkedWorkSupplySet.size > 0 && m.supplyCategoryId) {
+                  if (!linkedWorkSupplySet.has(m.supplyCategoryId)) return false;
+                } else {
+                  const rawMatCat = String(m.category || 'general').toLowerCase();
+                  if (rawMatCat !== 'general') {
+                    const targetCat = selectedSubCategory?.canonicalTradeId || selectedCategory;
+                    const normSel = normalizeTradeCategory(targetCat);
+                    const matCat = normalizeTradeCategory(rawMatCat);
+                    if (matCat !== normSel) return false;
+                  }
                 }
               } else if (selectedMainCategory !== 'all') {
                 const rawMatCat = String(m.category || 'general').toLowerCase();
                 if (rawMatCat !== 'general') {
-                  const allowed = getMainCategoryById(selectedMainCategory).subcategories.map((s) => s.canonicalTradeId);
+                  const allowed = getMainCategoryById(selectedMainCategory, ALL_SERVICE_CATEGORIES).subcategories.map((s) => s.canonicalTradeId);
                   const matCat = normalizeTradeCategory(rawMatCat);
                   if (!allowed.includes(matCat)) return false;
                 }
@@ -1109,57 +1343,176 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }
               return true;
             });
-            if (visibleMaterials.length === 0) return null;
+
+            const selectedSupplyCatObj = getSupplyCategory(selectedSupplyCatId);
+
             return (
               <View style={{ marginTop: 22 }}>
                 <View style={styles.prosHeaderRow}>
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.prosSectionTitle}>
-                      {language === 'hi' ? '🏪 लाइव सप्लायर कच्चा माल (सीधे दुकान से)' : '🏪 Live Supplier Raw Materials'}
+                      {marketFlow === 'SUPPLIERS'
+                        ? (language === 'en' ? '🏪 Material & Equipment Suppliers (40 Categories)' : '🏪 सामग्री व उपकरण सप्लायर (9 समूह • 40 श्रेणियाँ)')
+                        : (language === 'en' ? '🏪 Linked Materials & Supplier Stock' : '🏪 इस काम से जुड़े सप्लायर व कच्चा माल')}
                     </Text>
                     <Text style={styles.prosSectionSub}>
                       {language === 'hi'
-                        ? `${visibleMaterials.length} थोक आइटम उपलब्ध • दुकानदार द्वारा जोड़ा गया लाइव स्टॉक`
-                        : `${visibleMaterials.length} wholesale items live from verified stores`}
+                        ? `${matchingSuppliers.length} सप्लायर दुकानें • ${visibleMaterials.length} सामान आइटम (दर न होने पर "भाव पूछें")`
+                        : `${matchingSuppliers.length} supplier stores • ${visibleMaterials.length} items ("Ask Rate" when unpriced)`}
                     </Text>
                   </View>
                 </View>
-                <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
-                  {visibleMaterials.map((item) => (
-                    <View
-                      key={item.id}
-                      style={proCols > 1 ? { width: proCardWidth as any } : undefined}
+
+                {marketFlow === 'SUPPLIERS' && (
+                  <SupplyCategoryPicker
+                    value={selectedSupplyCatId}
+                    onChange={setSelectedSupplyCatId}
+                    isEn={language === 'en'}
+                  />
+                )}
+
+                {marketFlow === 'SUPPLIERS' && matchingSuppliers.length === 0 && visibleMaterials.length === 0 && (
+                  <View style={styles.emptyCard}>
+                    <Ionicons name="storefront-outline" size={32} color="#0F766E" />
+                    <Text style={styles.emptyTitle}>
+                      {selectedSupplyCatObj ? (language === 'en' ? selectedSupplyCatObj.nameEn : selectedSupplyCatObj.nameHi) : 'सप्लायर श्रेणी'}
+                    </Text>
+                    <Text style={styles.emptySub}>
+                      {selectedSupplyCatObj?.examplesHi || 'इस श्रेणी में स्थानीय दुकानदार और थोक विक्रेता तेजी से जुड़ रहे हैं।'}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.resetBtn, { backgroundColor: '#0F766E' }]}
+                      onPress={() => {
+                        const sc = getSupplierCategoryById(selectedSupplyCatId);
+                        setQuoteMaterialItem({
+                          id: `ask_${selectedSupplyCatId}`,
+                          name: sc?.nameHi || 'कच्चा माल / उपकरण',
+                          brand: '',
+                          category: sc?.legacyCategory || 'general',
+                          supplyCategoryId: selectedSupplyCatId,
+                          mrp: 0,
+                          sellingPrice: 0,
+                          quoteOnly: true,
+                          unit: 'मात्रा अनुसार',
+                          bulkOffer: '',
+                          storeName: 'SETU स्थानीय सप्लायर नेटवर्क',
+                          storeDistance: currentLocation.split('•')[0].trim(),
+                          inStock: true,
+                          image: '',
+                        });
+                      }}
                     >
-                      <MaterialCard
-                        item={item}
-                        onAddToCart={(mat) => {
-                          onNewBookingCreated({
-                            id: 'mat_ord_' + Date.now(),
-                            contractorId: mat.vendorId || 'v1',
-                            contractorName: mat.storeName || 'SETU सप्लायर',
-                            category: mat.category || 'general',
-                            bookingMode: 'भाव_पूछें',
-                            workType: `सामग्री ऑर्डर: ${mat.name}`,
-                            totalLaborAmount: 0,
-                            finalMaterialAmount: mat.sellingPrice,
-                            workAddress: currentLocation,
-                            description: `${mat.name} (${mat.brand || 'मानक'}) — ₹${mat.sellingPrice} / ${mat.unit}`,
-                            date: 'आज / डिलीवरी अनुरोध',
-                          });
-                          showAppAlert(
-                            language === 'hi' ? '🛒 सामग्री अनुरोध भेजा गया!' : '🛒 Material Request Sent!',
-                            language === 'hi'
-                              ? `"${mat.name}" (₹${mat.sellingPrice} / ${mat.unit}) के लिए ${mat.storeName} को ऑर्डर अनुरोध भेज दिया गया है।`
-                              : `Order inquiry for "${mat.name}" sent to ${mat.storeName}.`
-                          );
-                        }}
-                      />
+                      <Text style={styles.resetBtnText}>💬 सीधे स्थानीय सप्लायर से भाव पूछें ➔</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {/* Supplier Store Profiles List */}
+                {matchingSuppliers.length > 0 && (
+                  <View style={{ marginBottom: 14, gap: 8 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
+                      🏬 सप्लायर दुकानें ({matchingSuppliers.length})
+                    </Text>
+                    <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
+                      {matchingSuppliers.map((shop) => (
+                        <TouchableOpacity
+                          key={shop.id}
+                          onPress={() => {
+                            setQuoteCityText(currentLocation.split('•')[0].trim());
+                            setSelectedSupplierShop(shop);
+                          }}
+                          activeOpacity={0.85}
+                          style={[
+                            {
+                              backgroundColor: '#F0FDFA',
+                              borderWidth: 1.5,
+                              borderColor: '#99F6E4',
+                              borderRadius: 12,
+                              padding: 12,
+                              marginBottom: 8,
+                            },
+                            proCols > 1 ? { width: proCardWidth as any, marginBottom: 0 } : undefined,
+                          ]}
+                        >
+                          <Text style={{ fontSize: 14, fontWeight: '900', color: '#115E59' }}>
+                            🏪 {shop.name}
+                          </Text>
+                          <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 3 }}>
+                            📍 {shop.locality}, {shop.city} • {shop.supplyCategoryNameHi || shop.categoryLabel}
+                          </Text>
+                          <Text style={{ fontSize: 12, color: '#0F172A', fontWeight: '700', marginTop: 5 }} numberOfLines={2}>
+                            उपलब्ध सामान: {(shop.itemNames || []).join(', ')} ({(shop.itemNames || []).length} आइटम)
+                          </Text>
+                          <Text style={{ fontSize: 11.5, color: '#0F766E', fontWeight: '800', marginTop: 6 }}>
+                            सप्लायर प्रोफाइल खोलें व सामान का भाव पूछें ➔
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
                     </View>
-                  ))}
-                </View>
+                  </View>
+                )}
+
+                {visibleMaterials.length > 0 && (
+                  <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
+                    {visibleMaterials.map((item) => (
+                      <View
+                        key={item.id}
+                        style={proCols > 1 ? { width: proCardWidth as any } : undefined}
+                      >
+                        <MaterialCard
+                          item={item}
+                          onAddToCart={(mat) => {
+                            setQuoteQtyText('10');
+                            setQuoteCityText(currentLocation.split('•')[0].trim());
+                            setQuoteNoteText('');
+                            setQuoteMaterialItem(mat);
+                          }}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
             );
           })()}
+
+          {/* Saved Non-Confirmed Quotation & Rate Inquiry Requests */}
+          {savedRequests.length > 0 && (
+            <View
+              style={{
+                marginTop: 18,
+                backgroundColor: '#FFFBEB',
+                borderWidth: 1,
+                borderColor: '#FDE68A',
+                borderRadius: 12,
+                padding: 12,
+                gap: 6,
+              }}
+            >
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#92400E' }}>
+                📋 आपके भेजे गए कोटेशन और भाव पूछताछ अनुरोध ({savedRequests.length}) — पुष्ट बुकिंग नहीं
+              </Text>
+              {savedRequests.slice(0, 6).map((req) => (
+                <View
+                  key={req.id}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 8,
+                    padding: 8,
+                    borderWidth: 1,
+                    borderColor: '#FEF3C7',
+                  }}
+                >
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                    • {req.workType}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
+                    स्थिति: {req.status === 'REQUESTED' ? 'अनुरोध भेजा गया (पुष्टि लंबित)' : req.status} • 📍 {req.location}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
         </View>
       </ScrollView>
@@ -1403,6 +1756,171 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 {language === 'hi' ? 'जॉब पोस्ट करें (कारीगरों को अलर्ट भेजें) ➔' : 'Broadcast Job to Pros ➔'}
               </Text>
             </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 8. Supplier Store Profile Modal (Shows Shop Details, Linked Items & Direct "भाव पूछें") */}
+      <Modal
+        visible={Boolean(selectedSupplierShop)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedSupplierShop(null)}
+      >
+        <View style={postModalResponsive.overlayStyle}>
+          <View style={[styles.postModalCard, postModalResponsive.containerStyle]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.postModalHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.postModalTitle}>
+                    🏪 {selectedSupplierShop?.name}
+                  </Text>
+                  <Text style={styles.postModalSub}>
+                    📍 {selectedSupplierShop?.locality}, {selectedSupplierShop?.city} • {selectedSupplierShop?.supplyCategoryNameHi || selectedSupplierShop?.categoryLabel}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setSelectedSupplierShop(null)}>
+                  <Ionicons name="close" size={22} color="#64748B" />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 12 }}>
+                उपलब्ध श्रेणी सामग्री: {selectedSupplierShop?.description}
+              </Text>
+
+              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A', marginBottom: 8 }}>
+                दुकान के उपलब्ध सामान व दर स्थिति:
+              </Text>
+              {(selectedSupplierShop ? materials.filter((m) => m.vendorId === selectedSupplierShop.id) : []).map((mat) => (
+                <View
+                  key={mat.id}
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderRadius: 10,
+                    padding: 10,
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    marginBottom: 8,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0F172A' }}>{mat.name}</Text>
+                    <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                      {mat.quoteOnly || Number(mat.sellingPrice) <= 0 ? 'दर: भाव पूछें' : `₹${mat.sellingPrice}`} • {mat.unit}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#0F766E', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+                    onPress={() => {
+                      const shopName = selectedSupplierShop?.name;
+                      setSelectedSupplierShop(null);
+                      setQuoteQtyText('10');
+                      setQuoteCityText(currentLocation.split('•')[0].trim());
+                      setQuoteNoteText('');
+                      setQuoteMaterialItem({ ...mat, storeName: shopName || mat.storeName });
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>भाव पूछें</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* 9. Material & Equipment Quotation Request Modal ("भाव पूछें") */}
+      <Modal
+        visible={Boolean(quoteMaterialItem)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setQuoteMaterialItem(null)}
+      >
+        <View style={postModalResponsive.overlayStyle}>
+          <View style={[styles.postModalCard, postModalResponsive.containerStyle]}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <View style={styles.postModalHeader}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.postModalTitle}>
+                    💬 सामान का भाव पूछें
+                  </Text>
+                  <Text style={styles.postModalSub}>
+                    {quoteMaterialItem?.name} • 🏪 {quoteMaterialItem?.storeName}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setQuoteMaterialItem(null)}>
+                  <Ionicons name="close" size={22} color="#64748B" />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.inputFieldLabel}>अनुमानित मात्रा ({quoteMaterialItem?.unit || 'इकाई'}):</Text>
+              <TextInput
+                style={[styles.postTextInput, { minHeight: 40 }]}
+                value={quoteQtyText}
+                onChangeText={setQuoteQtyText}
+                placeholder="जैसे: 20 बोरी / 500 kg / 2 ट्रॉली"
+              />
+
+              <Text style={styles.inputFieldLabel}>डिलीवरी शहर व इलाका:</Text>
+              <TextInput
+                style={[styles.postTextInput, { minHeight: 40 }]}
+                value={quoteCityText}
+                onChangeText={setQuoteCityText}
+                placeholder={currentLocation.split('•')[0].trim() || 'शहर / इलाका'}
+              />
+
+              <Text style={styles.inputFieldLabel}>ब्रांड या गुणवत्ता आवश्यकता (वैकल्पिक):</Text>
+              <TextInput
+                style={[styles.postTextInput, { minHeight: 60 }]}
+                value={quoteNoteText}
+                onChangeText={setQuoteNoteText}
+                placeholder="उदा. डिलीवरी भाड़ा अलग या शामिल, कौन सा ब्रांड आदि"
+                multiline
+              />
+
+              <TouchableOpacity
+                style={[styles.submitPostJobBtn, { backgroundColor: '#0F766E' }]}
+                onPress={() => {
+                  if (!quoteMaterialItem) return;
+                  const cityVal = quoteCityText.trim() || currentLocation.split('•')[0].trim() || 'भोपाल';
+                  const qtyVal = quoteQtyText.trim() || 'तय मात्रा';
+                  const priceLabel = Number(quoteMaterialItem.sellingPrice) > 0
+                    ? `₹${quoteMaterialItem.sellingPrice}/${quoteMaterialItem.unit}`
+                    : 'भाव पूछें';
+                  onNewBookingCreated({
+                    id: 'mat_q_' + Date.now(),
+                    contractorId: quoteMaterialItem.vendorId || 'supplier',
+                    contractorName: quoteMaterialItem.storeName || 'SETU सप्लायर',
+                    category: quoteMaterialItem.category || 'general',
+                    isQuoteRequest: true,
+                    status: 'REQUESTED',
+                    bookingMode: 'भाव_पूछें',
+                    workType: `भाव पूछताछ (${quoteMaterialItem.name} • मात्रा: ${qtyVal})`,
+                    totalLaborAmount: 0,
+                    finalMaterialAmount: Number(quoteMaterialItem.sellingPrice) || 0,
+                    workAddress: cityVal,
+                    description: `${quoteMaterialItem.name} — ${priceLabel} | मात्रा: ${qtyVal} | नोट: ${quoteNoteText.trim() || 'ताज़ा मंडी भाव बताएं'}`,
+                    date: new Date().toLocaleDateString('hi-IN'),
+                  });
+                  setQuoteMaterialItem(null);
+                  showAppAlert(
+                    language === 'hi' ? '✅ भाव अनुरोध भेजा गया!' : '✅ Rate Inquiry Sent!',
+                    language === 'hi'
+                      ? `"${quoteMaterialItem.name}" के ताज़ा भाव के लिए ${quoteMaterialItem.storeName} को कोटेशन अनुरोध भेज दिया गया है।`
+                      : `Rate inquiry sent to ${quoteMaterialItem.storeName}.`
+                  );
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.submitPostJobBtnText}>
+                  {language === 'hi' ? 'भाव अनुरोध भेजें (पुष्टि नहीं) ➔' : 'Send Rate Inquiry ➔'}
+                </Text>
+              </TouchableOpacity>
             </ScrollView>
           </View>
         </View>

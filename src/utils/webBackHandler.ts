@@ -57,9 +57,14 @@ function ensureUserGestureAnchor() {
     const existingHash = window.location.hash && window.location.hash !== '#'
       ? formatHash(window.location.hash)
       : '#/home';
-    // Replace current entry as sentinel, push user-activated app root
+    // Replace current entry as sentinel, push Home root, and push restored modal hash when applicable
     window.history.replaceState({ setuSentinel: true }, '', getCurrentCleanHref('#/root'));
-    window.history.pushState({ setuAppRoot: true, hash: existingHash }, '', getCurrentCleanHref(existingHash));
+    if (existingHash !== '#/home' && existingHash !== '#/root') {
+      window.history.pushState({ setuAppRoot: true, hash: '#/home' }, '', getCurrentCleanHref('#/home'));
+      window.history.pushState({ setuModal: 'restored', hash: existingHash }, '', getCurrentCleanHref(existingHash));
+    } else {
+      window.history.pushState({ setuAppRoot: true, hash: '#/home' }, '', getCurrentCleanHref('#/home'));
+    }
     _baseAnchored = true;
   } catch {
     // ignore private mode restrictions

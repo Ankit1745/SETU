@@ -54,10 +54,12 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
             </View>
 
             <View style={styles.floatingEtaPill}>
-              <Ionicons name="flash" size={11} color="#22C55E" />
+              <Ionicons name="location-outline" size={11} color="#22C55E" />
               <Text style={styles.floatingEtaText}>
                 {contractor.etaMinutes && contractor.distance
                   ? `~${contractor.etaMinutes}m आगमन • ${contractor.distance}`
+                  : contractor.locality
+                  ? `${contractor.locality}${contractor.city ? `, ${contractor.city}` : ''}`
                   : language === 'en' ? 'Available Nearby' : language === 'hinglish' ? 'Paas Me Uplabdh' : 'नजदीक में उपलब्ध'}
               </Text>
             </View>
@@ -98,10 +100,10 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
         <View style={styles.cardBody}>
           {/* Quick Stats Badges */}
           <View style={styles.statsBadgesRow}>
-            {(contractor.partnerTier === 'TURNKEY_CONTRACTOR' || contractor.category === 'turnkey_builder') && (
+            {(contractor.partnerTier === 'TURNKEY_CONTRACTOR' || contractor.category === 'turnkey_builder' || contractor.category === 'project_contract') && (
               <View style={[styles.statTag, { backgroundColor: '#F5F3FF', borderColor: '#C4B5FD' }]}>
                 <Text style={[styles.statTagText, { color: '#5B21B6', fontWeight: '900' }]}>
-                  🏢 {language === 'en' ? 'A-to-Z Turnkey' : 'A-to-Z महा-ठेकेदार'}
+                  🏢 {language === 'en' ? 'Turnkey Project Contractor' : 'संपूर्ण टर्नकी प्रोजेक्ट'}
                 </Text>
               </View>
             )}
@@ -114,40 +116,38 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               </View>
             )}
 
-            <View style={styles.statTag}>
-              <Ionicons name="briefcase-outline" size={12} color={COLORS.primary} />
-              <Text style={styles.statTagText}>
-                {contractor.jobsCompleted}+ {language === 'hi' ? 'काम पूरे' : 'jobs done'}
-              </Text>
-            </View>
+            {contractor.jobsCompleted > 0 && (
+              <View style={styles.statTag}>
+                <Ionicons name="briefcase-outline" size={12} color={COLORS.primary} />
+                <Text style={styles.statTagText}>
+                  {contractor.jobsCompleted}+ {language === 'hi' ? 'काम पूरे' : 'jobs done'}
+                </Text>
+              </View>
+            )}
 
-            <View style={styles.statTag}>
-              <Ionicons name="ribbon-outline" size={12} color="#D97706" />
-              <Text style={styles.statTagText}>
-                {contractor.experienceYears} {language === 'hi' ? 'वर्ष अनुभव' : 'yrs exp'}
-              </Text>
-            </View>
+            {contractor.experienceYears > 0 && (
+              <View style={styles.statTag}>
+                <Ionicons name="ribbon-outline" size={12} color="#D97706" />
+                <Text style={styles.statTagText}>
+                  {contractor.experienceYears} {language === 'hi' ? 'वर्ष अनुभव' : 'yrs exp'}
+                </Text>
+              </View>
+            )}
 
-            <View
-              style={[
-                styles.statTag,
-                contractor.verified
-                  ? { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }
-                  : { backgroundColor: '#F8FAFC', borderColor: '#E2E8F0' },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statTagText,
-                  { color: contractor.verified ? '#16A34A' : '#64748B', fontWeight: '800' },
-                ]}
-              >
-                {contractor.verified
-                  ? (language === 'hi' ? '✓ सत्यापित' : '✓ Verified')
-                  : (language === 'hi' ? 'दस्तावेज विचाराधीन' : 'KYC Pending')}
-              </Text>
-            </View>
+            {contractor.verified && (
+              <View style={[styles.statTag, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
+                <Text style={[styles.statTagText, { color: '#16A34A', fontWeight: '800' }]}>
+                  {language === 'hi' ? '✓ सत्यापित' : '✓ Verified'}
+                </Text>
+              </View>
+            )}
           </View>
+
+          {Boolean(contractor.workScope || contractor.bio) && (
+            <Text style={{ fontSize: 12, color: '#475569', lineHeight: 17, marginBottom: 8 }} numberOfLines={2}>
+              {contractor.workScope || contractor.bio}
+            </Text>
+          )}
 
           {/* 3. CONTRACTOR'S OWN RATE (Clear & Prominent) */}
           <View style={styles.ownRateContainer}>
@@ -179,10 +179,17 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
 
               {(!contractor.dailyWageRate || contractor.dailyWageRate <= 0) &&
               (!contractor.contractUnitRate || contractor.contractUnitRate <= 0) ? (
-                <View style={styles.quoteRateBadge}>
-                  <Text style={styles.quoteRateText}>
-                    💬 {language === 'hi' ? 'दर: भाव पूछें (काम देखकर तय)' : 'Rate: Inquire on site'}
-                  </Text>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.quoteRateBadge}>
+                    <Text style={styles.quoteRateText}>
+                      💬 {language === 'en' ? 'Rate: Ask Quote (As per work scope)' : 'दर: भाव पूछें (काम के स्कोप अनुसार)'}
+                    </Text>
+                  </View>
+                  {Boolean(contractor.rateRangeHi) && (
+                    <Text style={{ fontSize: 10.5, color: '#0369A1', fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
+                      📊 मानक रेंज: {contractor.rateRangeHi}
+                    </Text>
+                  )}
                 </View>
               ) : null}
 
@@ -276,7 +283,9 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
             >
               <MaterialIcons name="event-available" size={16} color="#FFFFFF" />
               <Text style={styles.bookActionText} numberOfLines={1}>
-                {language === 'hi' ? 'बुक करें ➔' : 'Book ➔'}
+                {language === 'en'
+                  ? (contractor.category === 'project_contract' ? 'Request Quote ➔' : 'Quote / Book ➔')
+                  : (contractor.category === 'project_contract' ? 'कोटेशन मांगें ➔' : 'बुकिंग / कोटेशन ➔')}
               </Text>
             </TouchableOpacity>
           </View>

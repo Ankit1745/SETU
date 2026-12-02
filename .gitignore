@@ -49,4 +49,6 @@ tests_compiled/
 dist_verify/
 test_*.js
 backend/uploads/public/setu_*
+backend/local-marketplace.json
+desktop.ini
 

@@ -234,12 +234,12 @@ export const Header: React.FC<HeaderProps> = ({
               </View>
             ) : (
               <TouchableOpacity
-                style={[styles.loginPillBtn, isTightMobile && { paddingHorizontal: 7 }]}
+                style={[styles.loginPillBtn, isTightMobile && { paddingHorizontal: 6, paddingVertical: 5 }]}
                 onPress={onOpenProfile}
                 activeOpacity={0.85}
               >
-                <Ionicons name="log-in" size={13} color="#FFFFFF" />
-                <Text style={styles.loginPillText}>
+                <Ionicons name="log-in" size={12} color="#FFFFFF" />
+                <Text style={[styles.loginPillText, isTightMobile && { fontSize: 10.5 }]}>
                   {language === 'en' ? 'Login' : language === 'hinglish' ? 'Login' : 'लॉगिन'}
                 </Text>
               </TouchableOpacity>
@@ -248,14 +248,14 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Partner Hub Button */}
             {(!isDesktop || !onTabPress) && (
               <TouchableOpacity
-                style={[styles.workWithUsBtn, isTightMobile && { paddingHorizontal: 7 }]}
+                style={[styles.workWithUsBtn, isTightMobile && { paddingHorizontal: 6, paddingVertical: 5 }]}
                 onPress={onOpenWorkWithUs}
                 activeOpacity={0.85}
                 accessibilityLabel="Partner Hub"
               >
                 <MaterialIcons name="business-center" size={12} color="#FFFFFF" />
                 {(!isTightMobile || !user) && (
-                  <Text style={styles.workWithUsText}>
+                  <Text style={[styles.workWithUsText, isTightMobile && { fontSize: 10 }]}>
                     {language === 'en' ? 'Partner' : language === 'hinglish' ? 'Partner' : 'पार्टनर'}
                   </Text>
                 )}

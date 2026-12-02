@@ -291,10 +291,15 @@ export const ApiService = {
     });
   },
 
-  // 2c. Materials CRUD
+  // 2c. Materials & Supplier Profiles CRUD
   getMaterials: async () => {
     const data = await ApiService.requestJson('/materials');
     return data && data.success && Array.isArray(data.data) ? data.data : null;
+  },
+
+  getSupplierProfiles: async () => {
+    const data = await ApiService.requestJson('/suppliers');
+    return data && data.success && Array.isArray(data.data) ? data.data : [];
   },
 
   createMaterial: async (materialData: any) => {

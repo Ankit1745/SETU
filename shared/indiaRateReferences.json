@@ -1,0 +1,7421 @@
+{
+  "source": "Labour Bureau, Government of India",
+  "url": "https://labourbureau.gov.in/rural-wages",
+  "rows": [
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 416.42,
+      "women": 367.16,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 424.82,
+      "women": 320.99,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": 343.69,
+      "women": 268.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 558.61,
+      "women": 460.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 190.65,
+      "women": 131.11,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 664.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 164.06,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 535.54,
+      "women": 411.3,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 675.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-coastal/deep-sea",
+      "men": 750.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 521.37,
+      "women": 341.18,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 463.75,
+      "women": 384.28,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 517.48,
+      "women": 433.87,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 198.71,
+      "women": 162.87,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 496.85,
+      "women": 403.9,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 122.3,
+      "women": 92.43,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 472.07,
+      "women": 382.83,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 589.69,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 574.49,
+      "women": 361.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 740.72,
+      "women": 443.28,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 490.79,
+      "women": 382.18,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 477.86,
+      "women": 399.59,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 186.42,
+      "women": 158.66,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 442.2,
+      "women": 373.08,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 511.78,
+      "women": 426.68,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 229.82,
+      "women": 147.45,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 556.53,
+      "women": 422.72,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 681.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 198.59,
+      "women": 154.3,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 491.92,
+      "women": 404.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 144.82,
+      "women": 132.41,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 428.77,
+      "women": 371.12,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 198.77,
+      "women": 162.06,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 241.45,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 186.36,
+      "women": 164.51,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 192.27,
+      "women": 148.07,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 473.42,
+      "women": 532.16,
+      "period": "2026-09"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 178.31,
+      "women": 155.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 302.29,
+      "women": 156.19,
+      "period": "2013-10"
+    },
+    {
+      "state": "All India",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 180.56,
+      "women": 150.02,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 642.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 1028.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 928.57,
+      "women": 900.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 1190.48,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-coastal/deep-sea",
+      "men": 822.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 840.0,
+      "women": 853.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 876.19,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 1142.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 680.0,
+      "women": 680.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 2285.71,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 800.0,
+      "women": 800.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andaman And Nicobar Islands",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 514.29,
+      "women": 516.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 344.62,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": null,
+      "women": 238.1,
+      "period": "2025-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": null,
+      "women": 237.42,
+      "period": "2025-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 635.94,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 758.19,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 151.38,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 588.95,
+      "women": 420.71,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 743.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 233.33,
+      "women": null,
+      "period": "2015-07"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 606.62,
+      "women": 441.66,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 203.89,
+      "women": 141.53,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 632.18,
+      "women": 421.47,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 137.95,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 581.18,
+      "women": 446.98,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 742.73,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 631.14,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 860.77,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 582.2,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 225.0,
+      "women": null,
+      "period": "2014-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": null,
+      "women": 148.64,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 444.52,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 908.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 248.53,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 685.27,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 755.47,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 192.53,
+      "women": 178.14,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 622.59,
+      "women": 461.22,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 46.47,
+      "women": null,
+      "period": "2007-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 406.11,
+      "women": 471.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 197.78,
+      "women": 150.0,
+      "period": "2013-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 246.04,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": null,
+      "women": 159.84,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 181.93,
+      "women": 130.99,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 610.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 202.85,
+      "women": 151.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 93.33,
+      "women": null,
+      "period": "2008-03"
+    },
+    {
+      "state": "Andhra Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": null,
+      "women": 116.0,
+      "period": "2013-02"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 542.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 675.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 671.25,
+      "women": 470.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 678.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 471.43,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 500.0,
+      "women": 425.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 570.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 800.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 628.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 875.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 628.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 450.0,
+      "women": 362.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 728.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 521.43,
+      "women": 450.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 642.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 528.57,
+      "women": 428.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Arunachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": null,
+      "women": 475.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 450.8,
+      "women": 473.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 380.89,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 513.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 594.94,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 196.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 445.72,
+      "women": 350.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 691.15,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 565.71,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 424.62,
+      "women": 385.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 488.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 170.0,
+      "women": 142.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 483.5,
+      "women": 387.48,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 459.09,
+      "women": 350.83,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 576.35,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 491.96,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 646.54,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 487.09,
+      "women": 310.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 388.0,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 248.0,
+      "women": 248.0,
+      "period": "2020-03"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 440.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 194.39,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 520.82,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 727.47,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 174.36,
+      "women": 150.67,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 444.74,
+      "women": 407.3,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 380.56,
+      "women": 358.06,
+      "period": "2026-09"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 217.0,
+      "women": null,
+      "period": "2013-03"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 288.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 167.55,
+      "women": 165.56,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 176.3,
+      "women": 145.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 167.92,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Assam",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 144.0,
+      "women": null,
+      "period": "2012-02"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 378.4,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 363.64,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": 192.0,
+      "women": null,
+      "period": "2020-03"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 531.36,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 140.83,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 589.21,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 154.14,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 399.12,
+      "women": 341.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 632.02,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 450.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 394.12,
+      "women": 300.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 667.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 168.14,
+      "women": 154.07,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 400.43,
+      "women": 342.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 116.32,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 344.44,
+      "women": 291.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 471.4,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 527.52,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 633.95,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 494.56,
+      "women": 310.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 350.0,
+      "women": 295.83,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 82.22,
+      "women": null,
+      "period": "2008-05"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 376.9,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 396.02,
+      "women": 282.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 197.84,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 449.64,
+      "women": 330.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 611.18,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 180.99,
+      "women": 150.98,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 409.03,
+      "women": 345.8,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 116.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 435.51,
+      "women": 354.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 134.44,
+      "women": 123.12,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 188.72,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 169.4,
+      "women": 146.16,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 167.44,
+      "women": 143.04,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 271.0,
+      "women": null,
+      "period": "2014-03"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 160.21,
+      "women": 142.99,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 197.12,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Bihar",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 153.96,
+      "women": 130.77,
+      "period": "2013-10"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 294.09,
+      "women": 225.38,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 254.62,
+      "women": 246.15,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 432.17,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 471.48,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 394.29,
+      "women": 270.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 492.59,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 280.0,
+      "women": 228.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 288.0,
+      "women": 238.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 264.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 454.44,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 370.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 524.07,
+      "women": 315.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 399.09,
+      "women": 333.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 286.19,
+      "women": 229.09,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 372.35,
+      "women": 297.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 467.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 327.65,
+      "women": 263.83,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 266.67,
+      "women": 221.88,
+      "period": "2026-09"
+    },
+    {
+      "state": "Chhattisgarh",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 410.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 646.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 672.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 551.0,
+      "women": 468.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 525.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-coastal/deep-sea",
+      "men": 652.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 423.43,
+      "women": null,
+      "period": "2025-07"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 395.71,
+      "women": null,
+      "period": "2026-08"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 413.85,
+      "women": 446.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 611.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 535.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 691.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 352.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 558.89,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 538.18,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 413.85,
+      "women": 446.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Daman And Diu, Dadra Nagar And Haveli",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 319.39,
+      "women": 374.18,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 700.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 700.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 581.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 800.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 575.0,
+      "women": 531.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 675.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 700.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 625.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 712.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 718.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 587.5,
+      "women": 550.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Delhi",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 500.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 537.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 456.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 687.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 1100.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 712.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 606.25,
+      "women": 425.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 812.5,
+      "women": 575.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 800.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 925.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 575.0,
+      "women": 387.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 437.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 687.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 712.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Goa",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 885.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 331.04,
+      "women": 292.22,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 355.0,
+      "women": 339.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 521.49,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 604.72,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 429.86,
+      "women": 387.11,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 550.47,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 339.24,
+      "women": 308.75,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 135.38,
+      "women": 126.67,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 353.74,
+      "women": 342.91,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 129.44,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 294.29,
+      "women": 292.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 460.3,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 419.25,
+      "women": 368.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 692.15,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 362.36,
+      "women": 345.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 358.24,
+      "women": 348.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 148.18,
+      "women": 143.64,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 349.77,
+      "women": 337.24,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 362.41,
+      "women": 327.22,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 165.69,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 411.49,
+      "women": 390.83,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 545.71,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 142.17,
+      "women": 120.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 346.13,
+      "women": 338.15,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 65.67,
+      "women": null,
+      "period": "2010-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 285.03,
+      "women": 280.82,
+      "period": "2026-09"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 139.29,
+      "women": 157.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 167.19,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 122.0,
+      "women": 117.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 128.6,
+      "women": 124.38,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 128.75,
+      "women": 122.12,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 184.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Gujarat",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 130.29,
+      "women": 128.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 438.0,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 705.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 277.2,
+      "women": null,
+      "period": "2013-03"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 740.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 270.0,
+      "women": null,
+      "period": "2013-08"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 645.53,
+      "women": 597.78,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 734.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 595.43,
+      "women": 513.78,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 306.0,
+      "women": 305.71,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 583.52,
+      "women": 449.4,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 607.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 518.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 819.24,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 602.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 591.0,
+      "women": 608.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 290.0,
+      "women": 298.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 532.5,
+      "women": 532.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 590.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 377.6,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 606.38,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 730.24,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 292.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 631.14,
+      "women": 567.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 246.44,
+      "women": 252.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 571.94,
+      "women": 469.09,
+      "period": "2026-09"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 321.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 344.83,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 288.29,
+      "women": 293.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 290.25,
+      "women": 288.3,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 295.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Haryana",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 223.5,
+      "women": null,
+      "period": "2013-07"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 700.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 794.17,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 645.71,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 894.44,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 541.82,
+      "women": 552.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 275.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 536.67,
+      "women": 508.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 538.0,
+      "women": 538.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 653.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 680.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 785.83,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 577.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 691.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 331.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 777.78,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 825.83,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 285.83,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 584.0,
+      "women": 574.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 276.11,
+      "women": 266.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Himachal Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 244.0,
+      "women": 264.0,
+      "period": "2013-07"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 471.74,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 837.59,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 897.73,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 615.91,
+      "women": 600.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 881.82,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 613.89,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": null,
+      "women": 578.23,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 286.5,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 687.0,
+      "women": 680.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 660.77,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 640.48,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 778.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 895.45,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 568.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 727.27,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 692.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 687.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 280.56,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 758.64,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 888.64,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 280.56,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 682.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": null,
+      "women": 404.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 294.0,
+      "women": null,
+      "period": "2012-11"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 281.88,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 335.25,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 610.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 318.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Jammu & Kashmir",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 255.0,
+      "women": null,
+      "period": "2011-07"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 348.22,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 479.44,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 560.42,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 405.0,
+      "women": 371.43,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 533.18,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 489.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 319.47,
+      "women": 295.29,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 348.5,
+      "women": 298.47,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 492.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 394.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 581.82,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 385.0,
+      "women": 314.44,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 398.79,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 396.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 546.11,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 349.44,
+      "women": 332.92,
+      "period": "2026-09"
+    },
+    {
+      "state": "Jharkhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 434.85,
+      "women": 314.29,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 546.15,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 376.0,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": 407.14,
+      "women": 310.86,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 549.76,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 201.43,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 667.19,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 174.43,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 639.26,
+      "women": 466.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 676.69,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 374.0,
+      "women": null,
+      "period": "2022-03"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 539.0,
+      "women": 419.65,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 458.33,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 203.96,
+      "women": 135.43,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 568.57,
+      "women": 426.51,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 204.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 556.77,
+      "women": 357.27,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 670.21,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 629.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 780.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 560.0,
+      "women": 446.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 515.0,
+      "women": 402.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": null,
+      "women": 129.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 489.29,
+      "women": 356.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 499.69,
+      "women": 431.11,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 253.87,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 639.92,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 672.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 204.4,
+      "women": 138.8,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 589.58,
+      "women": 445.56,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 142.0,
+      "women": 132.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 566.22,
+      "women": 447.29,
+      "period": "2026-09"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 188.57,
+      "women": 138.57,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 218.13,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 204.21,
+      "women": 135.75,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 156.18,
+      "women": 106.3,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 440.0,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 196.74,
+      "women": 136.64,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 244.44,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Karnataka",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 205.0,
+      "women": 148.57,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 695.83,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 812.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 1095.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 133.33,
+      "women": null,
+      "period": "2007-07"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 1007.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 1091.43,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 862.81,
+      "women": 677.27,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 348.0,
+      "women": 318.57,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 871.0,
+      "women": 735.45,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 775.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 936.83,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 1062.7,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 1117.62,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 832.31,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 902.5,
+      "women": 693.75,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 824.49,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 602.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 1033.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 1065.24,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 511.6,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 871.15,
+      "women": 645.83,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 650.03,
+      "women": 687.92,
+      "period": "2026-09"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 579.17,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": null,
+      "women": 316.75,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 493.42,
+      "women": 350.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": null,
+      "women": 343.96,
+      "period": "2013-10"
+    },
+    {
+      "state": "Kerala",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 666.25,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 550.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 482.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 396.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 920.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 762.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 970.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-coastal/deep-sea",
+      "men": 746.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 870.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 660.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 431.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 920.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 594.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 1030.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Lakshadweep",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 324.8,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 279.35,
+      "women": 267.78,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 325.0,
+      "women": 290.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": 428.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 489.21,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 120.0,
+      "women": null,
+      "period": "2013-03"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 488.45,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 130.93,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 400.0,
+      "women": 346.15,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 502.68,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 250.0,
+      "women": null,
+      "period": "2023-11"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 338.04,
+      "women": 294.44,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 350.0,
+      "women": 333.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 148.8,
+      "women": 134.77,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 367.73,
+      "women": 322.42,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 92.58,
+      "women": 75.67,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 322.22,
+      "women": 312.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 446.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 419.44,
+      "women": 310.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 560.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 388.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 234.71,
+      "women": 211.25,
+      "period": "2025-03"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 88.57,
+      "women": 86.0,
+      "period": "2013-03"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 399.58,
+      "women": 362.08,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 388.78,
+      "women": 360.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 153.17,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 390.63,
+      "women": 314.29,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 496.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 139.25,
+      "women": 111.25,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 370.07,
+      "women": 315.23,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 128.74,
+      "women": 111.43,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 297.41,
+      "women": 273.89,
+      "period": "2026-09"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 186.47,
+      "women": 160.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 185.08,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 149.09,
+      "women": 132.22,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 116.4,
+      "women": 105.54,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 120.0,
+      "women": null,
+      "period": "2014-07"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 129.56,
+      "women": 115.43,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 146.0,
+      "women": 132.5,
+      "period": "2013-10"
+    },
+    {
+      "state": "Madhya Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 134.29,
+      "women": 94.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 343.21,
+      "women": 323.46,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 409.58,
+      "women": 334.58,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 466.38,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 200.0,
+      "women": null,
+      "period": "2013-01"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 491.88,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 173.33,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 438.0,
+      "women": 318.97,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 537.01,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 485.19,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 387.58,
+      "women": 277.36,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 460.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 205.13,
+      "women": 142.22,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 432.63,
+      "women": 328.68,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 133.92,
+      "women": 110.71,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 436.21,
+      "women": 320.61,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 487.96,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 508.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 665.92,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 376.28,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 395.83,
+      "women": 331.82,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": null,
+      "women": 130.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 361.9,
+      "women": 310.42,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 477.13,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 220.97,
+      "women": 130.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 439.57,
+      "women": 365.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 522.17,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 204.74,
+      "women": 122.89,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 408.37,
+      "women": 316.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 200.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 395.31,
+      "women": 336.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 227.78,
+      "women": 119.44,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 251.78,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 186.36,
+      "women": 119.09,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 154.7,
+      "women": 108.02,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 178.0,
+      "women": 125.15,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 285.5,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Maharashtra",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 233.0,
+      "women": 170.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 428.57,
+      "women": 418.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 375.0,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 480.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 515.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 223.75,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 640.0,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 590.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 393.57,
+      "women": 363.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 460.0,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 238.33,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 637.14,
+      "women": 532.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 200.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 428.57,
+      "women": 398.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 715.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 493.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 560.0,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 460.0,
+      "women": 470.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 432.14,
+      "women": 402.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 657.14,
+      "women": 657.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 247.14,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 656.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 565.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 234.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 642.14,
+      "women": 532.14,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 365.0,
+      "women": 365.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 336.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 236.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 175.0,
+      "women": 170.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": null,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 230.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Manipur",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 226.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 313.88,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 410.5,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 667.53,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 144.29,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 550.65,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 335.17,
+      "women": 203.17,
+      "period": "2025-03"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 163.33,
+      "women": 105.0,
+      "period": "2013-01"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 490.0,
+      "women": 325.4,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 170.0,
+      "women": 134.0,
+      "period": "2019-01"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 413.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 452.04,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 566.07,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 345.12,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 240.0,
+      "women": 170.0,
+      "period": "2017-03"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 170.0,
+      "women": null,
+      "period": "2013-08"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 550.89,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 233.33,
+      "women": null,
+      "period": "2014-04"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 144.0,
+      "women": 118.0,
+      "period": "2013-08"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 489.29,
+      "women": 337.86,
+      "period": "2026-09"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 162.0,
+      "women": 112.0,
+      "period": "2013-01"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 130.0,
+      "women": 102.0,
+      "period": "2012-08"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 150.0,
+      "women": 101.67,
+      "period": "2013-10"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 175.0,
+      "women": 118.75,
+      "period": "2013-10"
+    },
+    {
+      "state": "Meghalaya",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 151.67,
+      "women": 100.0,
+      "period": "2013-01"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 587.5,
+      "women": 500.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 587.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 906.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 1012.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 587.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 950.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 587.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 587.5,
+      "women": 487.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 581.25,
+      "women": 512.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 587.5,
+      "women": 487.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 587.5,
+      "women": 503.75,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 750.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 818.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 881.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 568.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 575.0,
+      "women": 468.75,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 587.5,
+      "women": 487.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 587.5,
+      "women": 487.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 587.5,
+      "women": 487.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 893.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 587.5,
+      "women": 487.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": null,
+      "women": 443.75,
+      "period": "2026-09"
+    },
+    {
+      "state": "Mizoram",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": null,
+      "women": 496.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 587.5,
+      "women": 500.0,
+      "period": "2026-07"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 625.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 690.48,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 850.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 600.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 942.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 536.01,
+      "women": 458.04,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 560.54,
+      "women": 483.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 937.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 582.14,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 673.21,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 502.08,
+      "women": 429.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 687.76,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 502.08,
+      "women": 429.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Nagaland",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": null,
+      "women": 1013.74,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 354.21,
+      "women": 329.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 350.0,
+      "women": 296.15,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": null,
+      "women": 233.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 468.01,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 151.33,
+      "women": null,
+      "period": "2011-06"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 596.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 132.86,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 444.44,
+      "women": 358.26,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 541.03,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 412.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 420.11,
+      "women": 409.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 428.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 162.08,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 411.11,
+      "women": 334.52,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 100.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 378.89,
+      "women": 300.48,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 483.27,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 498.51,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 677.61,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 387.12,
+      "women": 350.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 341.18,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 140.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 300.0,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 423.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 153.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 548.53,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 564.74,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 146.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 496.15,
+      "women": 419.12,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 98.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": null,
+      "women": 231.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 178.18,
+      "women": 153.33,
+      "period": "2013-03"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 215.43,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 152.22,
+      "women": 118.57,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 156.41,
+      "women": 139.43,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 361.11,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 163.73,
+      "women": 144.76,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 207.22,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Odisha",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 158.33,
+      "women": null,
+      "period": "2013-03"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 354.21,
+      "women": 329.17,
+      "period": "2026-07"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 830.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 867.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 704.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 913.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 691.67,
+      "women": 352.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 966.25,
+      "women": 492.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 772.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 906.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 923.75,
+      "women": 525.71,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 604.0,
+      "women": 302.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": null,
+      "women": 333.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 615.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 861.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 865.0,
+      "women": 451.43,
+      "period": "2026-09"
+    },
+    {
+      "state": "Puducerry",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": null,
+      "women": 416.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 440.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 250.0,
+      "women": 200.0,
+      "period": "2014-08"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 646.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 722.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 535.24,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 663.81,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 470.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 282.5,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 503.89,
+      "women": 441.43,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 281.67,
+      "women": null,
+      "period": "2015-07"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 624.81,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 544.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 796.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 463.81,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 483.75,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 202.44,
+      "women": null,
+      "period": "2011-01"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 435.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 504.74,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 273.89,
+      "women": null,
+      "period": "2012-11"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 512.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 658.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 279.0,
+      "women": null,
+      "period": "2012-12"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 498.64,
+      "women": 451.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": null,
+      "women": 94.0,
+      "period": "2012-03"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 425.0,
+      "women": 270.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 274.0,
+      "women": null,
+      "period": "2013-01"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 334.17,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 290.71,
+      "women": null,
+      "period": "2013-07"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 267.33,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 300.0,
+      "women": 250.0,
+      "period": "2014-08"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 279.0,
+      "women": null,
+      "period": "2013-08"
+    },
+    {
+      "state": "Punjab",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 106.4,
+      "women": null,
+      "period": "2007-07"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 426.92,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 692.73,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 762.41,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 193.75,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 463.57,
+      "women": 401.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 737.42,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 452.82,
+      "women": 369.09,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 260.31,
+      "women": 245.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 495.96,
+      "women": 449.9,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 171.11,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 462.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 582.42,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 516.84,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 832.73,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 595.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 422.86,
+      "women": 433.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 433.0,
+      "women": 396.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 490.38,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 243.12,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 554.5,
+      "women": 412.86,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 708.97,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 235.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 472.9,
+      "women": 394.81,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 427.39,
+      "women": 447.27,
+      "period": "2026-09"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 196.22,
+      "women": 185.0,
+      "period": "2013-03"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 303.82,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 247.14,
+      "women": 221.67,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 176.88,
+      "women": 180.83,
+      "period": "2013-10"
+    },
+    {
+      "state": "Rajasthan",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 324.38,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 423.08,
+      "women": null,
+      "period": "2026-07"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 908.04,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 668.75,
+      "women": 591.07,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 931.25,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 500.0,
+      "women": 480.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 495.24,
+      "women": 495.24,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 512.38,
+      "women": 512.38,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 522.68,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 882.14,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 928.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 844.05,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 1544.64,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 991.07,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Sikkim",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 651.19,
+      "women": 575.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 636.27,
+      "women": 396.43,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 701.05,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 233.57,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 912.09,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 209.44,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 864.57,
+      "women": 560.1,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 916.99,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 640.34,
+      "women": 395.73,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 251.7,
+      "women": 152.66,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 661.52,
+      "women": 434.6,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": null,
+      "women": 454.72,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 913.99,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 737.53,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 1020.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 738.46,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 360.0,
+      "women": null,
+      "period": "2018-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": null,
+      "women": 42.07,
+      "period": "2006-08"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": null,
+      "women": 523.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 911.77,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 362.37,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 753.89,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 888.96,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 253.21,
+      "women": 173.33,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 728.1,
+      "women": 473.6,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 70.0,
+      "women": 48.0,
+      "period": "2009-04"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": null,
+      "women": 357.59,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 150.56,
+      "women": 116.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 366.82,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 307.33,
+      "women": 164.03,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 254.87,
+      "women": 182.48,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 299.67,
+      "women": null,
+      "period": "2013-11"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": null,
+      "women": 154.28,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 323.44,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tamil Nadu",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 210.37,
+      "women": 140.62,
+      "period": "2013-10"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 331.11,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": null,
+      "women": 306.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": null,
+      "women": 231.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 442.86,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 691.67,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 637.5,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 643.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 431.38,
+      "women": 366.96,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 576.55,
+      "women": 447.65,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": null,
+      "women": 337.5,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 782.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 383.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 933.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 496.43,
+      "women": 357.69,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 497.14,
+      "women": 364.29,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 400.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 715.93,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 639.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 560.67,
+      "women": 404.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Telangana",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 312.8,
+      "women": 307.11,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 500.0,
+      "women": 466.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 480.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": 300.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 422.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 630.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 150.0,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 560.0,
+      "women": 485.56,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 582.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 540.0,
+      "women": 481.11,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 415.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 158.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 550.0,
+      "women": 476.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 546.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 590.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 590.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 638.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 500.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 589.33,
+      "women": 469.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 158.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 540.0,
+      "women": 430.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 630.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 158.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 550.0,
+      "women": 420.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 345.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 221.14,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 158.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 164.44,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 402.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 158.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Tripura",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 158.89,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 428.75,
+      "women": 414.17,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 400.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": null,
+      "women": 284.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 574.52,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Can crushing",
+      "men": 128.0,
+      "women": null,
+      "period": "2013-07"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 577.68,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 181.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 438.73,
+      "women": 376.94,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 600.87,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 598.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 406.88,
+      "women": 340.57,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 176.77,
+      "women": 150.66,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 404.56,
+      "women": 346.02,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 70.0,
+      "women": null,
+      "period": "2011-07"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 444.29,
+      "women": 380.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 463.94,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 529.23,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 682.39,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 406.84,
+      "women": 374.44,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 435.0,
+      "women": 377.78,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 340.0,
+      "women": 290.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 493.33,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 176.48,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 451.2,
+      "women": 470.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 616.98,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 188.8,
+      "women": 141.07,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 407.54,
+      "women": 350.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeper",
+      "men": 163.57,
+      "women": 133.81,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 431.96,
+      "women": 361.52,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 148.5,
+      "women": null,
+      "period": "2013-03"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 216.6,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 175.53,
+      "women": 154.71,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 181.02,
+      "women": 153.07,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 465.71,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 181.32,
+      "women": 158.6,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 164.0,
+      "women": null,
+      "period": "2012-03"
+    },
+    {
+      "state": "Uttar Pradesh",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 174.29,
+      "women": 167.0,
+      "period": "2013-10"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 478.57,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 580.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 707.69,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 557.69,
+      "women": 483.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 669.23,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 516.67,
+      "women": 400.0,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 595.0,
+      "women": 544.44,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 530.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 507.69,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 655.0,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 734.62,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 526.92,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 625.0,
+      "women": 491.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 653.85,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 591.67,
+      "women": 508.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "Uttarakhand",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 422.22,
+      "women": 366.67,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Animal husbandry workers (including poultry workers, dairy workers & herdsman)",
+      "men": 373.23,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Bamboo, cane basket weavers",
+      "men": 401.27,
+      "women": 339.76,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Beedi Makers",
+      "men": 281.82,
+      "women": 270.03,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Blacksmith",
+      "men": 468.8,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Carpenter",
+      "men": 556.8,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Cobbler",
+      "men": 151.67,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Construction workers (for roads, dams, industrial and project construction work & well diggers)",
+      "men": 423.21,
+      "women": 371.75,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Electrician",
+      "men": 633.97,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Fishermen-inland",
+      "men": 630.34,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "General agricultural labourers (including watering/irrigation workers, etc.)",
+      "men": 444.45,
+      "women": 383.23,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Handicraft workers",
+      "men": 545.24,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Harvesting",
+      "men": 191.68,
+      "women": 177.76,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Harvesting/Winnowing/Threshing workers",
+      "men": 440.83,
+      "women": 402.16,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Herdsman",
+      "men": 42.5,
+      "women": null,
+      "period": "2009-12"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Horticulture workers (including nursery growers)",
+      "men": 392.65,
+      "women": 328.71,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "LMV & Tractor drivers",
+      "men": 572.29,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Loggers and wood cutters",
+      "men": 550.35,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Mason",
+      "men": 601.94,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Non-agricultural labourers(including porters, loaders)",
+      "men": 441.87,
+      "women": 396.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Packaging labourers, agriculture",
+      "men": 436.64,
+      "women": 338.53,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Picking",
+      "men": 168.87,
+      "women": null,
+      "period": "2011-08"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Picking workers (including Tea, Cotton, Tobacco and other commercial crops)",
+      "men": 363.24,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Plant protection workers (applying pesticides, treating seeds, etc.",
+      "men": 495.7,
+      "women": 313.33,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Ploughing",
+      "men": 255.35,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Ploughing/Tilling workers",
+      "men": 491.63,
+      "women": 357.52,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Plumbers",
+      "men": 629.39,
+      "women": null,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Sowing",
+      "men": 184.94,
+      "women": 176.55,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Sowing(including Planting/Transplanting/ Weeding) workers)",
+      "men": 441.76,
+      "women": 400.54,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Sweeping/cleaning workers",
+      "men": 467.08,
+      "women": 373.25,
+      "period": "2026-09"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Threshing",
+      "men": 191.31,
+      "women": 172.6,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Tractor Driver",
+      "men": 251.72,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Transplanting",
+      "men": 182.63,
+      "women": 174.01,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Unskilled Labourers",
+      "men": 183.18,
+      "women": 169.24,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Non-Agriculture",
+      "occupation": "Weavers",
+      "men": 276.38,
+      "women": null,
+      "period": "2025-03"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Weeding",
+      "men": 182.57,
+      "women": 175.13,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Well-digging",
+      "men": 373.25,
+      "women": null,
+      "period": "2013-10"
+    },
+    {
+      "state": "West Bengal",
+      "sector": "Agriculture",
+      "occupation": "Winnowing",
+      "men": 178.63,
+      "women": 163.54,
+      "period": "2013-10"
+    }
+  ],
+  "cityReferences": [
+    {
+      "city": "New Delhi",
+      "aliases": [
+        "Delhi",
+        "नई दिल्ली",
+        "दिल्ली"
+      ],
+      "occupation": "Carpenter, first class",
+      "amount": 897,
+      "unit": "day",
+      "reference": "CPWD Delhi Analysis of Rates 2023",
+      "code": "0111",
+      "period": "2023",
+      "url": "https://cpwd.gov.in/Publication/CPWD_DAR_Vol_I_14092023-Civil.pdf"
+    },
+    {
+      "city": "New Delhi",
+      "aliases": [
+        "Delhi",
+        "नई दिल्ली",
+        "दिल्ली"
+      ],
+      "occupation": "Mason (bricklayer), first class",
+      "amount": 897,
+      "unit": "day",
+      "reference": "CPWD Delhi Analysis of Rates 2023",
+      "code": "0123",
+      "period": "2023",
+      "url": "https://cpwd.gov.in/Publication/CPWD_DAR_Vol_I_14092023-Civil.pdf"
+    },
+    {
+      "city": "New Delhi",
+      "aliases": [
+        "Delhi",
+        "नई दिल्ली",
+        "दिल्ली"
+      ],
+      "occupation": "Construction helper (beldar)",
+      "amount": 736,
+      "unit": "day",
+      "reference": "CPWD Delhi Analysis of Rates 2023",
+      "code": "0114",
+      "period": "2023",
+      "url": "https://cpwd.gov.in/Publication/CPWD_DAR_Vol_I_14092023-Civil.pdf"
+    }
+  ]
+}

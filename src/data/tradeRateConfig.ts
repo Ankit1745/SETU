@@ -37,6 +37,9 @@ export type CanonicalTradeId =
   | 'tailoring_craft'
   | 'security_facility'
   | 'real_estate'
+  | 'audit_assessment'
+  | 'specialist_service'
+  | 'project_contract'
   | 'other_custom'
   | 'general';
 
@@ -2776,6 +2779,61 @@ export const TRADE_RATE_PROFILES: Record<CanonicalTradeId, TradeRateProfile> = {
     ],
     bookingFields: [],
   },
+  audit_assessment: {
+    id: 'audit_assessment',
+    registrationLabelHi: 'ऑडिट, असेसमेंट, TPI व मार्केट रिसर्च (QCI/NSDC/Survey)',
+    nameHindi: 'क्वालिटी ऑडिट, फ्रीलांस असेसर व फील्ड सर्वे',
+    nameEng: 'Audit, Assessment & Field Research',
+    group: 'CONSTRUCTION',
+    icon: 'clipboard-check-outline',
+    color: '#0369A1',
+    aliases: ['audit_assessment', 'assessor', 'qci', 'repl', 'qaca', 'ipsos', 'kantar', 'tpi', 'mystery', 'ऑडिट', 'असेसर', 'मार्केट रिसर्च'],
+    researchSummaryHi: 'भारत मानक: NSDC असेसर ₹1,800–₹3,500/बैच • QCI/TPI ऑडिट ₹1,800–₹6,500/दिन • CAPI सर्वे ₹80–₹350/सैंपल (+ आउटस्टेशन TA/DA)।',
+    rateModes: [
+      { id: 'audit_day', labelHi: 'प्रति ऑडिट दिन / साइट विजिट', labelEn: 'Per Audit Day / Visit', unitHi: 'प्रति विजिट', unitEn: 'per audit', primaryRateTypeLabel: 'प्रति विजिट (+ TA/DA)', backendBookingMode: 'ठेका', defaultRate: 2500, fairRangeHi: '₹1,500 - ₹6,500 (+ TA/DA)', defaultUnits: 1, minAllowedRate: 200, maxAllowedRate: 500000, researchNoteHi: 'QCI/REPL/QACA मानक मैन-डे दर।' },
+      { id: 'audit_batch', labelHi: 'प्रति असेसमेंट बैच / सैंपल सेट', labelEn: 'Per Batch / Survey Set', unitHi: 'प्रति बैच', unitEn: 'per batch', primaryRateTypeLabel: 'प्रति बैच (+ TA/DA)', backendBookingMode: 'ठेका', defaultRate: 2200, fairRangeHi: '₹1,200 - ₹4,500', defaultUnits: 1, minAllowedRate: 100, maxAllowedRate: 250000, researchNoteHi: 'असेसमेंट बैच या सैंपल ड्राइव पैकेज।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'ऑडिट / असेसमेंट / सर्वे आधार दर *', subLabelHi: 'शुरुआती मानदेय (TA/DA अलग स्पष्ट)', unitHi: '₹ / यूनिट', placeholder: '2200', alwaysMandatory: true, isNumeric: true, min: 80, max: 500000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
+  specialist_service: {
+    id: 'specialist_service',
+    registrationLabelHi: 'विशेषज्ञ कौशल व क्षेत्रीय सेवाएँ (कृषि/सिलाई/सर्वे/ऊर्जा/केयर)',
+    nameHindi: 'विशेषज्ञ कौशल व तकनीकी सेवाएँ',
+    nameEng: 'Specialist Trade & Technical Services',
+    group: 'CONSTRUCTION',
+    icon: 'toolbox-outline',
+    color: '#0F766E',
+    aliases: ['specialist_service', 'farming', 'textile', 'craft', 'warehouse', 'food_processing', 'technical', 'care_support'],
+    researchSummaryHi: 'भारत मानक: चुनी गई उप-श्रेणी (एकड़, पीस, शिफ्ट, विजिट, किग्रा या माह) अनुसार वास्तविक भारतीय बाजार दरें।',
+    rateModes: [
+      { id: 'spec_unit', labelHi: 'तय कार्य / विजिट / बैच दर', labelEn: 'Agreed Work / Unit Rate', unitHi: 'प्रति यूनिट', unitEn: 'per unit', primaryRateTypeLabel: 'प्रति यूनिट', backendBookingMode: 'ठेका', defaultRate: 700, fairRangeHi: '₹150 - ₹25,000', defaultUnits: 1, minAllowedRate: 50, maxAllowedRate: 500000, researchNoteHi: 'व्यावसायिक विशेषज्ञ दर।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'कार्य / विजिट शुल्क *', subLabelHi: 'शुरुआती आधार दर', unitHi: '₹ / यूनिट', placeholder: '700', alwaysMandatory: true, isNumeric: true, min: 50, max: 500000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
+  project_contract: {
+    id: 'project_contract',
+    registrationLabelHi: 'संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर (A-to-Z)',
+    nameHindi: 'संपूर्ण टर्नकी प्रोजेक्ट एजेंसी / ठेकेदार',
+    nameEng: 'End-to-End Turnkey Project Contractor',
+    group: 'CONSTRUCTION',
+    icon: 'office-building-cog',
+    color: '#0F172A',
+    aliases: ['project_contract', 'turnkey', 'epc', 'full project', 'संपूर्ण टर्नकी प्रोजेक्ट', 'टर्नकी कॉन्ट्रैक्ट'],
+    researchSummaryHi: 'भारत मानक: संपूर्ण प्रोजेक्ट (सर्वे व डिज़ाइन से सामग्री, टीम प्रबंधन व हैंडओवर तक) BOQ/Sq.Ft/माइलस्टोन कॉन्ट्रैक्ट।',
+    rateModes: [
+      { id: 'prj_milestone', labelHi: 'माइलस्टोन / BOQ प्रोजेक्ट कोटेशन', labelEn: 'Milestone / BOQ Quote', unitHi: 'माइलस्टोन', unitEn: 'per project', primaryRateTypeLabel: 'BOQ / माइलस्टोन कोटेशन', backendBookingMode: 'ठेका', defaultRate: 1850, fairRangeHi: 'प्रोजेक्ट स्कोप अनुसार', defaultUnits: 1, minAllowedRate: 100, maxAllowedRate: 5000000, researchNoteHi: 'स्पष्ट स्कोप और स्टेज भुगतान आधारित।' },
+    ],
+    contractorFields: [
+      { key: 'contractUnitRate', labelHi: 'अनुमानित आधार दर (या ₹/sq.ft / शुरुआती पैकेज) *', subLabelHi: 'न्यूनतम संकेत दर (अंतिम कोटेशन स्कोप पर)', unitHi: '₹', placeholder: '1850', alwaysMandatory: true, isNumeric: true, min: 100, max: 5000000, mapsToColumn: 'contractUnitRate' },
+    ],
+    bookingFields: [],
+  },
   other_custom: {
     id: 'other_custom',
     registrationLabelHi: 'अन्य विशेष कार्य / कस्टम कौशल',
@@ -2848,7 +2906,9 @@ export function normalizeTradeCategory(input: string = ''): CanonicalTradeId {
   if (s in TRADE_RATE_PROFILES) return s as CanonicalTradeId;
 
   // Expanded Turnkey A-to-Z & New India-wide Categories
-  if (s.includes('turnkey') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('चाबी तक')) return 'turnkey_builder';
+  if (s.includes('turnkey') || s.includes('project_contract') || s.includes('a-to-z') || s.includes('a to z') || s.includes('महा-ठेकेदार') || s.includes('पूर्ण प्रोजेक्ट') || s.includes('संपूर्ण ठेका') || s.includes('टर्नकी') || s.includes('चाबी तक')) return 'turnkey_builder';
+  if (s.includes('audit') || s.includes('assessor') || s.includes('qci') || s.includes('repl') || s.includes('qaca') || s.includes('ipsos') || s.includes('kantar') || s.includes('mystery') || s.includes('nsdc') || s.includes('ऑडिट') || s.includes('असेसर') || s.includes('सत्यापन')) return 'audit_assessment';
+  if (s.includes('specialist_service') || s.includes('drone') || s.includes('टेक्सटाइल') || s.includes('फूड प्रोसेस')) return 'specialist_service';
   if (s.includes('agri') || s.includes('tractor') || s.includes('harvester') || s.includes('drip') || s.includes('polyhouse') || s.includes('dairy') || s.includes('कृषि') || s.includes('खेती') || s.includes('ट्रैक्टर') || s.includes('सिंचाई')) return 'agriculture';
   if (s.includes('tailor') || s.includes('boutique') || s.includes('stitch') || s.includes('curtain') || s.includes('cobbler') || s.includes('laundry') || s.includes('सिलाई') || s.includes('दर्जी') || s.includes('बुटीक') || s.includes('पर्दे')) return 'tailoring_craft';
   if (s.includes('security') || s.includes('guard') || s.includes('bouncer') || s.includes('fire safety') || s.includes('सिक्योरिटी') || s.includes('गार्ड') || s.includes('चौकीदार')) return 'security_facility';
