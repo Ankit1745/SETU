@@ -6,9 +6,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
+  Modal,
+  Platform,
+  Share,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ShowroomProjectType } from '../data/supplierShowroom';
+import { showAppAlert } from '../utils/appAlert';
 
 export interface SetuVisualPlan {
   designType: ShowroomProjectType | 'bedroom' | 'repair_fix';
@@ -86,6 +90,8 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const [renderRetryNonce, setRenderRetryNonce] = useState<number>(0);
   const [showChangeOptions, setShowChangeOptions] = useState<boolean>(false);
+  const [isFullscreenOpen, setIsFullscreenOpen] = useState<boolean>(false);
+  const [isDownloading, setIsDownloading] = useState<boolean>(false);
 
   if (renderedImageUri !== prevRenderedProp) {
     setPrevRenderedProp(renderedImageUri);
@@ -116,12 +122,89 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
       loadedUri !== safeRenderedUri)
   );
 
-  // CRITICAL: When user uploaded their own photo, preserve userPhotoUri strictly if render isn't ready yet!
-  const fallbackPhoto = safeUserPhotoUri
-    ? safeUserPhotoUri
-    : FALLBACK_REAL_RENDERS[visualPlan.designType] || FALLBACK_REAL_RENDERS.custom;
-  const afterUri = hasImgError ? fallbackPhoto : safeRenderedUri || fallbackPhoto;
+  // Never disguise the user's unedited raw messy photo as a finished "SETU Real Design"
+  const fallbackPhoto = FALLBACK_REAL_RENDERS[visualPlan.designType] || FALLBACK_REAL_RENDERS.custom;
+  const hasRealAiDesign = Boolean(safeRenderedUri && !hasImgError);
+  const afterUri = hasRealAiDesign ? safeRenderedUri! : (safeUserPhotoUri && isEditingPhoto ? safeUserPhotoUri : fallbackPhoto);
   const activeImageUri = viewMode === 'before' && safeUserPhotoUri ? safeUserPhotoUri : afterUri;
+
+  const handleDownloadDesign = async () => {
+    const uriToSave = viewMode === 'before' && safeUserPhotoUri ? safeUserPhotoUri : afterUri;
+    if (!uriToSave || isDownloading) return;
+    setIsDownloading(true);
+    try {
+      if (Platform.OS === 'web' && typeof document !== 'undefined') {
+        const cleanTitle = String(visualPlan?.title || 'SETU-Design')
+          .replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, '-')
+          .slice(0, 32);
+        const filename = `SETU-HD-${cleanTitle || 'Design'}.png`;
+        const triggerAnchor = (href: string) => {
+          const link = document.createElement('a');
+          link.href = href;
+          link.download = filename;
+          link.rel = 'noopener';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        };
+        const exported = await new Promise<boolean>((resolve) => {
+          try {
+            const ImgCtor = (window as any).Image;
+            if (!ImgCtor) return resolve(false);
+            const imgEl = new ImgCtor();
+            if (!uriToSave.startsWith('data:') && !uriToSave.startsWith('blob:')) {
+              imgEl.crossOrigin = 'anonymous';
+            }
+            imgEl.onload = () => {
+              try {
+                const canvas = document.createElement('canvas');
+                canvas.width = imgEl.naturalWidth || 1024;
+                canvas.height = imgEl.naturalHeight || 680;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return resolve(false);
+                ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob(
+                  (blob) => {
+                    if (!blob) return resolve(false);
+                    const objUrl = URL.createObjectURL(blob);
+                    triggerAnchor(objUrl);
+                    setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+                    resolve(true);
+                  },
+                  'image/png',
+                  1.0
+                );
+              } catch {
+                resolve(false);
+              }
+            };
+            imgEl.onerror = () => resolve(false);
+            imgEl.src = uriToSave;
+          } catch {
+            resolve(false);
+          }
+        });
+        if (!exported) triggerAnchor(uriToSave);
+        showAppAlert(
+          isEn ? 'Design Downloaded' : 'फोटो डाउनलोड हो गई!',
+          isEn ? 'Your HD SETU design image has been saved.' : 'आपकी साफ़ HD डिज़ाइन फोटो आपके डिवाइस में सेव हो गई है।'
+        );
+      } else {
+        await Share.share({
+          title: `SETU HD Design — ${visualPlan?.title || ''}`,
+          url: uriToSave,
+          message: `SETU HD Design (${visualPlan?.title || ''})${uriToSave.startsWith('http') ? `: ${uriToSave}` : ''}`,
+        });
+      }
+    } catch {
+      showAppAlert(
+        isEn ? 'Save Option' : 'फोटो सेव विकल्प',
+        isEn ? 'Tap Fullscreen or press and hold the photo to save.' : 'फ़ोटो को फुल-स्क्रीन खोलकर या दबाए रखकर सेव करें।'
+      );
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -138,7 +221,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
             color={viewMode === 'after' ? '#0F172A' : '#94A3B8'}
           />
           <Text style={[styles.toggleText, viewMode === 'after' && styles.toggleTextActive]}>
-            {isEn ? 'SETU Real Design' : 'SETU असली मॉडल'}
+            {isEn ? 'SETU HD Design' : 'SETU साफ़ HD डिज़ाइन'}
           </Text>
         </TouchableOpacity>
 
@@ -162,26 +245,32 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
 
       {/* Pure Photorealistic Visual Frame */}
       <View style={styles.stageContainer}>
-        <Image
-          source={{ uri: activeImageUri }}
-          style={[
-            styles.realPhoto,
-            viewMode === 'after' && isWatermarkSource && !isInPlaceDataImg && !hasImgError
-              ? styles.cropWatermarkEdge
-              : null,
-          ]}
-          resizeMode="cover"
-          onLoad={() => {
-            if (viewMode === 'after' && safeRenderedUri) {
-              setLoadedUri(safeRenderedUri);
-            }
-          }}
-          onError={() => {
-            if (viewMode === 'after' && safeRenderedUri) {
-              setFailedUri(safeRenderedUri);
-            }
-          }}
-        />
+        <TouchableOpacity
+          activeOpacity={0.95}
+          style={{ width: '100%', height: '100%' }}
+          onPress={() => setIsFullscreenOpen(true)}
+        >
+          <Image
+            source={{ uri: activeImageUri }}
+            style={[
+              styles.realPhoto,
+              viewMode === 'after' && isWatermarkSource && !isInPlaceDataImg && !hasImgError
+                ? styles.cropWatermarkEdge
+                : null,
+            ]}
+            resizeMode="cover"
+            onLoad={() => {
+              if (viewMode === 'after' && safeRenderedUri) {
+                setLoadedUri(safeRenderedUri);
+              }
+            }}
+            onError={() => {
+              if (viewMode === 'after' && safeRenderedUri) {
+                setFailedUri(safeRenderedUri);
+              }
+            }}
+          />
+        </TouchableOpacity>
 
         {hasImgError && !isEditingPhoto && viewMode === 'after' ? (
           <TouchableOpacity
@@ -278,17 +367,38 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
           </View>
         ) : null}
 
-        {onRegenerateAngle && viewMode === 'after' && !isImgLoading ? (
-          <TouchableOpacity
-            style={styles.regenBtn}
-            onPress={onRegenerateAngle}
-            activeOpacity={0.85}
-          >
-            <Ionicons name="refresh" size={12} color="#FFFFFF" />
-            <Text style={styles.regenText}>
-              {isEn ? 'Fresh Style' : 'नया लुक'}
-            </Text>
-          </TouchableOpacity>
+        {!isImgLoading && viewMode === 'after' ? (
+          <View style={styles.topRightActionsRow}>
+            <TouchableOpacity
+              style={styles.iconActionBtn}
+              onPress={() => setIsFullscreenOpen(true)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="expand-outline" size={13} color="#FFFFFF" />
+              <Text style={styles.regenText}>{isEn ? 'Zoom' : 'बड़ा देखें'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.iconActionBtn, { backgroundColor: 'rgba(6, 95, 70, 0.92)', borderColor: '#34D399' }]}
+              onPress={handleDownloadDesign}
+              disabled={isDownloading}
+              activeOpacity={0.85}
+            >
+              <Ionicons name={isDownloading ? 'hourglass-outline' : 'download-outline'} size={13} color="#FFFFFF" />
+              <Text style={styles.regenText}>{isEn ? 'Save HD' : 'डाउनलोड'}</Text>
+            </TouchableOpacity>
+            {onRegenerateAngle ? (
+              <TouchableOpacity
+                style={styles.iconActionBtn}
+                onPress={onRegenerateAngle}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="refresh" size={12} color="#FFFFFF" />
+                <Text style={styles.regenText}>
+                  {isEn ? 'Fresh Style' : 'नया लुक'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         ) : null}
 
         <View style={styles.captionOverlay}>
@@ -302,6 +412,88 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
           ) : null}
         </View>
       </View>
+
+      {/* Dedicated Action Bar for Download, Before/After Compare & Zoom */}
+      {!isImgLoading && (
+        <View style={styles.bottomActionStrip}>
+          <TouchableOpacity
+            style={styles.downloadPrimaryBtn}
+            onPress={handleDownloadDesign}
+            disabled={isDownloading}
+            activeOpacity={0.88}
+          >
+            <Ionicons name="cloud-download-outline" size={14} color="#0F172A" />
+            <Text style={styles.downloadPrimaryText}>
+              {isDownloading
+                ? isEn ? 'Saving...' : 'सेव हो रहा...'
+                : isEn ? 'Download HD Design' : 'HD फोटो डाउनलोड करें'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.zoomSecondaryBtn}
+            onPress={() => setIsFullscreenOpen(true)}
+            activeOpacity={0.88}
+          >
+            <Ionicons name="scan-outline" size={14} color="#FDE68A" />
+            <Text style={styles.zoomSecondaryText}>
+              {isEn ? 'Full View' : 'पूरी स्क्रीन में देखें'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Fullscreen HD Lightbox Modal with Toggle & Download */}
+      <Modal
+        visible={isFullscreenOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsFullscreenOpen(false)}
+      >
+        <View style={styles.lightboxBackdrop}>
+          <View style={styles.lightboxHeader}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity
+                style={[styles.lightboxTab, viewMode === 'after' && styles.lightboxTabActive]}
+                onPress={() => setViewMode('after')}
+              >
+                <Text style={[styles.lightboxTabText, viewMode === 'after' && { color: '#0F172A' }]}>
+                  ✨ {isEn ? 'HD Design' : 'नया HD डिज़ाइन'}
+                </Text>
+              </TouchableOpacity>
+              {safeUserPhotoUri ? (
+                <TouchableOpacity
+                  style={[styles.lightboxTab, viewMode === 'before' && styles.lightboxTabActive]}
+                  onPress={() => setViewMode('before')}
+                >
+                  <Text style={[styles.lightboxTabText, viewMode === 'before' && { color: '#0F172A' }]}>
+                    📷 {isEn ? 'Original' : 'असली फोटो'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <TouchableOpacity style={styles.lightboxSaveBtn} onPress={handleDownloadDesign}>
+                <Ionicons name="download-outline" size={16} color="#0F172A" />
+                <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '900' }}>
+                  {isEn ? 'Download' : 'डाउनलोड'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.lightboxCloseBtn} onPress={() => setIsFullscreenOpen(false)}>
+                <Ionicons name="close" size={22} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+          <View style={styles.lightboxImageWrap}>
+            <Image source={{ uri: activeImageUri }} style={styles.lightboxImage} resizeMode="contain" />
+          </View>
+          <View style={styles.lightboxFooter}>
+            <Text style={styles.captionTitle}>
+              📐 {visualPlan.title} • {visualPlan.dimensionsLabel}
+            </Text>
+            <Text style={styles.captionSub}>{visualPlan.finishLabel}</Text>
+          </View>
+        </View>
+      </Modal>
 
       {/* Customer-First Listening & Self-Learning Feedback Bar */}
       {(onFeedback || onQuickChangeStyle) && !isImgLoading ? (
@@ -449,7 +641,7 @@ const styles = StyleSheet.create({
   },
   stageContainer: {
     width: '100%',
-    height: 265,
+    height: 310,
     position: 'relative',
     overflow: 'hidden',
     backgroundColor: '#020617',
@@ -574,5 +766,135 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     fontSize: 10.5,
     fontWeight: '900',
+  },
+  topRightActionsRow: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    zIndex: 9,
+  },
+  iconActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 14,
+  },
+  bottomActionStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#0B1325',
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
+  },
+  downloadPrimaryBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#34D399',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  downloadPrimaryText: {
+    color: '#0F172A',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  zoomSecondaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  zoomSecondaryText: {
+    color: '#FDE68A',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  lightboxBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 23, 0.96)',
+    justifyContent: 'space-between',
+    paddingTop: 18,
+    paddingBottom: 20,
+    paddingHorizontal: 14,
+  },
+  lightboxHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  lightboxTab: {
+    backgroundColor: '#1E293B',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  lightboxTabActive: {
+    backgroundColor: '#F59E0B',
+    borderColor: '#F59E0B',
+  },
+  lightboxTabText: {
+    color: '#E2E8F0',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  lightboxSaveBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#34D399',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  lightboxCloseBtn: {
+    backgroundColor: '#334155',
+    padding: 7,
+    borderRadius: 18,
+  },
+  lightboxImageWrap: {
+    flex: 1,
+    marginVertical: 12,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: '#020617',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  lightboxImage: {
+    width: '100%',
+    height: '100%',
+  },
+  lightboxFooter: {
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#1E293B',
   },
 });

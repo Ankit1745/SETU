@@ -343,6 +343,15 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
       } else {
         showAppAlert('SETU-HERO त्रुटि', res?.error || 'एडमिन AI से संपर्क नहीं हो सका।');
       }
+    } catch (err: any) {
+      setHeroMessages((prev) => [
+        ...prev,
+        {
+          id: `h_err_${Date.now()}`,
+          role: 'hero',
+          text: err?.message || '⚠️ एडमिन AI सर्वर से अभी संपर्क नहीं हो सका — कृपया कनेक्शन जांचें और दोबारा प्रयास करें।',
+        },
+      ]);
     } finally {
       setHeroLoading(false);
     }

@@ -42,9 +42,9 @@ async function normalizePickedImageBase64(uri: string, rawBase64?: string | null
       }
       img.onload = () => {
         try {
-          const maxDim = 768;
-          const origW = img.naturalWidth || img.width || 768;
-          const origH = img.naturalHeight || img.height || 512;
+          const maxDim = 896;
+          const origW = img.naturalWidth || img.width || 896;
+          const origH = img.naturalHeight || img.height || 640;
           const scale = Math.min(1, maxDim / Math.max(origW, origH));
           const targetW = Math.max(64, Math.round(origW * scale));
           const targetH = Math.max(64, Math.round(origH * scale));
@@ -58,8 +58,11 @@ async function normalizePickedImageBase64(uri: string, rawBase64?: string | null
           ctx.fillRect(0, 0, targetW, targetH);
           ctx.drawImage(img, 0, 0, targetW, targetH);
           let compressed = canvas.toDataURL('image/jpeg', 0.78);
-          if (compressed.length > 3500000) {
+          if (compressed.length > 1400000) {
             compressed = canvas.toDataURL('image/jpeg', 0.58);
+          }
+          if (compressed.length > 2200000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.45);
           }
           done(
             compressed && compressed.startsWith('data:image/') && compressed.length > 200
@@ -79,11 +82,12 @@ async function normalizePickedImageBase64(uri: string, rawBase64?: string | null
 }
 
 function checkNativeMediaSize(base64Data: string, fileSize?: number): boolean {
-  const approxBytes = fileSize || Math.round((base64Data.length * 3) / 4);
-  if (approxBytes > 4.9 * 1024 * 1024) {
+  const rawLen = base64Data.startsWith('data:') ? (base64Data.split(',')[1] || '').length : base64Data.length;
+  const approxBytes = Math.round((rawLen * 3) / 4) || fileSize || 0;
+  if (approxBytes > 2.8 * 1024 * 1024) {
     showAppAlert(
       'फ़ोटो का आकार बड़ा है',
-      'कृपया 5MB से छोटी या कम रिज़ॉल्यूशन की फ़ोटो चुनें ताकि AI तेजी से जांच कर सके।'
+      'कृपया 2.8MB से छोटी फ़ोटो चुनें ताकि AI बिना नेटवर्क त्रुटि के तेज़ी से काम कर सके।'
     );
     return false;
   }
@@ -108,7 +112,7 @@ export async function pickImageFromGallery(): Promise<PickedMedia | null> {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
-      quality: 0.55,
+      quality: 0.45,
       base64: true,
     });
 
@@ -154,7 +158,7 @@ export async function capturePhotoFromCamera(): Promise<PickedMedia | null> {
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
-      quality: 0.55,
+      quality: 0.45,
       base64: true,
     });
 

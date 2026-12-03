@@ -13,20 +13,24 @@ import {
   SUPPLIER_SHOWROOM,
 } from '../data/supplierShowroom';
 
-const isLocalhost =
+const PRODUCTION_API_URL = 'https://setu-1-nine.vercel.app/api';
+
+const devPort =
+  Platform.OS === 'web' && typeof window !== 'undefined' ? String(window.location?.port || '') : '';
+const isDevBundlerOrigin =
   Platform.OS === 'web' &&
   typeof window !== 'undefined' &&
-  (window.location?.hostname === 'localhost' || window.location?.hostname === '127.0.0.1');
+  (['8081', '8082', '19006', '19000', '3000'].includes(devPort) ||
+    window.location?.hostname === 'localhost' ||
+    window.location?.hostname === '127.0.0.1');
 
-export const API_BASE_URL = isLocalhost
-  ? 'http://localhost:5000/api'
-  : Platform.OS === 'web' &&
-    typeof window !== 'undefined' &&
-    window.location?.origin &&
-    !window.location.origin.includes('localhost:8081') &&
-    !window.location.origin.includes('localhost:19006')
+export const API_BASE_URL = isDevBundlerOrigin
+  ? Platform.OS === 'web' && typeof window !== 'undefined'
+    ? `http://${window.location.hostname || 'localhost'}:5000/api`
+    : 'http://localhost:5000/api'
+  : Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin
   ? `${window.location.origin}/api`
-  : 'https://setu-1-nine.vercel.app/api';
+  : PRODUCTION_API_URL;
 
 let sessionAuthToken: string | null = null;
 
@@ -118,10 +122,11 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
   }
 }
 
-// Standardized reliable model cascade (drops 429-prone gemini-3.6-flash)
+// Standardized reliable model cascade
 const CLIENT_GEMINI_MODELS = [
   'gemini-3.5-flash-lite',
   'gemini-3-flash-preview',
+  'gemini-3.5-flash',
   'gemma-4-26b-a4b-it',
 ];
 
@@ -478,34 +483,38 @@ export const ApiService = {
     }
   },
 
-  // 14. AI Multimodal Vision Diagnosis (Dual Engine: Backend REST + Hardened Client Fallback)
+  // 14. AI Multimodal Vision Diagnosis (Dual Engine: Backend REST + Production + Client Gemini Fallback)
   diagnoseVision: async (imageBase64: string, userQuery = '', locality = 'भोपाल', language = 'hi') => {
-    try {
-      const res = await fetchWithTimeout(
-        `${API_BASE_URL}/ai/diagnose-vision`,
-        {
-          method: 'POST',
-          headers: ApiService.getHeaders(),
-          body: JSON.stringify({ imageBase64, userQuery, locality, language }),
-        },
-        22000
-      );
-      const data = await res.json().catch(() => null);
-      if (res.ok && data?.success) {
-        return data;
+    const diagTargets =
+      API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+    for (const targetBase of diagTargets) {
+      try {
+        const res = await fetchWithTimeout(
+          `${targetBase}/ai/diagnose-vision`,
+          {
+            method: 'POST',
+            headers: ApiService.getHeaders(),
+            body: JSON.stringify({ imageBase64, userQuery, locality, language }),
+          },
+          18000
+        );
+        const data = await res.json().catch(() => null);
+        if (res.ok && data?.success) {
+          return data;
+        }
+        // Do NOT bypass explicit backend 400 validation or 429 rate-limit decisions
+        if (res.status === 400 || res.status === 413 || res.status === 429) {
+          return {
+            success: false,
+            error: data?.error || 'अमान्य फोटो/अनुरोध या सीमा पूर्ण हुई। कृपया थोड़ा रुककर प्रयास करें।',
+          };
+        }
+        if (data?.error && res.status < 500 && !data.error.includes('AI सर्वर')) {
+          return { success: false, error: data.error };
+        }
+      } catch (err: any) {
+        console.log(`[API] ${targetBase}/ai/diagnose-vision unreachable:`, err?.message);
       }
-      // Do NOT bypass explicit backend 400 validation or 429 rate-limit decisions
-      if (res.status === 400 || res.status === 413 || res.status === 429) {
-        return {
-          success: false,
-          error: data?.error || 'अमान्य फोटो/अनुरोध या सीमा पूर्ण हुई। कृपया थोड़ा रुककर प्रयास करें।',
-        };
-      }
-      if (data?.error && res.status < 500 && !data.error.includes('AI सर्वर')) {
-        return { success: false, error: data.error };
-      }
-    } catch (err: any) {
-      console.log('[API] Backend diagnoseVision unreachable, activating direct Gemini:', err?.message);
     }
 
     // Direct Client-Side Google Gemini Multimodal Vision Fallback (text-only OR image+text)
@@ -666,39 +675,46 @@ Otherwise return PURE JSON:
 
     const effectiveHasSitePhoto = Boolean(imageBase64 || hasActiveSitePhoto);
 
-    try {
-      const res = await fetchWithTimeout(
-        `${API_BASE_URL}/ai/setu-chat`,
-        {
-          method: 'POST',
-          headers: ApiService.getHeaders(),
-          body: JSON.stringify({
-            messages,
-            imageBase64,
-            hasActiveSitePhoto: effectiveHasSitePhoto,
-            locality,
-            language,
-            budget: budget || 0,
-            quoteRequested: Boolean(quoteRequested),
-            activeProjectType,
-            platformContractors,
-            platformMaterials,
-            selectedProducts,
-            sceneContextPrompt,
-            regenerateSeed,
-          }),
-        },
-        24000
-      );
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json?.data) {
-        return json;
+    const chatRequestBody = JSON.stringify({
+      messages,
+      imageBase64,
+      hasActiveSitePhoto: effectiveHasSitePhoto,
+      locality,
+      language,
+      budget: budget || 0,
+      quoteRequested: Boolean(quoteRequested),
+      activeProjectType,
+      platformContractors,
+      platformMaterials,
+      selectedProducts,
+      sceneContextPrompt,
+      regenerateSeed,
+    });
+
+    const backendTargets =
+      API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+
+    for (const targetBase of backendTargets) {
+      try {
+        const res = await fetchWithTimeout(
+          `${targetBase}/ai/setu-chat`,
+          {
+            method: 'POST',
+            headers: ApiService.getHeaders(),
+            body: chatRequestBody,
+          },
+          targetBase === PRODUCTION_API_URL ? 14000 : 12000
+        );
+        const json = await res.json().catch(() => null);
+        if (res.ok && json?.success && json?.data) {
+          return json;
+        }
+        if ((res.status === 400 || res.status === 413 || res.status === 429) && json?.error) {
+          return { success: false, error: json.error };
+        }
+      } catch (err: any) {
+        console.log(`[API] ${targetBase}/ai/setu-chat unreachable:`, err?.message);
       }
-      if ((res.status === 400 || res.status === 413 || res.status === 429) && json?.error) {
-        return { success: false, error: json.error };
-      }
-    } catch (err: any) {
-      console.log('[API] Backend setu-chat unreachable, trying client Gemini:', err?.message);
     }
 
     // Direct Client Fallback when running offline / Expo dev without backend server
@@ -1062,28 +1078,127 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       : `data:image/jpeg;base64,${imageBase64}`;
 
     const callBackendEditor = async () => {
-      const res = await fetchWithTimeout(
-        `${API_BASE_URL}/ai/edit-photo`,
-        {
-          method: 'POST',
-          headers: ApiService.getHeaders(),
-          body: JSON.stringify({ imageBase64: normalizedUri, editPrompt: safeEditPrompt, seed }),
-        },
-        58000
-      );
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json?.editedImageBase64) {
-        return {
-          success: true,
-          editedImageBase64: json.editedImageBase64,
-          engine: json.engine || 'SETU Server In-Photo Editor',
-        };
+      const targets = API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+      let lastResult: any = { success: false, error: 'इन-फोटो एडिटिंग सर्वर अभी उपलब्ध नहीं है।' };
+      for (const targetBase of targets) {
+        try {
+          const res = await fetchWithTimeout(
+            `${targetBase}/ai/edit-photo`,
+            {
+              method: 'POST',
+              headers: ApiService.getHeaders(),
+              body: JSON.stringify({ imageBase64: normalizedUri, editPrompt: safeEditPrompt, seed }),
+            },
+            58000
+          );
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.success && json?.editedImageBase64) {
+            return {
+              success: true,
+              editedImageBase64: json.editedImageBase64,
+              engine: json.engine || 'SETU In-Photo Studio',
+            };
+          }
+          lastResult = {
+            success: false,
+            quotaExceeded: Boolean(json?.quotaExceeded || res.status === 429),
+            error: json?.error || `इन-फोटो एडिटिंग सर्वर (${res.status}) अभी उपलब्ध नहीं है।`,
+          };
+          if (res.status === 400 || res.status === 413) return lastResult;
+        } catch (err: any) {
+          lastResult = { success: false, error: err?.message || 'Backend editor unreachable' };
+        }
       }
-      return {
-        success: false,
-        quotaExceeded: Boolean(json?.quotaExceeded || res.status === 429),
-        error: json?.error || 'इन-फोटो एडिटिंग सर्वर अभी उपलब्ध नहीं है।',
-      };
+      return lastResult;
+    };
+
+    const callDirectFluxKontext = async () => {
+      try {
+        const hfHost = 'black-forest-labs-flux-1-kontext-dev.hf.space';
+        const match = normalizedUri.match(/^data:([A-Za-z0-9.+\-\/]+);base64,(.+)$/);
+        const mimeType = (match && match[1]) || 'image/jpeg';
+        const rawB64 = (match && match[2]) || normalizedUri;
+
+        const form = new FormData();
+        if (Platform.OS === 'web' && typeof Blob !== 'undefined' && typeof atob === 'function') {
+          const bin = atob(rawB64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+          form.append('files', new Blob([bytes], { type: mimeType }), 'site.jpg');
+        } else {
+          (form as any).append('files', { uri: normalizedUri, name: 'site.jpg', type: mimeType });
+        }
+
+        const upResp = await fetchWithTimeout(
+          `https://${hfHost}/gradio_api/upload`,
+          { method: 'POST', body: form as any },
+          15000
+        );
+        const upJson = await upResp.json().catch(() => null);
+        if (!upResp.ok || !Array.isArray(upJson) || !upJson[0]) {
+          return { success: false, error: `Kontext upload ${upResp.status}` };
+        }
+
+        const subResp = await fetchWithTimeout(
+          `https://${hfHost}/gradio_api/call/infer`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              data: [
+                { path: upJson[0], meta: { _type: 'gradio.FileData' } },
+                safeEditPrompt,
+                Number(seed) || 42,
+                false,
+                3.2,
+                18,
+              ],
+            }),
+          },
+          12000
+        );
+        const subJson = await subResp.json().catch(() => null);
+        if (!subResp.ok || !subJson?.event_id) {
+          return { success: false, error: 'Kontext queue unavailable' };
+        }
+
+        const sseResp = await fetchWithTimeout(`https://${hfHost}/gradio_api/call/infer/${subJson.event_id}`, {}, 58000);
+        if (!sseResp.ok) return { success: false, error: `Kontext HTTP ${sseResp.status}` };
+        const sseText = await sseResp.text();
+        if (/ZeroGPU|quota|exceeded|too many requests|rate limit|no gpu/i.test(sseText)) {
+          return { success: false, quotaExceeded: true, error: 'QUOTA_EXCEEDED' };
+        }
+        const dataLines = sseText.split(/\r?\n/).filter((l) => l.startsWith('data:'));
+        for (let idx = dataLines.length - 1; idx >= 0; idx -= 1) {
+          const parsedLine = safeParseClientJson(dataLines[idx].replace(/^data:\s*/, ''));
+          const candidateUrl = parsedLine?.[0]?.url || (Array.isArray(parsedLine?.data) ? parsedLine.data?.[0]?.url : null);
+          if (candidateUrl && isSafeClientRemoteImageUrl(candidateUrl)) {
+            try {
+              const imgResp = await fetchWithTimeout(candidateUrl, {}, 12000);
+              const ct = (imgResp.headers.get('content-type') || '').toLowerCase();
+              if (imgResp.ok && ct.startsWith('image/')) {
+                const blob = await imgResp.blob();
+                if (blob.size > 2000 && typeof FileReader !== 'undefined') {
+                  const dataUri = await new Promise<string | null>((resolve) => {
+                    const fr = new FileReader();
+                    fr.onloadend = () => resolve(typeof fr.result === 'string' ? fr.result : null);
+                    fr.onerror = () => resolve(null);
+                    fr.readAsDataURL(blob);
+                  });
+                  if (dataUri) {
+                    return { success: true, editedImageBase64: dataUri, engine: 'SETU In-Photo Studio (FLUX.1-Kontext)' };
+                  }
+                }
+              }
+            } catch {
+              return { success: true, editedImageBase64: candidateUrl, engine: 'SETU In-Photo Studio (FLUX.1-Kontext)' };
+            }
+          }
+        }
+        return { success: false, error: 'Kontext returned no output' };
+      } catch (kxErr: any) {
+        return { success: false, error: kxErr?.message || 'Direct Kontext failed' };
+      }
     };
 
     const callDirectFireRed = async () => {
@@ -1133,114 +1248,50 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       return { success: false, error: 'Direct FireRed unavailable' };
     };
 
-    const callDirectAiHordeImg2Img = async () => {
-      try {
-        const strippedB64 = normalizedUri.replace(/^data:[^;]+;base64,/, '');
-        const subResp = await fetchWithTimeout(
-          'https://aihorde.net/api/v2/generate/async',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              apikey: '0000000000',
-              'Client-Agent': 'SETU:2.0:https://setu-1-nine.vercel.app',
-            },
-            body: JSON.stringify({
-              prompt: `${safeEditPrompt} ### cartoon, pixel art, bee, text, watermark`,
-              source_image: strippedB64,
-              source_processing: 'img2img',
-              params: { width: 512, height: 512, steps: 20, denoising_strength: 0.48, n: 1 },
-              models: ['Photon', 'Epic Diffusion', 'AbsoluteReality'],
-            }),
-          },
-          10000
-        );
-        const subJson = await subResp.json().catch(() => null);
-        if (!subResp.ok || !subJson?.id) return { success: false };
-        for (let poll = 0; poll < 8; poll += 1) {
-          await new Promise((r) => setTimeout(r, 2600));
-          const chk = await fetchWithTimeout(
-            `https://aihorde.net/api/v2/generate/status/${subJson.id}`,
-            { headers: { 'Client-Agent': 'SETU:2.0:https://setu-1-nine.vercel.app' } },
-            6000
-          );
-          const chkJson = await chk.json().catch(() => null);
-          if (chkJson?.done && chkJson?.generations?.[0]?.img) {
-            const outImg = chkJson.generations[0].img;
-            if (outImg.startsWith('http') && isSafeClientRemoteImageUrl(outImg)) {
-              return {
-                success: true,
-                editedImageBase64: outImg,
-                engine: 'SETU In-Photo Reality (AI Horde Img2Img)',
-              };
-            }
-            if (outImg.length > 500) {
-              return {
-                success: true,
-                editedImageBase64: outImg.startsWith('data:') ? outImg : `data:image/webp;base64,${outImg}`,
-                engine: 'SETU In-Photo Reality (AI Horde Img2Img)',
-              };
-            }
-          }
-          if (chkJson?.faulted || chkJson?.is_possible === false) break;
-        }
-      } catch {
-        // fail cleanly
-      }
-      return { success: false };
-    };
-
     if (preferServer) {
       try {
         const srvRes = await callBackendEditor();
         if (srvRes.success) return srvRes;
-        try {
-          const directFallback = await callDirectFireRed();
-          if (directFallback.success) return directFallback;
-        } catch {
-          // ignore
-        }
-        try {
-          const hordeRes = await callDirectAiHordeImg2Img();
-          if (hordeRes.success) return hordeRes;
-        } catch {
-          // ignore
-        }
-        return srvRes;
-      } catch (srvErr: any) {
-        return { success: false, error: srvErr?.message || 'Server edit failed.' };
+      } catch {
+        // continue to direct high-clarity architectural editors
       }
+      const kontextRes = await callDirectFluxKontext();
+      if (kontextRes.success) return kontextRes;
+      const fireFallback = await callDirectFireRed().catch(() => ({ success: false }));
+      if (fireFallback.success) return fireFallback;
+      return {
+        success: false,
+        quotaExceeded: Boolean((kontextRes as any).quotaExceeded),
+        error: 'फ्री इन-फोटो GPU अभी व्यस्त है — आपके स्थान के लिए HD 3D डिज़ाइन मॉडल तैयार किया जा रहा है।',
+      };
+    }
+
+    // Default free flow: try crisp FLUX.1-Kontext first, then backend, then FireRed (skip blurry 512px AI Horde img2img)
+    const kontextFirst = await callDirectFluxKontext();
+    if (kontextFirst.success) return kontextFirst;
+
+    try {
+      const srvRes = await callBackendEditor();
+      if (srvRes.success) return srvRes;
+    } catch {
+      // continue
     }
 
     try {
       const directRes = await callDirectFireRed();
       if (directRes.success) return directRes;
     } catch (directErr: any) {
-      console.log('[API] Direct FireRed call failed, trying backend editor:', directErr?.message);
-    }
-
-    try {
-      const srvRes = await callBackendEditor();
-      if (srvRes.success) return srvRes;
-    } catch {
-      // continue to AI Horde
-    }
-
-    try {
-      const hordeRes = await callDirectAiHordeImg2Img();
-      if (hordeRes.success) return hordeRes;
-    } catch {
-      // fail cleanly
+      console.log('[API] Direct FireRed call failed:', directErr?.message);
     }
 
     return {
       success: false,
       quotaExceeded: true,
-      error: 'इन-फोटो एडिटिंग सर्वर अभी व्यस्त हैं, कृपया पुनः प्रयास करें।',
+      error: 'इन-फोटो GPU कोटा अभी व्यस्त है — कृपया HD डिज़ाइन विकल्प देखें।',
     };
   },
 
-  // 17. Verified Text-to-Design Rendering (HF FLUX.1-Schnell CORS + Server Proxy — Never renders error bee graphics)
+  // 17. Verified Text-to-Design Rendering (HF FLUX.1-Schnell 1024x680 HD + Server Proxy)
   renderDesignInBackground: async (params: {
     prompt: string;
     seed?: number;
@@ -1263,7 +1314,7 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ data: [safePrompt, safeSeed, false, 800, 512, 4] }),
+          body: JSON.stringify({ data: [safePrompt, safeSeed, false, 1024, 680, 4] }),
         },
         10000
       );
@@ -1314,24 +1365,33 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     };
 
     const callBackendRender = async () => {
-      const res = await fetchWithTimeout(
-        `${API_BASE_URL}/ai/render-design`,
-        {
-          method: 'POST',
-          headers: ApiService.getHeaders(),
-          body: JSON.stringify({ prompt: safePrompt, seed: safeSeed, projectType: params.projectType || 'custom' }),
-        },
-        32000
-      );
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success && json?.renderedImageBase64) {
-        return {
-          success: true,
-          renderedImageBase64: json.renderedImageBase64,
-          engine: json.engine || 'SETU Backend Render',
-        };
+      const targets = API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+      let lastBusy = true;
+      for (const targetBase of targets) {
+        try {
+          const res = await fetchWithTimeout(
+            `${targetBase}/ai/render-design`,
+            {
+              method: 'POST',
+              headers: ApiService.getHeaders(),
+              body: JSON.stringify({ prompt: safePrompt, seed: safeSeed, projectType: params.projectType || 'custom' }),
+            },
+            28000
+          );
+          const json = await res.json().catch(() => null);
+          if (res.ok && json?.success && json?.renderedImageBase64) {
+            return {
+              success: true,
+              renderedImageBase64: json.renderedImageBase64,
+              engine: json.engine || 'SETU HD Studio Render',
+            };
+          }
+          lastBusy = Boolean(json?.busy || res.status === 503 || res.status === 429);
+        } catch {
+          // try next target
+        }
       }
-      return { success: false, busy: Boolean(json?.busy || res.status === 503 || res.status === 429) };
+      return { success: false, busy: lastBusy };
     };
 
     const callDirectAiHordeRender = async () => {
@@ -1346,8 +1406,8 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
               'Client-Agent': 'SETU:2.0:https://setu-1-nine.vercel.app',
             },
             body: JSON.stringify({
-              prompt: `${safePrompt} ### cartoon, pixel art, bee, robot, text, watermark, blurry`,
-              params: { width: 512, height: 512, steps: 18, n: 1 },
+              prompt: `${safePrompt} ### cartoon, pixel art, bee, robot, text, watermark, blurry, cluttered`,
+              params: { width: 768, height: 512, steps: 22, n: 1 },
               models: ['Photon', 'Project Unreal Engine 5', 'Ether Real Mix', 'Deliberate 3.0'],
             }),
           },
@@ -1508,81 +1568,59 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
 
   // 20. Unified Admin Control Hub & Private Exclusive Admin Personal AI ("SETU-HERO")
   getAdminSystemControl: async () => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/system-control`,
-      { headers: ApiService.getHeaders() },
-      12000
-    );
-    return await res.json().catch(() => ({ success: false }));
+    return ApiService.requestJson('/admin/system-control', { headers: ApiService.getHeaders() }, 15000);
   },
 
   getAdminSmsStatus: async () => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/sms-status`,
-      { headers: ApiService.getHeaders() },
-      10000
-    );
-    return await res.json().catch(() => ({ success: false }));
+    return ApiService.requestJson('/admin/sms-status', { headers: ApiService.getHeaders() }, 12000);
   },
 
   resetAdminAiCircuits: async () => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/ai/reset-circuits`,
-      {
-        method: 'POST',
-        headers: ApiService.getHeaders(),
-      },
-      10000
+    return ApiService.requestJson(
+      '/admin/ai/reset-circuits',
+      { method: 'POST', headers: ApiService.getHeaders() },
+      12000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   broadcastAdminNotification: async (params: { title: string; message: string; targetRole?: string }) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/notifications/broadcast`,
+    return ApiService.requestJson(
+      '/admin/notifications/broadcast',
       {
         method: 'POST',
         headers: ApiService.getHeaders(),
         body: JSON.stringify(params),
       },
-      10000
+      12000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   getAdminAuditReport: async () => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/audit-report`,
-      { headers: ApiService.getHeaders() },
-      12000
-    );
-    return await res.json().catch(() => ({ success: false }));
+    return ApiService.requestJson('/admin/audit-report', { headers: ApiService.getHeaders() }, 15000);
   },
 
   askAdminHeroAI: async (command: string, executeAction?: string) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/ai/command`,
+    return ApiService.requestJson(
+      '/admin/ai/command',
       {
         method: 'POST',
         headers: ApiService.getHeaders(),
         body: JSON.stringify({ command, executeAction }),
       },
-      15000
+      24000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   toggleAdminSovereignMode: async (enabled?: boolean) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/ai/toggle-sovereign`,
+    return ApiService.requestJson(
+      '/admin/ai/toggle-sovereign',
       {
         method: 'POST',
         headers: ApiService.getHeaders(),
         body: JSON.stringify({ enabled }),
       },
-      10000
+      12000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   teachAdminRagRule: async (payload: {
@@ -1592,42 +1630,38 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     city?: string;
     rateBenchmark?: string;
   }) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/rag/learn`,
+    return ApiService.requestJson(
+      '/admin/rag/learn',
       {
         method: 'POST',
         headers: ApiService.getHeaders(),
         body: JSON.stringify(payload),
       },
-      12000
+      15000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   deleteAdminContractor: async (id: string) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/contractors/${encodeURIComponent(id)}`,
+    return ApiService.requestJson(
+      `/admin/contractors/${encodeURIComponent(id)}`,
       { method: 'DELETE', headers: ApiService.getHeaders() },
-      10000
+      12000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   deleteAdminMaterial: async (id: string) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/materials/${encodeURIComponent(id)}`,
+    return ApiService.requestJson(
+      `/admin/materials/${encodeURIComponent(id)}`,
       { method: 'DELETE', headers: ApiService.getHeaders() },
-      10000
+      12000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 
   deleteAdminUser: async (id: string) => {
-    const res = await fetchWithTimeout(
-      `${API_BASE_URL}/admin/users/${encodeURIComponent(id)}`,
+    return ApiService.requestJson(
+      `/admin/users/${encodeURIComponent(id)}`,
       { method: 'DELETE', headers: ApiService.getHeaders() },
-      10000
+      12000
     );
-    return await res.json().catch(() => ({ success: false }));
   },
 };

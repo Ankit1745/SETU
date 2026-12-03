@@ -626,6 +626,7 @@ const STANDARD_GEMINI_MODELS = [
   cleanSecret(process.env.GEMINI_MODEL),
   'gemini-3.5-flash-lite',
   'gemini-3-flash-preview',
+  'gemini-3.5-flash',
   'gemma-4-26b-a4b-it',
 ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
 
@@ -667,11 +668,13 @@ async function callOpenAiCompatibleJson({ endpointUrl, apiKey, model, promptText
 async function fetchGeminiJsonWithCascade({ apiKey, parts, timeoutMs = 12000, label = 'Gemini' }) {
   let lastError = '';
   const hasImagePart = Array.isArray(parts) && parts.some((pt) => pt && pt.inline_data);
+  const cascadeDeadline = Date.now() + 14500;
 
   // Order Gemini candidates dynamically by live success rate & latency
   const orderedGemini = getOrderedProviders('chat', STANDARD_GEMINI_MODELS);
   if (apiKey && !isSovereignOnlyActive()) {
     for (const modelName of orderedGemini) {
+      if (Date.now() > cascadeDeadline) break;
       const isGemma = modelName.startsWith('gemma');
       const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
       const activeParts = isGemma
@@ -3895,8 +3898,8 @@ Return ONLY valid JSON:
   "isSafetyHazard": boolean,
   "safetyMessage": "string (only if electrical/fire/structural emergency)",
   "visualPreviewReady": boolean,
-  "photorealisticPrompt": "45-word English architectural DSLR photography prompt strictly depicting requested item + selected raw materials + natural lighting, no text.",
-  "inPlaceEditPrompt": "Strict pixel-preserving in-photo editing prompt: 'Keep the exact same room walls, ceiling, floor, doors, windows, existing objects, camera perspective and natural lighting completely unchanged. Seamlessly install/build ONLY <requested item made from exact raw materials> inside this empty space, realistic shadows and textures, raw DSLR photo, no text.'",
+  "photorealisticPrompt": "50-word crisp 8K English architectural interior DSLR photograph strictly depicting spotless, uncluttered, modern <requested item> crafted from <selected raw materials>, sharp clean geometry, balanced warm architectural LED lighting, magazine showroom clarity, no clutter, no messy packets, no distorted text.",
+  "inPlaceEditPrompt": "Clear architectural photo-renovation prompt: 'Preserve this space camera angle, room walls and floor layout, while completely decluttering and removing loose hanging bags, messy jars, cables and harsh flash glare in the target work zone. Install and build a spotless, sharp modern <requested item> using <exact selected raw materials>, clean edges, warm recessed lighting, crystal-clear architectural photograph, no distorted text.'",
   "visualPlan": {
     "designType": "bed" | "kitchen" | "wardrobe" | "tv_unit_living" | "door_window" | "house" | "tiles_flooring" | "false_ceiling" | "bathroom" | "painting" | "electrical" | "iron_gate" | "custom" | "repair_fix",
     "title": "Short Hindi title strictly matching user request",
@@ -3983,10 +3986,10 @@ Return ONLY valid JSON:
         : '';
       const rawRenderPrompt = sanitizePromptText(parsed.photorealisticPrompt || (
         selectedDesc
-          ? `Real architectural interior DSLR photograph: ${safeSceneContext || cfg.baseSceneEn}, built using ${selectedDesc}, 35mm lens, natural shadows, ultra photorealistic, no text`
-          : `Real architectural interior DSLR photograph of ${cfg.baseSceneEn}, 35mm lens, natural lighting, ultra photorealistic, no text`
-      ), 300);
-      const inPlaceEditPrompt = sanitizePromptText(parsed.inPlaceEditPrompt || `Keep the exact same room walls, ceiling, floor, doors, windows, surrounding furniture, camera angle and lighting completely unchanged. Seamlessly install and build ONLY ${selectedDesc || finalVisualPlan.title} inside this target space with natural scale and realistic shadows, raw DSLR camera photo, no text.`, 550);
+          ? `Crisp 8K architectural interior DSLR photograph: clean modern uncluttered space matching ${safeSceneContext || cfg.baseSceneEn}, featuring ${selectedDesc}, warm recessed LED lighting, sharp wood and glass showcase details, no clutter, no messy packets, no text`
+          : `Crisp 8K architectural interior DSLR photograph of spotless modern ${cfg.baseSceneEn}, warm recessed LED lighting, clean minimal surfaces, sharp focus, no clutter, no text`
+      ), 340);
+      const inPlaceEditPrompt = sanitizePromptText(parsed.inPlaceEditPrompt || `Preserve this room camera angle, walls and floor footprint while completely decluttering and removing all loose messy hanging packets, plastic jars, cables and harsh glare in the work zone. Build a crystal-clear, spotless modern ${selectedDesc || finalVisualPlan.title} with sharp clean architectural edges, warm recessed lighting, 8K interior photography, zero distorted text.`, 580);
 
       const renderSeed = Number(regenerateSeed) || deterministicPromptSeed(`${normalizedType}:${rawRenderPrompt}`);
       const isNoVisualDemand =
@@ -4478,17 +4481,102 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
       }
     }
 
-    // Dynamic Circuit-Breaker Ordered In-Photo Editors (Pollinations Edits / HF FireRed / AI Horde Img2Img)
+    // Dynamic Circuit-Breaker Ordered In-Photo Editors (Pollinations Edits / FLUX.1-Kontext-Dev / FireRed)
     const pollKey = cleanSecret(process.env.POLLINATIONS_API_KEY);
     const editCandidates = [
       ...(pollKey ? ['pollinations-edits'] : []),
+      'hf-flux-kontext-dev',
       'hf-firered-1-0-fast',
-      'ai-horde-img2img',
     ];
     const orderedEditors = getOrderedProviders('edit', editCandidates);
     let anyQuotaExceeded = false;
 
     for (const editorId of orderedEditors) {
+      if (editorId === 'hf-flux-kontext-dev') {
+        const started = Date.now();
+        try {
+          const hfHost = 'black-forest-labs-flux-1-kontext-dev.hf.space';
+          const hfToken = cleanSecret(process.env.HF_TOKEN);
+          const hasValidHfToken = hfToken.length >= 10 && !/your_/i.test(hfToken);
+          const authHeader = hasValidHfToken ? { Authorization: `Bearer ${hfToken}` } : {};
+          const imgBuffer = Buffer.from(imgCheck.cleanBase64, 'base64');
+          const form = new FormData();
+          form.append('files', new Blob([imgBuffer], { type: imgCheck.mimeType || 'image/jpeg' }), 'site.jpg');
+          const upResp = await fetch(`https://${hfHost}/gradio_api/upload`, {
+            method: 'POST',
+            headers: authHeader,
+            body: form,
+            signal: AbortSignal.timeout(12000),
+          });
+          const upJson = await upResp.json().catch(() => null);
+          if (!upResp.ok || !Array.isArray(upJson) || !upJson[0]) {
+            recordProviderOutcome('edit', 'hf-flux-kontext-dev', false, Date.now() - started, `Upload HTTP ${upResp.status}`);
+            continue;
+          }
+          const subResp = await fetch(`https://${hfHost}/gradio_api/call/infer`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...authHeader },
+            body: JSON.stringify({
+              data: [
+                { path: upJson[0], meta: { _type: 'gradio.FileData' } },
+                safeEditPrompt,
+                Number(seed) || 42,
+                false,
+                3.2,
+                18,
+              ],
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+          const subJson = await subResp.json().catch(() => null);
+          if (!subResp.ok || !subJson?.event_id) {
+            recordProviderOutcome('edit', 'hf-flux-kontext-dev', false, Date.now() - started, `Submit HTTP ${subResp.status}`);
+            continue;
+          }
+          const sseResp = await fetch(`https://${hfHost}/gradio_api/call/infer/${subJson.event_id}`, {
+            headers: authHeader,
+            signal: AbortSignal.timeout(48000),
+          });
+          if (!sseResp.ok) {
+            if (sseResp.status === 429) anyQuotaExceeded = true;
+            recordProviderOutcome('edit', 'hf-flux-kontext-dev', false, Date.now() - started, `SSE HTTP ${sseResp.status}`);
+            continue;
+          }
+          const sseText = await sseResp.text();
+          if (/ZeroGPU|quota|exceeded|rate limit|no gpu/i.test(sseText)) {
+            anyQuotaExceeded = true;
+            recordProviderOutcome('edit', 'hf-flux-kontext-dev', false, Date.now() - started, 'ZeroGPU quota exceeded');
+            continue;
+          }
+          const dataLines = sseText.split(/\r?\n/).filter((l) => l.startsWith('data:'));
+          for (let i = dataLines.length - 1; i >= 0; i -= 1) {
+            try {
+              const parsed = JSON.parse(dataLines[i].slice(5).trim());
+              const urlMatch = JSON.stringify(parsed).match(/"url"\s*:\s*"(https:\/\/[^"]+)"/i);
+              if (urlMatch && urlMatch[1] && isSafeExternalUrl(urlMatch[1], ['hf.space', 'huggingface.co'])) {
+                const imgResp = await fetch(urlMatch[1], { signal: AbortSignal.timeout(12000) });
+                const ct = (imgResp.headers.get('content-type') || 'image/webp').toLowerCase();
+                if (imgResp.ok && ct.startsWith('image/')) {
+                  const buf = Buffer.from(await imgResp.arrayBuffer());
+                  if (!isBlockedErrorGraphicBuffer(buf) && buf.length <= 10 * 1024 * 1024) {
+                    recordProviderOutcome('edit', 'hf-flux-kontext-dev', true, Date.now() - started);
+                    return res.json({
+                      success: true,
+                      engine: 'SETU In-Photo Studio (FLUX.1-Kontext)',
+                      editedImageBase64: `data:${ct};base64,${buf.toString('base64')}`,
+                    });
+                  }
+                }
+              }
+            } catch {
+              // skip non-json lines
+            }
+          }
+          recordProviderOutcome('edit', 'hf-flux-kontext-dev', false, Date.now() - started, 'No Kontext image URL');
+        } catch (kxErr) {
+          recordProviderOutcome('edit', 'hf-flux-kontext-dev', false, Date.now() - started, kxErr.message);
+        }
+      }
       if (editorId === 'pollinations-edits' && pollKey) {
         const started = Date.now();
         let succeeded = false;
@@ -4684,7 +4772,7 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
       const started = Date.now();
       if (renderId === 'pollinations-pro-flux' && pollKey) {
         try {
-          const pUrl = `https://gen.pollinations.ai/image/${encodeURIComponent(safePrompt)}?width=800&height=540&model=flux&nologo=true&seed=${seed}`;
+          const pUrl = `https://gen.pollinations.ai/image/${encodeURIComponent(safePrompt)}?width=1024&height=680&model=flux&nologo=true&seed=${seed}`;
           const pResp = await fetch(pUrl, {
             headers: { Authorization: `Bearer ${pollKey}`, 'User-Agent': 'SETU-Backend/2.0' },
             signal: AbortSignal.timeout(18000),
@@ -4711,8 +4799,8 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
         try {
           const fluxRes = await runHfGradioTextToImage(
             'black-forest-labs-flux-1-schnell.hf.space',
-            [safePrompt, seed, false, 800, 512, 4],
-            22000
+            [safePrompt, seed, false, 1024, 680, 4],
+            24000
           );
           if (fluxRes.ok && fluxRes.dataUri) {
             recordProviderOutcome('render', 'hf-flux-1-schnell', true, Date.now() - started);

@@ -447,7 +447,9 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       sitePhotoB64: string,
       editPrompt: string,
       seed = 0,
-      preferServer = true
+      preferServer = false,
+      fallbackHdPrompt = '',
+      projectType = 'custom'
     ) => {
       if (!sitePhotoB64 || !editPrompt) return;
       const seqAtStart = sessionSeqRef.current;
@@ -473,21 +475,63 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
 
       if (seqAtStart !== sessionSeqRef.current) return;
 
+      if (editRes?.success && editRes?.editedImageBase64) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === targetMsgId && m.payload
+              ? {
+                  ...m,
+                  payload: {
+                    ...m.payload,
+                    editedImageBase64: editRes.editedImageBase64,
+                    activeImageEngine: editRes.engine || 'SETU In-Photo Studio',
+                    isEditingInPhoto: false,
+                    inPhotoEditError: null,
+                  },
+                }
+              : m
+          )
+        );
+        return;
+      }
+
+      // Automatic Seamless HD Architectural Render Fallback (never leave user staring at messy raw photo!)
+      if (fallbackHdPrompt) {
+        try {
+          const hdRes = await ApiService.renderDesignInBackground({
+            prompt: fallbackHdPrompt,
+            seed: seed || 42,
+            projectType,
+            preferServer: true,
+          });
+          if (seqAtStart !== sessionSeqRef.current) return;
+          if (hdRes?.success && hdRes?.renderedImageBase64) {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === targetMsgId && m.payload
+                  ? {
+                      ...m,
+                      payload: {
+                        ...m.payload,
+                        renderedImageUrl: hdRes.renderedImageBase64,
+                        activeImageEngine: 'SETU HD Studio Render',
+                        isEditingInPhoto: false,
+                        inPhotoEditError: null,
+                      },
+                    }
+                  : m
+              )
+            );
+            return;
+          }
+        } catch {
+          // fall through to clean retry state
+        }
+      }
+
       setMessages((prev) =>
         prev.map((m) => {
           if (m.id !== targetMsgId || !m.payload) return m;
-          if (editRes?.success && editRes?.editedImageBase64) {
-            return {
-              ...m,
-              payload: {
-                ...m.payload,
-                editedImageBase64: editRes.editedImageBase64,
-                activeImageEngine: editRes.engine || 'SETU In-Photo AI',
-                isEditingInPhoto: false,
-                inPhotoEditError: null,
-              },
-            };
-          }
           return {
             ...m,
             payload: {
@@ -739,7 +783,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
             regenerateSeed,
           }),
           new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('नेटवर्क टाइमआउट (25s) — कृपया पुनः प्रयास करें।')), 25000)
+            setTimeout(() => reject(new Error('नेटवर्क टाइमआउट — कृपया पुनः प्रयास करें।')), 45000)
           ),
         ]);
       } catch (reqErr: any) {
@@ -815,21 +859,24 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
           speakText(assistantId, assistantMsg.text);
         }
 
+        const renderPromptText =
+          payload.photorealisticPrompt ||
+          `Crisp 8K architectural interior photograph of spotless modern ${payload.visualPlan?.title || 'custom interior woodwork'}, crafted with ${payload.visualPlan?.finishLabel || 'natural teak wood and matte laminate'}, warm recessed LED lighting, no clutter, no text`;
+
         if (needsInPlaceEdit) {
           const fallbackEditPrompt =
             payload.inPlaceEditPrompt ||
-            `Keep the exact same room walls, floor, ceiling, doors, windows, camera angle and lighting completely unchanged. Seamlessly install ${payload.visualPlan?.title || 'requested installation'} (${payload.visualPlan?.finishLabel || 'realistic natural wood and stone finish'}) inside this photo, raw DSLR photography, no text.`;
+            `Preserve the camera angle, room walls and floor footprint while completely decluttering messy loose packets, jars, cables and flash glare in the work zone. Build a spotless modern ${payload.visualPlan?.title || 'requested installation'} (${payload.visualPlan?.finishLabel || 'realistic natural wood and glass showcase finish'}) with crisp architectural edges and warm LED lighting, 8K DSLR photo, no distorted text.`;
           triggerInPlaceEdit(
             assistantId,
             photoToSendB64,
             fallbackEditPrompt,
             regenerateSeed,
-            Boolean(payload.serverHasPaidImageEditor)
+            Boolean(payload.serverHasPaidImageEditor),
+            renderPromptText,
+            String(payload.productPickerProjectType || effectiveActiveProject || 'custom')
           );
         } else if (needsTextRender) {
-          const renderPromptText =
-            payload.photorealisticPrompt ||
-            `Real architectural interior DSLR photograph of ${payload.visualPlan?.title || 'modern home woodwork'}, crafted with ${payload.visualPlan?.finishLabel || 'natural wood and matte laminate'}, warm lighting, no text`;
           triggerTextDesignRender(
             assistantId,
             renderPromptText,
@@ -1416,20 +1463,24 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                         engineBadge={p.activeImageEngine}
                         inPhotoEditError={p.inPhotoEditError}
                         onRetryInPhotoEdit={() => {
+                          const hdPrompt =
+                            p.photorealisticPrompt ||
+                            `Crisp 8K architectural interior photograph of spotless modern ${p.visualPlan?.title || 'custom interior woodwork'}, crafted with ${p.visualPlan?.finishLabel || 'natural wood and matte laminate'}, warm LED lighting, no clutter, no text`;
                           if (p.inPlaceEditRequired && activeSitePhotoBase64) {
                             triggerInPlaceEdit(
                               msg.id,
                               activeSitePhotoBase64,
                               p.inPlaceEditPrompt ||
-                                `Keep the exact same room unchanged and install ${p.visualPlan?.title || 'requested finish'} cleanly in place.`,
+                                `Preserve the room camera angle, walls and floor footprint while completely decluttering messy loose items, bags and flash glare. Install a crisp, spotless modern ${p.visualPlan?.title || 'requested finish'} with clean edges and warm LED lighting.`,
                               Math.floor(Math.random() * 900000) + 100,
-                              Boolean(p.serverHasPaidImageEditor)
+                              Boolean(p.serverHasPaidImageEditor),
+                              hdPrompt,
+                              normalizedType
                             );
                           } else {
                             triggerTextDesignRender(
                               msg.id,
-                              p.photorealisticPrompt ||
-                                `Real architectural interior DSLR photograph of ${p.visualPlan?.title || 'modern home woodwork'}, crafted with ${p.visualPlan?.finishLabel || 'natural wood and matte laminate'}, warm lighting, no text`,
+                              hdPrompt,
                               Math.floor(Math.random() * 900000) + 100,
                               normalizedType,
                               Boolean(p.serverHasPaidImageEditor)
