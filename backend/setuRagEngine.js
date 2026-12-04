@@ -478,7 +478,7 @@ function analyzeCustomerDemand(latestUserMsg = '', { activeProjectType = '', has
   const raw = String(latestUserMsg || '').trim();
   const q = raw.toLowerCase();
 
-  const hasBudgetNumber = /\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹/i.test(q) || Number(budget) > 0;
+  const hasBudgetNumber = /\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹/i.test(q) || Number(budget) > 0;
   const asksQuote = Boolean(quoteRequested) || /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|बिल|bill|total cost|kitna lagega|kitne me|कितने में|कितना खर्च|3-टाइप|3 type/i.test(q);
   const asksRateCheckOnly = !asksQuote && !hasBudgetNumber && !hasPhoto && /रेट क्या|kya rate|bhav|भाव क्या|दिहाड़ी क्या|daily rate|charge kya|कितना चार्ज|फीस कितनी|किस हिसाब से|kaise rate|ta\/da|भत्ता|vs|या कौन|better|अंतर|कैसे करें|how to/i.test(q);
   const asksAuditOrSurvey = /थर्ड-पार्टी क्वालिटी ऑडिट|इंजीनियरिंग TPI ऑडिट|संस्थागत गुणवत्ता ऑडिट|\bbb\b|फील्ड मार्केट रिसर्च|फील्ड मार्केट रिसर्च|राष्ट्रीय कौशल मूल्यांकन|राष्ट्रीय कौशल मूल्यांकन|राष्ट्रीय कौशल मूल्यांकन|ssc|assessor|tpi|mystery|enumerator|capi|ऑडिट|असेसर|सर्वेयर|मिस्ट्री/i.test(q);

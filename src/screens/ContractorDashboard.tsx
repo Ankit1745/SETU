@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -11,21 +11,29 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
-import { Contractor, JobRequest, PortfolioPhoto } from '../data/mockData';
+import { Contractor, JobPostItem, JobRequest, PortfolioPhoto } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { ApiService } from '../services/api';
 import { Language } from '../i18n/translations';
-import { showAppAlert } from '../utils/appAlert';
+import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { getTradeRateProfile } from '../data/tradeRateConfig';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
+import { RATE_UNIT_CATALOG, computeLocalUnitConversions } from '../../shared/rateUnits';
+import { PartnerChatModal } from '../components/PartnerChatModal';
 
 interface ContractorDashboardProps {
   contractor: Contractor;
   onUpdateContractorProfile: (updated: Partial<Contractor>) => void;
   jobRequests: JobRequest[];
-  onUpdateJobRequestStatus: (jobId: string, newStatus: 'ACCEPTED' | 'REJECTED') => void;
+  onUpdateJobRequestStatus: (
+    jobId: string,
+    newStatus: JobRequest['status'],
+    scheduledSlot?: { date?: string; window?: string; inspectionDate?: string; etaText?: string }
+  ) => void;
+  onRefreshBookings?: () => void;
+  currentUser?: any;
   language?: Language;
 }
 
@@ -34,6 +42,8 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   onUpdateContractorProfile,
   jobRequests,
   onUpdateJobRequestStatus,
+  onRefreshBookings,
+  currentUser,
   language: _language = 'hi',
 }) => {
   const tradeProfile = getTradeRateProfile(contractor.category);
@@ -103,6 +113,97 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   const [editUpi, setEditUpi] = useState((contractor as any).upiId || '');
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isDetectingProGps, setIsDetectingProGps] = useState(false);
+
+  // P3: Calendar, Quick ETA, Multi-Rate Matrix (28 units), Lead Inbox Tabs, Open Jobs Bids, OTP Completion, Chat
+  const [leadTab, setLeadTab] = useState<'DIRECT' | 'OPEN_BIDS' | 'ACTIVE' | 'CLOSED'>('DIRECT');
+  const [isQuickAvail, setIsQuickAvail] = useState(Boolean(contractor.isQuickAvailable));
+  const [etaMins, setEtaMins] = useState(String(contractor.etaMinutes || 20));
+  const [workingHoursStr, setWorkingHoursStr] = useState(contractor.workingHours || '08:00 AM - 07:00 PM');
+  const [serviceRadius, setServiceRadius] = useState(String(contractor.serviceRadiusKm || 15));
+  const [blockedDateInput, setBlockedDateInput] = useState('');
+  const [blockedDates, setBlockedDates] = useState<string[]>(contractor.blockedDates || []);
+  const [newMatrixUnitId, setNewMatrixUnitId] = useState(RATE_UNIT_CATALOG[0].id);
+  const [newMatrixService, setNewMatrixService] = useState('');
+  const [newMatrixRate, setNewMatrixRate] = useState('');
+  const [newMatrixMinCharge, setNewMatrixMinCharge] = useState('');
+  const [rateMatrix, setRateMatrix] = useState<any[]>(contractor.rateMatrix || []);
+
+  const [openJobs, setOpenJobs] = useState<JobPostItem[]>([]);
+  const [loadingOpenJobs, setLoadingOpenJobs] = useState(false);
+  const [bidDrafts, setBidDrafts] = useState<Record<string, { amount: string; days: string; scope: string; warranty: string; matInc: boolean }>>({});
+  const [quoteInputs, setQuoteInputs] = useState<Record<string, { labor: string; mat: string; note: string }>>({});
+  const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
+  const [slotInputs, setSlotInputs] = useState<Record<string, string>>({});
+  const [milestoneInputs, setMilestoneInputs] = useState<Record<string, { title: string; planned: string; actual: string }>>({});
+  const [chatJob, setChatJob] = useState<{ scopeType: 'BOOKING' | 'JOB'; id: string; name: string } | null>(null);
+
+  const loadOpenJobs = async () => {
+    setLoadingOpenJobs(true);
+    try {
+      const res = await ApiService.getJobs({ category: 'all' });
+      if (res?.success && Array.isArray(res.data)) setOpenJobs(res.data);
+    } finally {
+      setLoadingOpenJobs(false);
+    }
+  };
+
+  useEffect(() => {
+    let alive = true;
+    if (leadTab === 'OPEN_BIDS') {
+      ApiService.getJobs({ category: 'all' }).then((res) => {
+        if (alive && res?.success && Array.isArray(res.data)) setOpenJobs(res.data);
+      }).catch(() => {});
+    }
+    return () => { alive = false; };
+  }, [leadTab]);
+
+  const handleSaveCalendarAndAvailability = async () => {
+    const res = await ApiService.updateContractorCalendar(contractor.id, {
+      available: isAvailable,
+      isQuickAvailable: isQuickAvail,
+      etaMinutes: Math.max(5, Number(etaMins) || 20),
+      workingHours: workingHoursStr.trim(),
+      serviceRadiusKm: Math.max(1, Number(serviceRadius) || 15),
+      blockedDates,
+    });
+    if (res?.success) {
+      onUpdateContractorProfile({
+        available: isAvailable,
+        isQuickAvailable: isQuickAvail,
+        etaMinutes: Math.max(5, Number(etaMins) || 20),
+        workingHours: workingHoursStr.trim(),
+        serviceRadiusKm: Math.max(1, Number(serviceRadius) || 15),
+        blockedDates,
+      });
+      showAppToast('✅ कैलेंडर व उपलब्धता अपडेट', 'आपका स्लॉट और ब्लॉक तिथियां सेव हो गईं।', 'success');
+    } else {
+      showAppAlert('त्रुटि', res?.error || 'कैलेंडर सेव नहीं हो सका।');
+    }
+  };
+
+  const handleAddMatrixRate = async () => {
+    const rateNum = Number(newMatrixRate.trim());
+    if (!newMatrixService.trim() || !Number.isFinite(rateNum) || rateNum <= 0) {
+      showAppAlert('विवरण भरें', 'कृपया सेवा का नाम और वैध दर (> 0) दर्ज करें।');
+      return;
+    }
+    const nextMatrix = [
+      ...rateMatrix,
+      {
+        serviceName: newMatrixService.trim(),
+        unitId: newMatrixUnitId,
+        rate: Math.round(rateNum),
+        minCharge: Number(newMatrixMinCharge) || 0,
+      },
+    ];
+    setRateMatrix(nextMatrix);
+    setNewMatrixService('');
+    setNewMatrixRate('');
+    setNewMatrixMinCharge('');
+    await ApiService.updateContractorProfile(contractor.id, { rateMatrix: nextMatrix });
+    onUpdateContractorProfile({ rateMatrix: nextMatrix });
+    showAppToast('✅ यूनिट रेट जुड़ा', 'नया मल्टी-यूनिट रेट कार्ड लाइव सेव हो गया।', 'success');
+  };
 
   const handleUploadProAvatar = async () => {
     setIsUploadingAvatar(true);
@@ -496,10 +597,69 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           <Text style={styles.walletHint}>कार्य पूर्ण OTP सत्यापन पर रिलीज</Text>
         </View>
         <View style={styles.walletCard}>
-          <Text style={styles.walletLabel}>वॉलेट बैलेंस / कुल प्रोजेक्ट्स</Text>
+          <Text style={styles.walletLabel}>वॉलेट बैलेंस / नेट पेआउट</Text>
           <Text style={[styles.walletValue, { color: COLORS.accent }]}>₹{walletBalance.toLocaleString('en-IN')}</Text>
-          <Text style={styles.walletHint}>{contractor.jobsCompleted || 0} प्रोजेक्ट्स पूरे किए</Text>
+          <Text style={styles.walletHint}>
+            {contractor.jobsCompleted || 0} प्रोजेक्ट्स • फीस ₹35 कैश / 5% एस्क्रो कटौती बाद शुद्ध आय
+          </Text>
         </View>
+      </View>
+
+      {/* P3: Service Calendar, Quick ETA & Blocked Dates Card */}
+      <View style={[styles.sectionContainer, { marginBottom: 14 }]}>
+        <Text style={styles.sectionTitle}>📅 सेवा कैलेंडर, क्विक ETA व ब्लॉक तिथियाँ</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+          <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#0F172A' }}>⚡ 15-30 मिनट SETU Quick उपलब्ध:</Text>
+          <Switch value={isQuickAvail} onValueChange={setIsQuickAvail} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>ETA (मिनट):</Text>
+            <TextInput style={[styles.rateInput, { textAlign: 'left', marginTop: 4 }]} keyboardType="numeric" value={etaMins} onChangeText={setEtaMins} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>दायरा (km):</Text>
+            <TextInput style={[styles.rateInput, { textAlign: 'left', marginTop: 4 }]} keyboardType="numeric" value={serviceRadius} onChangeText={setServiceRadius} />
+          </View>
+          <View style={{ flex: 1.5 }}>
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>कार्य समय:</Text>
+            <TextInput style={[styles.rateInput, { textAlign: 'left', marginTop: 4 }]} value={workingHoursStr} onChangeText={setWorkingHoursStr} />
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'center' }}>
+          <TextInput
+            style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
+            value={blockedDateInput}
+            onChangeText={setBlockedDateInput}
+            placeholder="छुट्टी तिथि जोड़ें (2026-12-15)"
+          />
+          <TouchableOpacity
+            style={styles.addPhotoBtn}
+            onPress={() => {
+              if (!blockedDateInput.trim()) return;
+              setBlockedDates((prev) => Array.from(new Set([...prev, blockedDateInput.trim()])));
+              setBlockedDateInput('');
+            }}
+          >
+            <Text style={styles.addPhotoBtnText}>+ तिथि जोड़ें</Text>
+          </TouchableOpacity>
+        </View>
+        {blockedDates.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {blockedDates.map((d) => (
+              <TouchableOpacity
+                key={d}
+                onPress={() => setBlockedDates((p) => p.filter((x) => x !== d))}
+                style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '700', color: '#B91C1C' }}>🚫 {d} ✕</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
+        <TouchableOpacity style={[styles.publishPhotoBtn, { marginTop: 10 }]} onPress={handleSaveCalendarAndAvailability}>
+          <Text style={styles.publishPhotoBtnText}>📅 कैलेंडर व स्लॉट सेव करें ✓</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Responsive Workbench: Left Column (Portfolio + Rate Card) | Right Column (Job Requests) */}
@@ -684,52 +844,191 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               </View>
             );
           })}
+
+          {/* P3: 28-Unit Flexible Multi-Rate Builder + Local Conversions */}
+          <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+            <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A', marginBottom: 6 }}>
+              🧮 मल्टी-रेट कार्ड बिल्डर (28 मानक यूनिट्स व लोकल कन्वर्ज़न)
+            </Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
+              {RATE_UNIT_CATALOG.slice(0, 14).map((u) => (
+                <TouchableOpacity
+                  key={u.id}
+                  onPress={() => setNewMatrixUnitId(u.id)}
+                  style={{
+                    paddingHorizontal: 9,
+                    paddingVertical: 5,
+                    borderRadius: 12,
+                    backgroundColor: newMatrixUnitId === u.id ? '#0F172A' : '#F1F5F9',
+                  }}
+                >
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: newMatrixUnitId === u.id ? '#FFFFFF' : '#334155' }}>
+                    {u.labelHi}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TextInput style={[styles.rateInput, { flex: 1.5, textAlign: 'left' }]} value={newMatrixService} onChangeText={setNewMatrixService} placeholder="सेवा (जैसे: पुट्टी + पेंट)" />
+              <TextInput style={[styles.rateInput, { flex: 0.8 }]} keyboardType="numeric" value={newMatrixRate} onChangeText={setNewMatrixRate} placeholder="₹ दर" />
+              <TextInput style={[styles.rateInput, { flex: 0.7 }]} keyboardType="numeric" value={newMatrixMinCharge} onChangeText={setNewMatrixMinCharge} placeholder="Min ₹" />
+            </View>
+            {Number(newMatrixRate) > 0 && (
+              <Text style={{ fontSize: 11, color: '#0369A1', fontWeight: '700', marginTop: 4 }}>
+                कन्वर्ज़न: {computeLocalUnitConversions(Number(newMatrixRate), newMatrixUnitId).map((c) => `${c.label}: ₹${c.value}`).join(' • ') || 'सीधा फिक्स्ड यूनिट रेट'}
+              </Text>
+            )}
+            <TouchableOpacity style={[styles.publishPhotoBtn, { marginTop: 8 }]} onPress={handleAddMatrixRate}>
+              <Text style={styles.publishPhotoBtnText}>+ मल्टी-रेट कार्ड जोड़ें</Text>
+            </TouchableOpacity>
+            {rateMatrix.map((rm, rIdx) => (
+              <View key={rIdx} style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, marginTop: 6, flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>{rm.serviceName} ({rm.unitId})</Text>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>₹{rm.rate}{rm.minCharge ? ` (Min ₹${rm.minCharge})` : ''}</Text>
+              </View>
+            ))}
+          </View>
         </View>
       </View>
         </View>
 
-        {/* Customer Job Requests */}
+        {/* Customer Job Requests + P3 Open Jobs Multi-Bid + Lifecycle OTP + Progress Photos */}
         <View style={[styles.sectionContainer, dashboardTwoCol && styles.workbenchRightCol]}>
         {(() => {
-          // Strict Dispatch Isolation:
-          // 1. Direct Bookings sent specifically to this contractor
-          // 2. Open market jobs matching this contractor's specific category
           const directJobs = jobRequests.filter((j) => j.contractorId === contractor.id);
-          const openJobs = jobRequests.filter(
-            (j) => !j.contractorId && (!j.category || j.category === contractor.category)
-          );
-          const relevantJobs = [...directJobs, ...openJobs];
+          const pendingLeads = directJobs.filter((j) => ['PENDING', 'REQUESTED', 'QUOTED'].includes(j.status));
+          const activeLeads = directJobs.filter((j) => ['ACCEPTED', 'APPROVED', 'AGREED', 'SCHEDULED', 'ON_THE_WAY', 'IN_PROGRESS', 'COMPLETION_APPROVAL'].includes(j.status));
+          const closedLeads = directJobs.filter((j) => ['COMPLETED', 'SETTLED', 'REJECTED', 'CANCELLED', 'DISPUTED'].includes(j.status));
+          const displayedJobs = leadTab === 'ACTIVE' ? activeLeads : leadTab === 'CLOSED' ? closedLeads : pendingLeads.length > 0 ? pendingLeads : directJobs;
 
           return (
             <>
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>
-                  🔔 आपके लिए कार्य अनुरोध ({relevantJobs.length})
+                  🔔 लीड इनबॉक्स व खुले टेंडर ({directJobs.length} सीधी / {openJobs.length} ओपन)
                 </Text>
               </View>
 
-              {relevantJobs.length === 0 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 10 }}>
+                {([
+                  { id: 'DIRECT', label: `नए लीड (${pendingLeads.length})` },
+                  { id: 'OPEN_BIDS', label: `📢 खुले जॉब बोलियाँ (${openJobs.length})` },
+                  { id: 'ACTIVE', label: `सक्रिय कार्य (${activeLeads.length})` },
+                  { id: 'CLOSED', label: `पूर्ण / बंद (${closedLeads.length})` },
+                ] as const).map((tb) => (
+                  <TouchableOpacity
+                    key={tb.id}
+                    onPress={() => setLeadTab(tb.id)}
+                    style={{
+                      paddingHorizontal: 11,
+                      paddingVertical: 6,
+                      borderRadius: 16,
+                      backgroundColor: leadTab === tb.id ? '#0F172A' : '#F1F5F9',
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: leadTab === tb.id ? '#FFFFFF' : '#334155' }}>
+                      {tb.label}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {leadTab === 'OPEN_BIDS' ? (
+                loadingOpenJobs ? (
+                  <ActivityIndicator color={COLORS.primary} />
+                ) : openJobs.length === 0 ? (
+                  <View style={styles.emptyJobsCard}>
+                    <Text style={styles.emptyJobsText}>अभी कोई नया खुला जॉब उपलब्ध नहीं है।</Text>
+                  </View>
+                ) : (
+                  openJobs.map((oj) => {
+                    const bd = bidDrafts[oj.id] || { amount: String(oj.budget || ''), days: '5', scope: '', warranty: '1 वर्ष कारीगरी वारंटी', matInc: false };
+                    const myBid = (oj.bids || []).find((b) => b.contractorId === contractor.id);
+                    return (
+                      <View key={oj.id} style={styles.jobItemCard}>
+                        <Text style={styles.jobWorkTitle}>📢 {oj.title}</Text>
+                        <Text style={styles.jobLocation}>📍 {oj.locality || oj.city} • बजट: {oj.budget ? `₹${oj.budget.toLocaleString('en-IN')}` : 'खुला'} • {oj.status}</Text>
+                        {!!oj.description && <Text style={styles.jobDesc}>{oj.description}</Text>}
+                        {myBid ? (
+                          <View style={[styles.statusPill, { backgroundColor: '#EFF6FF', marginTop: 6 }]}>
+                            <Text style={[styles.statusPillText, { color: '#1D4ED8' }]}>
+                              ✓ आपकी बोली भेजी जा चुकी है: ₹{myBid.amount} ({myBid.status})
+                            </Text>
+                          </View>
+                        ) : (
+                          <View style={{ marginTop: 8, gap: 6 }}>
+                            <View style={{ flexDirection: 'row', gap: 6 }}>
+                              <TextInput
+                                style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
+                                keyboardType="numeric"
+                                placeholder="आपकी बोली ₹"
+                                value={bd.amount}
+                                onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, amount: v } }))}
+                              />
+                              <TextInput
+                                style={[styles.rateInput, { width: 70 }]}
+                                keyboardType="numeric"
+                                placeholder="दिन"
+                                value={bd.days}
+                                onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, days: v } }))}
+                              />
+                            </View>
+                            <TextInput
+                              style={[styles.rateInput, { textAlign: 'left' }]}
+                              placeholder="स्कोप, सामग्री व वारंटी सारांश..."
+                              value={bd.scope}
+                              onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, scope: v } }))}
+                            />
+                            <TouchableOpacity
+                              style={styles.acceptBtn}
+                              onPress={async () => {
+                                const amt = Number(bd.amount);
+                                if (!Number.isFinite(amt) || amt <= 0) {
+                                  showAppAlert('बोली राशि भरें', 'कृपया वैध बोली राशि (₹ > 0) दर्ज करें।');
+                                  return;
+                                }
+                                const r = await ApiService.submitJobBid(oj.id, {
+                                  contractorId: contractor.id,
+                                  amount: amt,
+                                  estimatedDays: Math.max(1, Number(bd.days) || 3),
+                                  scopeSummary: bd.scope.trim() || 'मानक स्कोप व गुणवत्तापूर्ण कार्य',
+                                  warrantyText: bd.warranty,
+                                  materialIncluded: bd.matInc,
+                                });
+                                if (r?.success) {
+                                  await loadOpenJobs();
+                                  showAppToast('✅ बोली जमा हुई!', 'ग्राहक को आपका कोटेशन दिख गया है।', 'success');
+                                } else {
+                                  showAppAlert('त्रुटि', r?.error || 'बोली भेजी नहीं जा सकी।');
+                                }
+                              }}
+                            >
+                              <Text style={styles.acceptBtnText}>📨 कोटेशन / बोली भेजें</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+                    );
+                  })
+                )
+              ) : displayedJobs.length === 0 ? (
                 <View style={styles.emptyJobsCard}>
                   <Text style={styles.emptyJobsText}>
-                    फिलहाल आपकी ट्रेड ({contractor.specialtyHindi}) के लिए कोई नया अनुरोध नहीं है।
+                    इस सेक्शन में अभी कोई कार्य अनुरोध नहीं है।
                   </Text>
                 </View>
               ) : (
-                relevantJobs.map((job) => {
-                  const isDirect = job.contractorId === contractor.id;
+                displayedJobs.map((job) => {
+                  const qi = quoteInputs[job.id] || { labor: String(job.totalLaborAmount || job.budgetOffer || ''), mat: String(job.finalMaterialAmount || 0), note: '' };
+                  const msDraft = milestoneInputs[job.id] || { title: '', planned: '', actual: '' };
+                  const canCompleteOtp = ['ACCEPTED', 'APPROVED', 'AGREED', 'SCHEDULED', 'ON_THE_WAY', 'IN_PROGRESS', 'COMPLETION_APPROVAL'].includes(job.status);
+
                   return (
                     <View key={job.id} style={styles.jobItemCard}>
                       <View style={styles.jobItemTop}>
-                        <View>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <Text style={styles.jobCustomerName}>{job.customerName}</Text>
-                            {isDirect && (
-                              <View style={styles.directBookingBadge}>
-                                <Text style={styles.directBookingBadgeText}>🎯 डायरेक्ट बुकिंग</Text>
-                              </View>
-                            )}
-                          </View>
-                          <Text style={styles.jobLocation}>📍 {job.location}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.jobCustomerName}>{job.customerName} ({job.status})</Text>
+                          <Text style={styles.jobLocation}>📍 {job.location} • 📅 {job.scheduledSlot?.date || job.date}</Text>
                         </View>
                         <View style={styles.jobTypeBadge}>
                           <Text style={styles.jobTypeBadgeText}>{job.hiringType}</Text>
@@ -740,44 +1039,189 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                       <Text style={styles.jobDesc}>{job.description}</Text>
 
                       <View style={styles.jobBudgetRow}>
-                        <Text style={styles.jobBudgetLabel}>ग्राहक का बजट ऑफर:</Text>
-                        <Text style={styles.jobBudgetValue}>₹{job.budgetOffer.toLocaleString('en-IN')}</Text>
+                        <Text style={styles.jobBudgetLabel}>कुल / कोटेशन राशि:</Text>
+                        <Text style={styles.jobBudgetValue}>
+                          {(job.grandTotal ?? job.budgetOffer) > 0 ? `₹${Number(job.grandTotal ?? job.budgetOffer).toLocaleString('en-IN')}` : 'भाव पूछें'}
+                        </Text>
                       </View>
 
-                      {job.status === 'PENDING' ? (
-                        <View style={styles.jobActionsRow}>
-                          <TouchableOpacity
-                            style={styles.rejectBtn}
-                            onPress={() => onUpdateJobRequestStatus(job.id, 'REJECTED')}
-                          >
-                            <Text style={styles.rejectBtnText}>अस्वीकार</Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={styles.acceptBtn}
-                            onPress={() => onUpdateJobRequestStatus(job.id, 'ACCEPTED')}
-                          >
-                            <Text style={styles.acceptBtnText}>स्वीकार करें (Accept) ✓</Text>
-                          </TouchableOpacity>
+                      {/* Formal Quote Builder for PENDING / REQUESTED */}
+                      {(job.status === 'PENDING' || job.status === 'REQUESTED') && (
+                        <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, marginTop: 6, gap: 6 }}>
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            <TextInput
+                              style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
+                              keyboardType="numeric"
+                              value={qi.labor}
+                              onChangeText={(v) => setQuoteInputs((p) => ({ ...p, [job.id]: { ...qi, labor: v } }))}
+                              placeholder="लेबर ₹"
+                            />
+                            <TextInput
+                              style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
+                              keyboardType="numeric"
+                              value={qi.mat}
+                              onChangeText={(v) => setQuoteInputs((p) => ({ ...p, [job.id]: { ...qi, mat: v } }))}
+                              placeholder="सामग्री ₹"
+                            />
+                          </View>
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            <TouchableOpacity
+                              style={[styles.acceptBtn, { backgroundColor: '#6D28D9' }]}
+                              onPress={async () => {
+                                const r = await ApiService.sendQuotation(job.id, {
+                                  quotedLaborTotal: Number(qi.labor) || 0,
+                                  quotedMaterialTotal: Number(qi.mat) || 0,
+                                  scopeNotes: qi.note || 'मानक कोटेशन',
+                                });
+                                if (r?.success) {
+                                  onRefreshBookings?.();
+                                  showAppToast('📜 औपचारिक कोटेशन भेजा गया', 'ग्राहक के अनुमोदन का इंतजार है।', 'success');
+                                }
+                              }}
+                            >
+                              <Text style={styles.acceptBtnText}>📜 कोटेशन भेजें</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.acceptBtn}
+                              onPress={() => onUpdateJobRequestStatus(job.id, 'ACCEPTED')}
+                            >
+                              <Text style={styles.acceptBtnText}>✓ स्वीकार</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={styles.rejectBtn}
+                              onPress={() => onUpdateJobRequestStatus(job.id, 'REJECTED')}
+                            >
+                              <Text style={styles.rejectBtnText}>✗</Text>
+                            </TouchableOpacity>
+                          </View>
                         </View>
-                      ) : (
-                        <View
-                          style={[
-                            styles.statusPill,
-                            {
-                              backgroundColor:
-                                job.status === 'ACCEPTED' ? COLORS.accentLight : COLORS.dangerLight,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.statusPillText,
-                              { color: job.status === 'ACCEPTED' ? '#065F46' : '#991B1B' },
-                            ]}
-                          >
-                            {job.status === 'ACCEPTED' ? '✓ स्वीकृत (ग्राहक से संपर्क करें)' : '✗ अस्वीकृत'}
-                          </Text>
+                      )}
+
+                      {/* Active Lifecycle Actions: Schedule Slot, Status Transitions, Turnkey Milestone, Progress Photo, OTP & Chat */}
+                      {canCompleteOtp && (
+                        <View style={{ marginTop: 8, gap: 6, borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 8 }}>
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            <TextInput
+                              style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
+                              value={slotInputs[job.id] || ''}
+                              onChangeText={(v) => setSlotInputs((p) => ({ ...p, [job.id]: v }))}
+                              placeholder="स्लॉट (उदा. कल 11 AM)"
+                            />
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, borderRadius: 8, justifyContent: 'center' }}
+                              onPress={() => onUpdateJobRequestStatus(job.id, 'SCHEDULED', { date: slotInputs[job.id] || 'कल सुबह', window: '10:00 AM - 01:00 PM' })}
+                            >
+                              <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>📅 तय करें</Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#FEF9C3', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
+                              onPress={() => onUpdateJobRequestStatus(job.id, 'ON_THE_WAY')}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#854D0E' }}>🛵 रास्ते में</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#E0F2FE', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
+                              onPress={() => onUpdateJobRequestStatus(job.id, 'IN_PROGRESS')}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#0369A1' }}>🛠️ कार्य चालू</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
+                              onPress={async () => {
+                                const p = await pickImageFromGallery();
+                                if (!p) return;
+                                const u = await ApiService.uploadFile(p.base64 || p.uri, p.name, 'progress', true, job.id);
+                                if (u?.success && u.fullUrl) {
+                                  await ApiService.addBookingProgressPhoto(job.id, { url: u.fullUrl, caption: 'साइट कार्य प्रगति', stage: job.status });
+                                  onRefreshBookings?.();
+                                  showAppToast('📸 प्रगति फोटो जुड़ी', 'ग्राहक की टाइमलाइन में फोटो सहेज दी गई है।', 'success');
+                                }
+                              }}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#047857' }}>📸 प्रगति फोटो</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#EFF6FF', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
+                              onPress={() => setChatJob({ scopeType: 'BOOKING', id: job.id, name: job.customerName })}
+                            >
+                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#1D4ED8' }}>💬 चैट</Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* Turnkey Planned vs Actual Milestone */}
+                          <View style={{ flexDirection: 'row', gap: 4 }}>
+                            <TextInput
+                              style={[styles.rateInput, { flex: 1.3, textAlign: 'left' }]}
+                              placeholder="चरण (जैसे: फाउंडेशन)"
+                              value={msDraft.title}
+                              onChangeText={(v) => setMilestoneInputs((p) => ({ ...p, [job.id]: { ...msDraft, title: v } }))}
+                            />
+                            <TextInput
+                              style={[styles.rateInput, { flex: 0.7 }]}
+                              keyboardType="numeric"
+                              placeholder="Plan ₹"
+                              value={msDraft.planned}
+                              onChangeText={(v) => setMilestoneInputs((p) => ({ ...p, [job.id]: { ...msDraft, planned: v } }))}
+                            />
+                            <TextInput
+                              style={[styles.rateInput, { flex: 0.7 }]}
+                              keyboardType="numeric"
+                              placeholder="Act ₹"
+                              value={msDraft.actual}
+                              onChangeText={(v) => setMilestoneInputs((p) => ({ ...p, [job.id]: { ...msDraft, actual: v } }))}
+                            />
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#4F46E5', paddingHorizontal: 8, borderRadius: 6, justifyContent: 'center' }}
+                              onPress={async () => {
+                                if (!msDraft.title.trim()) return;
+                                await ApiService.upsertBookingMilestone(job.id, {
+                                  title: msDraft.title.trim(),
+                                  plannedAmount: Number(msDraft.planned) || 0,
+                                  actualAmount: Number(msDraft.actual) || 0,
+                                  status: 'IN_PROGRESS',
+                                });
+                                setMilestoneInputs((p) => ({ ...p, [job.id]: { title: '', planned: '', actual: '' } }));
+                                onRefreshBookings?.();
+                                showAppToast('📊 माइलस्टोन सेव', 'Planned vs Actual प्रगति जुड़ गई।', 'success');
+                              }}
+                            >
+                              <Text style={{ color: '#FFF', fontSize: 10.5, fontWeight: '800' }}>+</Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* 4-Digit Completion OTP Verification */}
+                          <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
+                            <TextInput
+                              style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
+                              keyboardType="numeric"
+                              maxLength={4}
+                              placeholder="ग्राहक का 4-अंकीय OTP डालें"
+                              value={otpInputs[job.id] || ''}
+                              onChangeText={(v) => setOtpInputs((p) => ({ ...p, [job.id]: v.replace(/\D/g, '').slice(0, 4) }))}
+                            />
+                            <TouchableOpacity
+                              style={{ backgroundColor: '#047857', paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' }}
+                              onPress={async () => {
+                                const code = otpInputs[job.id] || '';
+                                if (code.length !== 4) {
+                                  showAppAlert('OTP आवश्यक', 'कृपया ग्राहक से मिला 4-अंकीय सुरक्षा OTP दर्ज करें।');
+                                  return;
+                                }
+                                const r = await ApiService.completeBooking(job.id, code);
+                                if (r?.success) {
+                                  onRefreshBookings?.();
+                                  showAppAlert('✅ कार्य पूर्ण व OTP सत्यापित!', 'भुगतान सेटलमेंट और सत्यापित समीक्षा अनलॉक हो गई है।');
+                                } else {
+                                  showAppAlert('OTP त्रुटि', r?.error || 'गलत OTP — कृपया ग्राहक से दोबारा जांचें।');
+                                }
+                              }}
+                            >
+                              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>🔐 पूर्ण करें</Text>
+                            </TouchableOpacity>
+                          </View>
                         </View>
                       )}
                     </View>
@@ -791,6 +1235,14 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       </View>
 
       <View style={{ height: 40 }} />
+      <PartnerChatModal
+        visible={Boolean(chatJob)}
+        scopeType={chatJob?.scopeType || 'BOOKING'}
+        scopeId={chatJob?.id || ''}
+        peerName={chatJob?.name || 'Customer'}
+        onClose={() => setChatJob(null)}
+        currentUser={currentUser}
+      />
       </View>
     </ScrollView>
   );

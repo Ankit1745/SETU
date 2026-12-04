@@ -11,6 +11,7 @@ import {
 import { showAppAlert, showAppToast } from './src/utils/appAlert';
 import { AppAlertHost } from './src/components/AppAlertHost';
 import { NotificationCenterModal, SetuNotificationItem } from './src/components/NotificationCenterModal';
+import { MyBookingsModal } from './src/components/MyBookingsModal';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Header } from './src/components/Header';
 import { CustomerHome } from './src/screens/CustomerHome';
@@ -46,6 +47,8 @@ import { COLORS } from './src/theme/colors';
 import { useResponsive } from './src/hooks/useResponsive';
 
 export type UserRole = 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
+
+const PENDING_BOOKING_DRAFT_KEY = 'setu_pending_booking_draft';
 
 function safeWebGet(key: string): string | null {
   try {
@@ -135,7 +138,8 @@ export default function App() {
   });
 
   const savedScreenState = React.useMemo(() => restoreScreenState(), []);
-  const initialHash = (Platform.OS === 'web' && typeof window !== 'undefined') ? (window.location?.hash || '') : '';
+  const initialHash = (Platform.OS === 'web' && typeof window !== 'undefined') ? (window.location?.hash || '').toLowerCase() : '';
+  const hasExplicitRouteHash = Boolean(initialHash && initialHash !== '#' && initialHash !== '#/');
 
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
     const savedToken = safeWebGet('setu_session_token');
@@ -157,22 +161,29 @@ export default function App() {
     return safeWebGet('setu_current_location') || 'एमपी नगर (ज़ोन-1), भोपाल • 462011';
   });
   const [showLocationPicker, setShowLocationPicker] = useState<boolean>(() => {
-    return initialHash.includes('location') || savedScreenState?.activeModal === 'location';
+    if (hasExplicitRouteHash) return initialHash.includes('location');
+    return savedScreenState?.activeModal === 'location';
   });
   const [showQuickModalDirectly, setShowQuickModalDirectly] = useState<boolean>(() => {
-    return initialHash.includes('quick') || savedScreenState?.activeModal === 'quick';
+    if (hasExplicitRouteHash) return initialHash.includes('quick');
+    return savedScreenState?.activeModal === 'quick';
   });
   const [showEstimatorDirectly, setShowEstimatorDirectly] = useState<boolean>(() => {
-    return initialHash.includes('/ai') || initialHash.includes('estimator') || savedScreenState?.activeModal === 'estimator';
+    if (hasExplicitRouteHash) return initialHash.includes('/ai') || initialHash.includes('estimator');
+    return savedScreenState?.activeModal === 'estimator';
   });
   const [showWorkWithUsModal, setShowWorkWithUsModal] = useState<boolean>(() => {
-    return initialHash.includes('partner') || savedScreenState?.activeModal === 'partner';
+    if (hasExplicitRouteHash) return initialHash.includes('partner');
+    return savedScreenState?.activeModal === 'partner';
   });
   const [showProfileModal, setShowProfileModal] = useState<boolean>(() => {
-    return initialHash.includes('profile') || savedScreenState?.activeModal === 'profile';
+    if (hasExplicitRouteHash) return initialHash.includes('profile');
+    return savedScreenState?.activeModal === 'profile';
   });
+  const [showCartDirectly, setShowCartDirectly] = useState<boolean>(false);
   const [showPartnerRegistrationModal, setShowPartnerRegistrationModal] = useState<boolean>(() => {
-    return initialHash.includes('onboarding') || initialHash.includes('register') || savedScreenState?.activeModal === 'onboarding';
+    if (hasExplicitRouteHash) return initialHash.includes('onboarding') || initialHash.includes('register');
+    return savedScreenState?.activeModal === 'onboarding';
   });
   const [partnerRegistrationType, setPartnerRegistrationType] = useState<'CONTRACTOR' | 'VENDOR'>(() => {
     return savedScreenState?.partnerRegistrationType === 'VENDOR' ? 'VENDOR' : 'CONTRACTOR';
@@ -200,9 +211,10 @@ export default function App() {
     setLanguage(lang);
     safeWebSet('setu_lang', lang);
   };
-  const [bottomTab, setBottomTab] = useState<'home' | 'quick' | 'estimator' | 'partner' | 'profile'>(() => {
+  const [bottomTab, setBottomTab] = useState<'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile'>(() => {
     if (initialHash.includes('quick')) return 'quick';
     if (initialHash.includes('ai') || initialHash.includes('estimator')) return 'estimator';
+    if (initialHash.includes('bookings')) return 'bookings';
     if (initialHash.includes('partner')) return 'partner';
     if (initialHash.includes('profile')) return 'profile';
     return savedScreenState?.bottomTab || 'home';
@@ -218,6 +230,7 @@ export default function App() {
     return false;
   });
   const [isGuestBrowsing, setIsGuestBrowsing] = useState<boolean>(() => {
+    if (initialHash.includes('login')) return false;
     return savedScreenState?.isGuestBrowsing !== false;
   });
 
@@ -227,9 +240,31 @@ export default function App() {
   const [jobRequests, setJobRequests] = useState<JobRequest[]>(INITIAL_JOB_REQUESTS);
   const [notifications, setNotifications] = useState<SetuNotificationItem[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
-  const [showNotificationsModal, setShowNotificationsModal] = useState<boolean>(false);
+  const [showNotificationsModal, setShowNotificationsModal] = useState<boolean>(() => {
+    if (hasExplicitRouteHash) return initialHash.includes('notifications');
+    return savedScreenState?.activeModal === 'notifications';
+  });
+  const [showBookingsModal, setShowBookingsModal] = useState<boolean>(() => {
+    if (hasExplicitRouteHash) return initialHash.includes('bookings');
+    return savedScreenState?.activeModal === 'bookings';
+  });
+  const [isOffline, setIsOffline] = useState<boolean>(() => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return !navigator.onLine;
+    }
+    return false;
+  });
+
+  const materialSaveLockRef = React.useRef<Set<string>>(new Set());
+  const bookingSubmitLockRef = React.useRef<boolean>(false);
+  const bookingStatusLockRef = React.useRef<Set<string>>(new Set());
 
   const refreshNotifications = React.useCallback(async () => {
+    if (!ApiService.getAuthToken()) {
+      setNotifications([]);
+      setUnreadNotifications(0);
+      return;
+    }
     try {
       const res = await ApiService.getNotifications();
       if (res && res.success) {
@@ -240,6 +275,60 @@ export default function App() {
       // non-fatal notification poll
     }
   }, []);
+
+  const mapBackendBookingToJobRequest = React.useCallback((b: any): JobRequest => ({
+    id: b.id || b.customId,
+    customId: b.customId || b.id,
+    contractorId: b.contractorId || '',
+    contractorName: b.contractorName || '',
+    contractorPhone: b.contractorPhone || '',
+    customerId: b.customerId || '',
+    customerPhone: b.customerPhone || '',
+    category: b.category || '',
+    customerName: b.customerName || 'ग्राहक',
+    workType: b.workType || 'निर्माण कार्य',
+    location: b.workAddress || b.location || 'भोपाल',
+    date: b.createdAt ? new Date(b.createdAt).toLocaleDateString('hi-IN') : b.date || 'हाल ही में',
+    hiringType: b.bookingMode || 'दिहाड़ी',
+    serviceFlow: b.serviceFlow,
+    budgetOffer: Number(b.grandTotal ?? b.totalLaborAmount) || 0,
+    totalLaborAmount: Number(b.totalLaborAmount) || 0,
+    finalMaterialAmount: Number(b.finalMaterialAmount) || 0,
+    grandTotal: Number(b.grandTotal ?? b.totalLaborAmount) || 0,
+    escrowAdvanceToken: Number(b.escrowAdvanceToken) || 0,
+    paymentMethod: b.paymentMethod,
+    paymentStatus: b.paymentStatus,
+    refundStatus: b.refundStatus,
+    rateMissing: Boolean(b.rateMissing),
+    isPriceLocked: Boolean(b.isPriceLocked),
+    completionOtp: b.completionOtp,
+    quotation: b.quotation || null,
+    revisedQuotation: b.revisedQuotation || null,
+    scheduledSlot: b.scheduledSlot || undefined,
+    cancellationTerms: b.cancellationTerms,
+    timeline: Array.isArray(b.timeline) ? b.timeline : [],
+    milestones: Array.isArray(b.milestones) ? b.milestones : [],
+    progressPhotos: Array.isArray(b.progressPhotos) ? b.progressPhotos : [],
+    workMeasurementSpec: b.workMeasurementSpec || null,
+    description: b.description || '',
+    status: (b.status || b.bookingStatus || 'PENDING') as JobRequest['status'],
+  }), []);
+
+  const refreshBookings = React.useCallback(async () => {
+    if (!ApiService.getAuthToken()) return;
+    try {
+      const liveBookings = await ApiService.getBookings();
+      if (Array.isArray(liveBookings) && liveBookings.length > 0) {
+        const mapped: JobRequest[] = liveBookings.map(mapBackendBookingToJobRequest);
+        setJobRequests((prev) => {
+          const seen = new Set(mapped.map((m) => m.id));
+          return [...mapped, ...prev.filter((p) => !seen.has(p.id))];
+        });
+      }
+    } catch {
+      // non-fatal booking sync
+    }
+  }, [mapBackendBookingToJobRequest]);
 
   // Sync auth header and hydrate live backend catalog + notifications on mount
   React.useEffect(() => {
@@ -279,6 +368,7 @@ export default function App() {
         setSupplierProfiles(liveSuppliers);
       }
       void refreshNotifications();
+      void refreshBookings();
     })();
 
     const notifTimer = setInterval(() => {
@@ -289,12 +379,69 @@ export default function App() {
       cancelled = true;
       clearInterval(notifTimer);
     };
-  }, [refreshNotifications]);
+  }, [refreshNotifications, refreshBookings]);
 
-  // 1. Universal Back Handler Initialization
+  // 1. Universal Back Handler + Hash Route Sync + Online/Offline Connectivity Tracking
   React.useEffect(() => {
-    return initWebBackHandler();
+    const cleanupBack = initWebBackHandler();
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      return cleanupBack;
+    }
+
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    const onHashChange = () => {
+      const h = (window.location?.hash || '').toLowerCase();
+      const isRoot = !h || h === '#' || h === '#/' || h === '#/home' || h === '#/root';
+      setShowLocationPicker(!isRoot && h.includes('location'));
+      setShowQuickModalDirectly(!isRoot && h.includes('quick'));
+      setShowEstimatorDirectly(!isRoot && (h.includes('/ai') || h.includes('estimator')));
+      setShowWorkWithUsModal(!isRoot && h.includes('partner'));
+      setShowPartnerRegistrationModal(!isRoot && (h.includes('onboarding') || h.includes('register')));
+      setShowProfileModal(!isRoot && h.includes('profile'));
+      setShowNotificationsModal(!isRoot && h.includes('notifications'));
+      setShowBookingsModal(!isRoot && h.includes('bookings'));
+      if (h.includes('admin')) {
+        setShowAdminSecurityModal(true);
+      } else if (isRoot) {
+        setShowAdminSecurityModal(false);
+      }
+      if (h.includes('login')) {
+        setIsGuestBrowsing(false);
+      } else if (isRoot) {
+        setIsGuestBrowsing(true);
+      }
+      if (h.includes('bookings')) {
+        setBottomTab('bookings');
+      } else if (h.includes('quick')) {
+        setBottomTab('quick');
+      } else if (h.includes('/ai') || h.includes('estimator')) {
+        setBottomTab('estimator');
+      } else if (h.includes('partner')) {
+        setBottomTab('partner');
+      } else if (h.includes('profile')) {
+        setBottomTab('profile');
+      } else {
+        setBottomTab('home');
+      }
+    };
+
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('hashchange', onHashChange);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('hashchange', onHashChange);
+      cleanupBack();
+    };
   }, []);
+
+  React.useEffect(() => {
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      document.documentElement.lang = language === 'en' ? 'en' : 'hi';
+    }
+  }, [language]);
 
   // 2. Persist full active modal, role & onboarding tier state so page Refresh keeps exact position
   React.useEffect(() => {
@@ -306,6 +453,8 @@ export default function App() {
       ? 'estimator'
       : showQuickModalDirectly
       ? 'quick'
+      : showBookingsModal
+      ? 'bookings'
       : showProfileModal
       ? 'profile'
       : showLocationPicker
@@ -329,6 +478,7 @@ export default function App() {
     showWorkWithUsModal,
     showEstimatorDirectly,
     showQuickModalDirectly,
+    showBookingsModal,
     showProfileModal,
     showLocationPicker,
     showNotificationsModal,
@@ -433,25 +583,106 @@ export default function App() {
     }
   };
 
-  // Vendor updates (optimistic + persistent backend sync)
+  // Vendor updates (optimistic + persistent backend sync with rollback on error)
   const handleUpdateMaterial = async (updatedItem: MaterialItem) => {
+    if (materialSaveLockRef.current.has(updatedItem.id)) return;
+    const prevSnapshot = materials.find((m) => m.id === updatedItem.id);
+
+    if (!ApiService.getAuthToken()) {
+      showAppAlert(
+        '🔒 विक्रेता लॉगिन आवश्यक',
+        'लाइव डेटाबेस में मटेरियल मूल्य सहेजने के लिए कृपया अपनी सेलर ID से लॉगिन करें। अस्थायी परिवर्तन सहेजे नहीं जाएंगे।'
+      );
+      return;
+    }
+
+    materialSaveLockRef.current.add(updatedItem.id);
     setMaterials((prev) =>
       prev.map((m) => (m.id === updatedItem.id ? updatedItem : m))
     );
-    if (ApiService.getAuthToken()) {
-      await ApiService.updateMaterial(updatedItem.id, {
+    try {
+      const res = await ApiService.updateMaterial(updatedItem.id, {
         mrp: updatedItem.mrp,
         sellingPrice: updatedItem.sellingPrice,
         inStock: updatedItem.inStock,
         bulkOffer: updatedItem.bulkOffer,
         name: updatedItem.name,
+        stockQty: updatedItem.stockQty,
+        minOrderQty: updatedItem.minOrderQty,
+        listingMode: updatedItem.listingMode,
+        sku: updatedItem.sku,
+        hsnCode: updatedItem.hsnCode,
+        gstPercent: updatedItem.gstPercent,
+        deliveryFee: updatedItem.deliveryFee,
+        bulkSlabs: updatedItem.bulkSlabs,
+        rentalUnit: updatedItem.rentalUnit,
+        rentalDeposit: updatedItem.rentalDeposit,
       });
+      if (!res?.success) {
+        if (prevSnapshot) {
+          setMaterials((prev) =>
+            prev.map((m) => (m.id === updatedItem.id ? prevSnapshot : m))
+          );
+        }
+        showAppAlert('अपडेट विफल', res?.error || 'मटेरियल सर्वर पर सेव नहीं हो सका।');
+      } else if (res.material) {
+        setMaterials((prev) =>
+          prev.map((m) =>
+            m.id === updatedItem.id
+              ? { ...res.material, id: res.material.id || res.material.customId || updatedItem.id }
+              : m
+          )
+        );
+      }
+    } catch (err: any) {
+      if (prevSnapshot) {
+        setMaterials((prev) =>
+          prev.map((m) => (m.id === updatedItem.id ? prevSnapshot : m))
+        );
+      }
+      showAppAlert('त्रुटि', err?.message || 'नेटवर्क त्रुटि के कारण बदलाव सहेजे नहीं गए।');
+    } finally {
+      materialSaveLockRef.current.delete(updatedItem.id);
+    }
+  };
+
+  const handleDeleteMaterial = async (materialId: string) => {
+    if (!materialId || materialSaveLockRef.current.has(materialId)) return;
+    if (!ApiService.getAuthToken()) {
+      showAppAlert('🔒 विक्रेता लॉगिन आवश्यक', 'आइटम हटाने के लिए कृपया सेलर ID से लॉगिन करें।');
+      return;
+    }
+    const prevSnapshot = materials.find((m) => m.id === materialId);
+    materialSaveLockRef.current.add(materialId);
+    setMaterials((prev) => prev.filter((m) => m.id !== materialId));
+    try {
+      const res = await ApiService.deleteMaterial(materialId);
+      if (!res?.success) {
+        if (prevSnapshot) setMaterials((prev) => [prevSnapshot, ...prev]);
+        showAppAlert('हटाना विफल', res?.error || 'आइटम हटाया नहीं जा सका।');
+      } else {
+        showAppToast('🗑️ आइटम हटाया गया', 'आपका मटेरियल कैटलॉग अपडेट हो गया है।', 'info');
+      }
+    } catch (err: any) {
+      if (prevSnapshot) setMaterials((prev) => [prevSnapshot, ...prev]);
+      showAppAlert('त्रुटि', err?.message || 'आइटम हटाने में नेटवर्क त्रुटि।');
+    } finally {
+      materialSaveLockRef.current.delete(materialId);
     }
   };
 
   const handleAddNewMaterial = async (newItem: MaterialItem) => {
+    if (materialSaveLockRef.current.has('new_material')) return;
+    if (!ApiService.getAuthToken()) {
+      showAppAlert(
+        '🔒 विक्रेता लॉगिन आवश्यक',
+        'नया सामान लाइव कैटलॉग में जोड़ने के लिए कृपया अपनी सेलर ID से लॉगिन करें।'
+      );
+      return;
+    }
+    materialSaveLockRef.current.add('new_material');
     setMaterials((prev) => [newItem, ...prev]);
-    if (ApiService.getAuthToken()) {
+    try {
       const res = await ApiService.createMaterial(newItem);
       if (res?.success && res.material) {
         setMaterials((prev) => [
@@ -459,7 +690,15 @@ export default function App() {
           ...prev.filter((m) => m.id !== newItem.id),
         ]);
         void refreshNotifications();
+      } else {
+        setMaterials((prev) => prev.filter((m) => m.id !== newItem.id));
+        showAppAlert('सामान सेव नहीं हुआ', res?.error || 'सर्वर ने आइटम स्वीकार नहीं किया। कृपया मूल्य/MRP जांचें।');
       }
+    } catch (err: any) {
+      setMaterials((prev) => prev.filter((m) => m.id !== newItem.id));
+      showAppAlert('त्रुटि', err?.message || 'सर्वर से संपर्क नहीं हो सका।');
+    } finally {
+      materialSaveLockRef.current.delete('new_material');
     }
   };
 
@@ -569,69 +808,142 @@ export default function App() {
     return true;
   };
 
-  // Booking from Customer
-  const handleNewBookingCreated = async (bookingDetails: any) => {
+  // Booking from Customer (durable DB persistence + guest draft preservation)
+  const submitPersistedBooking = async (bookingDetails: any): Promise<boolean> => {
+    if (bookingSubmitLockRef.current) return false;
+    bookingSubmitLockRef.current = true;
     const modeLabel = bookingDetails.bookingMode || bookingDetails.hiringType || 'दिहाड़ी';
     const targetName = bookingDetails.contractorName || bookingDetails.workType || 'ओपन कार्य';
     const workTitle = bookingDetails.workType || `${modeLabel} पर कार्य (${targetName})`;
     const addressText = bookingDetails.workAddress || bookingDetails.location || currentLocation;
     const laborAmount = Math.max(0, Number(bookingDetails.totalLaborAmount ?? bookingDetails.budgetOffer) || 0);
+    const idempKey =
+      bookingDetails.idempotencyKey ||
+      `idemp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-    const newJob: JobRequest = {
-      id: bookingDetails.id || 'jr_' + Date.now(),
-      contractorId: bookingDetails.contractorId || '',
-      customerName: currentUser ? currentUser.name : bookingDetails.customerName || 'ग्राहक',
-      workType: workTitle,
-      location: addressText,
-      date: bookingDetails.date || new Date().toLocaleDateString('hi-IN'),
-      hiringType: modeLabel,
-      budgetOffer: laborAmount,
-      description: bookingDetails.description || 'साइट पर काम का अनुरोध।',
-      status: bookingDetails.status === 'REQUESTED' || bookingDetails.isQuoteRequest ? 'REQUESTED' : 'PENDING',
-    };
-    setJobRequests((prev) => [newJob, ...prev]);
+    try {
+      const res = await ApiService.createBooking({
+        idempotencyKey: idempKey,
+        customerName: currentUser ? currentUser.name : bookingDetails.customerName || 'ग्राहक',
+        contractorName: targetName,
+        contractorId: bookingDetails.contractorId || '',
+        category: bookingDetails.category || '',
+        workType: workTitle,
+        workAddress: addressText,
+        bookingMode: ['दिहाड़ी', 'ठेका', 'क्विक रिपेयर', 'भाव_पूछें'].includes(modeLabel) ? modeLabel : 'दिहाड़ी',
+        paymentMethod: bookingDetails.paymentMethod || 'CASH',
+        totalLaborAmount: laborAmount,
+        finalMaterialAmount: Math.max(0, Number(bookingDetails.finalMaterialAmount) || 0),
+        escrowAdvanceToken: bookingDetails.escrowAdvanceToken || 0,
+        description: bookingDetails.description || 'साइट पर काम का अनुरोध।',
+        strictValidation: Boolean(bookingDetails.strictValidation),
+        workMeasurementSpec: bookingDetails.workMeasurementSpec || null,
+      });
 
-    if (!ApiService.getAuthToken()) {
-      showAppAlert(
-        'अतिथि पूर्वावलोकन (Login Required)',
-        'स्थानीय अनुरोध जोड़ा गया है। लाइव डेटाबेस बुकिंग व OTP सुरक्षा के लिए कृपया मोबाइल नंबर से लॉगिन करें।'
-      );
-      return;
-    }
-
-    const res = await ApiService.createBooking({
-      customerName: newJob.customerName,
-      contractorName: targetName,
-      contractorId: bookingDetails.contractorId || 'c1',
-      category: bookingDetails.category || '',
-      workType: workTitle,
-      workAddress: addressText,
-      bookingMode: ['दिहाड़ी', 'ठेका', 'क्विक रिपेयर', 'भाव_पूछें'].includes(modeLabel) ? modeLabel : 'दिहाड़ी',
-      paymentMethod: bookingDetails.paymentMethod || 'CASH',
-      totalLaborAmount: laborAmount,
-      finalMaterialAmount: Math.max(0, Number(bookingDetails.finalMaterialAmount) || 0),
-      escrowAdvanceToken: bookingDetails.escrowAdvanceToken || 0,
-      description: newJob.description,
-      strictValidation: Boolean(bookingDetails.strictValidation),
-      workMeasurementSpec: bookingDetails.workMeasurementSpec || null,
-    });
-    if (res && !res.success && res.status === 401) {
-      showAppAlert('लॉगिन आवश्यक', 'कृपया लाइव बुकिंग सेव करने के लिए पुनः लॉगिन करें।');
-    } else if (res?.success) {
-      void refreshNotifications();
+      if (res?.success && res?.booking) {
+        safeWebRemove(PENDING_BOOKING_DRAFT_KEY);
+        const savedJob = mapBackendBookingToJobRequest(res.booking);
+        setJobRequests((prev) => [savedJob, ...prev.filter((j) => j.id !== savedJob.id)]);
+        void refreshNotifications();
+        return true;
+      } else if (res && res.status === 401) {
+        safeWebSet(PENDING_BOOKING_DRAFT_KEY, JSON.stringify({ ...bookingDetails, idempotencyKey: idempKey }));
+        showAppAlert('लॉगिन आवश्यक', 'आपका ड्राफ्ट सुरक्षित रखा गया है। कृपया पुनः लॉगिन करें।');
+        return false;
+      } else {
+        showAppAlert('बुकिंग सेव नहीं हुई', res?.error || 'सर्वर पर बुकिंग दर्ज नहीं हो सकी। कृपया पुनः प्रयास करें।');
+        return false;
+      }
+    } catch (err: any) {
+      showAppAlert('नेटवर्क त्रुटि', err?.message || 'बुकिंग भेजते समय त्रुटि आई।');
+      return false;
+    } finally {
+      bookingSubmitLockRef.current = false;
     }
   };
 
-  const handleUpdateJobRequestStatus = (jobId: string, newStatus: 'ACCEPTED' | 'REJECTED') => {
+  const handleNewBookingCreated = async (bookingDetails: any): Promise<boolean> => {
+    const idempKey =
+      bookingDetails.idempotencyKey ||
+      `idemp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    if (!ApiService.getAuthToken()) {
+      safeWebSet(
+        PENDING_BOOKING_DRAFT_KEY,
+        JSON.stringify({ ...bookingDetails, idempotencyKey: idempKey, savedAt: new Date().toISOString() })
+      );
+      showAppAlert(
+        '🔒 लॉगिन आवश्यक — ड्राफ्ट सुरक्षित है',
+        'आपका बुकिंग/कोटेशन ड्राफ्ट सुरक्षित रख लिया गया है। डेटाबेस में लाइव भेजने के लिए कृपया लॉगिन करें (कोई नकली बुकिंग नहीं जोड़ी गई)।',
+        [
+          { text: 'अभी लॉगिन करें', onPress: () => setIsGuestBrowsing(false) },
+          { text: 'बाद में', style: 'cancel' },
+        ]
+      );
+      return false;
+    }
+
+    return await submitPersistedBooking({ ...bookingDetails, idempotencyKey: idempKey });
+  };
+
+  const handleUpdateJobRequestStatus = async (
+    jobId: string,
+    newStatus: JobRequest['status'],
+    scheduledSlot?: { date?: string; window?: string; inspectionDate?: string; etaText?: string }
+  ) => {
+    if (bookingStatusLockRef.current.has(jobId)) return;
+    if (!ApiService.getAuthToken()) {
+      showAppAlert(
+        '🔒 लॉगिन आवश्यक',
+        'कार्य अनुरोध की स्थिति सर्वर पर सहेजने के लिए कृपया अपनी कारीगर ID से लॉगिन करें।'
+      );
+      return;
+    }
+    const prevJob = jobRequests.find((j) => j.id === jobId);
+    bookingStatusLockRef.current.add(jobId);
     setJobRequests((prev) =>
-      prev.map((j) => (j.id === jobId ? { ...j, status: newStatus } : j))
+      prev.map((j) =>
+        j.id === jobId
+          ? { ...j, status: newStatus, scheduledSlot: scheduledSlot || j.scheduledSlot }
+          : j
+      )
     );
-    showAppAlert(
-      newStatus === 'ACCEPTED' ? '✅ कार्य स्वीकृत हुआ' : 'कार्य अस्वीकृत',
-      newStatus === 'ACCEPTED'
-        ? 'ग्राहक को सूचना भेज दी गई है। एस्क्रो टोकन कन्फर्म हो गया है।'
-        : 'अनुरोध रद्द कर दिया गया है।'
-    );
+    try {
+      const res = await ApiService.updateBookingStatus(jobId, newStatus as any, '', scheduledSlot);
+      if (!res?.success) {
+        if (prevJob) {
+          setJobRequests((prev) => prev.map((j) => (j.id === jobId ? prevJob : j)));
+        }
+        showAppAlert('स्थिति अपडेट विफल', res?.error || 'सर्वर पर स्थिति अपडेट नहीं हो सकी।');
+        return;
+      }
+      if (res.booking) {
+        const mapped = mapBackendBookingToJobRequest(res.booking);
+        setJobRequests((prev) => prev.map((j) => (j.id === jobId ? mapped : j)));
+      }
+      void refreshNotifications();
+      const statusToastMap: Record<string, { t: string; m: string }> = {
+        ACCEPTED: { t: '✅ कार्य स्वीकृत हुआ', m: 'ग्राहक को स्वीकृति की सूचना भेज दी गई है।' },
+        REJECTED: { t: 'कार्य अस्वीकृत', m: 'अनुरोध अस्वीकृत के रूप में दर्ज कर दिया गया है।' },
+        INSPECTION_SCHEDULED: { t: '📅 साइट निरीक्षण तय', m: 'ग्राहक को निरीक्षण समय की सूचना भेज दी गई है।' },
+        SCHEDULED: { t: '📅 कार्य समय निर्धारित', m: 'निर्धारित स्लॉट सुरक्षित हो गया है।' },
+        ON_THE_WAY: { t: '🛵 कारीगर रास्ते में', m: 'ग्राहक को लाइव स्टेटस अपडेट मिल गया है।' },
+        IN_PROGRESS: { t: '🛠️ कार्य शुरू हुआ', m: 'कार्य प्रगति पर दर्ज हो गया है।' },
+        COMPLETION_PENDING_APPROVAL: { t: '🔐 OTP सत्यापन बाकी', m: 'ग्राहक से 4-अंकीय OTP लेकर कार्य पूर्ण करें।' },
+      };
+      const note = statusToastMap[newStatus] || {
+        t: 'स्थिति अपडेट हुई',
+        m: `कार्य की नई स्थिति (${newStatus}) सर्वर पर सहेजी गई।`,
+      };
+      showAppAlert(note.t, note.m);
+    } catch (err: any) {
+      if (prevJob) {
+        setJobRequests((prev) => prev.map((j) => (j.id === jobId ? prevJob : j)));
+      }
+      showAppAlert('त्रुटि', err?.message || 'स्थिति अपडेट नहीं हो सकी।');
+    } finally {
+      bookingStatusLockRef.current.delete(jobId);
+    }
   };
 
   // Role-Based Access Control (RBAC): "जिसकी जो ID है, उसी से खुले"
@@ -647,6 +959,34 @@ export default function App() {
     safeWebSet('setu_current_user', JSON.stringify(user));
     safeWebSet('setu_current_role', user.role || 'CUSTOMER');
     safeSessionSet('setu_session_active', 'true');
+    void refreshNotifications();
+    void refreshBookings();
+
+    const savedDraftRaw = safeWebGet(PENDING_BOOKING_DRAFT_KEY);
+    if (savedDraftRaw && user?.role === 'CUSTOMER') {
+      try {
+        const parsedDraft = JSON.parse(savedDraftRaw);
+        showAppAlert(
+          '📋 सहेजा गया बुकिंग ड्राफ्ट मिला',
+          `"${parsedDraft.workType || 'निर्माण कार्य'}" का ड्राफ्ट आपके लॉगिन से पहले सेव किया गया था। क्या आप इसे अब लाइव भेजना चाहते हैं?`,
+          [
+            {
+              text: 'हटाएं',
+              style: 'cancel',
+              onPress: () => safeWebRemove(PENDING_BOOKING_DRAFT_KEY),
+            },
+            {
+              text: 'हाँ, अभी भेजें ✓',
+              onPress: () => {
+                void submitPersistedBooking(parsedDraft);
+              },
+            },
+          ]
+        );
+      } catch {
+        safeWebRemove(PENDING_BOOKING_DRAFT_KEY);
+      }
+    }
 
     if (user.role === 'CONTRACTOR') {
       setCurrentRole('CONTRACTOR');
@@ -690,6 +1030,7 @@ export default function App() {
     safeWebSet('setu_current_role', 'CUSTOMER');
     safeWebRemove('setu_active_contractor_detail');
     safeWebRemove('setu_active_contractor_booking');
+    safeWebRemove(PENDING_BOOKING_DRAFT_KEY);
     clearScreenState();
     showAppAlert('लॉगआउट', 'आप सफलतापूर्वक लॉगआउट हो गए हैं।');
   };
@@ -758,12 +1099,20 @@ export default function App() {
     safeWebSet('setu_current_role', 'CUSTOMER');
   };
 
-  const handleBottomTabPress = (tab: 'home' | 'quick' | 'estimator' | 'partner' | 'profile') => {
+  const handleBottomTabPress = (tab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile') => {
     setBottomTab(tab);
-    if (tab === 'quick') {
+    if (tab === 'home') {
+      setShowQuickModalDirectly(false);
+      setShowEstimatorDirectly(false);
+      setShowBookingsModal(false);
+      setShowWorkWithUsModal(false);
+      setShowProfileModal(false);
+    } else if (tab === 'quick') {
       setShowQuickModalDirectly(true);
     } else if (tab === 'estimator') {
       setShowEstimatorDirectly(true);
+    } else if (tab === 'bookings') {
+      setShowBookingsModal(true);
     } else if (tab === 'partner') {
       setShowWorkWithUsModal(true);
     } else if (tab === 'profile') {
@@ -779,18 +1128,7 @@ export default function App() {
         <AuthLandingScreen
           language={language}
           onToggleLanguage={handleSetLanguage}
-          onLoginSuccess={(user) => {
-            safeSessionSet('setu_session_active', 'true');
-            safeWebSet('setu_current_user', JSON.stringify(user));
-            setCurrentUser(user);
-            if (user.role === 'CONTRACTOR') setCurrentRole('CONTRACTOR');
-            else if (user.role === 'VENDOR') setCurrentRole('VENDOR');
-            else if (user.role === 'ADMIN') {
-              setIsAdminAuthenticated(true);
-              setCurrentRole('ADMIN');
-            } else setCurrentRole('CUSTOMER');
-            void refreshNotifications();
-          }}
+          onLoginSuccess={handleLoginSuccess}
           onContinueAsGuest={() => setIsGuestBrowsing(true)}
           onRequestAdmin={() => setShowAdminSecurityModal(true)}
         />
@@ -910,6 +1248,17 @@ export default function App() {
       )}
 
       {/* Main Dynamic View */}
+      {isOffline && (
+        <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#FDE68A' }}>
+          <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '800', textAlign: 'center' }}>
+            {language === 'en'
+              ? 'Offline Mode — Drafts stay local on this device; live rates & bookings sync once back online.'
+              : language === 'hinglish'
+              ? 'Offline Mode — Aapke drafts device me safe hain; live rates aur bookings online hone par sync honge.'
+              : 'ऑफ़लाइन मोड — ड्राफ्ट आपके डिवाइस पर सुरक्षित हैं; ताजा दरें व बुकिंग इंटरनेट आने पर सिंक होंगी।'}
+          </Text>
+        </View>
+      )}
       <View
         style={[
           styles.screenContainer,
@@ -927,13 +1276,17 @@ export default function App() {
             isLocationPickerOpen={showLocationPicker}
             onOpenLocationPicker={() => setShowLocationPicker(true)}
             onNewBookingCreated={handleNewBookingCreated}
+            onRefreshBookings={refreshBookings}
             showQuickModalDirectly={showQuickModalDirectly}
             onCloseQuickModalDirectly={() => setShowQuickModalDirectly(false)}
             showEstimatorDirectly={showEstimatorDirectly}
             onCloseEstimatorDirectly={() => setShowEstimatorDirectly(false)}
+            showCartDirectly={showCartDirectly}
+            onCloseCartDirectly={() => setShowCartDirectly(false)}
             language={language}
             currentUser={currentUser}
             onRequestLogin={() => setIsGuestBrowsing(false)}
+            onOpenWorkWithUs={() => setShowWorkWithUsModal(true)}
           />
         )}
 
@@ -974,6 +1327,8 @@ export default function App() {
               onUpdateContractorProfile={handleUpdateContractorProfile}
               jobRequests={jobRequests}
               onUpdateJobRequestStatus={handleUpdateJobRequestStatus}
+              onRefreshBookings={refreshBookings}
+              currentUser={currentUser}
               language={language}
             />
           );
@@ -988,6 +1343,8 @@ export default function App() {
             language={language}
             onUpdateMaterial={handleUpdateMaterial}
             onAddNewMaterial={handleAddNewMaterial}
+            onDeleteMaterial={handleDeleteMaterial}
+            currentUser={currentUser}
           />
         )}
 
@@ -1049,6 +1406,11 @@ export default function App() {
         onLoginSuccess={handleLoginSuccess}
         onLogout={handleLogout}
         onOpenWorkWithUs={() => setShowWorkWithUsModal(true)}
+        onOpenBookings={() => setShowBookingsModal(true)}
+        onOpenSupplyCart={() => {
+          setCurrentRole('CUSTOMER');
+          setShowCartDirectly(true);
+        }}
         currentLocation={currentLocation}
         onLocationUpdate={(loc) => {
           setCurrentLocation(loc);
@@ -1101,6 +1463,20 @@ export default function App() {
           if (!notifId) setUnreadNotifications(0);
           else setUnreadNotifications((c) => Math.max(0, c - 1));
         }}
+      />
+
+      {/* Customer My Bookings & Quote Requests Modal (#/bookings) */}
+      <MyBookingsModal
+        visible={showBookingsModal}
+        onClose={() => {
+          setShowBookingsModal(false);
+          setBottomTab('home');
+        }}
+        bookings={jobRequests}
+        language={language}
+        currentUser={currentUser}
+        onOpenLogin={() => setIsGuestBrowsing(false)}
+        onRefreshBookings={refreshBookings}
       />
 
       {/* Global SETU Branded Dialog & Toast Host */}

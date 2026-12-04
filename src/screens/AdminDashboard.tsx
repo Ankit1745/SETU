@@ -7,6 +7,8 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
+  Image,
+  Modal,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
@@ -16,7 +18,7 @@ import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 
-type AdminTab = 'OVERVIEW' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
+type AdminTab = 'OVERVIEW' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
 
 interface HeroMessage {
   id: string;
@@ -108,6 +110,34 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
   const [broadcastMsg, setBroadcastMsg] = useState('');
   const [broadcastTarget, setBroadcastTarget] = useState<'ALL' | 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR'>('ALL');
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
+
+  // P3 Ops: KYC Filter/Notes/DocViewer, Dispute Notes, Moderation, Rate Overrides, Tickets, Reconciliation, Audit Logs
+  const [kycFilter, setKycFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [kycNotesMap, setKycNotesMap] = useState<Record<string, string>>({});
+  const [kycDocViewer, setKycDocViewer] = useState<{ title: string; url: string } | null>(null);
+  const [disputeNotesMap, setDisputeNotesMap] = useState<Record<string, string>>({});
+  const [opsAuditLogs, setOpsAuditLogs] = useState<any[]>([]);
+  const [opsReconcil, setOpsReconcil] = useState<any>(null);
+  const [opsTickets, setOpsTickets] = useState<any[]>([]);
+  const [opsRateOverrides, setOpsRateOverrides] = useState<any[]>([]);
+  const [overrideItem, setOverrideItem] = useState('');
+  const [overrideCity, setOverrideCity] = useState('भोपाल');
+  const [overrideRate, setOverrideRate] = useState('');
+  const [overrideUnit, setOverrideUnit] = useState('sq.ft');
+  const [overrideSource, setOverrideSource] = useState('Admin Benchmark Override');
+
+  const loadOperationsDesk = useCallback(async () => {
+    const [aud, rec, tix, rOv] = await Promise.all([
+      ApiService.getAdminAuditLogs(),
+      ApiService.getAdminReconciliation(),
+      ApiService.getSupportTickets(),
+      ApiService.getAdminRateOverrides(),
+    ]);
+    if (aud?.success && Array.isArray(aud.data)) setOpsAuditLogs(aud.data);
+    if (rec?.success) setOpsReconcil(rec);
+    if (tix?.success && Array.isArray(tix.data)) setOpsTickets(tix.data);
+    if (rOv?.success && Array.isArray(rOv.data)) setOpsRateOverrides(rOv.data);
+  }, []);
 
   // Exclusive Private Admin Personal AI ("SETU-HERO") state
   const [heroInput, setHeroInput] = useState('');
@@ -387,7 +417,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
   };
 
   const handleApproveKyc = async (item: KycApplication) => {
-    const res = await ApiService.actionKyc(item.id, 'APPROVED', item.rawPhone);
+    const res = await ApiService.actionKyc(item.id, 'APPROVED', item.rawPhone, kycNotesMap[item.id] || '');
     if (!res || !res.success) {
       showAppAlert('KYC त्रुटि', res?.error || 'सर्वर से KYC स्वीकृति नहीं हो सकी।');
       return;
@@ -397,7 +427,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
   };
 
   const handleRejectKyc = async (item: KycApplication) => {
-    const res = await ApiService.actionKyc(item.id, 'REJECTED', item.rawPhone);
+    const res = await ApiService.actionKyc(item.id, 'REJECTED', item.rawPhone, kycNotesMap[item.id] || '');
     if (!res || !res.success) {
       showAppAlert('KYC त्रुटि', res?.error || 'सर्वर से KYC अस्वीकृति नहीं हो सकी।');
       return;
@@ -406,16 +436,20 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
     showAppAlert('KYC अस्वीकृत', `${item.name} का आवेदन अस्वीकृत कर दिया गया है।`);
   };
 
-  const handleResolveDispute = async (id: string) => {
-    const res = await ApiService.resolveDispute(id, 'RESOLVED');
+  const handleResolveDispute = async (id: string, outcome: 'RESOLVED' | 'REFUNDED' = 'RESOLVED') => {
+    const notes = disputeNotesMap[id] || '';
+    const res = await ApiService.resolveDispute(id, outcome, notes);
     if (res && res.success === false) {
       showAppAlert('त्रुटि', res.error || 'विवाद सर्वर पर अपडेट नहीं हो सका।');
       return;
     }
-    setDisputes((prev) => prev.map((d) => (d.id === id ? { ...d, status: 'RESOLVED' } : d)));
+    setDisputes((prev) => prev.map((d) => (d.id === id ? { ...d, status: outcome } : d)));
+    void loadLiveMetrics();
     showAppAlert(
-      '⚖️ विवाद मध्यस्थता पूर्ण!',
-      'SETU फील्ड सुपरवाइजर ने मामले का निपटान और एस्क्रो सेटलमेंट रिकॉर्ड कर दिया है।'
+      outcome === 'REFUNDED' ? '💸 ग्राहक को रिफंड जारी!' : '⚖️ विवाद मध्यस्थता पूर्ण!',
+      outcome === 'REFUNDED'
+        ? 'विवादित एस्क्रो राशि ग्राहक रिफंड व लिंक की गई बुकिंग REFUNDED दर्ज कर दी गई है।'
+        : 'विवाद का निपटान, ऑडिट लॉग व बुकिंग अपडेट रिकॉर्ड हो गया है।'
     );
   };
 
@@ -449,6 +483,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             <View style={styles.adminTabsRow}>
               {[
                 { key: 'OVERVIEW' as AdminTab, label: '📊 अवलोकन & KYC' },
+                { key: 'OPERATIONS' as AdminTab, label: '🛡️ मॉडरेशन, टिकट व लेज़र' },
                 { key: 'SYSTEM_APIS' as AdminTab, label: '🔑 API व सिस्टम हब' },
                 { key: 'DIRECTORY' as AdminTab, label: '🗂️ डेटाबेस व ब्रॉडकास्ट' },
                 { key: 'HERO_AI' as AdminTab, label: '🤖 SETU-HERO AI' },
@@ -465,6 +500,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                     onPress={() => {
                       setActiveTab(tb.key);
                       if (tb.key !== 'OVERVIEW') void loadSystemControl();
+                      if (tb.key === 'OPERATIONS') void loadOperationsDesk();
                     }}
                     activeOpacity={0.85}
                   >
@@ -477,6 +513,126 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             </View>
           </ScrollView>
         </View>
+
+        {/* TAB 1B: P3 MODERATION, RATE OVERRIDES, TICKETS, RECONCILIATION & AUDIT TRAIL */}
+        {activeTab === 'OPERATIONS' && (
+          <View style={{ gap: 14 }}>
+            <View style={styles.sectionCard}>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionTitle}>💳 पेमेंट रिकॉन्सिलिएशन व सेटलमेंट लेज़र (Demo Excluded)</Text>
+                <TouchableOpacity style={styles.refreshPill} onPress={loadOperationsDesk}>
+                  <Ionicons name="refresh" size={13} color="#FFFFFF" />
+                  <Text style={styles.refreshPillText}>रिफ्रेश</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.sectionSub}>
+                GPV: ₹{Number(opsReconcil?.totals?.grossBookingValue || 0).toLocaleString('en-IN')} • कैश लीड फीस: ₹{Number(opsReconcil?.totals?.totalCashLeadFees || 0).toLocaleString('en-IN')} • एस्क्रो होल्ड: ₹{Number(opsReconcil?.totals?.escrowHeld || 0).toLocaleString('en-IN')} • रिफंड: ₹{Number(opsReconcil?.totals?.refundedAmount || 0).toLocaleString('en-IN')}
+              </Text>
+              {(opsReconcil?.ledger || opsReconcil?.rows || []).slice(0, 8).map((row: any, idx: number) => (
+                <View key={idx} style={styles.dirRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.kycName}>{row.partnerName || row.kind} ({row.bookingStatus || row.paymentStatus})</Text>
+                    <Text style={styles.kycDate}>{row.customerName} • {row.paymentMethod} • Fee ₹{row.platformFee}</Text>
+                  </View>
+                  <Text style={{ fontWeight: '900', color: '#047857' }}>₹{Number(row.grandTotal || 0).toLocaleString('en-IN')}</Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>📊 शहर-वार मानक दर ओवरराइड (Rate Sources)</Text>
+              <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                <TextInput style={[styles.adminInput, { flex: 1.3 }]} value={overrideItem} onChangeText={setOverrideItem} placeholder="आइटम (जैसे: टाइल फिटिंग)" />
+                <TextInput style={[styles.adminInput, { flex: 1 }]} value={overrideCity} onChangeText={setOverrideCity} placeholder="शहर" />
+                <TextInput style={[styles.adminInput, { width: 80 }]} keyboardType="numeric" value={overrideRate} onChangeText={setOverrideRate} placeholder="₹ दर" />
+                <TextInput style={[styles.adminInput, { width: 70 }]} value={overrideUnit} onChangeText={setOverrideUnit} placeholder="यूनिट" />
+              </View>
+              <TextInput style={styles.adminInput} value={overrideSource} onChangeText={setOverrideSource} placeholder="स्रोत (CPWD / MP SOR / Market Survey)" />
+              <TouchableOpacity
+                style={styles.approveBtn}
+                onPress={async () => {
+                  if (!overrideItem.trim() || !Number(overrideRate)) return;
+                  const r = await ApiService.saveAdminRateOverride({
+                    itemName: overrideItem.trim(),
+                    city: overrideCity.trim() || 'भोपाल',
+                    rate: Number(overrideRate),
+                    unit: overrideUnit.trim() || 'sq.ft',
+                    source: overrideSource.trim() || 'Admin Survey',
+                  });
+                  if (r?.success) {
+                    setOverrideItem('');
+                    setOverrideRate('');
+                    await loadOperationsDesk();
+                    showAppToast('✅ दर ओवरराइड सेव', 'अनुमान व कोटेशन संदर्भ अपडेट हो गया।', 'success');
+                  }
+                }}
+              >
+                <Text style={styles.approveBtnText}>✓ दर ओवरराइड सहेजें</Text>
+              </TouchableOpacity>
+              {opsRateOverrides.map((ov: any, idx: number) => (
+                <Text key={idx} style={[styles.kycDate, { marginTop: 4 }]}>
+                  • {ov.itemName} ({ov.city}): ₹{ov.rate}/{ov.unit} [{ov.source}]
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>🚫 कैटलॉग व खाता मॉडरेशन (Approve / Suspend)</Text>
+              {(systemControl?.contractors || []).slice(0, 6).map((c: any) => {
+                const cid = c.customId || c.id || c._id;
+                return (
+                  <View key={cid} style={styles.dirRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.kycName}>{c.name} [{c.moderationStatus || 'APPROVED'}]</Text>
+                      <Text style={styles.kycDate}>{c.category} • {c.city || 'भोपाल'}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.approveBtn, { paddingHorizontal: 12, paddingVertical: 7, flex: 0, flexShrink: 0, minWidth: 84 }]}
+                      onPress={async () => {
+                        await ApiService.moderateCatalogItem('CONTRACTOR', cid, c.moderationStatus === 'SUSPENDED' ? 'APPROVED' : 'SUSPENDED');
+                        void loadSystemControl();
+                      }}
+                    >
+                      <Text style={styles.approveBtnText}>{c.moderationStatus === 'SUSPENDED' ? 'चालू करें' : 'सस्पेंड'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+            </View>
+
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>🎫 ग्राहक व पार्टनर सहायता टिकट ({opsTickets.length})</Text>
+              {opsTickets.slice(0, 8).map((tk: any) => (
+                <View key={tk.id || tk.customId} style={styles.dirRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.kycName}>{tk.subject} ({tk.status})</Text>
+                    <Text style={styles.kycDate}>{tk.description}</Text>
+                  </View>
+                  {tk.status !== 'RESOLVED' && (
+                    <TouchableOpacity
+                      style={[styles.approveBtn, { paddingHorizontal: 12, paddingVertical: 7, flex: 0, flexShrink: 0, minWidth: 84 }]}
+                      onPress={async () => {
+                        await ApiService.updateAdminSupportTicket(tk.id || tk.customId, 'RESOLVED', 'Admin द्वारा समाधान पूर्ण');
+                        await loadOperationsDesk();
+                      }}
+                    >
+                      <Text style={styles.approveBtnText}>✓ हल करें</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.sectionCard}>
+              <Text style={styles.sectionTitle}>📜 एडमिन ऑडिट लॉग ({opsAuditLogs.length})</Text>
+              {opsAuditLogs.slice(0, 12).map((log: any, idx: number) => (
+                <Text key={idx} style={[styles.kycDate, { marginBottom: 4 }]}>
+                  • [{log.action}] {log.targetType} #{String(log.targetId || '').slice(-6)} — {log.note || ''} ({log.createdAt ? new Date(log.createdAt).toLocaleString() : ''})
+                </Text>
+              ))}
+            </View>
+          </View>
+        )}
 
         {/* TAB 2: COMPLETE API & SYSTEM CONTROL VAULT */}
         {activeTab === 'SYSTEM_APIS' && (
@@ -851,6 +1007,11 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         {/* TAB 1: EXISTING FINANCIAL OVERVIEW, KYC DESK, DISPUTES & AI LEARNING */}
         {activeTab === 'OVERVIEW' && (
           <>
+            <View style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 10, padding: 8, marginBottom: 10 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#065F46' }}>
+                ✓ लाइव प्रोडक्शन आंकड़े सक्रिय — सभी डेमो/टेस्ट सीड डेटा (Demo Excluded) इस गणना से बाहर रखे गए हैं।
+              </Text>
+            </View>
             {/* Financial Metrics Grid (Live DB Values) — 4 columns on desktop, 2x2 on mobile/tablet */}
         <View style={[styles.metricsGridWrap, isSplitDesktop && styles.metricsGridDesktop]}>
           <View style={[styles.metricCard, isSplitDesktop ? styles.metricCardQuarter : styles.metricCardHalf]}>
@@ -903,7 +1064,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         </View>
         <Text style={styles.sectionSub}>नए कारीगरों व दुकानों के आधार/GST सत्यापन की समीक्षा करें:</Text>
 
-        {kycList.map((item) => (
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+          {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((kf) => (
+            <TouchableOpacity
+              key={kf}
+              style={[styles.targetChip, kycFilter === kf && styles.targetChipActive]}
+              onPress={() => setKycFilter(kf)}
+            >
+              <Text style={[styles.targetChipText, kycFilter === kf && { color: '#FFFFFF' }]}>{kf}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {kycList.filter((item) => kycFilter === 'ALL' || item.status === kycFilter).map((item) => (
           <View key={item.id} style={styles.kycCard}>
             <View style={styles.kycTopRow}>
               <View>
@@ -950,30 +1123,45 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             {item.docFilePath ? (
               <TouchableOpacity
                 style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                onPress={() => showAppAlert('🔒 प्राइवेट KYC दस्तावेज', `फ़ाइल रेफ़रेंस: ${item.docFilePath}\n\nयह फ़ाइल सुरक्षित /uploads/private वॉल्ट में संग्रहीत है।`)}
+                onPress={async () => {
+                  const dataUrl = await ApiService.getAdminKycDocumentDataUrl(item.id);
+                  if (dataUrl) {
+                    setKycDocViewer({ title: `${item.name} (${item.docNumber})`, url: dataUrl });
+                  } else {
+                    showAppAlert('🔒 दस्तावेज उपलब्ध नहीं', `फ़ाइल रेफ़रेंस: ${item.docFilePath}`);
+                  }
+                }}
               >
                 <Ionicons name="document-lock-outline" size={14} color={COLORS.primary} />
-                <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.primary }}>
-                  दस्तावेज़ रेफ़रेंस देखें ({item.docFilePath})
+                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary }}>
+                  👁️ सुरक्षित KYC दस्तावेज़ इमेज खोलें ({item.docFilePath.slice(-18)})
                 </Text>
               </TouchableOpacity>
             ) : null}
 
             {item.status === 'PENDING' && (
-              <View style={styles.kycActionsRow}>
-                <TouchableOpacity
-                  style={styles.rejectBtn}
-                  onPress={() => handleRejectKyc(item)}
-                >
-                  <Text style={styles.rejectBtnText}>अस्वीकार</Text>
-                </TouchableOpacity>
+              <View style={{ gap: 6, marginTop: 6 }}>
+                <TextInput
+                  style={[styles.adminInput, { marginBottom: 2 }]}
+                  value={kycNotesMap[item.id] || ''}
+                  onChangeText={(txt) => setKycNotesMap((p) => ({ ...p, [item.id]: txt }))}
+                  placeholder="एडमिन सत्यापन टिप्पणी / कारण (Reviewer notes)..."
+                />
+                <View style={styles.kycActionsRow}>
+                  <TouchableOpacity
+                    style={styles.rejectBtn}
+                    onPress={() => handleRejectKyc(item)}
+                  >
+                    <Text style={styles.rejectBtnText}>अस्वीकार</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.approveBtn}
-                  onPress={() => handleApproveKyc(item)}
-                >
-                  <Text style={styles.approveBtnText}>सत्यापित करें & ब्लू टिक दें ✓</Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.approveBtn}
+                    onPress={() => handleApproveKyc(item)}
+                  >
+                    <Text style={styles.approveBtnText}>सत्यापित करें & ब्लू टिक दें ✓</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </View>
@@ -1007,18 +1195,33 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             <Text style={styles.disputeDesc}>शिकायत: &ldquo;{d.issueDescription}&rdquo;</Text>
 
             {d.status === 'OPEN' ? (
-              <TouchableOpacity
-                style={styles.resolveBtn}
-                onPress={() => handleResolveDispute(d.id)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.resolveBtnText}>
-                  ⚖️ फील्ड सुपरवाइजर भेजकर विवाद निपटाएं ➔
-                </Text>
-              </TouchableOpacity>
+              <View style={{ gap: 6, marginTop: 6 }}>
+                <TextInput
+                  style={[styles.adminInput, { marginBottom: 2 }]}
+                  value={disputeNotesMap[d.id] || ''}
+                  onChangeText={(txt) => setDisputeNotesMap((p) => ({ ...p, [d.id]: txt }))}
+                  placeholder="विवाद निर्णय नोट लिखें..."
+                />
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <TouchableOpacity
+                    style={[styles.resolveBtn, { flex: 1 }]}
+                    onPress={() => handleResolveDispute(d.id, 'RESOLVED')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.resolveBtnText}>⚖️ RESOLVED (निपटान)</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.resolveBtn, { flex: 1, backgroundColor: '#B91C1C' }]}
+                    onPress={() => handleResolveDispute(d.id, 'REFUNDED')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.resolveBtnText}>💸 REFUNDED (रिफंड)</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
             ) : (
               <View style={styles.resolvedBadge}>
-                <Text style={styles.resolvedBadgeText}>✓ विवाद सुलझ चुका है (Funds Settled)</Text>
+                <Text style={styles.resolvedBadgeText}>✓ स्थिति: {d.status} (बुकिंग से सिंक)</Text>
               </View>
             )}
           </View>
@@ -1119,6 +1322,23 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
       </View>
 
       <View style={{ height: 40 }} />
+
+      {/* Authentic KYC Private Vault Document Viewer Modal */}
+      <Modal visible={Boolean(kycDocViewer)} transparent animationType="fade" onRequestClose={() => setKycDocViewer(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.75)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, width: '100%', maxWidth: 540 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>🔒 {kycDocViewer?.title}</Text>
+              <TouchableOpacity onPress={() => setKycDocViewer(null)}>
+                <MaterialIcons name="close" size={22} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
+            {kycDocViewer?.url ? (
+              <Image source={{ uri: kycDocViewer.url }} style={{ width: '100%', height: 320, borderRadius: 10, backgroundColor: '#F1F5F9' }} resizeMode="contain" />
+            ) : null}
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };

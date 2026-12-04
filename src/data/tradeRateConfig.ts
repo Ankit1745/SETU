@@ -2980,6 +2980,7 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   appliedRateLabel: string;
   breakdownLineHi: string;
   extraAddonsAmount: number;
+  rateMissing?: boolean;
 } {
   const profile = getTradeRateProfile(input.category);
   const mode = profile.rateModes.find((m) => m.id === input.modeId) || profile.rateModes[0];
@@ -2987,28 +2988,56 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   const cards = input.contractorAdditionalCards;
   const sub = input.subValues || {};
 
-  // Daily-wage mode across trades
+  // Daily-wage mode across trades (never invent contractor rates when contractor left rate missing/0!)
   if (mode.isDailyLike) {
-    const baseDaily = Number(input.contractorDailyRate) > 0 ? Number(input.contractorDailyRate) : mode.defaultRate;
-    const helperAdd = input.includeHelper
-      ? Number(input.contractorHelperRate) > 0
+    const rawDaily = Number(input.contractorDailyRate);
+    if (!Number.isFinite(rawDaily) || rawDaily <= 0) {
+      if (input.fallbackLaborEstimate && input.fallbackLaborEstimate > 0) {
+        const est = Math.round(input.fallbackLaborEstimate);
+        return {
+          totalLaborAmount: est,
+          appliedRateLabel: 'अनुमानित लेबर (प्रोफाइल रेट सेट नहीं)',
+          breakdownLineHi: 'अनुमानित लेबर — पक्का दाम कारीगर से तय होगा',
+          extraAddonsAmount: 0,
+        };
+      }
+      return {
+        totalLaborAmount: 0,
+        appliedRateLabel: 'भाव पूछें (Ask for quote)',
+        breakdownLineHi: `${qty} दिन • दर कारीगर की पुष्टि पर तय होगी`,
+        extraAddonsAmount: 0,
+        rateMissing: true,
+      };
+    }
+    const helperAdd =
+      input.includeHelper && Number(input.contractorHelperRate) > 0
         ? Number(input.contractorHelperRate)
-        : 550
-      : 0;
-    const total = Math.round(qty * (baseDaily + helperAdd));
+        : 0;
+    const total = Math.round(qty * (rawDaily + helperAdd));
     return {
       totalLaborAmount: total,
-      appliedRateLabel: `₹${baseDaily}/दिन${helperAdd > 0 ? ` (+₹${helperAdd} हेल्पर)` : ''}`,
-      breakdownLineHi: `${qty} दिन × ₹${baseDaily + helperAdd}`,
+      appliedRateLabel: `₹${rawDaily}/दिन${helperAdd > 0 ? ` (+₹${helperAdd} हेल्पर)` : ''}`,
+      breakdownLineHi: `${qty} दिन × ₹${rawDaily + helperAdd}`,
       extraAddonsAmount: 0,
     };
   }
+
+  const buildMissingRateOutput = () => ({
+    totalLaborAmount: 0,
+    appliedRateLabel: 'भाव पूछें (Ask for quote)',
+    breakdownLineHi: `${qty} ${mode.unitHi} • दर कारीगर द्वारा तय नहीं (भाव पूछें)`,
+    extraAddonsAmount: 0,
+    rateMissing: true,
+  });
 
   // Trade-specific specialized calculations
   if (profile.id === 'carpenter') {
     if (mode.id === 'carpenter_material_pct') {
       const pctFromCard = parseFirstNumberFromCard(cards, 'बिल का %');
-      const pct = pctFromCard && pctFromCard <= 60 ? pctFromCard : mode.defaultRate;
+      const pct = pctFromCard && pctFromCard <= 60
+        ? pctFromCard
+        : (Number(input.contractorUnitRate) > 0 && Number(input.contractorUnitRate) <= 60 ? Number(input.contractorUnitRate) : 0);
+      if (pct <= 0) return buildMissingRateOutput();
       const bill = Math.max(0, Number(sub.materialBillAmount) || 0);
       const total = Math.round((bill * pct) / 100);
       return {
@@ -3019,7 +3048,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
       };
     }
     if (mode.id === 'carpenter_kitchen_rft') {
-      const rate = parseFirstNumberFromCard(cards, 'किचन') || Number(input.contractorUnitRate) || mode.defaultRate;
+      const rate = parseFirstNumberFromCard(cards, 'किचन') || Number(input.contractorUnitRate) || 0;
+      if (rate <= 0) return buildMissingRateOutput();
       const total = Math.round(qty * rate);
       return {
         totalLaborAmount: total,
@@ -3029,7 +3059,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
       };
     }
     if (mode.id === 'carpenter_hardware_piece') {
-      const rate = parseFirstNumberFromCard(cards, 'हार्डवेयर') || mode.defaultRate;
+      const rate = parseFirstNumberFromCard(cards, 'हार्डवेयर') || Number(input.contractorUnitRate) || 0;
+      if (rate <= 0) return buildMissingRateOutput();
       const pieces = Math.max(1, Number(sub.hardwarePiecesCount) || qty);
       const total = Math.round(pieces * rate);
       return {
@@ -3042,11 +3073,12 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   }
 
   if (profile.id === 'painter' && mode.id === 'painter_sqft') {
-    const baseLabor = Number(input.contractorUnitRate) > 0 ? Number(input.contractorUnitRate) : 10;
+    const baseLabor = Number(input.contractorUnitRate) > 0 ? Number(input.contractorUnitRate) : 0;
     const withMatRate = parseFirstNumberFromCard(cards, 'सामान सहित');
+    const isWithMaterial = (sub.paintMaterialScope || '').includes('सामान सहित');
+    if (baseLabor <= 0 && (!isWithMaterial || !withMatRate)) return buildMissingRateOutput();
     const surfaceOpt = mode && profile.bookingFields.find((f) => f.id === 'paintSurface')?.options?.find((o) => o.value === sub.paintSurface);
     const coatsOpt = profile.bookingFields.find((f) => f.id === 'paintCoats')?.options?.find((o) => o.value === sub.paintCoats);
-    const isWithMaterial = (sub.paintMaterialScope || '').includes('सामान सहित');
     const unitRate = isWithMaterial
       ? (withMatRate || Math.round(baseLabor * 1.85))
       : baseLabor;
@@ -3065,7 +3097,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
     const floorSqft = Math.max(1, Number(sub.floorTileSqft) || qty);
     const wallSqft = Math.max(0, Number(sub.wallTileSqft) || 0);
     const skirtingRft = Math.max(0, Number(sub.skirtingEdgeRft) || 0);
-    const floorRate = Number(input.contractorUnitRate) || mode.defaultRate;
+    const floorRate = Number(input.contractorUnitRate) || parseFirstNumberFromCard(cards, 'टाइल') || 0;
+    if (floorRate <= 0) return buildMissingRateOutput();
     const wallRate = parseFirstNumberFromCard(cards, 'दीवार टाइल') || Math.round(floorRate + 4);
     const skirtRate = parseFirstNumberFromCard(cards, 'स्कर्टिंग') || 40;
     const total = Math.round(floorSqft * floorRate + wallSqft * wallRate + skirtingRft * skirtRate);
@@ -3080,7 +3113,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   if (profile.id === 'false_ceiling' && mode.id === 'pop_sqft') {
     const mainSqft = Math.max(1, Number(sub.mainCeilingSqft) || qty);
     const coveRft = Math.max(0, Number(sub.covePelmetRft) || 0);
-    const mainRate = Number(input.contractorUnitRate) || mode.defaultRate;
+    const mainRate = Number(input.contractorUnitRate) || parseFirstNumberFromCard(cards, 'सीलिंग') || 0;
+    if (mainRate <= 0) return buildMissingRateOutput();
     const coveRate = parseFirstNumberFromCard(cards, 'कोव') || 80;
     const addon = Math.round(coveRft * coveRate);
     return {
@@ -3121,8 +3155,9 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
       mode.id === 'ac_service_visit'
         ? (Number(input.contractorDailyRate) > 0 && Number(input.contractorDailyRate) < 1000
             ? Number(input.contractorDailyRate)
-            : parseFirstNumberFromCard(cards, 'सर्विस') || mode.defaultRate)
-        : (Number(input.contractorUnitRate) || mode.defaultRate);
+            : parseFirstNumberFromCard(cards, 'सर्विस') || 0)
+        : (Number(input.contractorUnitRate) || parseFirstNumberFromCard(cards, 'AC') || 0);
+    if (baseAcRate <= 0) return buildMissingRateOutput();
     const pipeLen = Math.max(0, Number(sub.extraCopperPipeQty) || 0);
     const isMeter = (sub.extraCopperPipeUnit || '').includes('मीटर');
     const pipeCardRate = parseFirstNumberFromCard(cards, 'कॉपर पाइप');
@@ -3140,7 +3175,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   }
 
   if (profile.id === 'labor' && mode.id === 'labor_jcb_hour') {
-    const jcbRate = parseFirstNumberFromCard(cards, 'jcb') || mode.defaultRate;
+    const jcbRate = parseFirstNumberFromCard(cards, 'jcb') || Number(input.contractorUnitRate) || 0;
+    if (jcbRate <= 0) return buildMissingRateOutput();
     const hrs = Math.max(1, Number(sub.helpersOrHoursCount) || qty);
     return {
       totalLaborAmount: Math.round(hrs * jcbRate),
@@ -3151,7 +3187,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   }
 
   if (profile.id === 'labor' && mode.id === 'labor_trolley_trip') {
-    const tripRate = Number(input.contractorUnitRate) || mode.defaultRate;
+    const tripRate = Number(input.contractorUnitRate) || parseFirstNumberFromCard(cards, 'ट्रॉली') || 0;
+    if (tripRate <= 0) return buildMissingRateOutput();
     const km = Math.max(1, Number(sub.trolleyDistanceKm) || 5);
     const extraKmCharge = km > 8 ? (km - 8) * 60 * qty : 0;
     return {
@@ -3165,7 +3202,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   if (profile.id === 'wedding_tent') {
     const days = Math.max(1, Number(sub.rentalDays) || 1);
     if (mode.id === 'tent_full_function') {
-      const pkg = Number(input.contractorUnitRate) > 3000 ? Number(input.contractorUnitRate) : mode.defaultRate;
+      const pkg = Number(input.contractorUnitRate) > 3000 ? Number(input.contractorUnitRate) : parseFirstNumberFromCard(cards, 'फंक्शन') || 0;
+      if (pkg <= 0) return buildMissingRateOutput();
       return {
         totalLaborAmount: Math.round(pkg * days),
         appliedRateLabel: `₹${pkg}/फंक्शन`,
@@ -3175,11 +3213,16 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
     }
     const chairs = Math.max(0, Number(sub.chairsCount) || 0);
     const tables = Math.max(0, Number(sub.tablesCount) || 0);
-    const chairRate = parseFirstNumberFromCard(cards, 'कुर्सी') || 20;
-    const tableRate = parseFirstNumberFromCard(cards, 'टेबल') || 120;
-    const furnitureTotal = Math.round((chairs * chairRate + tables * tableRate) * days);
+    const pandalRate = Number(input.contractorUnitRate) > 0 && Number(input.contractorUnitRate) < 1000
+      ? Number(input.contractorUnitRate)
+      : parseFirstNumberFromCard(cards, 'पंडाल') || 0;
+    const chairRate = parseFirstNumberFromCard(cards, 'कुर्सी') || 0;
+    const tableRate = parseFirstNumberFromCard(cards, 'टेबल') || 0;
+    if (pandalRate <= 0 && chairRate <= 0 && tableRate <= 0) return buildMissingRateOutput();
+    const effChairRate = chairRate || 20;
+    const effTableRate = tableRate || 120;
+    const furnitureTotal = Math.round((chairs * effChairRate + tables * effTableRate) * days);
     const pandalSqft = mode.id === 'tent_sqft' ? Math.max(1, Number(sub.pandalAreaSqft) || qty) : 0;
-    const pandalRate = Number(input.contractorUnitRate) > 0 && Number(input.contractorUnitRate) < 1000 ? Number(input.contractorUnitRate) : 24;
     const pandalTotal = Math.round(pandalSqft * pandalRate * days);
     return {
       totalLaborAmount: pandalTotal + furnitureTotal,
@@ -3191,7 +3234,8 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
 
   if (profile.id === 'caterer') {
     if (mode.id === 'caterer_full_function') {
-      const pkg = Number(input.contractorUnitRate) > 5000 ? Number(input.contractorUnitRate) : mode.defaultRate;
+      const pkg = Number(input.contractorUnitRate) > 5000 ? Number(input.contractorUnitRate) : parseFirstNumberFromCard(cards, 'फंक्शन') || 0;
+      if (pkg <= 0) return buildMissingRateOutput();
       return {
         totalLaborAmount: Math.round(pkg * qty),
         appliedRateLabel: `पूरा फंक्शन ₹${pkg.toLocaleString('en-IN')}`,
@@ -3201,7 +3245,10 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
     }
     const minPlates = Math.max(20, Number(sub.minPlatesGuaranteed) || 100);
     const totalPlates = Math.max(minPlates, Number(sub.expectedTotalPlates) || qty);
-    const baseRate = Number(input.contractorUnitRate) > 0 && Number(input.contractorUnitRate) < 5000 ? Number(input.contractorUnitRate) : 450;
+    const baseRate = Number(input.contractorUnitRate) > 0 && Number(input.contractorUnitRate) < 5000
+      ? Number(input.contractorUnitRate)
+      : parseFirstNumberFromCard(cards, 'प्लेट') || 0;
+    if (baseRate <= 0) return buildMissingRateOutput();
     const extraRate = Math.max(50, Number(sub.extraPlatePrice) || Math.round(baseRate * 0.85));
     const menuOpt = profile.bookingFields.find((f) => f.id === 'cateringMenuType')?.options?.find((o) => o.value === sub.cateringMenuType);
     const mult = menuOpt?.rateMultiplier || 1;
@@ -3218,17 +3265,26 @@ export function calculateTradeBookingTotal(input: BookingCalculationInput): {
   }
 
   // Generic unit fallback (plumber, electrician, aluminium_upvc, waterproofing, wedding_photo, wedding_makeup)
-  const effectiveUnitRate =
-    Number(input.contractorUnitRate) > 0
-      ? Number(input.contractorUnitRate)
-      : input.fallbackLaborEstimate && input.fallbackLaborEstimate > 0
-      ? input.fallbackLaborEstimate
-      : mode.defaultRate;
-
-  const total =
-    input.fallbackLaborEstimate && input.fallbackLaborEstimate > 0 && !(Number(input.contractorUnitRate) > 0)
-      ? Math.round(input.fallbackLaborEstimate)
-      : Math.round(qty * effectiveUnitRate);
+  const rawUnitRate = Number(input.contractorUnitRate);
+  if (!Number.isFinite(rawUnitRate) || rawUnitRate <= 0) {
+    if (input.fallbackLaborEstimate && input.fallbackLaborEstimate > 0) {
+      return {
+        totalLaborAmount: Math.round(input.fallbackLaborEstimate),
+        appliedRateLabel: 'अनुमानित शुल्क (प्रोफाइल रेट सेट नहीं)',
+        breakdownLineHi: `${qty} ${mode.unitHi} (अनुमानित)`,
+        extraAddonsAmount: 0,
+      };
+    }
+    return {
+      totalLaborAmount: 0,
+      appliedRateLabel: 'भाव पूछें (Ask for quote)',
+      breakdownLineHi: `${qty} ${mode.unitHi} • दर कारीगर की पुष्टि पर तय होगी`,
+      extraAddonsAmount: 0,
+      rateMissing: true,
+    };
+  }
+  const effectiveUnitRate = rawUnitRate;
+  const total = Math.round(qty * effectiveUnitRate);
 
   return {
     totalLaborAmount: total,

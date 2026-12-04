@@ -11,6 +11,7 @@ const LOCALITIES_BY_INDEX = [
   { city: 'भोपाल', locality: 'गोविंदपुरा औद्योगिक क्षेत्र' },
   { city: 'भोपाल', locality: 'होशंगाबाद रोड' },
   { city: 'भोपाल', locality: 'शाहपुरा सेक्टर-बी' },
+  { city: 'भोपाल', locality: 'हबीबगंज / रानी कमलापति' },
   { city: 'भोपाल', locality: 'अयोध्या बायपास' },
   { city: 'भोपाल', locality: 'न्यू मार्केट टी.टी. नगर' },
   { city: 'इंदौर', locality: 'विजय नगर स्कीम 54' },

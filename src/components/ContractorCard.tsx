@@ -14,6 +14,10 @@ interface ContractorCardProps {
   onCallPress: (contractor: Contractor) => void;
   language?: Language;
   containerStyle?: ViewStyle;
+  isFavourite?: boolean;
+  onToggleFavourite?: (contractor: Contractor) => void;
+  isCompared?: boolean;
+  onToggleCompare?: (contractor: Contractor) => void;
 }
 
 export const ContractorCard: React.FC<ContractorCardProps> = ({
@@ -23,12 +27,21 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
   onCallPress,
   language = 'hi',
   containerStyle,
+  isFavourite = false,
+  onToggleFavourite,
+  isCompared = false,
+  onToggleCompare,
 }) => {
-  const heroImage = contractor.portfolioPhotos?.[0]?.imageUrl || 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600';
+  const tr = (hi: string, en: string, hg: string) =>
+    language === 'en' ? en : language === 'hinglish' ? hg : hi;
+  const rawHeroImage = contractor.portfolioPhotos?.[0]?.imageUrl || '';
   const { isCompactPhone, isTabletOrDesktop } = useResponsive();
+  const [heroFailed, setHeroFailed] = React.useState(false);
   const [avatarFailed, setAvatarFailed] = React.useState(false);
+  const showHeroImage = Boolean(rawHeroImage && rawHeroImage.trim() && !heroFailed);
   const showAvatarImage = Boolean(contractor.avatar && contractor.avatar.trim() && !avatarFailed);
   const initialChar = (contractor.name || 'S').trim().charAt(0).toUpperCase();
+  const isDemo = Boolean((contractor as any).demo);
 
   return (
     <View style={[styles.cardContainer, containerStyle]}>
@@ -37,31 +50,97 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
         activeOpacity={0.94}
         onPress={() => onViewProfilePress(contractor)}
       >
-        {/* 1. TINDER-STYLE HERO SHOWCASE PHOTO BANNER */}
+        {/* 1. HERO SHOWCASE PHOTO BANNER OR HONEST MISSING-PHOTO PLACEHOLDER */}
         <View style={[styles.heroBanner, isTabletOrDesktop && { height: 170 }]}>
-          <Image source={{ uri: heroImage }} style={styles.heroImg} />
+          {showHeroImage ? (
+            <Image
+              source={{ uri: rawHeroImage }}
+              style={styles.heroImg}
+              resizeMode="cover"
+              onError={() => setHeroFailed(true)}
+            />
+          ) : (
+            <View
+              style={[
+                styles.heroImg,
+                {
+                  backgroundColor: '#1E293B',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  paddingBottom: 24,
+                },
+              ]}
+            >
+              <Ionicons name="construct-outline" size={28} color="#94A3B8" />
+              <Text style={{ color: '#CBD5E1', fontSize: 10.5, fontWeight: '700' }}>
+                {tr('कार्य फोटो अभी अपलोड नहीं', 'Work photo not uploaded yet', 'Kaam ki photo abhi nahi hai')}
+              </Text>
+            </View>
+          )}
           <View style={styles.heroOverlay} />
 
           {/* Floating Glassmorphic Badges */}
           <View style={styles.heroTopRow}>
-            <View style={styles.floatingRatingPill}>
-              <FontAwesome name="star" size={11} color="#FBBF24" />
-              <Text style={styles.floatingRatingText}>
-                {(contractor.reviewsCount || 0) > 0
-                  ? `${Number(contractor.rating || 0).toFixed(1)} (${contractor.reviewsCount}+)`
-                  : language === 'en' ? 'New Pro' : 'नया कारीगर'}
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+              <View style={styles.floatingRatingPill}>
+                <FontAwesome name="star" size={11} color="#FBBF24" />
+                <Text style={styles.floatingRatingText}>
+                  {(contractor.reviewsCount || 0) > 0
+                    ? `${Number(contractor.rating || 0).toFixed(1)} (${contractor.reviewsCount}+)`
+                    : tr('नया कारीगर', 'New Pro', 'Naya Karigar')}
+                </Text>
+              </View>
+              {isDemo ? (
+                <View style={{ backgroundColor: 'rgba(245, 158, 11, 0.92)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ color: '#0F172A', fontSize: 9.5, fontWeight: '900' }}>
+                    {tr('उदाहरण', 'Sample Demo', 'Sample')}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
-            <View style={styles.floatingEtaPill}>
-              <Ionicons name="location-outline" size={11} color="#22C55E" />
-              <Text style={styles.floatingEtaText}>
-                {contractor.etaMinutes && contractor.distance
-                  ? `~${contractor.etaMinutes}m आगमन • ${contractor.distance}`
-                  : contractor.locality
-                  ? `${contractor.locality}${contractor.city ? `, ${contractor.city}` : ''}`
-                  : language === 'en' ? 'Available Nearby' : language === 'hinglish' ? 'Paas Me Uplabdh' : 'नजदीक में उपलब्ध'}
-              </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              {onToggleCompare && (
+                <TouchableOpacity
+                  onPress={(e) => {
+                    e?.stopPropagation?.();
+                    onToggleCompare(contractor);
+                  }}
+                  style={[
+                    styles.floatingEtaPill,
+                    { backgroundColor: isCompared ? '#2563EB' : 'rgba(15, 23, 42, 0.72)' },
+                  ]}
+                  accessibilityLabel="Compare pro"
+                >
+                  <Ionicons name="git-compare-outline" size={11} color="#FFFFFF" />
+                  <Text style={styles.floatingEtaText}>
+                    {isCompared ? tr('तुलना में ✓', 'Compared ✓', 'Added ✓') : tr('तुलना', 'Compare', 'Compare')}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              {onToggleFavourite && (
+                <TouchableOpacity
+                  onPress={(e) => {
+                    e?.stopPropagation?.();
+                    onToggleFavourite(contractor);
+                  }}
+                  style={[styles.floatingEtaPill, { backgroundColor: 'rgba(15, 23, 42, 0.72)' }]}
+                  accessibilityLabel="Favourite pro"
+                >
+                  <Ionicons name={isFavourite ? 'heart' : 'heart-outline'} size={13} color={isFavourite ? '#F43F5E' : '#FFFFFF'} />
+                </TouchableOpacity>
+              )}
+              <View style={styles.floatingEtaPill}>
+                <Ionicons name="location-outline" size={11} color="#22C55E" />
+                <Text style={styles.floatingEtaText}>
+                  {contractor.etaMinutes && contractor.distance
+                    ? `~${contractor.etaMinutes}m आगमन • ${contractor.distance}`
+                    : contractor.locality
+                    ? `${contractor.locality}${contractor.city ? `, ${contractor.city}` : ''}`
+                    : language === 'en' ? 'Available Nearby' : language === 'hinglish' ? 'Paas Me Uplabdh' : 'नजदीक में उपलब्ध'}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -137,7 +216,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
             {contractor.verified && (
               <View style={[styles.statTag, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
                 <Text style={[styles.statTagText, { color: '#16A34A', fontWeight: '800' }]}>
-                  {language === 'hi' ? '✓ सत्यापित' : '✓ Verified'}
+                  {language === 'hi' ? '✓ पहचान सत्यापित' : '✓ ID Verified'}
                 </Text>
               </View>
             )}
@@ -235,7 +314,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
             >
               <Ionicons name="eye-outline" size={15} color="#1E40AF" />
               <Text style={styles.viewProfileBtnText} numberOfLines={1}>
-                {language === 'hi' ? 'प्रोफाइल देखें' : 'View Profile'}
+                {tr('प्रोफाइल देखें', 'View Profile', 'Profile Dekhein')}
               </Text>
             </TouchableOpacity>
 

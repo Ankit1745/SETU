@@ -228,6 +228,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [minFreeDeliveryAmount, setMinFreeDeliveryAmount] = useState(
     initialMatchedDraft?.minFreeDeliveryAmount || '3000'
   );
+  const [supplierBusinessType, setSupplierBusinessType] = useState<'RETAILER' | 'WHOLESALER' | 'MANUFACTURER' | 'DISTRIBUTOR' | 'RENTAL'>('RETAILER');
+  const [supplierWorkingHours, setSupplierWorkingHours] = useState('09:00 AM - 08:00 PM');
+  const [supplierDefaultMoq, setSupplierDefaultMoq] = useState('1');
 
   const applySelectedTurnkey = useCallback((tk: TurnkeyProjectCategory) => {
     setSelectedTurnkeyId(tk.id);
@@ -361,6 +364,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     onClose();
   }, [onClose]);
 
+  const handleManualCloseRef = useRef(handleManualClose);
+  useEffect(() => {
+    handleManualCloseRef.current = handleManualClose;
+  }, [handleManualClose]);
+
   useEffect(() => {
     if (!visible) return;
     const tag = currentStep > 1 ? `onboarding-step-${currentStep}` : 'onboarding';
@@ -371,12 +379,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
           setCurrentStep((prev) => Math.max(1, prev - 1));
           return true;
         }
-        handleManualClose();
+        handleManualCloseRef.current();
         return true;
       },
       tag
     );
-  }, [visible, currentStep, handleManualClose]);
+  }, [visible, currentStep]);
 
   const handleTradeFieldChange = (fieldKey: string, val: string, mapsTo?: string) => {
     setTradeFieldValues((prev) => ({ ...prev, [fieldKey]: val }));
@@ -503,8 +511,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       } else {
         const gstClean = gstNumber.trim().toUpperCase();
         const panClean = panNumber.trim().toUpperCase();
-        if (gstClean.length < 10 && panClean.length < 10) {
-          showAppAlert('व्यापार KYC अनिवार्य (*)', 'सप्लायर सत्यापन के लिए वैध GSTIN (15 अंक) अथवा PAN कार्ड नंबर दर्ज करें।');
+        const panValid = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panClean);
+        const gstValid = /^[0-9A-Z]{15}$/.test(gstClean);
+        if (!gstValid && !panValid) {
+          showAppAlert(
+            'व्यापार KYC अनिवार्य (*)',
+            'सप्लायर सत्यापन के लिए वैध 15-अंकीय GSTIN (जैसे 23AAACG1234F1Z5) अथवा 10-अंकीय PAN कार्ड (जैसे ABCDE1234F) दर्ज करें।'
+          );
           return;
         }
       }
@@ -680,6 +693,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       noCriminalRecord,
       deliveryRadiusKm: Math.max(1, parseInt(deliveryRadiusKm, 10) || 10),
       minFreeDeliveryAmount: Math.max(0, parseInt(minFreeDeliveryAmount, 10) || 0),
+      businessType: partnerType === 'VENDOR' ? supplierBusinessType : undefined,
+      workingHours: partnerType === 'VENDOR' ? supplierWorkingHours.trim() : undefined,
+      defaultMoq: partnerType === 'VENDOR' ? Math.max(1, parseInt(supplierDefaultMoq, 10) || 1) : 1,
+      gstin: gstNumber.trim().toUpperCase(),
       accountHolderName: accountHolderName.trim(),
       bankAccount: bankAccountNumber.trim(),
       ifscCode: ifscCode.trim().toUpperCase(),
@@ -1554,6 +1571,56 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       value={minFreeDeliveryAmount}
                       onChangeText={setMinFreeDeliveryAmount}
                     />
+
+                    <Text style={styles.label}>व्यवसाय प्रकार (Supplier Business Mode):</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                      {([
+                        { id: 'RETAILER', label: '🏪 रिटेलर' },
+                        { id: 'WHOLESALER', label: '🏭 थोक विक्रेता' },
+                        { id: 'DISTRIBUTOR', label: '🚚 डिस्ट्रीब्यूटर' },
+                        { id: 'MANUFACTURER', label: '⚙️ निर्माता' },
+                        { id: 'RENTAL', label: '🪜 उपकरण रेंटल' },
+                      ] as const).map((bt) => (
+                        <TouchableOpacity
+                          key={bt.id}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 14,
+                            borderWidth: 1,
+                            borderColor: supplierBusinessType === bt.id ? '#EA580C' : '#CBD5E1',
+                            backgroundColor: supplierBusinessType === bt.id ? '#FFF7ED' : '#F8FAFC',
+                          }}
+                          onPress={() => setSupplierBusinessType(bt.id)}
+                        >
+                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: supplierBusinessType === bt.id ? '#C2410C' : '#334155' }}>
+                            {bt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+
+                    <View style={styles.row}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.label}>दुकान खुलने का समय:</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={supplierWorkingHours}
+                          onChangeText={setSupplierWorkingHours}
+                          placeholder="09:00 AM - 08:00 PM"
+                        />
+                      </View>
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={styles.label}>डिफ़ॉल्ट न्यूनतम मात्रा (MOQ):</Text>
+                        <TextInput
+                          style={styles.input}
+                          keyboardType="numeric"
+                          value={supplierDefaultMoq}
+                          onChangeText={setSupplierDefaultMoq}
+                          placeholder="1"
+                        />
+                      </View>
+                    </View>
                   </>
                 )}
               </View>

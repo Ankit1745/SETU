@@ -16,8 +16,8 @@ interface HeaderProps {
   language: Language;
   onToggleLanguage: () => void;
   onSelectLanguage?: (lang: Language) => void;
-  activeTab?: 'home' | 'quick' | 'estimator' | 'partner' | 'profile';
-  onTabPress?: (tab: 'home' | 'quick' | 'estimator' | 'partner' | 'profile') => void;
+  activeTab?: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile';
+  onTabPress?: (tab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile') => void;
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
 }
@@ -118,6 +118,21 @@ export const Header: React.FC<HeaderProps> = ({
                 <Ionicons name="flash" size={14} color="#F87171" />
                 <Text style={[styles.desktopNavText, { color: '#FCA5A5' }]}>
                   {t.navQuick}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.desktopNavItem, activeTab === 'bookings' && styles.desktopNavItemActive]}
+                onPress={() => onTabPress('bookings')}
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name={activeTab === 'bookings' ? 'receipt' : 'receipt-outline'}
+                  size={15}
+                  color={activeTab === 'bookings' ? '#FFFFFF' : '#CBD5E1'}
+                />
+                <Text style={[styles.desktopNavText, activeTab === 'bookings' && styles.desktopNavTextActive]}>
+                  {t.navBookings}
                 </Text>
               </TouchableOpacity>
 

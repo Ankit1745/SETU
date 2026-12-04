@@ -1,18 +1,34 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
+import { Language } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
 
 interface MaterialCardProps {
   item: MaterialItem;
   onAddToCart: (item: MaterialItem) => void;
+  language?: Language;
+  isFavourite?: boolean;
+  onToggleFavourite?: (item: MaterialItem) => void;
+  cartQty?: number;
 }
 
-export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart }) => {
+export const MaterialCard: React.FC<MaterialCardProps> = ({
+  item,
+  onAddToCart,
+  language = 'hi',
+  isFavourite = false,
+  onToggleFavourite,
+  cartQty = 0,
+}) => {
+  const tr = (hi: string, en: string, hg: string) =>
+    language === 'en' ? en : language === 'hinglish' ? hg : hi;
+  const [imgFailed, setImgFailed] = React.useState(false);
   const safeMrp = Number(item.mrp) || 0;
   const safePrice = Math.max(0, Number(item.sellingPrice) || 0);
   const isQuoteOnly = Boolean(item.quoteOnly || safePrice <= 0);
+  const isDemo = Boolean((item as any).demo);
   const discountPercent =
     !isQuoteOnly && safeMrp > 0 && safeMrp > safePrice
       ? Math.round(((safeMrp - safePrice) / safeMrp) * 100)
@@ -21,8 +37,8 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart })
   return (
     <View style={styles.card}>
       <View style={styles.imageContainer}>
-        {item.image ? (
-          <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" />
+        {item.image && !imgFailed ? (
+          <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" onError={() => setImgFailed(true)} />
         ) : (
           <View style={[styles.image, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' }]}>
             <MaterialCommunityIcons name="package-variant-closed" size={32} color="#2563EB" />
@@ -30,13 +46,38 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart })
         )}
         {discountPercent > 0 && (
           <View style={styles.discountBadge}>
-            <Text style={styles.discountText}>{discountPercent}% छूट</Text>
+            <Text style={styles.discountText}>
+              {discountPercent}% {tr('छूट', 'OFF', 'OFF')}
+            </Text>
           </View>
         )}
       </View>
 
       <View style={styles.content}>
-        <Text style={styles.brandText}>{item.brand}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
+            <Text style={styles.brandText} numberOfLines={1}>{item.brand}</Text>
+            {item.listingMode && item.listingMode !== 'RETAIL' && (
+              <View style={{ backgroundColor: '#EFF6FF', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#1D4ED8' }}>{item.listingMode}</Text>
+              </View>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {isDemo ? (
+              <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, borderWidth: 1, borderColor: '#CBD5E1' }}>
+                <Text style={{ fontSize: 9, fontWeight: '800', color: '#475569' }}>
+                  {tr('उदाहरण', 'Sample Demo', 'Sample')}
+                </Text>
+              </View>
+            ) : null}
+            {onToggleFavourite && (
+              <TouchableOpacity onPress={() => onToggleFavourite(item)} accessibilityLabel="Favourite item">
+                <Ionicons name={isFavourite ? 'heart' : 'heart-outline'} size={16} color={isFavourite ? '#F43F5E' : '#94A3B8'} />
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
         <Text style={styles.nameText} numberOfLines={2}>
           {item.name}
         </Text>
@@ -44,7 +85,9 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart })
         <View style={styles.priceRow}>
           {isQuoteOnly ? (
             <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#FDE68A' }}>
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>भाव पूछें</Text>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>
+                {tr('भाव पूछें', 'Ask for quote', 'Bhav Puchhein')}
+              </Text>
             </View>
           ) : (
             <>
@@ -68,16 +111,28 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({ item, onAddToCart })
           <MaterialCommunityIcons name="storefront" size={13} color={COLORS.textSecondary} />
           <Text style={styles.storeName} numberOfLines={1}>
             {item.storeName} • {item.storeDistance}
+            {item.minOrderQty && item.minOrderQty > 1 ? ` • MOQ ${item.minOrderQty}` : ''}
+            {item.stockQty !== undefined ? ` • Stock: ${Math.max(0, item.stockQty - (item.reservedQty || 0))}` : ''}
           </Text>
         </View>
 
         <TouchableOpacity
-          style={[styles.orderButton, isQuoteOnly && { backgroundColor: '#0F766E' }]}
+          style={[
+            styles.orderButton,
+            isQuoteOnly && { backgroundColor: '#0F766E' },
+            cartQty > 0 && { backgroundColor: '#1D4ED8' },
+          ]}
           onPress={() => onAddToCart(item)}
           activeOpacity={0.8}
         >
           <MaterialCommunityIcons name={isQuoteOnly ? 'message-text-outline' : 'cart-plus'} size={15} color="#FFFFFF" />
-          <Text style={styles.orderButtonText}>{isQuoteOnly ? 'सामान का भाव पूछें' : 'मटेरियल ऑर्डर करें'}</Text>
+          <Text style={styles.orderButtonText}>
+            {cartQty > 0
+              ? tr(`कार्ट में जुड़ा (${cartQty}) • + जोड़ें`, `In Cart (${cartQty}) • + Add`, `In Cart (${cartQty})`)
+              : isQuoteOnly
+              ? tr('भाव व कार्ट में जोड़ें', 'Ask Quote / Add to Cart', 'Add to Quote Cart')
+              : tr('कार्ट में जोड़ें / ऑर्डर', 'Add to Cart / Order', 'Add to Cart')}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>

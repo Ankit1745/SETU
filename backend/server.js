@@ -27,7 +27,18 @@ const {
   reconcileQuotationTotals,
   buildBackendThreeWayQuotation,
   buildFallbackCustomMaterialGroups,
+  normalizeSpellingVariants,
+  isObservationOnlyRequest,
+  isColorOrFinishOnlyEdit,
+  wantsExplicitVisualPreview,
+  buildRepairDiagnosis,
 } = require('./setuMasterEngine');
+const {
+  parseExplicitBudget,
+  parseStructuredQuoteInputs,
+  calculateDeterministicQuote,
+  calculateUnitBookingTotal,
+} = require('../shared/quoteEngine');
 const {
   recordProviderOutcome,
   getOrderedProviders,
@@ -72,6 +83,8 @@ const {
   categories: localDemoCategories,
   seedLocalDemoAccounts,
 } = require('./localDemoAccounts');
+const { registerP3Routes, isDemoRecord } = require('./p3Routes');
+const { scoreSearchMatch, normalizeSearchQuery } = require('../shared/searchNormalizer');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -378,10 +391,21 @@ function emptyDbShape() {
   return {
     users: [],
     contractors: [],
+    suppliers: [],
     materials: [],
     bookings: [],
+    jobPosts: [],
+    bids: [],
+    supplyOrders: [],
+    reviews: [],
+    messages: [],
+    supportTickets: [],
     kycApplications: [],
     disputes: [],
+    notifications: [],
+    adminAudits: [],
+    privateFiles: [],
+    rateOverrides: [],
   };
 }
 
@@ -666,6 +690,9 @@ async function callOpenAiCompatibleJson({ endpointUrl, apiKey, model, promptText
 }
 
 async function fetchGeminiJsonWithCascade({ apiKey, parts, timeoutMs = 12000, label = 'Gemini' }) {
+  if (isSovereignOnlyActive()) {
+    return { ok: false, lastError: 'Sovereign offline-ready mode active' };
+  }
   let lastError = '';
   const hasImagePart = Array.isArray(parts) && parts.some((pt) => pt && pt.inline_data);
   const cascadeDeadline = Date.now() + 14500;
@@ -1042,6 +1069,23 @@ async function upsertAuthenticatedUserAndIssueToken({
         vendorId: normalizedRole === 'VENDOR' ? newSetuId : '',
       };
       localData.users.push(user);
+      if (normalizedRole === 'CONTRACTOR' || normalizedRole === 'VENDOR') {
+        if (!Array.isArray(localData.kycApplications)) localData.kycApplications = [];
+        localData.kycApplications.unshift({
+          id: `kyc_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+          customId: `kyc_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+          userId: user.id,
+          name: user.name,
+          role: user.role,
+          tradeOrShop: user.tradeOrShop || (normalizedRole === 'CONTRACTOR' ? 'कुशल कारीगर' : 'दुकानदार'),
+          phone: cleanPhone,
+          docType: 'AADHAAR',
+          docNumber: user.setuId,
+          docFilePath: safeIdProof,
+          status: 'PENDING',
+          appliedDate: new Date().toLocaleDateString('hi-IN'),
+        });
+      }
       writeLocalDb(localData);
     } else {
       let modified = false;
@@ -1054,13 +1098,24 @@ async function upsertAuthenticatedUserAndIssueToken({
     }
   }
 
+  // Never allow OTP / standard sign-in to mint an ADMIN JWT on a seeded/admin account
+  if (user && user.role === 'ADMIN' && normalizedRole !== 'ADMIN') {
+    return {
+      needsPhone: false,
+      error: '⛔ एडमिन खातों के लिए केवल एडमिन पासकोड लॉगिन अनिवार्य है।',
+    };
+  }
+
   const token = createToken({
     userId: user._id ? user._id.toString() : user.id,
     phone: user.phone,
+    name: user.name,
     role: user.role,
     setuId: user.setuId,
+    tradeOrShop: user.tradeOrShop || '',
     contractorId: user.contractorId || '',
     vendorId: user.vendorId || '',
+    supplierId: user.supplierId || '',
   });
 
   return {
@@ -1078,9 +1133,11 @@ async function upsertAuthenticatedUserAndIssueToken({
       rewardPoints: user.rewardPoints,
       location: user.location,
       avatarUrl: user.avatarUrl || '',
-      idProofUrl: user.idProofUrl || '',
       contractorId: user.contractorId || '',
       vendorId: user.vendorId || '',
+      supplierId: user.supplierId || '',
+      savedAddresses: user.savedAddresses || [],
+      favourites: user.favourites || { contractorIds: [], supplierIds: [], materialIds: [] },
     },
   };
 }
@@ -1097,7 +1154,7 @@ function requireLocalDemo(req, res, next) {
   return next();
 }
 
-app.get(['/api/local/supplier-profiles', '/api/suppliers'], requireLocalDemo, (_req, res) => {
+app.get('/api/local/supplier-profiles', requireLocalDemo, (_req, res) => {
   const data = readLocalDb();
   res.json({ success: true, count: (data.suppliers || []).length, data: data.suppliers || [] });
 });
@@ -1115,10 +1172,14 @@ app.post('/api/auth/local-demo', requireLocalDemo, (req, res) => {
   if (!user) return res.status(409).json({ success: false, error: 'Account conflicts with existing record.' });
   const token = createToken({
     userId: user.id,
+    phone: user.phone || '',
+    name: user.name || '',
     role: user.role,
     setuId: user.setuId,
+    tradeOrShop: user.tradeOrShop || '',
     contractorId: user.contractorId || '',
     vendorId: user.vendorId || '',
+    supplierId: user.supplierId || '',
     isAdmin: user.role === 'ADMIN',
   });
   return res.json({ success: true, token, user });
@@ -1440,6 +1501,9 @@ app.post('/api/auth/verify-otp', aiRateLimiter('verify_otp_ip', 20), async (req,
       allowNameOverride: true,
     });
 
+    if (authResult.error) {
+      return res.status(403).json({ error: authResult.error });
+    }
     if (authResult.needsPhone) {
       return res.status(400).json({ error: 'अमान्य मोबाइल नंबर।' });
     }
@@ -1555,16 +1619,32 @@ app.delete('/api/auth/account', requireAuth, async (req, res) => {
   }
   try {
     const cleanPhone = (req.user.phone || '').replace(/\D/g, '').slice(-10);
+    const uid = req.user.userId;
     if (getDbStatus().isMongoConnected) {
-      await models.User.deleteOne({ $or: [{ _id: mongoose.isValidObjectId(req.user.userId) ? req.user.userId : null }, { phone: cleanPhone }] });
-      await models.Contractor.deleteMany({ $or: [{ userId: req.user.userId }, { phone: cleanPhone }] });
+      const uQuery = {
+        $or: [
+          ...(mongoose.isValidObjectId(uid) ? [{ _id: uid }] : []),
+          ...(cleanPhone ? [{ phone: cleanPhone }] : []),
+        ],
+      };
+      if (uQuery.$or.length > 0) await models.User.deleteOne(uQuery);
+      const cOr = [{ userId: uid }, ...(cleanPhone ? [{ phone: cleanPhone }] : [])];
+      await Promise.all([
+        models.Contractor.deleteMany({ $or: cOr }),
+        models.KycApplication.deleteMany({ $or: cOr }),
+        models.Material.deleteMany({ $or: [{ ownerUserId: uid }, { vendorId: req.user.vendorId || uid }] }),
+        models.Notification.deleteMany({ $or: [{ targetUserId: uid }, ...(cleanPhone ? [{ targetPhone: cleanPhone }] : [])] }),
+      ]);
     } else {
       const localData = readLocalDb();
-      localData.users = (localData.users || []).filter((u) => u.id !== req.user.userId && u.phone !== cleanPhone);
-      localData.contractors = (localData.contractors || []).filter((c) => c.userId !== req.user.userId && c.phone !== cleanPhone);
+      localData.users = (localData.users || []).filter((u) => u.id !== uid && !(cleanPhone && u.phone === cleanPhone));
+      localData.contractors = (localData.contractors || []).filter((c) => c.userId !== uid && !(cleanPhone && c.phone === cleanPhone));
+      localData.kycApplications = (localData.kycApplications || []).filter((k) => k.userId !== uid && !(cleanPhone && k.phone === cleanPhone));
+      localData.materials = (localData.materials || []).filter((m) => m.ownerUserId !== uid && m.vendorId !== (req.user.vendorId || req.user.setuId));
+      localData.notifications = (localData.notifications || []).filter((n) => n.targetUserId !== uid && !(cleanPhone && n.targetPhone === cleanPhone));
       writeLocalDb(localData);
     }
-    res.json({ success: true, message: 'आपका SETU खाता सफलतापूर्वक हटा दिया गया है।' });
+    res.json({ success: true, message: 'आपका SETU खाता और संबंधित व्यक्तिगत डेटा सफलतापूर्वक हटा दिया गया है।' });
   } catch (err) {
     res.status(500).json({ error: 'खाता हटाने में त्रुटि: ' + err.message });
   }
@@ -1627,7 +1707,8 @@ app.post('/api/auth/profile', requireAuth, async (req, res) => {
       if (!u) return res.status(404).json({ error: 'उपयोगकर्ता खाता नहीं मिला।' });
       Object.assign(u, updates);
       writeLocalDb(localData);
-      updatedUser = u;
+      const { passwordHash: _pw, idProofUrl: _idRef, ...safeLocalUser } = u;
+      updatedUser = safeLocalUser;
     }
 
     res.json({ success: true, user: updatedUser });
@@ -1716,15 +1797,21 @@ app.post(['/api/admin/login', '/api/admin/verify-passcode'], aiRateLimiter('admi
   const providedPassword = (password || passcode || secretKey || '').trim();
   const providedUser = (loginId || username || email || '').trim().toLowerCase();
 
+  const isLocalDevFallback = process.env.ALLOW_LOCAL_FALLBACK === 'true' && process.env.NODE_ENV !== 'production';
   const configuredSecret = cleanSecret(process.env.ADMIN_SECRET_KEY);
-  const ownerLoginId = cleanSecret(process.env.ADMIN_LOGIN_ID || 'setu').toLowerCase();
-  const ownerPassword = cleanSecret(process.env.ADMIN_PASSWORD || 'ankit78');
+  const ownerLoginId = cleanSecret(process.env.ADMIN_LOGIN_ID || (isLocalDevFallback ? 'setu' : '')).toLowerCase();
+  const ownerPassword = cleanSecret(process.env.ADMIN_PASSWORD || (isLocalDevFallback ? 'ankit78' : ''));
   const localTestSecret =
-    !configuredSecret && process.env.ALLOW_LOCAL_FALLBACK === 'true'
+    !configuredSecret && isLocalDevFallback
       ? 'SETU_ADMIN_MP_BHOPAL_2026'
       : '';
   const effectiveSecret = configuredSecret || localTestSecret;
-  const ALLOWED_USERS = Array.from(new Set([ownerLoginId, 'setu', 'admin', 'setu_admin', 'superadmin']));
+  if (!ownerPassword && !effectiveSecret) {
+    return res.status(503).json({
+      error: '⛔ एडमिन क्रेडेंशियल (ADMIN_PASSWORD / ADMIN_SECRET_KEY) सर्वर पर कॉन्फ़िगर नहीं हैं।',
+    });
+  }
+  const ALLOWED_USERS = Array.from(new Set([ownerLoginId, 'setu', 'admin', 'setu_admin', 'superadmin'].filter(Boolean)));
 
   const timingSafeEq = (aStr, bStr) => {
     if (!aStr || !bStr) return false;
@@ -1779,9 +1866,16 @@ function verifyRawMagicBytes(buffer) {
   return null;
 }
 
-app.post('/api/upload', aiRateLimiter('upload', 20), async (req, res) => {
+app.post('/api/upload', optionalAuth, aiRateLimiter('upload', 20), async (req, res) => {
   try {
-    const { imageBase64, type = 'portfolio', isPrivate = false } = req.body || {};
+    const { imageBase64, type = 'portfolio', isPrivate = false, scopeId = '' } = req.body || {};
+    const safeType = String(type || 'portfolio').toLowerCase().trim();
+    const isOnboardingType =
+      ['kyc', 'aadhaar', 'avatar'].includes(safeType) &&
+      (!isPrivate || safeType === 'kyc' || safeType === 'aadhaar');
+    if (!req.user && !isOnboardingType) {
+      return res.status(401).json({ error: '🔒 फाइल अपलोड करने के लिए लॉगिन आवश्यक है।' });
+    }
     if (!imageBase64 || typeof imageBase64 !== 'string') {
       return res.status(400).json({ error: 'कोई फाइल/इमेज डेटा प्राप्त नहीं हुआ।' });
     }
@@ -1801,6 +1895,10 @@ app.post('/api/upload', aiRateLimiter('upload', 20), async (req, res) => {
     if (matches && matches.length === 3) {
       mimeType = matches[1].toLowerCase();
       buffer = Buffer.from(matches[2], 'base64');
+      const detected = verifyRawMagicBytes(buffer);
+      if (!detected || (detected !== mimeType && !(detected === 'image/jpeg' && mimeType === 'image/jpg'))) {
+        return res.status(400).json({ error: 'फाइल हेडर और वास्तविक मैजिक-बाइट प्रारूप मेल नहीं खाते!' });
+      }
     } else {
       buffer = Buffer.from(imageBase64.trim(), 'base64');
       mimeType = verifyRawMagicBytes(buffer) || '';
@@ -1830,9 +1928,26 @@ app.post('/api/upload', aiRateLimiter('upload', 20), async (req, res) => {
       });
     }
 
-    const isKycDoc = isPrivate || type === 'kyc' || type === 'aadhaar' || type === 'document';
+    const isKycDoc = Boolean(isPrivate || ['kyc', 'aadhaar', 'document', 'room', 'booking', 'progress', 'dispute', 'chat'].includes(safeType));
     const basePublicId = `setu_${Date.now()}_${crypto.randomInt(1000, 10000)}_${crypto.randomBytes(2).toString('hex')}`;
     const safeName = `${basePublicId}.${ext}`;
+    const recordPrivateOwner = (refValue) => {
+      if (!isKycDoc) return;
+      try {
+        const localData = readLocalDb();
+        if (!Array.isArray(localData.privateFiles)) localData.privateFiles = [];
+        localData.privateFiles.unshift({
+          filename: safeName,
+          privateRef: refValue,
+          ownerId: req.user?.userId || req.user?.setuId || 'onboarding',
+          scopeType: safeType,
+          scopeId: asStr(scopeId || '', 80),
+          createdAt: new Date().toISOString(),
+        });
+        localData.privateFiles = localData.privateFiles.slice(0, 400);
+        writeLocalDb(localData);
+      } catch {}
+    };
 
     // Cloud storage first (permanent across serverless deployments when Cloudinary env vars exist)
     if (getCloudinaryConfig()) {
@@ -1847,13 +1962,15 @@ app.post('/api/upload', aiRateLimiter('upload', 20), async (req, res) => {
         if (cld) {
           if (isKycDoc) {
             const ref = cld.assetId ? `cld_asset:${cld.assetId}` : safeName;
+            recordPrivateOwner(ref);
             return res.json({
               success: true,
-              message: 'केवाईसी दस्तावेज क्लाउड प्राइवेट वॉल्ट में सुरक्षित अपलोड हुआ।',
+              message: 'दस्तावेज / फोटो क्लाउड प्राइवेट वॉल्ट में सुरक्षित अपलोड हुआ।',
               storage: 'cloudinary',
               isPrivate: true,
               filename: safeName,
               privateRef: ref,
+              url: `/api/files/private/${encodeURIComponent(ref)}`,
               sizeBytes: buffer.length,
             });
           }
@@ -1884,13 +2001,15 @@ app.post('/api/upload', aiRateLimiter('upload', 20), async (req, res) => {
     fs.writeFileSync(targetPath, buffer);
 
     if (isKycDoc) {
+      recordPrivateOwner(safeName);
       return res.json({
         success: true,
-        message: 'केवाईसी दस्तावेज सुरक्षित प्राइवेट स्टोरेज में अपलोड हुआ।',
+        message: 'दस्तावेज / निजी फोटो सुरक्षित प्राइवेट स्टोरेज में अपलोड हुआ।',
         storage: isServerless ? 'tmp' : 'local',
         isPrivate: true,
         filename: safeName,
         privateRef: safeName,
+        url: `/api/files/private/${encodeURIComponent(safeName)}`,
         sizeBytes: buffer.length,
       });
     } else {
@@ -1919,7 +2038,7 @@ app.get('/api/admin/kyc/:id/document', requireAuth, requireRole('ADMIN'), async 
       kyc = await models.KycApplication.findOne(buildIdQuery(id));
     } else {
       const localData = readLocalDb();
-      kyc = (localData.kycApplications || []).find((k) => k.id === id);
+      kyc = (localData.kycApplications || []).find((k) => k.id === id || k.customId === id);
     }
 
     if (!kyc || !kyc.docFilePath) {
@@ -1963,7 +2082,11 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
 
   try {
     const partnerData = req.body || {};
-    const targetRole = String(partnerData.role || 'CONTRACTOR').toUpperCase();
+    const inferredRole =
+      partnerData.role ||
+      partnerData.partnerType ||
+      (String(partnerData.partnerTier || '').toUpperCase() === 'SUPPLIER' ? 'VENDOR' : 'CONTRACTOR');
+    const targetRole = String(inferredRole).toUpperCase();
     if (targetRole === 'ADMIN') {
       return res.status(403).json({ error: '⛔ एडमिन पंजीकरण की अनुमति नहीं है।' });
     }
@@ -1978,8 +2101,8 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       return res.status(400).json({ error: 'कृपया 10 अंकों का वैध भारतीय मोबाइल नंबर दर्ज करें।' });
     }
 
-    const safeName = asStr(partnerData.name || 'नया पार्टनर', 120).trim();
-    const safeTradeOrShop = asStr(partnerData.tradeOrShop || '', 160).trim();
+    const safeName = asStr(partnerData.name || partnerData.fullName || 'नया पार्टनर', 120).trim();
+    const safeTradeOrShop = asStr(partnerData.tradeOrShop || partnerData.storeName || '', 160).trim();
     const safeMainCategory = asStr(partnerData.mainCategory || '', 120).trim();
     const safeSubCategory = asStr(partnerData.subCategory || '', 140).trim();
     const explicitCat = String(partnerData.category || '').trim().toLowerCase();
@@ -2177,7 +2300,8 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
 
       if (targetRole === 'VENDOR') {
         const basePrice = Math.max(10, contractUnitRate || dailyWageRate || 350);
-        const mrp = Math.round(basePrice * 1.15);
+        const suppliedMrp = Number(partnerData.mrp);
+        const mrp = Number.isFinite(suppliedMrp) && suppliedMrp >= basePrice ? Math.round(suppliedMrp) : 0;
         savedMaterial = await models.Material.create({
           customId: `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
           vendorId: savedUser.vendorId || savedUser.setuId,
@@ -2303,18 +2427,57 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
 
       if (targetRole === 'VENDOR') {
         const basePrice = Math.max(10, contractUnitRate || dailyWageRate || 350);
+        const suppliedMrpLocal = Number(partnerData.mrp);
+        const localMrp = Number.isFinite(suppliedMrpLocal) && suppliedMrpLocal >= basePrice ? Math.round(suppliedMrpLocal) : 0;
+        const supId = `sup_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        const bizType = ['RETAILER', 'WHOLESALER', 'MANUFACTURER', 'DISTRIBUTOR', 'RENTAL'].includes(partnerData.businessType)
+          ? partnerData.businessType
+          : 'RETAILER';
+        const supplierDoc = {
+          id: supId,
+          customId: supId,
+          userId: savedUser.id,
+          ownerName: safeName,
+          shopName: safeTradeOrShop || `${safeName} ट्रेडर्स`,
+          businessType: bizType,
+          category: safeMainCategory || category || 'General Building Materials',
+          city: asStr(partnerData.city || 'भोपाल', 60).trim(),
+          locality: asStr(partnerData.locality || '', 80).trim(),
+          coverageRadiusKm: Number(partnerData.coverageRadiusKm) || 25,
+          workingHours: asStr(partnerData.workingHours || '09:00 AM - 08:30 PM', 80),
+          gstin: asStr(partnerData.gstNumber || partnerData.gstin || '', 20).trim(),
+          deliveryRules: { baseFee: 0, freeAboveAmount: 10000, sameDayCutoffHour: 16, notes: 'लोकल साइट डिलीवरी उपलब्ध' },
+          verified: false,
+          phone: cleanPhone,
+          phoneMasked: `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}`,
+          sampleItemNames: [safeTradeOrShop || `${safeName} - निर्माण सामग्री`],
+          createdAt: new Date().toISOString(),
+        };
+        if (!Array.isArray(localData.suppliers)) localData.suppliers = [];
+        localData.suppliers.unshift(supplierDoc);
+        savedUser.supplierId = supId;
+
         savedMaterial = {
           id: `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
           vendorId: savedUser.vendorId || savedUser.setuId,
+          ownerUserId: savedUser.id,
+          supplierId: supId,
+          sku: asStr(partnerData.sku || `SKU-${Date.now().toString().slice(-5)}`, 40),
+          listingMode: bizType === 'RENTAL' ? 'RENTAL' : bizType === 'WHOLESALER' ? 'WHOLESALE' : 'RETAIL',
           name: safeTradeOrShop || `${safeName} - निर्माण सामग्री`,
           brand: asStr(partnerData.brand || safeName, 80),
           category: category || 'general',
-          mrp: Math.round(basePrice * 1.15),
+          mrp: localMrp,
           sellingPrice: basePrice,
           unit: asStr(partnerData.unitLabel || 'प्रति नग / बोरी', 60),
+          minOrderQty: Math.max(1, Number(partnerData.moq) || 1),
+          stockQty: Math.max(0, Number(partnerData.stockQty) || 50),
+          reservedQty: 0,
           bulkOffer: partnerData.deliveryRadiusKm ? `डिलीवरी: ${Number(partnerData.deliveryRadiusKm) || 10} km` : '',
           storeName: safeTradeOrShop || `${safeName} ट्रेडर्स`,
           storeDistance: '1.0 km दूर',
+          city: asStr(partnerData.city || 'भोपाल', 60).trim(),
+          locality: asStr(partnerData.locality || '', 80).trim(),
           inStock: true,
           image: safeWorkPhotoUrl,
         };
@@ -2343,10 +2506,13 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
     const token = createToken({
       userId: savedUser._id ? savedUser._id.toString() : savedUser.id,
       phone: cleanPhone,
+      name: savedUser.name || safeName,
       role: savedUser.role,
       setuId: savedUser.setuId,
+      tradeOrShop: savedUser.tradeOrShop || safeTradeOrShop || '',
       contractorId: savedUser.contractorId || '',
       vendorId: savedUser.vendorId || '',
+      supplierId: savedUser.supplierId || '',
     });
 
     await emitNotification(
@@ -2360,21 +2526,35 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
             ? `🏢 नए टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर जुड़े: ${safeName}`
             : `👷 नए विशेषज्ञ / कारीगर प्रोफ़ाइल जुड़े: ${safeName}`,
         message: `${safeTradeOrShop || targetRole} • ${asStr(partnerData.city || 'भोपाल', 40)} — अब SETU AI व होम खोज में उपलब्ध!`,
-        targetRole: 'ALL',
+        targetRole: 'ADMIN',
         meta: { setuId: savedUser.setuId, category, partnerTier },
       }
     );
 
     void syncRagIndexFromDb();
 
+    const cleanUserObj = savedUser && typeof savedUser.toObject === 'function' ? savedUser.toObject() : { ...(savedUser || {}) };
+    delete cleanUserObj.passwordHash;
+    delete cleanUserObj.idProofUrl;
+    const cleanContractorObj = savedContractor
+      ? (() => {
+          const obj = typeof savedContractor.toObject === 'function' ? savedContractor.toObject() : { ...savedContractor };
+          delete obj.bankAccount;
+          delete obj.ifscCode;
+          delete obj.upiId;
+          delete obj.phone;
+          return obj;
+        })()
+      : null;
+
     res.json({
       success: true,
       message: 'पार्टनर सफलतापूर्वक पंजीकृत हुआ। दस्तावेज सत्यापन के लिए भेज दिए गए हैं।',
       setuId: savedUser.setuId,
-      user: savedUser,
-      contractor: savedContractor,
+      user: cleanUserObj,
+      contractor: cleanContractorObj,
       material: savedMaterial,
-      kycApplication: savedKyc,
+      kycApplication: savedKyc ? { id: savedKyc.customId || savedKyc.id, status: savedKyc.status, docNumber: savedKyc.docNumber } : null,
       token,
     });
   } catch (err) {
@@ -2390,42 +2570,60 @@ app.get('/api/contractors', async (req, res) => {
   }
 
   try {
-    const { category, rateType, search } = req.query;
+    const { category, rateType, search, locality } = req.query;
     const safeSearch = typeof search === 'string' ? search.trim().slice(0, 80) : '';
+    const safeLoc = typeof locality === 'string' ? locality.trim().toLowerCase().slice(0, 60) : '';
     let contractors = [];
 
     if (getDbStatus().isMongoConnected) {
-      const query = {};
+      const query = { moderationStatus: { $ne: 'SUSPENDED' } };
       if (category && category !== 'all') query.category = category;
       if (rateType && rateType !== 'ALL') {
         if (rateType === 'दिहाड़ी') query.dailyWageRate = { $gt: 0 };
         else if (rateType === 'ठेका') query.contractUnitRate = { $gt: 0 };
       }
-      if (safeSearch) {
-        const rx = escapeRegex(safeSearch);
-        query.$or = [
-          { name: { $regex: rx, $options: 'i' } },
-          { specialtyHindi: { $regex: rx, $options: 'i' } },
-        ];
-      }
-      contractors = await models.Contractor.find(query).select('-phone -walletBalance -bankAccount -ifscCode').lean();
+      contractors = await models.Contractor.find(query)
+        .select('-phone -walletBalance -bankAccount -ifscCode -upiId -accountHolderName')
+        .lean();
     } else {
       const localData = readLocalDb();
-      contractors = (localData.contractors || []).map(({ phone: _p, walletBalance: _w, bankAccount: _b, ifscCode: _i, ...pub }) => pub);
+      contractors = (localData.contractors || [])
+        .filter((c) => c.moderationStatus !== 'SUSPENDED')
+        .map(({ phone: _p, walletBalance: _w, bankAccount: _b, ifscCode: _i, upiId: _u, accountHolderName: _a, ...pub }) => pub);
       if (category && category !== 'all') contractors = contractors.filter((c) => c.category === category);
       if (rateType && rateType !== 'ALL') {
         if (rateType === 'दिहाड़ी') contractors = contractors.filter((c) => c.dailyWageRate > 0);
         else if (rateType === 'ठेका') contractors = contractors.filter((c) => c.contractUnitRate > 0);
       }
-      if (safeSearch) {
-        const low = safeSearch.toLowerCase();
-        contractors = contractors.filter(
-          (c) =>
-            String(c.name || '').toLowerCase().includes(low) ||
-            String(c.specialtyHindi || '').toLowerCase().includes(low) ||
-            (Array.isArray(c.skills) && c.skills.some((s) => String(s).toLowerCase().includes(low)))
-        );
-      }
+    }
+
+    if (safeLoc && safeLoc !== 'all') {
+      contractors = contractors.filter((c) => {
+        const hay = `${c.city || ''} ${c.locality || ''} ${c.distance || ''}`.toLowerCase();
+        return hay.includes(safeLoc) || safeLoc.split(/[,\s]+/).some((w) => w.length >= 3 && hay.includes(w));
+      });
+    }
+
+    if (normalizeSearchQuery(safeSearch)) {
+      contractors = contractors
+        .map((c) => ({
+          ...c,
+          _score: scoreSearchMatch(safeSearch, [
+            c.name,
+            c.specialtyHindi,
+            c.bio,
+            c.category,
+            c.mainCategory,
+            c.subCategory,
+            c.city,
+            c.locality,
+            ...(Array.isArray(c.skills) ? c.skills : []),
+            ...(Array.isArray(c.workScope) ? c.workScope : []),
+          ]),
+        }))
+        .filter((c) => c._score > 0)
+        .sort((a, b) => b._score - a._score)
+        .map(({ _score, ...pub }) => pub);
     }
 
     res.json({ success: true, count: contractors.length, data: contractors });
@@ -2566,7 +2764,7 @@ app.post('/api/contractors/:id/profile', requireAuth, async (req, res) => {
 // 9b. Add Verified Customer Review to Contractor
 app.post('/api/contractors/:id/reviews', requireAuth, async (req, res) => {
   const { id } = req.params;
-  const { rating, comment, workDone } = req.body || {};
+  const { rating, comment, workDone, bookingId = '' } = req.body || {};
   const numRating = Number(rating);
   if (!Number.isFinite(numRating) || numRating < 1 || numRating > 5) {
     return res.status(400).json({ error: 'कृपया 1 से 5 के बीच मान्य रेटिंग चुनें।' });
@@ -2576,21 +2774,69 @@ app.post('/api/contractors/:id/reviews', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'कृपया अपना अनुभव/समीक्षा लिखें।' });
   }
 
-  const newReview = {
-    id: `rev_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
-    customerName: asStr(req.user.name || req.user.setuId || 'SETU ग्राहक', 80),
-    rating: Math.round(numRating * 10) / 10,
-    date: new Date().toLocaleDateString('hi-IN'),
-    comment: safeComment,
-    workDone: asStr(workDone || 'निर्माण कार्य', 120).trim(),
-    location: 'भोपाल',
-    verifiedWork: true,
-  };
-
   try {
+    const cleanPhone = (req.user.phone || '').replace(/\D/g, '').slice(-10);
+    let hasCompletedBooking = req.user.role === 'ADMIN';
+    let verifiedBookingId = asStr(bookingId || '', 80).trim();
+
+    if (!hasCompletedBooking) {
+      if (getDbStatus().isMongoConnected) {
+        const bQuery = {
+          contractorId: id,
+          status: { $in: ['COMPLETED', 'SETTLED'] },
+          $or: [
+            ...(req.user.userId ? [{ customerId: req.user.userId }] : []),
+            ...(cleanPhone ? [{ customerPhone: cleanPhone }] : []),
+          ],
+        };
+        if (verifiedBookingId) bQuery.customId = verifiedBookingId;
+        const doneBooking = await models.Booking.findOne(bQuery).lean();
+        if (doneBooking) {
+          hasCompletedBooking = true;
+          verifiedBookingId = doneBooking.customId || doneBooking._id.toString();
+        }
+      } else {
+        const localLookup = readLocalDb();
+        const doneBooking = (localLookup.bookings || []).find(
+          (b) =>
+            (b.contractorId === id) &&
+            ['COMPLETED', 'SETTLED'].includes(b.status) &&
+            (!verifiedBookingId || b.id === verifiedBookingId || b.customId === verifiedBookingId) &&
+            ((req.user.userId && b.customerId === req.user.userId) || (cleanPhone && b.customerPhone === cleanPhone))
+        );
+        if (doneBooking) {
+          hasCompletedBooking = true;
+          verifiedBookingId = doneBooking.customId || doneBooking.id;
+        }
+      }
+    }
+
+    if (!hasCompletedBooking) {
+      return res.status(403).json({
+        error: 'सत्यापित समीक्षा केवल पूर्ण हुए कार्य (COMPLETED बुकिंग) पर ही दर्ज की जा सकती है।',
+      });
+    }
+
+    const newReview = {
+      id: `rev_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      customerId: req.user.userId || req.user.setuId || '',
+      bookingId: verifiedBookingId,
+      customerName: asStr(req.user.name || req.user.setuId || 'SETU ग्राहक', 80),
+      rating: Math.round(numRating * 10) / 10,
+      date: new Date().toLocaleDateString('hi-IN'),
+      comment: safeComment,
+      workDone: asStr(workDone || 'निर्माण कार्य', 120).trim(),
+      location: 'भोपाल',
+      verifiedWork: true,
+    };
+
     if (getDbStatus().isMongoConnected) {
       const c = await models.Contractor.findOne(buildIdQuery(id));
       if (!c) return res.status(404).json({ error: 'कारीगर रिकॉर्ड नहीं मिला।' });
+      if (verifiedBookingId && (c.reviews || []).some((r) => r.bookingId === verifiedBookingId)) {
+        return res.status(409).json({ error: 'इस पूर्ण बुकिंग के लिए समीक्षा पहले ही दर्ज है।' });
+      }
+      newReview.location = c.locality || c.city || 'भोपाल';
       c.reviews = [newReview, ...(c.reviews || [])];
       c.reviewsCount = c.reviews.length;
       const totalStars = c.reviews.reduce((s, r) => s + (Number(r.rating) || 0), 0);
@@ -2601,6 +2847,10 @@ app.post('/api/contractors/:id/reviews', requireAuth, async (req, res) => {
       const localData = readLocalDb();
       const c = (localData.contractors || []).find((item) => item.id === id || item.customId === id);
       if (!c) return res.status(404).json({ error: 'कारीगर रिकॉर्ड नहीं मिला।' });
+      if (verifiedBookingId && (c.reviews || []).some((r) => r.bookingId === verifiedBookingId)) {
+        return res.status(409).json({ error: 'इस पूर्ण बुकिंग के लिए समीक्षा पहले ही दर्ज है।' });
+      }
+      newReview.location = c.locality || c.city || 'भोपाल';
       c.reviews = [newReview, ...(c.reviews || [])];
       c.reviewsCount = c.reviews.length;
       const totalStars = c.reviews.reduce((s, r) => s + (Number(r.rating) || 0), 0);
@@ -2617,23 +2867,39 @@ app.post('/api/contractors/:id/reviews', requireAuth, async (req, res) => {
 function canAccessBooking(booking, reqUser, requiredActor = 'PARTICIPANT') {
   if (!booking || !reqUser) return false;
   if (reqUser.role === 'ADMIN') return true;
+  const reqPhone = (reqUser.phone || '').replace(/\D/g, '').slice(-10);
+  const bCustPhone = (booking.customerPhone || '').replace(/\D/g, '').slice(-10);
+  const bConPhone = (booking.contractorPhone || '').replace(/\D/g, '').slice(-10);
   const matchesCustomer =
-    (booking.customerId && reqUser.userId && booking.customerId === reqUser.userId) ||
-    (booking.customerPhone && reqUser.phone && booking.customerPhone === reqUser.phone);
+    Boolean(booking.customerId && reqUser.userId && booking.customerId === reqUser.userId) ||
+    Boolean(bCustPhone && reqPhone && bCustPhone === reqPhone);
   const matchesContractor =
-    (booking.contractorId && reqUser.contractorId && booking.contractorId === reqUser.contractorId) ||
-    (booking.contractorPhone && reqUser.phone && booking.contractorPhone === reqUser.phone) ||
-    (reqUser.role === 'CONTRACTOR' && booking.contractorId && reqUser.userId === booking.contractorId);
-  if (requiredActor === 'CUSTOMER') return Boolean(matchesCustomer);
-  if (requiredActor === 'CONTRACTOR') return Boolean(matchesContractor || reqUser.role === 'CONTRACTOR' && !booking.contractorPhone && reqUser.contractorId === booking.contractorId);
+    Boolean(booking.contractorId && reqUser.contractorId && booking.contractorId === reqUser.contractorId) ||
+    Boolean(bConPhone && reqPhone && bConPhone === reqPhone) ||
+    Boolean(reqUser.role === 'CONTRACTOR' && booking.contractorId && reqUser.userId && reqUser.userId === booking.contractorId);
+  if (requiredActor === 'CUSTOMER') return matchesCustomer;
+  if (requiredActor === 'CONTRACTOR') return matchesContractor;
   return Boolean(matchesCustomer || matchesContractor);
 }
 
 function sanitizeBookingForActor(booking, reqUser) {
   const obj = booking && typeof booking.toObject === 'function' ? booking.toObject() : { ...booking };
-  // Never expose completionOtp to contractors!
-  if (reqUser && reqUser.role === 'CONTRACTOR') {
+  const role = reqUser?.role || 'GUEST';
+  // Never expose completionOtp to contractors OR admin in list/detail responses
+  if (role === 'CONTRACTOR' || role === 'ADMIN') {
     delete obj.completionOtp;
+  }
+  const contactRevealedStatuses = ['ACCEPTED', 'QUOTED', 'APPROVED', 'AGREED', 'SCHEDULED', 'ON_THE_WAY', 'IN_PROGRESS', 'COMPLETION_APPROVAL', 'COMPLETED', 'SETTLED'];
+  const isContactRevealed = role === 'ADMIN' || contactRevealedStatuses.includes(obj.status);
+  if (!isContactRevealed) {
+    if (role === 'CONTRACTOR' && obj.customerPhone) {
+      const p = String(obj.customerPhone).replace(/\D/g, '').slice(-10);
+      obj.customerPhone = p.length >= 4 ? `+91 ${p.slice(0, 2)}XXXXXX${p.slice(-2)} (स्वीकृति के बाद दिखेगा)` : 'स्वीकृति के बाद दिखेगा';
+    }
+    if (role === 'CUSTOMER' && obj.contractorPhone) {
+      const p = String(obj.contractorPhone).replace(/\D/g, '').slice(-10);
+      obj.contractorPhone = p.length >= 4 ? `+91 ${p.slice(0, 2)}XXXXXX${p.slice(-2)}` : '';
+    }
   }
   return obj;
 }
@@ -2701,19 +2967,96 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
     }
     const safeMode = ['दिहाड़ी', 'ठेका', 'क्विक रिपेयर', 'भाव_पूछें'].includes(bookingMode) ? bookingMode : 'दिहाड़ी';
     const safePayment = ['CASH', 'ONLINE_ESCROW'].includes(paymentMethod) ? paymentMethod : 'CASH';
+    const measSpec = req.body.workMeasurementSpec && typeof req.body.workMeasurementSpec === 'object' ? req.body.workMeasurementSpec : null;
 
-    const grandTotal = Math.round(labor + material);
+    let finalLabor = labor;
+    let isRateMissing = Boolean(measSpec?.rateMissing) || safeMode === 'भाव_पूछें';
+
+    if (measSpec && !isRateMissing) {
+      let matchedContractor = null;
+      const cid = asStr(contractorId || '', 80).trim();
+      if (cid) {
+        if (getDbStatus().isMongoConnected) {
+          matchedContractor = await models.Contractor.findOne(buildIdQuery(cid)).lean().catch(() => null);
+        } else {
+          const localLookup = readLocalDb();
+          matchedContractor = (localLookup.contractors || []).find((c) => c.id === cid || c.customId === cid) || null;
+        }
+      }
+
+      const modeId = String(measSpec.modeId || '');
+      const specUnits = Number(measSpec.units) || 0;
+      const specSub = measSpec.subValues && typeof measSpec.subValues === 'object' ? measSpec.subValues : {};
+
+      if (matchedContractor && specUnits > 0) {
+        let matchedRate = 0;
+        let matchedHelperRate = 0;
+        let isDailyMode = safeMode === 'दिहाड़ी' || /daily|day/i.test(modeId);
+
+        if (isDailyMode) {
+          matchedRate = Number(matchedContractor.dailyWageRate) || 0;
+          matchedHelperRate = measSpec.includeHelper ? (Number(matchedContractor.helperRate) || 0) : 0;
+        } else if (modeId === 'plumber_bathroom') {
+          matchedRate = Number(matchedContractor.bathroomPackageRate || matchedContractor.contractUnitRate) || 0;
+        } else if (modeId === 'caterer_per_plate') {
+          matchedRate = Number(matchedContractor.perPlateRate || matchedContractor.contractUnitRate) || 0;
+        } else if (modeId && modeId.endsWith('_unit') && Number(matchedContractor.contractUnitRate) > 0) {
+          matchedRate = Number(matchedContractor.contractUnitRate);
+        }
+
+        if (matchedRate > 0) {
+          const serverCalc = calculateUnitBookingTotal({
+            qty:
+              modeId === 'caterer_per_plate'
+                ? Math.max(Number(specSub.minPlatesGuaranteed) || 0, Number(specSub.expectedTotalPlates) || 0, specUnits)
+                : specUnits,
+            unitRate: matchedRate,
+            helperRate: matchedHelperRate,
+            isDailyLike: isDailyMode,
+            includeHelper: Boolean(measSpec.includeHelper && matchedHelperRate > 0),
+            materialTotal: material,
+          });
+          if (!serverCalc.rateMissing) {
+            finalLabor = serverCalc.laborTotal;
+          }
+        } else if (isDailyMode || modeId === 'plumber_bathroom' || modeId === 'caterer_per_plate') {
+          isRateMissing = true;
+          finalLabor = 0;
+        }
+      }
+    }
+
+    const totalCalc = calculateUnitBookingTotal({
+      qty: 1,
+      unitRate: isRateMissing ? 0 : finalLabor,
+      materialTotal: material,
+    });
+    const grandTotal = isRateMissing ? Math.round(material) : totalCalc.grandTotal;
+    const effectiveMode = isRateMissing ? 'भाव_पूछें' : safeMode;
 
     // Rule: Advance token CANNOT exceed grandTotal
     const rawAdvance = req.body.escrowAdvanceToken !== undefined ? Number(req.body.escrowAdvanceToken) : Math.round(grandTotal * 0.15);
     const validRawAdvance = Number.isFinite(rawAdvance) && rawAdvance >= 0 ? rawAdvance : 0;
-    const escrowAdvanceToken = grandTotal > 0 ? Math.min(grandTotal, Math.max(0, Math.round(validRawAdvance))) : 0;
+    const escrowAdvanceToken = !isRateMissing && grandTotal > 0 ? Math.min(grandTotal, Math.max(0, Math.round(validRawAdvance))) : 0;
     const balanceOnOtpRelease = Math.max(0, grandTotal - escrowAdvanceToken);
 
     // Platform Fee: flat ₹35 for cash, 5% for online
     const contractorPlatformFee = safePayment === 'CASH' ? 35 : Math.round(grandTotal * 0.05);
     const customBookingId = `b_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
     const generatedCompletionOtp = crypto.randomInt(1000, 10000).toString();
+    const createdAtIso = new Date().toISOString();
+    const initialBookingStatus = effectiveMode === 'भाव_पूछें' ? 'REQUESTED' : 'PENDING';
+    const rawServiceFlow = String(req.body?.serviceFlow || '').toUpperCase().trim();
+    const serviceFlow = ['INSTANT', 'DAILY', 'REPAIR', 'QUOTE_ONLY', 'TURNKEY', 'SUPPLY_ONLY'].includes(rawServiceFlow)
+      ? rawServiceFlow
+      : effectiveMode === 'क्विक रिपेयर'
+      ? 'INSTANT'
+      : effectiveMode === 'ठेका'
+      ? 'TURNKEY'
+      : effectiveMode === 'भाव_पूछें'
+      ? 'QUOTE_ONLY'
+      : 'DAILY';
+    const rawSlot = req.body?.scheduledSlot && typeof req.body.scheduledSlot === 'object' ? req.body.scheduledSlot : {};
 
     const bookingPayload = {
       id: customBookingId,
@@ -2722,27 +3065,70 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
       customerId: req.user.userId || '',
       customerPhone: req.user.phone || '',
       customerName: asStr(req.body.customerName || req.user.name || req.user.phone || req.user.user || 'SETU ग्राहक', 100).trim(),
-      contractorId: asStr(contractorId || 'c1', 80).trim(),
+      contractorId: asStr(contractorId || '', 80).trim(),
       contractorName: asStr(contractorName || 'SETU कारीगर', 120).trim(),
       contractorPhone: asStr(contractorPhone, 20).trim(),
       category: asStr(req.body.category || '', 60).trim(),
-      bookingMode: safeMode,
+      bookingMode: effectiveMode,
+      serviceFlow,
       paymentMethod: safePayment,
+      paymentStatus: 'UNPAID',
+      refundStatus: 'NONE',
+      utrNumber: asStr(req.body?.utrNumber || '', 50).trim(),
       contractorPlatformFee,
       workType: asStr(workType || 'निर्माण कार्य', 180).trim(),
       workAddress: asStr(workAddress || 'भोपाल, मध्य प्रदेश', 240).trim(),
-      workMeasurementSpec: req.body.workMeasurementSpec && typeof req.body.workMeasurementSpec === 'object' ? req.body.workMeasurementSpec : null,
-      totalLaborAmount: labor,
-      finalMaterialAmount: material,
+      workMeasurementSpec: measSpec,
+      rateMissing: isRateMissing,
+      totalLaborAmount: isRateMissing ? 0 : Math.round(finalLabor),
+      finalMaterialAmount: Math.round(material),
       grandTotal,
       escrowAdvanceToken,
       balanceOnOtpRelease,
       completionOtp: generatedCompletionOtp,
+      otpAttempts: 0,
       description: asStr(description, 600).trim(),
-      status: safeMode === 'भाव_पूछें' ? 'REQUESTED' : 'PENDING',
+      status: initialBookingStatus,
+      bookingStatus: initialBookingStatus,
       isPriceLocked: false,
       isFeeDeducted: false,
-      createdAt: new Date().toISOString(),
+      isDemo: Boolean(req.user?.isDemo),
+      scheduledSlot: {
+        date: asStr(rawSlot.date || '', 40),
+        window: asStr(rawSlot.window || '', 60),
+        inspectionDate: asStr(rawSlot.inspectionDate || '', 40),
+        etaText: asStr(rawSlot.etaText || '', 60),
+      },
+      timeline: [
+        {
+          stage: initialBookingStatus === 'REQUESTED' ? 'requested' : 'pending',
+          status: initialBookingStatus,
+          label: initialBookingStatus === 'REQUESTED' ? 'भाव / कोटेशन अनुरोध भेजा' : 'बुकिंग अनुरोध दर्ज',
+          note: asStr(workType || 'निर्माण कार्य', 120),
+          actorRole: req.user?.role || 'CUSTOMER',
+          actorId: req.user?.userId || '',
+          timestamp: createdAtIso,
+        },
+      ],
+      quoteRevision: {
+        version: 1,
+        grandTotal,
+        totalLaborAmount: isRateMissing ? 0 : Math.round(finalLabor),
+        finalMaterialAmount: Math.round(material),
+        updatedAt: createdAtIso,
+      },
+      quoteRevisionHistory: [
+        {
+          version: 1,
+          action: 'CREATED',
+          grandTotal,
+          totalLaborAmount: isRateMissing ? 0 : Math.round(finalLabor),
+          finalMaterialAmount: Math.round(material),
+          actorRole: req.user?.role || 'CUSTOMER',
+          timestamp: createdAtIso,
+        },
+      ],
+      createdAt: createdAtIso,
     };
 
     let savedBooking = null;
@@ -2774,8 +3160,9 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
         type: 'BOOKING_CREATED',
         title: `📋 नई बुकिंग: ${bookingPayload.workType}`,
         message: `${bookingPayload.customerName} ने ${bookingPayload.contractorName} के साथ ₹${grandTotal.toLocaleString('en-IN')} का अनुरोध भेजा।`,
-        targetRole: 'ALL',
+        targetRole: bookingPayload.contractorPhone || bookingPayload.contractorId ? 'CONTRACTOR' : 'ADMIN',
         targetPhone: bookingPayload.contractorPhone || '',
+        targetUserId: bookingPayload.contractorId || '',
         meta: { bookingId: customBookingId },
       }
     );
@@ -2889,7 +3276,7 @@ app.post('/api/bookings/:id/approve-quote', requireAuth, async (req, res) => {
       return res.status(403).json({ error: '⛔ अस्वीकृत: केवल बुकिंग ग्राहक ही कोटेशन स्वीकार कर सकते हैं।' });
     }
     if (booking.status !== 'QUOTED') {
-      return res.status(404).json({ error: 'कोटेशन स्वीकृति योग्य स्थिति में नहीं मिला।' });
+      return res.status(409).json({ error: 'कोटेशन स्वीकृति योग्य स्थिति में नहीं मिला।' });
     }
 
     booking.status = 'APPROVED';
@@ -2925,15 +3312,34 @@ app.post('/api/bookings/:id/revise-quote', requireAuth, async (req, res) => {
       return res.status(409).json({ error: 'पूर्ण या रद्द हो चुकी बुकिंग का कोटेशन संशोधित नहीं किया जा सकता।' });
     }
 
+    const existingHistory = Array.isArray(booking.quoteRevisionHistory) ? booking.quoteRevisionHistory : [];
+    const nextVersion = Math.max(
+      Number(booking.quoteRevision?.version) || 1,
+      ...existingHistory.map((h) => Number(h.version) || 1)
+    ) + 1;
+
     booking.revisedQuotation = {
+      version: nextVersion,
       previousGrandTotal: booking.grandTotal,
       newGrandTotal: Math.round(nextTotal),
       laborChange: Number(laborChange) || 0,
       materialChange: Number(materialChange) || 0,
       reason: asStr(reason, 300).trim(),
       status: 'PROPOSED',
-      proposedAt: new Date(),
+      proposedAt: new Date().toISOString(),
     };
+    booking.quoteRevisionHistory = [
+      ...existingHistory,
+      {
+        version: nextVersion,
+        action: 'PROPOSED',
+        previousGrandTotal: booking.grandTotal,
+        proposedGrandTotal: Math.round(nextTotal),
+        reason: asStr(reason, 300).trim(),
+        actorRole: req.user?.role || 'CONTRACTOR',
+        timestamp: new Date().toISOString(),
+      },
+    ];
 
     if (isMongo) await booking.save();
     else writeLocalDb(localData);
@@ -2961,14 +3367,44 @@ app.post('/api/bookings/:id/respond-revision', requireAuth, async (req, res) => 
       return res.status(409).json({ error: 'इस संशोधन अनुरोध पर पहले ही निर्णय लिया जा चुका है।' });
     }
 
+    const revHistory = Array.isArray(booking.quoteRevisionHistory) ? booking.quoteRevisionHistory : [];
+    const revVersion = Number(booking.revisedQuotation.version) || revHistory.length + 1;
+    const decidedAt = new Date().toISOString();
+
     if (accept) {
       booking.grandTotal = booking.revisedQuotation.newGrandTotal;
       booking.balanceOnOtpRelease = Math.max(0, booking.grandTotal - (booking.escrowAdvanceToken || 0));
       booking.revisedQuotation.status = 'ACCEPTED';
-      booking.revisedQuotation.decidedAt = new Date();
+      booking.revisedQuotation.decidedAt = decidedAt;
+      booking.quoteRevision = {
+        version: revVersion,
+        grandTotal: booking.grandTotal,
+        updatedAt: decidedAt,
+      };
+      booking.quoteRevisionHistory = [
+        ...revHistory,
+        {
+          version: revVersion,
+          action: 'ACCEPTED',
+          grandTotal: booking.grandTotal,
+          actorRole: 'CUSTOMER',
+          timestamp: decidedAt,
+        },
+      ];
     } else {
       booking.revisedQuotation.status = 'REJECTED';
-      booking.revisedQuotation.decidedAt = new Date();
+      booking.revisedQuotation.decidedAt = decidedAt;
+      booking.quoteRevisionHistory = [
+        ...revHistory,
+        {
+          version: revVersion,
+          action: 'REJECTED',
+          keptGrandTotal: booking.grandTotal,
+          rejectedGrandTotal: booking.revisedQuotation.newGrandTotal,
+          actorRole: 'CUSTOMER',
+          timestamp: decidedAt,
+        },
+      ];
     }
 
     if (isMongo) await booking.save();
@@ -2984,7 +3420,88 @@ app.post('/api/bookings/:id/respond-revision', requireAuth, async (req, res) => 
   }
 });
 
-// 15. Booking Completion: OTP Verification & Single Idempotent Fee Deduction (Rate-Limited + RBAC)
+// 14b. Booking Status Update (Full P3 Lifecycle persisted in DB, strictly separate from paymentStatus)
+app.post('/api/bookings/:id/status', requireAuth, async (req, res) => {
+  const { id } = req.params;
+  const rawStatus = String(req.body?.status || '').toUpperCase().trim();
+  const reason = asStr(req.body?.reason || '', 240).trim();
+  const ALLOWED_STATUSES = [
+    'ACCEPTED', 'AGREED', 'SCHEDULED', 'ON_THE_WAY', 'IN_PROGRESS',
+    'COMPLETION_APPROVAL', 'SETTLED', 'REJECTED', 'CANCELLED',
+  ];
+  if (!ALLOWED_STATUSES.includes(rawStatus)) {
+    return res.status(400).json({ error: 'अमान्य बुकिंग स्थिति। मान्य स्थिति चुनें।' });
+  }
+
+  try {
+    const { isMongo, doc: booking, localData } = await loadMutableBooking(id);
+    if (!booking) return res.status(404).json({ error: 'बुकिंग नहीं मिली।' });
+
+    const requiredActor = rawStatus === 'CANCELLED' ? 'CUSTOMER' : rawStatus === 'SETTLED' ? 'ADMIN' : 'CONTRACTOR';
+    if (!canAccessBooking(booking, req.user, requiredActor)) {
+      return res.status(403).json({ error: '⛔ अस्वीकृत: आप इस बुकिंग की स्थिति नहीं बदल सकते।' });
+    }
+    if (['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(booking.status)) {
+      return res.status(409).json({ error: `अंतिम स्थिति (${booking.status}) वाली बुकिंग बदली नहीं जा सकती।` });
+    }
+
+    booking.status = rawStatus;
+    booking.bookingStatus = rawStatus;
+    booking.statusUpdatedAt = new Date().toISOString();
+    if (reason) booking.statusReason = reason;
+    if (!booking.paymentStatus) booking.paymentStatus = 'UNPAID';
+    if (req.body?.scheduledSlot && typeof req.body.scheduledSlot === 'object') {
+      booking.scheduledSlot = {
+        ...(booking.scheduledSlot || {}),
+        date: asStr(req.body.scheduledSlot.date || booking.scheduledSlot?.date || '', 40),
+        window: asStr(req.body.scheduledSlot.window || booking.scheduledSlot?.window || '', 60),
+        inspectionDate: asStr(req.body.scheduledSlot.inspectionDate || booking.scheduledSlot?.inspectionDate || '', 40),
+        etaText: asStr(req.body.scheduledSlot.etaText || booking.scheduledSlot?.etaText || '', 60),
+      };
+    }
+    if (!Array.isArray(booking.timeline)) booking.timeline = [];
+    booking.timeline.push({
+      stage: rawStatus.toLowerCase(),
+      status: rawStatus,
+      label: rawStatus === 'ACCEPTED' ? 'कारीगर ने कार्य स्वीकार किया' : rawStatus === 'ON_THE_WAY' ? 'कारीगर रास्ते में है' : rawStatus === 'IN_PROGRESS' ? 'कार्य प्रारंभ हुआ' : rawStatus === 'COMPLETION_APPROVAL' ? 'कार्य पूर्ण — ग्राहक OTP प्रतीक्षा' : `स्थिति अपडेट: ${rawStatus}`,
+      note: reason || '',
+      actorRole: req.user?.role || 'SYSTEM',
+      actorId: req.user?.userId || '',
+      timestamp: new Date().toISOString(),
+    });
+
+    if (isMongo) await booking.save();
+    else writeLocalDb(localData);
+
+    const notifyTargetRole = rawStatus === 'CANCELLED' ? 'CONTRACTOR' : 'CUSTOMER';
+    const notifyPhone = rawStatus === 'CANCELLED' ? (booking.contractorPhone || '') : (booking.customerPhone || '');
+    const notifyUserId = rawStatus === 'CANCELLED' ? (booking.contractorId || '') : (booking.customerId || '');
+    if (notifyPhone || notifyUserId) {
+      await emitNotification(
+        { getDbStatus, models, readLocalDb, writeLocalDb },
+        {
+          type: 'BOOKING_STATUS_UPDATED',
+          title: rawStatus === 'ACCEPTED' ? '✅ कार्य अनुरोध स्वीकृत' : rawStatus === 'REJECTED' ? '⚠️ कार्य अनुरोध अस्वीकृत' : rawStatus === 'CANCELLED' ? 'बुकिंग रद्द' : `📋 बुकिंग अपडेट: ${rawStatus}`,
+          message: `बुकिंग #${booking.customId || booking.id} की स्थिति ${rawStatus} अपडेट की गई।`,
+          targetRole: notifyTargetRole,
+          targetPhone: notifyPhone,
+          targetUserId: notifyUserId,
+          meta: { bookingId: booking.customId || booking.id, bookingStatus: rawStatus },
+        }
+      );
+    }
+
+    return res.json({
+      success: true,
+      message: rawStatus === 'ACCEPTED' ? 'बुकिंग स्वीकृत हुई।' : rawStatus === 'REJECTED' ? 'बुकिंग अस्वीकृत की गई।' : rawStatus === 'CANCELLED' ? 'बुकिंग रद्द हुई।' : `स्थिति ${rawStatus} अपडेट हुई।`,
+      booking: sanitizeBookingForActor(booking, req.user),
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'बुकिंग स्थिति अपडेट त्रुटि: ' + err.message });
+  }
+});
+
+// 15. Booking Completion: OTP Verification & Single Idempotent Fee Deduction (Rate-Limited + Brute-Force Lockout + RBAC)
 app.post('/api/bookings/:id/complete', requireAuth, aiRateLimiter('booking_otp', 10), async (req, res) => {
   const { id } = req.params;
   const cleanOtp = String(req.body?.otp || '').trim();
@@ -2998,16 +3515,36 @@ app.post('/api/bookings/:id/complete', requireAuth, aiRateLimiter('booking_otp',
     if (!canAccessBooking(booking, req.user, 'CONTRACTOR')) {
       return res.status(403).json({ error: '⛔ अस्वीकृत: केवल कार्य करने वाला कारीगर या एडमिन ही पूर्णता OTP सत्यापित कर सकता है।' });
     }
-    if (['COMPLETED', 'CANCELLED', 'REJECTED'].includes(booking.status)) {
+    if (['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(booking.status)) {
       return res.status(409).json({ error: 'यह बुकिंग पहले ही पूर्ण या रद्द हो चुकी है।' });
+    }
+    if (['REQUESTED', 'PENDING', 'QUOTED'].includes(booking.status)) {
+      return res.status(409).json({ error: 'कृपया कार्य पूर्ण करने से पहले बुकिंग स्वीकार/प्रारंभ करें।' });
+    }
+    if ((Number(booking.otpAttempts) || 0) >= 5) {
+      return res.status(429).json({ error: '5 गलत OTP प्रयासों के कारण सुरक्षा लॉक सक्रिय है। सहायता/एडमिन से संपर्क करें।' });
     }
 
     if (!booking.completionOtp || String(booking.completionOtp) !== cleanOtp) {
+      booking.otpAttempts = (Number(booking.otpAttempts) || 0) + 1;
+      if (isMongo) await booking.save();
+      else writeLocalDb(localData);
       return res.status(400).json({ error: 'अमान्य पूर्णता OTP कोड।' });
     }
 
     booking.status = 'COMPLETED';
+    booking.bookingStatus = 'COMPLETED';
     booking.paymentStatus = 'FULLY_PAID';
+    if (!Array.isArray(booking.timeline)) booking.timeline = [];
+    booking.timeline.push({
+      stage: 'completed',
+      status: 'COMPLETED',
+      label: 'कार्य पूर्ण (OTP सत्यापित)',
+      note: 'ग्राहक OTP से सफलतापूर्वक पूर्णता सत्यापित',
+      actorRole: req.user?.role || 'CONTRACTOR',
+      actorId: req.user?.userId || '',
+      timestamp: new Date().toISOString(),
+    });
 
     // Idempotent Platform Fee Deduction
     if (!booking.isFeeDeducted) {
@@ -3498,6 +4035,12 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
     const selectedProducts = Array.isArray(body.selectedProducts) ? body.selectedProducts : [];
     const sceneContextPrompt = asStr(body.sceneContextPrompt, 500);
     const regenerateSeed = Number(body.regenerateSeed) || 0;
+    const targetZone = asStr(body.targetZone, 80);
+    const protectedObjects = Array.isArray(body.protectedObjects)
+      ? body.protectedObjects.map((x) => sanitizePromptText(asStr(x, 60), 60)).filter(Boolean).slice(0, 12)
+      : [];
+    const placementConfirmed = body.placementConfirmed !== false;
+    const measurementLabel = asStr(body.measurementLabel, 80);
 
     const boundedMessages = messages
       .slice(-30)
@@ -3507,9 +4050,10 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
         hasImage: Boolean(m?.hasImage),
       }));
 
-    const latestUserMsg = boundedMessages.length > 0
+    const latestUserMsgRaw = boundedMessages.length > 0
       ? boundedMessages[boundedMessages.length - 1].text
       : '';
+    const latestUserMsg = normalizeSpellingVariants(latestUserMsgRaw) || latestUserMsgRaw;
     const priorAssistantMsg = boundedMessages.length >= 2 && boundedMessages[boundedMessages.length - 2].role === 'assistant'
       ? boundedMessages[boundedMessages.length - 2].text
       : '';
@@ -3539,6 +4083,94 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
 
     const preBudgetCheck = parseBudgetFromText(latestUserMsg, budget, []);
     const preQuoteCheck = isQuotationDemandBackend(latestUserMsg, quoteRequested);
+
+    // Build unified versioned quote state across multi-turn conversation (single deterministic truth)
+    let mergedQuoteDraftState =
+      body.quoteDraftState && typeof body.quoteDraftState === 'object'
+        ? parseStructuredQuoteInputs(latestUserMsg, {
+            ...body.quoteDraftState,
+            budget: body.quoteDraftState.budget || budget || null,
+          })
+        : null;
+    if (!mergedQuoteDraftState) {
+      let rollingDraft = { budget: budget && budget >= 500 ? Math.round(budget) : null };
+      for (const msg of boundedMessages.filter((m) => m.role === 'user')) {
+        rollingDraft = parseStructuredQuoteInputs(msg.text, rollingDraft);
+      }
+      mergedQuoteDraftState = rollingDraft;
+    }
+    const detQuote = mergedQuoteDraftState.hasExplicitSpec
+      ? calculateDeterministicQuote(mergedQuoteDraftState)
+      : null;
+
+    // Fast-path deterministic calculation response whenever customer provides explicit rates/days/items without wanting visuals
+    if (
+      detQuote &&
+      (detQuote.laborTotal > 0 || detQuote.materialTotal > 0) &&
+      !imageBase64 &&
+      !hasActiveSitePhoto &&
+      !/डिज़ाइन|design|मॉडल|model|photo|फोटो/i.test(latestUserMsg)
+    ) {
+      const activePT = detectProjectTypeBackend(latestUserMsg, '', activeProjectType);
+      const detThreeWay = buildBackendThreeWayQuotation({
+        projectType: activePT,
+        projectTitle: (RAW_PROJECT_CONFIGS[activePT] || RAW_PROJECT_CONFIGS.custom).titleHi,
+        dimensionsSummary: detQuote.days > 0 ? `${detQuote.days} दिन / निर्धारित इकाई` : 'निर्धारित इकाई अनुसार',
+        estimatedDuration: detQuote.days > 0 ? `${detQuote.days} कार्य दिवस` : 'स्कोप अनुसार',
+        locality: safeLocality,
+        customerBudget: detQuote.budget,
+        deterministicQuote: detQuote,
+      });
+
+      const lines = [];
+      if (detQuote.days > 0 && (detQuote.dailyRate > 0 || detQuote.helperRate > 0)) {
+        const carpStr = detQuote.carpenterTotal > 0 ? `मुख्य कारीगर (${detQuote.days} दिन × ₹${detQuote.dailyRate.toLocaleString('en-IN')}) = ₹${detQuote.carpenterTotal.toLocaleString('en-IN')}` : '';
+        const helpStr = detQuote.helperTotal > 0 ? `हेल्पर (${detQuote.days} दिन × ₹${detQuote.helperRate.toLocaleString('en-IN')}) = ₹${detQuote.helperTotal.toLocaleString('en-IN')}` : '';
+        lines.push(`👷 **लेबर गणना:** ${[carpStr, helpStr].filter(Boolean).join(' + ')} → **कुल लेबर ₹${detQuote.laborTotal.toLocaleString('en-IN')}**`);
+      }
+      if (detQuote.materials.length > 0) {
+        const matBreakdown = detQuote.materials
+          .map((it) => `${it.name} (${it.qty} × ₹${it.unitRate.toLocaleString('en-IN')}) = ₹${it.amount.toLocaleString('en-IN')}`)
+          .join(', ');
+        lines.push(`🪵 **सामग्री गणना:** ${matBreakdown} → **कुल सामग्री ₹${detQuote.materialTotal.toLocaleString('en-IN')}**`);
+      }
+      if (detQuote.deliveryKnown && detQuote.deliveryCharge > 0) {
+        lines.push(`🚚 **डिलीवरी/भाड़ा:** ₹${detQuote.deliveryCharge.toLocaleString('en-IN')}`);
+      }
+      lines.push(`✅ **कुल योग (Revision v${detQuote.revision} • अनुमानित):** **₹${detQuote.grandTotal.toLocaleString('en-IN')}**`);
+      if (detQuote.budget !== null) {
+        lines.push(
+          detQuote.isOverBudget
+            ? `⚠️ **बजट स्थिति:** आपका बजट ₹${detQuote.budget.toLocaleString('en-IN')} है (₹${detQuote.overBudgetBy.toLocaleString('en-IN')} बजट से ऊपर)`
+            : `💰 **बजट स्थिति:** बजट ₹${detQuote.budget.toLocaleString('en-IN')} • **शेष राशि ₹${detQuote.remainingBudget.toLocaleString('en-IN')}**`
+        );
+      }
+      lines.push(`📌 ${detQuote.pendingChargesLabelHi}`);
+
+      return res.json({
+        success: true,
+        engine: 'SETU Unified Quote Engine',
+        data: {
+          unreadable: false,
+          intentMode: 'rate_quote',
+          interactionStage: 'quote_ready',
+          tradeCategory: (RAW_PROJECT_CONFIGS[activePT] || RAW_PROJECT_CONFIGS.custom).tradeCategory,
+          replyText: lines.join('\n'),
+          showMaterialPicker: false,
+          productPickerProjectType: activePT,
+          visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
+          quotation: { includeQuotation: false },
+          threeWayQuotations: detThreeWay,
+          quoteDraftState: mergedQuoteDraftState,
+          customerBudget: detQuote.budget,
+          locality: safeLocality,
+          quickReplies: ['📋 इसे बुक करें', '➕ डिलीवरी / टैक्स जोड़ें'],
+          websiteAction: 'BOOK_PRO',
+        },
+      });
+    }
     const preDirectoryHit = getServiceDirectoryReply(latestUserMsg, language, priorUserQuestion);
     const preCatalogHit =
       !hasActiveSitePhoto &&
@@ -3563,6 +4195,8 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
             : ['📋 मुझे 3-टाइप कोटेशन चाहिए', '👷 नजदीकी विशेषज्ञ / कारीगर दिखाओ'],
           showMaterialPicker: false,
           visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
           quotation: { includeQuotation: false },
           threeWayQuotations: { includeQuotation: false },
           locality: safeLocality,
@@ -3594,6 +4228,8 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
           productPickerProjectType: clarificationHit.projectType,
           isSafetyHazard: false,
           visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
           threeWayQuotations: { includeQuotation: false },
           quotation: {
             includeQuotation: true,
@@ -3612,9 +4248,18 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
       });
     }
 
-    // Handle vague / underspecified queries clearly with 1 focused clarification question!
+    const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
+    const isObservationOnly = isObservationOnlyRequest(latestUserMsg);
+    const isColorOnly = isColorOrFinishOnlyEdit(latestUserMsg);
+    const wantsVisualNow = wantsExplicitVisualPreview(latestUserMsg, {
+      hasNewPhoto: Boolean(imageBase64),
+      hasActivePhoto: hasActiveSitePhoto,
+    }) || cleanSelectedProducts.length > 0 || Number(regenerateSeed || 0) > 0;
+
+    // Handle vague / underspecified queries clearly with "Aapko kya kaam karwana hai?" + 1 focused question!
     if (isUnderspecifiedQuery(latestUserMsg, activeProjectType, Boolean(imageBase64))) {
       const isWaterAmbiguous = /पानी आ रहा|pani aa raha|water coming/i.test(latestUserMsg);
+      const isEnLang = language === 'en';
       return res.json({
         success: true,
         engine: 'SETU Clarity Guard',
@@ -3625,20 +4270,22 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
           tradeCategory: isWaterAmbiguous ? 'plumber' : 'carpenter',
           replyText: isWaterAmbiguous
             ? 'समझ गया! सही समाधान बताने के लिए बस इतना बताएं: पानी **नल से टपक रहा है**, **दीवार से सीलन रिस रही है**, या **फर्श/नाली पर जमा हो रहा है**?'
-            : 'नमस्ते! मैं आपका SETU मास्टर कारीगर हूँ। सटीक मॉडल और कच्चा माल दिखाने के लिए बस यह बताएं — आप क्या नया बनवाना चाहते हैं (जैसे बेड, किचन, अलमारी, पूजा मंदिर, गेट, मकान) या घर में कोई मरम्मत करवानी है?',
+            : isEnLang
+            ? 'Namaste! Aapko kya kaam karwana hai? (What work would you like done — e.g., Modular Kitchen, Wardrobe, Bed, Repair, or Rate Check?)'
+            : 'नमस्ते! आपको क्या काम करवाना है? (Aapko kya kaam karwana hai?) — कृपया एक बात बताएं: नया काम (किचन, अलमारी, बेड), रेट/कोटेशन, या कोई रिपेयरिंग?',
           showMaterialPicker: false,
           visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
           threeWayQuotations: { includeQuotation: false },
           quotation: { includeQuotation: false },
           quickReplies: isWaterAmbiguous
             ? ['🚰 नल से टपक रहा है', '🧱 दीवार से रिस रहा है', '🕳️ फर्श/नाली पर जमा है']
-            : ['🛏️ नया डबल बेड बनवाना है', '🍳 मॉड्यूलर किचन डिज़ाइन', '🏛️ कस्टम काम (मंदिर / गेट / सीलिंग)', '🔧 घर की रिपेयरिंग'],
+            : ['🍳 मॉड्यूलर किचन / कैबिनेट', '🛏️ नया बेड / अलमारी', '🔧 घर की रिपेयरिंग', '📋 रेट / कोटेशन जांचें'],
           websiteAction: 'NONE',
         },
       });
     }
-
-    const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
 
     const priorUserTexts = boundedMessages
       .slice(0, -1)
@@ -3657,6 +4304,45 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
       (detectedBudget && detectedBudget > 0) ||
       demandProfile.demandMode === 'TURNKEY_ATOZ';
     const heuristicProjectType = detectProjectTypeBackend(latestUserMsg, '', activeProjectType);
+
+    // Handle pure description / observation request (ZERO image generation or photo edits!)
+    if (isObservationOnly) {
+      if (!apiKey || isSovereignOnlyActive()) {
+        const isEnLang = language === 'en';
+        const knownDesc = safeSceneContext
+          ? (isEnLang
+            ? `Based on saved room context: ${safeSceneContext}.`
+            : `सेव कमरे के विवरण के अनुसार: ${safeSceneContext}।`)
+          : (hasActiveSitePhoto || imageBase64)
+          ? (isEnLang
+            ? 'Your photo is attached, and I kept it untouched (no image edits triggered). Live AI vision analysis is offline on this local server, so please confirm key objects to protect (e.g., window, sink, kettle) or tell me what change you want!'
+            : 'आपकी फोटो सुरक्षित है (कोई बदलाव/इमेज-जनरेशन नहीं किया गया)। इस लोकल सर्वर पर लाइव विज़न विश्लेषण बंद है, इसलिए कृपया पुष्टि करें कि फोटो में क्या-क्या सुरक्षित रखना है (जैसे खिड़की, सिंक, केतली) और आप कौन-सा काम करवाना चाहते हैं?')
+          : (isEnLang
+            ? 'No photo is attached yet. Please upload or describe the room, and tell me what work you want to get done (Aapko kya kaam karwana hai?).'
+            : 'अभी कोई फोटो संलग्न नहीं है। कृपया कमरा दिखाएं या बताएं — आपको क्या काम करवाना है?');
+        return res.json({
+          success: true,
+          engine: 'SETU Observation Engine',
+          data: {
+            unreadable: false,
+            intentMode: 'observation',
+            interactionStage: 'observation',
+            tradeCategory: (RAW_PROJECT_CONFIGS[heuristicProjectType] || RAW_PROJECT_CONFIGS.kitchen).tradeCategory,
+            productPickerProjectType: heuristicProjectType,
+            sceneContextPrompt: safeSceneContext,
+            replyText: knownDesc,
+            showMaterialPicker: false,
+            visualPreviewReady: false,
+            textRenderRequired: false,
+            inPlaceEditRequired: false,
+            threeWayQuotations: { includeQuotation: false },
+            quotation: { includeQuotation: false },
+            quickReplies: ['🎨 अब इसमें डिज़ाइन / बदलाव दिखाओ', '📋 इसका रेट या कोटेशन बताओ'],
+            websiteAction: 'NONE',
+          },
+        });
+      }
+    }
     const heuristicRepair =
       (isRepairIntentText(latestUserMsg) || demandProfile.demandMode === 'REPAIR_SOS') &&
       !isQuoteDemand &&
@@ -3989,10 +4675,20 @@ Return ONLY valid JSON:
           ? `Crisp 8K architectural interior DSLR photograph: clean modern uncluttered space matching ${safeSceneContext || cfg.baseSceneEn}, featuring ${selectedDesc}, warm recessed LED lighting, sharp wood and glass showcase details, no clutter, no messy packets, no text`
           : `Crisp 8K architectural interior DSLR photograph of spotless modern ${cfg.baseSceneEn}, warm recessed LED lighting, clean minimal surfaces, sharp focus, no clutter, no text`
       ), 340);
-      const inPlaceEditPrompt = sanitizePromptText(parsed.inPlaceEditPrompt || `Preserve this room camera angle, walls and floor footprint while completely decluttering and removing all loose messy hanging packets, plastic jars, cables and harsh glare in the work zone. Build a crystal-clear, spotless modern ${selectedDesc || finalVisualPlan.title} with sharp clean architectural edges, warm recessed lighting, 8K interior photography, zero distorted text.`, 580);
+      const zoneInstruction = targetZone ? ` TARGET WORK ZONE ONLY: ${targetZone}.` : '';
+      const protectedInstruction = protectedObjects.length > 0
+        ? ` KEEP COMPLETELY UNTOUCHED AND IN ORIGINAL POSITION: ${protectedObjects.join(', ')}.`
+        : '';
+      const colorOnlyInstruction = isColorOnly
+        ? ' COLOR/FINISH CHANGE ONLY: Keep the exact existing cabinet layout, door geometry, walls, window, sink, kettle, camera angle and lighting 100% identical — change ONLY the requested door/surface color finish.'
+        : '';
+      const baseEditPrompt = parsed.inPlaceEditPrompt || `Preserve this room camera angle, walls, window, sink, existing fixtures and floor footprint while building a spotless modern ${selectedDesc || finalVisualPlan.title} in crisp natural detail, 8K interior photography, zero distorted text.`;
+      const inPlaceEditPrompt = sanitizePromptText(`${baseEditPrompt}${zoneInstruction}${protectedInstruction}${colorOnlyInstruction}`, 750);
 
       const renderSeed = Number(regenerateSeed) || deterministicPromptSeed(`${normalizedType}:${rawRenderPrompt}`);
       const isNoVisualDemand =
+        isObservationOnly ||
+        !wantsVisualNow ||
         demandProfile.demandMode === 'ONLY_RATE_INFO' ||
         demandProfile.demandMode === 'FIND_PRO_OR_SUPPLIER' ||
         (demandProfile.demandMode === 'BUDGET_QUOTATION' && !hasUploadedPhoto && !/डिज़ाइन|design|मॉडल|model/i.test(latestUserMsg));
@@ -4005,24 +4701,42 @@ Return ONLY valid JSON:
 
       const renderedImageUrl = null;
       const textRenderRequired = Boolean(!hasUploadedPhoto && showPreviewNow && rawRenderPrompt);
+      const effectiveStageOut = isObservationOnly ? 'observation' : effectiveStage;
+      const repairDiagnosis = effectiveStageOut === 'repair'
+        ? buildRepairDiagnosis({
+            text: latestUserMsg,
+            locality: safeLocality,
+            tradeCategory: parsed.tradeCategory || cfg.tradeCategory,
+            hasPhoto: hasUploadedPhoto,
+            hasVisionAi: true,
+            language,
+            aiVisibleIssue: sanitizePromptText(parsed.replyText || '', 180),
+          })
+        : undefined;
 
       const reconciledAiQuotation = reconcileQuotationTotals(parsed.quotation);
       let threeWayQuotations = { includeQuotation: false };
       let legacyQuotation = { includeQuotation: false };
+      const hasDetAmounts = Boolean(detQuote && (detQuote.laborTotal > 0 || detQuote.materialTotal > 0));
 
-      if (effectiveStage === 'quote_ready') {
+      if (effectiveStageOut === 'quote_ready' || hasDetAmounts) {
         threeWayQuotations = buildBackendThreeWayQuotation({
           projectType: normalizedType,
           projectTitle: reconciledAiQuotation?.projectTitle || finalVisualPlan.title || cfg.titleHi,
-          dimensionsSummary: dimInfo.summaryLabel || reconciledAiQuotation?.dimensionsSummary || finalVisualPlan.dimensionsLabel,
-          estimatedDuration: reconciledAiQuotation?.estimatedDuration || cfg.duration,
+          dimensionsSummary: hasDetAmounts
+            ? (detQuote.days > 0 ? `${detQuote.days} दिन / निर्धारित इकाई` : 'निर्धारित इकाई अनुसार')
+            : (dimInfo.summaryLabel || reconciledAiQuotation?.dimensionsSummary || finalVisualPlan.dimensionsLabel),
+          estimatedDuration: hasDetAmounts
+            ? (detQuote.days > 0 ? `${detQuote.days} कार्य दिवस` : 'स्कोप अनुसार')
+            : (reconciledAiQuotation?.estimatedDuration || cfg.duration),
           locality: safeLocality,
-          customerBudget: detectedBudget,
+          customerBudget: hasDetAmounts && detQuote.budget !== null ? detQuote.budget : detectedBudget,
           selectedProducts: cleanSelectedProducts,
-          aiQuotation: reconciledAiQuotation,
+          aiQuotation: hasDetAmounts ? null : reconciledAiQuotation,
           areaScale: dimInfo.areaMultiplier,
+          deterministicQuote: hasDetAmounts ? detQuote : null,
         });
-      } else if (effectiveStage === 'repair' && reconciledAiQuotation?.includeQuotation) {
+      } else if (effectiveStageOut === 'repair' && reconciledAiQuotation?.includeQuotation) {
         legacyQuotation = reconciledAiQuotation;
       }
 
@@ -4035,12 +4749,12 @@ Return ONLY valid JSON:
       const responseData = {
         ...parsed,
         replyText: parsed.replyText || `आपका ${finalVisualPlan.title} मॉडल तैयार है।`,
-        intentMode: effectiveStage === 'quote_ready' ? 'rate_quote' : effectiveStage === 'repair' ? 'repair' : 'build_design',
-        interactionStage: effectiveStage,
+        intentMode: isObservationOnly ? 'observation' : effectiveStageOut === 'quote_ready' ? 'rate_quote' : effectiveStageOut === 'repair' ? 'repair' : 'build_design',
+        interactionStage: effectiveStageOut,
         tradeCategory: parsed.tradeCategory || cfg.tradeCategory,
         productPickerProjectType: normalizedType,
         customMaterialGroups: finalCustomGroups,
-        showMaterialPicker: effectiveStage === 'explore_design',
+        showMaterialPicker: effectiveStageOut === 'explore_design' && wantsVisualNow,
         visualPreviewReady: showPreviewNow,
         visualPlan: finalVisualPlan,
         photorealisticPrompt: rawRenderPrompt,
@@ -4050,10 +4764,17 @@ Return ONLY valid JSON:
         editedImageBase64: null,
         inPlaceEditRequired: Boolean(hasUploadedPhoto && showPreviewNow),
         inPlaceEditPrompt,
+        colorOnlyEdit: isColorOnly,
+        targetZone,
+        protectedObjects,
+        placementConfirmed,
+        measurementLabel,
+        repairDiagnosis,
         serverHasPaidImageEditor,
         quotation: legacyQuotation,
         threeWayQuotations,
-        customerBudget: detectedBudget,
+        quoteDraftState: mergedQuoteDraftState,
+        customerBudget: detQuote?.budget ?? detectedBudget,
         locality: safeLocality,
         customerListeningSummary: listeningProfile.summaryChips,
         customerRejections: listeningProfile.rejections,
@@ -4139,6 +4860,15 @@ Return ONLY valid JSON:
       const materialTotal = items.filter((x) => !x.isLabor).reduce((s, x) => s + Number(x.amount || 0), 0);
       const laborTotal = items.filter((x) => x.isLabor).reduce((s, x) => s + Number(x.amount || 0), 0);
 
+      const diagObj = buildRepairDiagnosis({
+        text: latestUserMsg,
+        locality: safeLocality,
+        tradeCategory: tradeCat,
+        hasPhoto: hasUploadedPhoto,
+        hasVisionAi: false,
+        language,
+      });
+
       return res.json({
         success: true,
         engine: 'SETU Domain Master Fallback',
@@ -4148,23 +4878,26 @@ Return ONLY valid JSON:
           interactionStage: 'repair',
           tradeCategory: tradeCat,
           replyText: replyMsg,
+          repairDiagnosis: diagObj,
           showMaterialPicker: false,
           productPickerProjectType: heuristicProjectType,
           isSafetyHazard: isElectric,
           safetyMessage: isElectric ? 'आपातकालीन सुरक्षा चेतावनी: मुख्य DP / MCB स्विच तुरंत बंद करें!' : '',
           visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
           threeWayQuotations: { includeQuotation: false },
           quotation: {
             includeQuotation: true,
             projectTitle: `${safeLocality} रिपेयरिंग एस्टीमेट`,
             dimensionsSummary: '1 यूनिट / पॉइंट',
-            estimatedDuration: '30 से 60 मिनट',
+            estimatedDuration: diagObj.timeRange || '30 से 60 मिनट',
             items: items.map(({ name, qtyRate, amount }) => ({ name, qtyRate, amount })),
             materialTotal,
             laborTotal,
             grandTotal: materialTotal + laborTotal,
           },
-          quickReplies: ['👷 अभी कारीगर बुक करें', '📸 समस्या की फोटो भेजें'],
+          quickReplies: ['👷 अभी कारीगर बुक करें', '📸 दूसरा एंगल / माप भेजें'],
           websiteAction: 'BOOK_PRO',
         },
       });
@@ -4184,7 +4917,10 @@ Return ONLY valid JSON:
       listeningProfile.rejections.length > 0 ? `strictly avoid: ${listeningProfile.rejections.join(', ')}` : '',
     ].filter(Boolean).join('; ');
     const fluxPrompt = `Real interior architectural DSLR photograph: ${sceneBase}, crafted strictly from ${selectedDesc}${customerStyleEn ? `, ${customerStyleEn}` : ''}, 35mm lens, crisp natural wood/stone/metal textures, soft daylight shadows, ultra photorealistic, no text`.slice(0, 360);
-    const inPlaceEditPrompt = `Keep the exact same room walls, ceiling, floor, doors, windows, existing surrounding objects, camera perspective and natural lighting completely unchanged. Seamlessly install and build ONLY this exact requested design made from (${selectedDesc}${customerStyleEn ? `; ${customerStyleEn}` : ''}) into the target space with realistic shadows and proportions, raw camera photo, no text.`.slice(0, 620);
+    const zoneNote = targetZone ? ` TARGET ZONE ONLY: ${targetZone}.` : '';
+    const protNote = protectedObjects.length > 0 ? ` KEEP UNTOUCHED: ${protectedObjects.join(', ')}.` : '';
+    const colorNote = isColorOnly ? ' COLOR/FINISH CHANGE ONLY: Keep existing cabinet layout, door geometry, walls, window, sink and fixtures identical.' : '';
+    const inPlaceEditPrompt = `Keep the exact same room walls, ceiling, floor, doors, windows, existing surrounding objects, camera perspective and natural lighting completely unchanged. Seamlessly install and build ONLY this exact requested design made from (${selectedDesc}${customerStyleEn ? `; ${customerStyleEn}` : ''}) into the target space with realistic shadows and proportions, raw camera photo, no text.${zoneNote}${protNote}${colorNote}`.slice(0, 750);
     const joinedNames = cleanSelectedProducts.length > 0
       ? cleanSelectedProducts.map((p) => p.name).join(' + ')
       : 'स्टैंडर्ड कच्चा माल मॉडल';
@@ -4193,16 +4929,22 @@ Return ONLY valid JSON:
       : undefined;
     const renderSeed = Number(regenerateSeed) || deterministicPromptSeed(`${heuristicProjectType}:${fluxPrompt}`);
 
-    if (isQuoteDemand) {
+    const hasDetFallbackAmounts = Boolean(detQuote && (detQuote.laborTotal > 0 || detQuote.materialTotal > 0));
+    if (isQuoteDemand || hasDetFallbackAmounts) {
       const threeWay = buildBackendThreeWayQuotation({
         projectType: heuristicProjectType,
         projectTitle: cfg.titleHi,
-        dimensionsSummary: dimInfo.summaryLabel || cfg.dimensions,
-        estimatedDuration: cfg.duration,
+        dimensionsSummary: hasDetFallbackAmounts
+          ? (detQuote.days > 0 ? `${detQuote.days} दिन / निर्धारित इकाई` : 'निर्धारित इकाई अनुसार')
+          : (dimInfo.summaryLabel || cfg.dimensions),
+        estimatedDuration: hasDetFallbackAmounts
+          ? (detQuote.days > 0 ? `${detQuote.days} कार्य दिवस` : 'स्कोप अनुसार')
+          : cfg.duration,
         locality: safeLocality,
-        customerBudget: detectedBudget,
+        customerBudget: hasDetFallbackAmounts && detQuote.budget !== null ? detQuote.budget : detectedBudget,
         selectedProducts: cleanSelectedProducts,
         areaScale: dimInfo.areaMultiplier,
+        deterministicQuote: hasDetFallbackAmounts ? detQuote : null,
       });
 
       return res.json({
@@ -4220,10 +4962,13 @@ Return ONLY valid JSON:
           sceneContextPrompt: sceneBase,
           isSafetyHazard: false,
           visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
           photorealisticPrompt: fluxPrompt,
           threeWayQuotations: threeWay,
+          quoteDraftState: mergedQuoteDraftState,
           quotation: { includeQuotation: false },
-          customerBudget: detectedBudget,
+          customerBudget: hasDetFallbackAmounts && detQuote.budget !== null ? detQuote.budget : detectedBudget,
           locality: safeLocality,
           customerListeningSummary: listeningProfile.summaryChips,
           customerRejections: listeningProfile.rejections,
@@ -4284,7 +5029,21 @@ Return ONLY valid JSON:
           productPickerProjectType: heuristicProjectType,
           isSafetyHazard: false,
           visualPreviewReady: false,
-          threeWayQuotations: demandProfile.demandMode === 'TURNKEY_ATOZ'
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
+          threeWayQuotations: hasDetFallbackAmounts
+            ? buildBackendThreeWayQuotation({
+                projectType: heuristicProjectType,
+                projectTitle: `A-to-Z ${cfg.titleHi}`,
+                dimensionsSummary: dimInfo.summaryLabel || cfg.dimensions,
+                estimatedDuration: cfg.duration,
+                locality: safeLocality,
+                customerBudget: detQuote?.budget ?? detectedBudget,
+                selectedProducts: cleanSelectedProducts,
+                areaScale: dimInfo.areaMultiplier,
+                deterministicQuote: detQuote,
+              })
+            : demandProfile.demandMode === 'TURNKEY_ATOZ'
             ? buildBackendThreeWayQuotation({
                 projectType: heuristicProjectType,
                 projectTitle: `A-to-Z ${cfg.titleHi}`,
@@ -4297,7 +5056,8 @@ Return ONLY valid JSON:
               })
             : { includeQuotation: false },
           quotation: { includeQuotation: false },
-          customerBudget: detectedBudget,
+          quoteDraftState: mergedQuoteDraftState,
+          customerBudget: hasDetFallbackAmounts && detQuote?.budget !== null ? detQuote.budget : detectedBudget,
           locality: safeLocality,
           customerListeningSummary: listeningProfile.summaryChips,
           customerRejections: listeningProfile.rejections,
@@ -4313,12 +5073,15 @@ Return ONLY valid JSON:
       });
     }
 
+    const showDesignVisual = !isObservationOnly && wantsVisualNow;
     const sovereignReplyText = [
       ragGroundedText ||
         domainKnowledgeBlock ||
         (cleanSelectedProducts.length > 0
           ? `${heardSummaryPrefix}आपके चुने हुए कच्चे माल (${joinedNames}) से तैयार ${cfg.titleHi} का नया मॉडल ऊपर देखें। आप चाहें तो और भी अलग क्वालिटी/रेट का कच्चा माल बदलकर या "बदलाव बताएं" दबाकर अपने मन के हिसाब से डिज़ाइन बदलवा सकते हैं!`
-          : `${heardSummaryPrefix}मैं आपका अनुभवी SETU मास्टर कारीगर हूँ। आपके "${latestUserMsg.slice(0, 60)}" के लिए शुरुआती असली मॉडल ऊपर तैयार है। अब नीचे अलग-अलग क्वालिटी और रेट वाले **कच्चे माल** चुनें या अपनी पसंद बताकर मॉडल बदलें — पसंद आने पर ही कोटेशन मांगें!`),
+          : showDesignVisual
+          ? `${heardSummaryPrefix}मैं आपका अनुभवी SETU मास्टर कारीगर हूँ। आपके "${latestUserMsg.slice(0, 60)}" के लिए शुरुआती असली मॉडल ऊपर तैयार है। अब नीचे अलग-अलग क्वालिटी और रेट वाले **कच्चे माल** चुनें या अपनी पसंद बताकर मॉडल बदलें — पसंद आने पर ही कोटेशन मांगें!`
+          : `${heardSummaryPrefix}मैं आपका SETU मास्टर कारीगर हूँ। आपके "${latestUserMsg.slice(0, 60)}" के लिए ${cfg.titleHi} का काम समझ आ गया है — सही डिज़ाइन या रेट तय करने के लिए कृपया आकार (फीट में) या अपना लक्ष्य बजट बताएं।`),
       !ragGroundedText ? liveMatchesSummary : '',
       extraWorkNote.trim(),
     ]
@@ -4330,22 +5093,27 @@ Return ONLY valid JSON:
       engine: 'SETU Sovereign Master RAG Engine (Self-AI)',
       data: {
         unreadable: false,
-        intentMode: 'build_design',
-        interactionStage: 'explore_design',
+        intentMode: isObservationOnly ? 'observation' : 'build_design',
+        interactionStage: isObservationOnly ? 'observation' : 'explore_design',
         tradeCategory: cfg.tradeCategory,
         replyText: sovereignReplyText,
-        showMaterialPicker: true,
+        showMaterialPicker: showDesignVisual,
         productPickerProjectType: heuristicProjectType,
         customMaterialGroups: customGroupsFallback,
         sceneContextPrompt: sceneBase,
         isSafetyHazard: false,
-        visualPreviewReady: true,
+        visualPreviewReady: showDesignVisual,
         photorealisticPrompt: fluxPrompt,
-        inPlaceEditRequired: hasUploadedPhoto,
+        inPlaceEditRequired: Boolean(hasUploadedPhoto && showDesignVisual),
         inPlaceEditPrompt,
+        colorOnlyEdit: isColorOnly,
+        targetZone,
+        protectedObjects,
+        placementConfirmed,
+        measurementLabel,
         serverHasPaidImageEditor,
         renderedImageUrl: null,
-        textRenderRequired: Boolean(!hasUploadedPhoto),
+        textRenderRequired: Boolean(!hasUploadedPhoto && showDesignVisual),
         renderSeed,
         visualPlan: {
           designType: heuristicProjectType,
@@ -4354,9 +5122,22 @@ Return ONLY valid JSON:
           dimensionsLabel: dimInfo.summaryLabel || cfg.dimensions,
           afterCaption: 'अपने पसंद के कच्चे माल चुनें और लाइव मॉडल बदलकर देखें',
         },
-        threeWayQuotations: { includeQuotation: false },
+        threeWayQuotations: hasDetFallbackAmounts
+          ? buildBackendThreeWayQuotation({
+              projectType: heuristicProjectType,
+              projectTitle: cfg.titleHi,
+              dimensionsSummary: dimInfo.summaryLabel || cfg.dimensions,
+              estimatedDuration: cfg.duration,
+              locality: safeLocality,
+              customerBudget: detQuote?.budget ?? detectedBudget,
+              selectedProducts: cleanSelectedProducts,
+              areaScale: dimInfo.areaMultiplier,
+              deterministicQuote: detQuote,
+            })
+          : { includeQuotation: false },
         quotation: { includeQuotation: false },
-        customerBudget: detectedBudget,
+        quoteDraftState: mergedQuoteDraftState,
+        customerBudget: hasDetFallbackAmounts && detQuote?.budget !== null ? detQuote.budget : detectedBudget,
         locality: safeLocality,
         customerListeningSummary: listeningProfile.summaryChips,
         customerRejections: listeningProfile.rejections,
@@ -4732,9 +5513,11 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
     return res.status(anyQuotaExceeded ? 429 : 502).json({
       success: false,
       quotaExceeded: anyQuotaExceeded,
+      providerUnavailable: !anyQuotaExceeded,
+      lastGoodPreserved: true,
       error: anyQuotaExceeded
-        ? 'असली फोटो के अंदर एडिटिंग का आज का फ़्री GPU कोटा पूरा हो गया है — कृपया थोड़ी देर बाद प्रयास करें।'
-        : 'इन-फोटो एडिट पूरा नहीं हो सका — कृपया पुनः प्रयास करें।',
+        ? 'असली फोटो के अंदर एडिटिंग का आज का फ़्री GPU कोटा पूरा हो गया है — आपकी पिछली सही फोटो सुरक्षित है, कृपया थोड़ी देर बाद प्रयास करें।'
+        : 'इन-फोटो एडिट प्रदाता अभी उपलब्ध या कॉन्फ़िगर नहीं है — आपकी पिछली सही फोटो सुरक्षित रखी गई है। आप "पुनः प्रयास करें (Retry)" दबा सकते हैं।',
     });
   } catch (err) {
     console.error('[EditPhoto] Error:', err.message);
@@ -4924,25 +5707,59 @@ app.get('/api/materials', async (req, res) => {
 app.post('/api/materials', requireAuth, requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
     const body = req.body || {};
-    const mrp = Number(body.mrp);
+    const hasMrp = body.mrp !== undefined && body.mrp !== null && String(body.mrp).trim() !== '';
+    const mrp = hasMrp ? Number(body.mrp) : 0;
     const sellingPrice = Number(body.sellingPrice);
-    if (!body.name || !String(body.name).trim() || !Number.isFinite(mrp) || mrp <= 0 || !Number.isFinite(sellingPrice) || sellingPrice < 0) {
-      return res.status(400).json({ error: 'कृपया मटेरियल का नाम, मान्य MRP (> 0) और विक्रय मूल्य दर्ज करें।' });
+    if (!body.name || !String(body.name).trim() || !Number.isFinite(mrp) || mrp < 0 || !Number.isFinite(sellingPrice) || sellingPrice <= 0) {
+      return res.status(400).json({ error: 'कृपया मटेरियल का नाम, मान्य विक्रय मूल्य (> 0) और वैध MRP (या अज्ञात हेतु 0) दर्ज करें।' });
     }
+    if (mrp > 0 && sellingPrice > mrp) {
+      return res.status(400).json({ error: `विक्रय मूल्य (₹${Math.round(sellingPrice)}) दर्ज की गई MRP (₹${Math.round(mrp)}) से अधिक नहीं हो सकता।` });
+    }
+    const uniqueMatId = `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+    const listingMode = ['RETAIL', 'WHOLESALE', 'RENTAL', 'QUOTE_ONLY'].includes(String(body.listingMode || '').toUpperCase())
+      ? String(body.listingMode).toUpperCase()
+      : 'RETAIL';
     const payload = {
-      id: `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
-      customId: `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+      id: uniqueMatId,
+      customId: uniqueMatId,
       vendorId: req.user.vendorId || req.user.setuId || req.user.userId || 'v1',
+      ownerUserId: req.user.userId || '',
+      supplierId: req.user.supplierId || req.user.vendorId || '',
+      sku: asStr(body.sku || `SKU-${Date.now().toString().slice(-5)}`, 40).trim(),
+      hsnCode: asStr(body.hsnCode || '', 20).trim(),
+      listingMode,
+      variants: Array.isArray(body.variants) ? body.variants.slice(0, 12).map((v) => asStr(v, 40)) : [],
       name: asStr(body.name, 140).trim(),
       brand: asStr(body.brand || '', 80).trim(),
       category: asStr(body.category || 'general', 40).trim(),
       mrp: Math.round(mrp),
       sellingPrice: Math.round(sellingPrice),
+      quoteOnly: Boolean(body.quoteOnly || listingMode === 'QUOTE_ONLY'),
       unit: asStr(body.unit || 'प्रति नग', 50).trim(),
+      packSize: Math.max(1, Number(body.packSize) || 1),
+      minOrderQty: Math.max(1, Number(body.minOrderQty) || 1),
       bulkOffer: asStr(body.bulkOffer || '', 120).trim(),
+      bulkSlabs: Array.isArray(body.bulkSlabs)
+        ? body.bulkSlabs.slice(0, 6).map((s) => ({
+            minQty: Math.max(1, Number(s?.minQty) || 1),
+            maxQty: Number(s?.maxQty) > 0 ? Number(s.maxQty) : 999999,
+            unitPrice: Math.max(1, Math.round(Number(s?.unitPrice) || sellingPrice)),
+          }))
+        : [],
+      rentalUnit: ['hour', 'day', 'week', 'month'].includes(body.rentalUnit) ? body.rentalUnit : '',
+      rentalDeposit: Math.max(0, Math.round(Number(body.rentalDeposit) || 0)),
+      stockQty: Math.max(0, Math.round(body.stockQty !== undefined ? Number(body.stockQty) : 50)),
+      reservedQty: 0,
+      lowStockThreshold: Math.max(1, Math.round(Number(body.lowStockThreshold) || 5)),
+      gstPercent: Math.max(0, Math.min(28, Number(body.gstPercent ?? 18))),
+      deliveryFee: Math.max(0, Math.round(Number(body.deliveryFee) || 0)),
+      city: asStr(body.city || 'भोपाल', 60).trim(),
+      locality: asStr(body.locality || '', 80).trim(),
       storeName: asStr(body.storeName || req.user.tradeOrShop || 'SETU वेरिफाइड स्टोर', 120).trim(),
       storeDistance: asStr(body.storeDistance || '1.0 km दूर', 40).trim(),
-      inStock: body.inStock !== false,
+      inStock: body.inStock !== false && (body.stockQty === undefined || Number(body.stockQty) > 0),
+      isDemo: Boolean(req.user?.isDemo),
       image: typeof body.image === 'string' && (body.image.startsWith('/uploads/public/') || isSafeExternalUrl(body.image)) ? body.image : '',
     };
     if (getDbStatus().isMongoConnected) {
@@ -4987,24 +5804,55 @@ app.patch('/api/materials/:id', requireAuth, requireRole('VENDOR', 'ADMIN'), asy
   const updates = {};
   if (body.mrp !== undefined) {
     const v = Number(body.mrp);
-    if (!Number.isFinite(v) || v <= 0) return res.status(400).json({ error: 'MRP धनात्मक होना चाहिए।' });
+    if (!Number.isFinite(v) || v < 0) return res.status(400).json({ error: 'MRP नकारात्मक या अमान्य नहीं हो सकती।' });
     updates.mrp = Math.round(v);
   }
   if (body.sellingPrice !== undefined) {
     const v = Number(body.sellingPrice);
-    if (!Number.isFinite(v) || v < 0) return res.status(400).json({ error: 'विक्रय मूल्य अमान्य है।' });
+    if (!Number.isFinite(v) || v <= 0) return res.status(400).json({ error: 'विक्रय मूल्य धनात्मक (> 0) होना चाहिए।' });
     updates.sellingPrice = Math.round(v);
   }
   if (typeof body.inStock === 'boolean') updates.inStock = body.inStock;
+  if (body.stockQty !== undefined) {
+    const sq = Math.max(0, Math.round(Number(body.stockQty) || 0));
+    updates.stockQty = sq;
+    if (body.inStock === undefined) updates.inStock = sq > 0;
+  }
+  if (body.minOrderQty !== undefined) updates.minOrderQty = Math.max(1, Math.round(Number(body.minOrderQty) || 1));
+  if (['RETAIL', 'WHOLESALE', 'RENTAL', 'QUOTE_ONLY'].includes(String(body.listingMode || '').toUpperCase())) {
+    updates.listingMode = String(body.listingMode).toUpperCase();
+  }
+  if (typeof body.sku === 'string') updates.sku = asStr(body.sku, 40).trim();
+  if (typeof body.hsnCode === 'string') updates.hsnCode = asStr(body.hsnCode, 20).trim();
+  if (body.gstPercent !== undefined) updates.gstPercent = Math.max(0, Math.min(28, Number(body.gstPercent) || 0));
+  if (body.deliveryFee !== undefined) updates.deliveryFee = Math.max(0, Math.round(Number(body.deliveryFee) || 0));
+  if (Array.isArray(body.bulkSlabs)) updates.bulkSlabs = body.bulkSlabs.slice(0, 6);
+  if (['', 'hour', 'day', 'week', 'month'].includes(String(body.rentalUnit || ''))) updates.rentalUnit = String(body.rentalUnit || '');
+  if (body.rentalDeposit !== undefined) updates.rentalDeposit = Math.max(0, Math.round(Number(body.rentalDeposit) || 0));
   if (typeof body.bulkOffer === 'string') updates.bulkOffer = asStr(body.bulkOffer, 120).trim();
   if (typeof body.name === 'string' && body.name.trim()) updates.name = asStr(body.name, 140).trim();
+
+  const canModifyMaterial = (m) => {
+    if (req.user.role === 'ADMIN') return true;
+    const ownerKeys = new Set([req.user.userId, req.user.vendorId, req.user.setuId, req.user.supplierId].filter(Boolean));
+    return (
+      (m.ownerUserId && ownerKeys.has(m.ownerUserId)) ||
+      (m.vendorId && ownerKeys.has(m.vendorId)) ||
+      (m.supplierId && ownerKeys.has(m.supplierId))
+    );
+  };
 
   try {
     if (getDbStatus().isMongoConnected) {
       const m = await models.Material.findOne(buildIdQuery(id));
       if (!m) return res.status(404).json({ error: 'मटेरियल नहीं मिला।' });
-      if (req.user.role !== 'ADMIN' && m.vendorId && m.vendorId !== (req.user.vendorId || req.user.setuId)) {
+      if (!canModifyMaterial(m)) {
         return res.status(403).json({ error: '⛔ अस्वीकृत: आप केवल अपने स्टोर के मटेरियल बदल सकते हैं।' });
+      }
+      const nextMrp = updates.mrp !== undefined ? updates.mrp : Number(m.mrp || 0);
+      const nextSelling = updates.sellingPrice !== undefined ? updates.sellingPrice : Number(m.sellingPrice || 0);
+      if (nextMrp > 0 && nextSelling > nextMrp) {
+        return res.status(400).json({ error: `विक्रय मूल्य (₹${nextSelling}) MRP (₹${nextMrp}) से अधिक नहीं हो सकता।` });
       }
       Object.assign(m, updates, { updatedAt: new Date() });
       await m.save();
@@ -5013,8 +5861,13 @@ app.patch('/api/materials/:id', requireAuth, requireRole('VENDOR', 'ADMIN'), asy
     const localData = readLocalDb();
     const m = (localData.materials || []).find((item) => item.id === id || item.customId === id);
     if (!m) return res.status(404).json({ error: 'मटेरियल नहीं मिला।' });
-    if (req.user.role !== 'ADMIN' && m.vendorId && m.vendorId !== (req.user.vendorId || req.user.setuId)) {
+    if (!canModifyMaterial(m)) {
       return res.status(403).json({ error: '⛔ अस्वीकृत: आप केवल अपने स्टोर के मटेरियल बदल सकते हैं।' });
+    }
+    const nextMrp = updates.mrp !== undefined ? updates.mrp : Number(m.mrp || 0);
+    const nextSelling = updates.sellingPrice !== undefined ? updates.sellingPrice : Number(m.sellingPrice || 0);
+    if (nextMrp > 0 && nextSelling > nextMrp) {
+      return res.status(400).json({ error: `विक्रय मूल्य (₹${nextSelling}) MRP (₹${nextMrp}) से अधिक नहीं हो सकता।` });
     }
     Object.assign(m, updates);
     writeLocalDb(localData);
@@ -5029,6 +5882,10 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
   try {
     let totalBookings = 0;
     let totalUsers = 0;
+    let totalCancellations = 0;
+    let totalSupplySales = 0;
+    let demoExcludedUsers = 0;
+    let demoExcludedBookings = 0;
     let kycApplications = [];
     let disputes = [];
     let grossPlatformVolume = 0;
@@ -5036,24 +5893,44 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
     let platformCommissionEarned = 0;
 
     if (getDbStatus().isMongoConnected) {
-      totalBookings = await models.Booking.countDocuments();
-      totalUsers = await models.User.countDocuments();
-      kycApplications = await models.KycApplication.find().sort({ createdAt: -1 }).limit(50).lean();
-      disputes = await models.Dispute.find().sort({ createdAt: -1 }).limit(30).lean();
-      const allBookings = await models.Booking.find().select('grandTotal escrowAdvanceToken contractorPlatformFee status').lean();
-      for (const b of allBookings) {
+      const [allUsers, allBookings, allSupplyOrders, rawKyc, rawDisputes] = await Promise.all([
+        models.User.find().select('setuId name role tradeOrShop phone idProofUrl kycVerified demo isDemo createdAt').lean(),
+        models.Booking.find().select('customId grandTotal escrowAdvanceToken contractorPlatformFee isFeeDeducted status demo isDemo customerId contractorId').lean(),
+        models.SupplyOrder ? models.SupplyOrder.find().select('customId grandTotal status isDemo').lean() : [],
+        models.KycApplication.find().sort({ createdAt: -1 }).limit(100).lean(),
+        models.Dispute.find().sort({ createdAt: -1 }).limit(50).lean(),
+      ]);
+
+      const liveUsers = allUsers.filter((u) => !isDemoRecord(u));
+      const liveBookings = allBookings.filter((b) => !isDemoRecord(b));
+      const liveOrders = allSupplyOrders.filter((o) => !isDemoRecord(o));
+      demoExcludedUsers = allUsers.length - liveUsers.length;
+      demoExcludedBookings = allBookings.length - liveBookings.length;
+
+      totalUsers = liveUsers.length;
+      totalBookings = liveBookings.length;
+      kycApplications = rawKyc.filter((k) => !isDemoRecord(k));
+      disputes = rawDisputes.filter((d) => !isDemoRecord(d));
+
+      for (const b of liveBookings) {
         const gt = Number(b.grandTotal) || 0;
-        grossPlatformVolume += gt;
-        if (!['COMPLETED', 'CANCELLED', 'REJECTED'].includes(b.status)) {
+        if (['CANCELLED', 'REJECTED'].includes(b.status)) {
+          totalCancellations += 1;
+        } else {
+          grossPlatformVolume += gt;
+        }
+        if (!['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(b.status)) {
           escrowFundsHeld += Number(b.escrowAdvanceToken) || 0;
         }
-        platformCommissionEarned += Number(b.contractorPlatformFee) || 0;
+        if (b.isFeeDeducted || ['COMPLETED', 'SETTLED'].includes(b.status)) {
+          platformCommissionEarned += Number(b.contractorPlatformFee) || 0;
+        }
+      }
+      for (const o of liveOrders) {
+        if (!['CANCELLED', 'RETURNED'].includes(o.status)) totalSupplySales += Number(o.grandTotal) || 0;
       }
 
-      const registeredPartners = await models.User.find({
-        role: { $in: ['CONTRACTOR', 'VENDOR'] }
-      }).sort({ createdAt: -1 }).limit(30).lean();
-
+      const registeredPartners = liveUsers.filter((u) => u.role === 'CONTRACTOR' || u.role === 'VENDOR');
       const existingPhones = new Set(kycApplications.map((k) => k.phone));
       for (const p of registeredPartners) {
         if (!existingPhones.has(p.phone)) {
@@ -5075,21 +5952,38 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
       }
     } else {
       const localData = readLocalDb();
-      const bookings = localData.bookings || [];
-      totalBookings = bookings.length;
-      totalUsers = (localData.users || []).length;
-      kycApplications = [...(localData.kycApplications || [])];
-      disputes = localData.disputes || [];
+      const allUsers = localData.users || [];
+      const allBookings = localData.bookings || [];
+      const allOrders = localData.supplyOrders || [];
+      const liveUsers = allUsers.filter((u) => !isDemoRecord(u));
+      const liveBookings = allBookings.filter((b) => !isDemoRecord(b));
+      const liveOrders = allOrders.filter((o) => !isDemoRecord(o));
+      demoExcludedUsers = allUsers.length - liveUsers.length;
+      demoExcludedBookings = allBookings.length - liveBookings.length;
 
-      for (const b of bookings) {
-        grossPlatformVolume += Number(b.grandTotal ?? b.totalLaborAmount) || 0;
-        if (!['COMPLETED', 'CANCELLED', 'REJECTED'].includes(b.status)) {
+      totalBookings = liveBookings.length;
+      totalUsers = liveUsers.length;
+      kycApplications = (localData.kycApplications || []).filter((k) => !isDemoRecord(k));
+      disputes = (localData.disputes || []).filter((d) => !isDemoRecord(d));
+
+      for (const b of liveBookings) {
+        if (['CANCELLED', 'REJECTED'].includes(b.status)) {
+          totalCancellations += 1;
+        } else {
+          grossPlatformVolume += Number(b.grandTotal ?? b.totalLaborAmount) || 0;
+        }
+        if (!['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(b.status)) {
           escrowFundsHeld += Number(b.escrowAdvanceToken) || 0;
         }
-        platformCommissionEarned += Number(b.contractorPlatformFee) || 0;
+        if (b.isFeeDeducted || ['COMPLETED', 'SETTLED'].includes(b.status)) {
+          platformCommissionEarned += Number(b.contractorPlatformFee) || 0;
+        }
+      }
+      for (const o of liveOrders) {
+        if (!['CANCELLED', 'RETURNED'].includes(o.status)) totalSupplySales += Number(o.grandTotal) || 0;
       }
 
-      const registeredPartners = (localData.users || []).filter(
+      const registeredPartners = liveUsers.filter(
         (u) => u.role === 'CONTRACTOR' || u.role === 'VENDOR'
       );
       const existingPhones = new Set(kycApplications.map((k) => k.phone));
@@ -5116,6 +6010,11 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
       metrics: {
         totalBookings,
         totalUsers,
+        totalCancellations,
+        totalSupplySales,
+        demoExcluded: true,
+        demoExcludedUsers,
+        demoExcludedBookings,
         grossPlatformVolume,
         escrowFundsHeld,
         platformCommissionEarned,
@@ -5164,18 +6063,20 @@ app.get('/api/ai/insights', (req, res) => {
   });
 });
 
-// 19. Admin KYC Action (Approve / Reject — MongoDB + Local DB + Synthesized Partner Fallback)
+// 19. Admin KYC Action (Approve / Reject — MongoDB + Local DB + Supplier Verification + Reviewer Notes + Audit)
+let recordAdminAuditFn = async () => {};
 app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req, res) => {
-  const { id, action, phone } = req.body || {};
+  const { id, action, phone, reviewerNotes = '' } = req.body || {};
   if (!['APPROVED', 'REJECTED'].includes(action)) {
     return res.status(400).json({ error: 'अमान्य कार्रवाई।' });
   }
+  const safeNotes = asStr(reviewerNotes || '', 240).trim();
 
   try {
     if (getDbStatus().isMongoConnected) {
       let kyc = await models.KycApplication.findOneAndUpdate(
         buildIdQuery(id),
-        { $set: { status: action, reviewedAt: new Date() } },
+        { $set: { status: action, reviewerNotes: safeNotes, reviewedAt: new Date() } },
         { new: true }
       );
       if (!kyc && (phone || (typeof id === 'string' && id.startsWith('kyc_SETU-')))) {
@@ -5192,6 +6093,7 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
             phone: partner.phone,
             docNumber: partner.setuId,
             status: action,
+            reviewerNotes: safeNotes,
             reviewedAt: new Date(),
           });
         }
@@ -5201,6 +6103,10 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       const isVerified = action === 'APPROVED';
       await models.User.updateOne({ phone: kyc.phone }, { $set: { kycVerified: isVerified } });
       await models.Contractor.updateOne({ phone: kyc.phone }, { $set: { verified: isVerified } });
+      if (models.Supplier) {
+        await models.Supplier.updateOne({ phone: kyc.phone }, { $set: { verified: isVerified } });
+      }
+      await recordAdminAuditFn(req.user, `KYC_${action}`, 'KYC', kyc.customId || id, { phone: kyc.phone, notes: safeNotes });
 
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
@@ -5209,7 +6115,7 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
           title: isVerified ? '✅ आपकी KYC सत्यापित हो गई!' : '⚠️ KYC आवेदन अस्वीकृत',
           message: isVerified
             ? 'बधाई हो! आपका SETU ब्लू टिक सक्रिय हो गया है और आपकी प्रोफाइल सबसे ऊपर दिखेगी।'
-            : 'कृपया अपने दस्तावेज जांचें और पुनः सबमिट करें।',
+            : `कृपया अपने दस्तावेज जांचें${safeNotes ? ` (${safeNotes})` : ''} और पुनः सबमिट करें।`,
           targetRole: kyc.role || 'CONTRACTOR',
           targetPhone: kyc.phone || '',
         }
@@ -5240,13 +6146,18 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       if (!kyc) return res.status(404).json({ error: 'केवाईसी आवेदन नहीं मिला।' });
 
       kyc.status = action;
+      kyc.reviewerNotes = safeNotes;
+      kyc.reviewedAt = new Date().toISOString();
       const isVerified = action === 'APPROVED';
       const u = (localData.users || []).find((item) => item.phone === kyc.phone);
       if (u) u.kycVerified = isVerified;
       const c = (localData.contractors || []).find((item) => item.phone === kyc.phone);
       if (c) c.verified = isVerified;
+      const s = (localData.suppliers || []).find((item) => item.phone === kyc.phone || (u && item.userId === u.id));
+      if (s) s.verified = isVerified;
 
       writeLocalDb(localData);
+      await recordAdminAuditFn(req.user, `KYC_${action}`, 'KYC', kyc.customId || id, { phone: kyc.phone, notes: safeNotes });
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
         {
@@ -5254,7 +6165,7 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
           title: isVerified ? '✅ आपकी KYC सत्यापित हो गई!' : '⚠️ KYC आवेदन अस्वीकृत',
           message: isVerified
             ? 'बधाई हो! आपका SETU ब्लू टिक सक्रिय हो गया है और आपकी प्रोफाइल सबसे ऊपर दिखेगी।'
-            : 'कृपया अपने दस्तावेज जांचें और पुनः सबमिट करें।',
+            : `कृपया अपने दस्तावेज जांचें${safeNotes ? ` (${safeNotes})` : ''} और पुनः सबमिट करें।`,
           targetRole: kyc.role || 'CONTRACTOR',
           targetPhone: kyc.phone || '',
         }
@@ -5266,7 +6177,7 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
   }
 });
 
-// 20. Admin Disputes Management (List + Resolve)
+// 20. Admin Disputes Management (List + Resolve/Refund Updating Linked Booking + Notifications + Audit)
 app.get('/api/disputes', requireAuth, requireRole('ADMIN'), async (req, res) => {
   try {
     let disputes = [];
@@ -5285,23 +6196,61 @@ app.get('/api/disputes', requireAuth, requireRole('ADMIN'), async (req, res) => 
 app.post('/api/disputes/:id/resolve', requireAuth, requireRole('ADMIN'), async (req, res) => {
   const { id } = req.params;
   const resolution = ['RESOLVED', 'REFUNDED'].includes(req.body?.status) ? req.body.status : 'RESOLVED';
+  const notes = asStr(req.body?.resolutionNotes || req.body?.notes || '', 260).trim();
   try {
+    let dispute = null;
     if (getDbStatus().isMongoConnected) {
-      const dispute = await models.Dispute.findOneAndUpdate(
+      dispute = await models.Dispute.findOneAndUpdate(
         buildIdQuery(id),
-        { $set: { status: resolution } },
+        { $set: { status: resolution, resolutionNotes: notes, resolvedBy: req.user.setuId || 'ADMIN', resolvedAt: new Date() } },
         { new: true }
       );
       if (!dispute) return res.status(404).json({ error: 'विवाद प्रकरण नहीं मिला।' });
-      return res.json({ success: true, message: 'विवाद सफलतापूर्वक निपटाया गया।', dispute });
+      if (dispute.bookingId) {
+        await models.Booking.updateOne(
+          buildIdQuery(dispute.bookingId),
+          {
+            $set: {
+              status: resolution === 'REFUNDED' ? 'CANCELLED' : 'SETTLED',
+              refundStatus: resolution === 'REFUNDED' ? 'REFUNDED' : 'NONE',
+              ...(resolution === 'REFUNDED' ? { paymentStatus: 'REFUNDED' } : {}),
+            },
+          }
+        );
+      }
     } else {
       const localData = readLocalDb();
-      const dispute = (localData.disputes || []).find((d) => d.id === id || d.customId === id);
+      dispute = (localData.disputes || []).find((d) => d.id === id || d.customId === id);
       if (!dispute) return res.status(404).json({ error: 'विवाद प्रकरण नहीं मिला।' });
       dispute.status = resolution;
+      dispute.resolutionNotes = notes;
+      dispute.resolvedBy = req.user.setuId || 'ADMIN';
+      dispute.resolvedAt = new Date().toISOString();
+      if (dispute.bookingId) {
+        const bk = (localData.bookings || []).find((b) => b.id === dispute.bookingId || b.customId === dispute.bookingId);
+        if (bk) {
+          bk.status = resolution === 'REFUNDED' ? 'CANCELLED' : 'SETTLED';
+          bk.refundStatus = resolution === 'REFUNDED' ? 'REFUNDED' : 'NONE';
+          if (resolution === 'REFUNDED') bk.paymentStatus = 'REFUNDED';
+        }
+      }
       writeLocalDb(localData);
-      return res.json({ success: true, message: 'विवाद सफलतापूर्वक निपटाया गया।', dispute });
     }
+    await recordAdminAuditFn(req.user, `DISPUTE_${resolution}`, 'DISPUTE', id, { bookingId: dispute.bookingId || '', notes });
+    if (dispute.customerPhone) {
+      await emitNotification(
+        { getDbStatus, models, readLocalDb, writeLocalDb },
+        {
+          type: 'DISPUTE_RESOLVED',
+          title: resolution === 'REFUNDED' ? '💸 विवाद पर रिफंड स्वीकृत' : '⚖️ विवाद निपटाया गया',
+          message: `प्रकरण "${dispute.jobTitle}" (${resolution})${notes ? `: ${notes}` : ''}`,
+          targetRole: 'CUSTOMER',
+          targetPhone: dispute.customerPhone,
+          meta: { disputeId: id, bookingId: dispute.bookingId || '' },
+        }
+      );
+    }
+    return res.json({ success: true, message: 'विवाद सफलतापूर्वक निपटाया गया।', dispute });
   } catch (err) {
     res.status(500).json({ error: 'विवाद निपटान त्रुटि: ' + err.message });
   }
@@ -5356,14 +6305,24 @@ app.post('/api/admin/purge-data', requireAuth, requireRole('ADMIN'), async (req,
   }
   try {
     if (getDbStatus().isMongoConnected) {
-      const [uRes, cRes, mRes, bRes, kRes, dRes] = await Promise.all([
+      const [uRes, cRes, mRes, bRes, kRes, dRes, nRes, akRes, sRes, jRes, biRes, soRes, rRes, msgRes, stRes] = await Promise.all([
         models.User.deleteMany({}),
         models.Contractor.deleteMany({}),
         models.Material.deleteMany({}),
         models.Booking.deleteMany({}),
         models.KycApplication.deleteMany({}),
         models.Dispute.deleteMany({}),
+        models.Notification.deleteMany({}),
+        models.AiKnowledge.deleteMany({}),
+        models.Supplier ? models.Supplier.deleteMany({}) : { deletedCount: 0 },
+        models.JobPost ? models.JobPost.deleteMany({}) : { deletedCount: 0 },
+        models.Bid ? models.Bid.deleteMany({}) : { deletedCount: 0 },
+        models.SupplyOrder ? models.SupplyOrder.deleteMany({}) : { deletedCount: 0 },
+        models.Review ? models.Review.deleteMany({}) : { deletedCount: 0 },
+        models.Message ? models.Message.deleteMany({}) : { deletedCount: 0 },
+        models.SupportTicket ? models.SupportTicket.deleteMany({}) : { deletedCount: 0 },
       ]);
+      await recordAdminAuditFn(req.user, 'PURGE_ALL_DATA', 'DATABASE', 'mongo', {});
       return res.json({
         success: true,
         engine: 'mongodb',
@@ -5374,17 +6333,20 @@ app.post('/api/admin/purge-data', requireAuth, requireRole('ADMIN'), async (req,
           bookings: bRes.deletedCount || 0,
           kycApplications: kRes.deletedCount || 0,
           disputes: dRes.deletedCount || 0,
+          notifications: nRes.deletedCount || 0,
+          aiKnowledge: akRes.deletedCount || 0,
+          suppliers: sRes.deletedCount || 0,
+          jobs: jRes.deletedCount || 0,
+          bids: biRes.deletedCount || 0,
+          supplyOrders: soRes.deletedCount || 0,
+          reviews: rRes.deletedCount || 0,
+          messages: msgRes.deletedCount || 0,
+          supportTickets: stRes.deletedCount || 0,
         },
       });
     }
-      const emptyDb = {
-      users: [],
-      contractors: [],
-      materials: [],
-      bookings: [],
-      kycApplications: [],
-      disputes: [],
-      notifications: [],
+    const emptyDb = {
+      ...emptyDbShape(),
       financials: {
         grossPlatformVolume: 0,
         escrowFundsHeld: 0,
@@ -5393,18 +6355,19 @@ app.post('/api/admin/purge-data', requireAuth, requireRole('ADMIN'), async (req,
       },
     };
     writeLocalDb(emptyDb);
+    await recordAdminAuditFn(req.user, 'PURGE_ALL_DATA', 'DATABASE', 'local', {});
     return res.json({ success: true, engine: 'local', cleared: true });
   } catch (err) {
     res.status(500).json({ error: 'डेटाबेस साफ़ करने में त्रुटि: ' + err.message });
   }
 });
 
-// 21. In-App Notification Center Routes + Python Quantitative BOQ Helper
-app.get('/api/notifications', optionalAuth, async (req, res) => {
+// 21. In-App Notification Center Routes (Authenticated Only — No Guest DB Reads/Writes)
+app.get('/api/notifications', requireAuth, async (req, res) => {
   try {
     const out = await listNotificationsForActor(
       { getDbStatus, models, readLocalDb, writeLocalDb },
-      req.user || null,
+      req.user,
       40
     );
     return res.json({ success: true, ...out });
@@ -5413,12 +6376,12 @@ app.get('/api/notifications', optionalAuth, async (req, res) => {
   }
 });
 
-app.post('/api/notifications/read', optionalAuth, async (req, res) => {
+app.post('/api/notifications/read', requireAuth, async (req, res) => {
   try {
     const notifId = req.body?.id ? String(req.body.id).slice(0, 80) : undefined;
     await markActorNotificationsRead(
       { getDbStatus, models, readLocalDb, writeLocalDb },
-      req.user || null,
+      req.user,
       notifId
     );
     return res.json({ success: true });
@@ -5615,33 +6578,43 @@ async function gatherAdminControlState() {
   let disputes = [];
 
   if (dbStatus.isMongoConnected) {
-    [users, contractors, materials, bookings, kycApplications, disputes] = await Promise.all([
-      models.User.find().select('-passwordHash').sort({ createdAt: -1 }).limit(60).lean(),
-      models.Contractor.find().select('-bankAccount -ifscCode').sort({ createdAt: -1 }).limit(60).lean(),
-      models.Material.find().sort({ createdAt: -1 }).limit(60).lean(),
-      models.Booking.find().select('-completionOtp').sort({ createdAt: -1 }).limit(60).lean(),
-      models.KycApplication.find().sort({ createdAt: -1 }).limit(50).lean(),
-      models.Dispute.find().sort({ createdAt: -1 }).limit(30).lean(),
+    const [rawUsers, rawContractors, rawMaterials, rawBookings, rawKyc, rawDisputes] = await Promise.all([
+      models.User.find().select('-passwordHash').sort({ createdAt: -1 }).limit(120).lean(),
+      models.Contractor.find().select('-bankAccount -ifscCode -upiId -accountHolderName').sort({ createdAt: -1 }).limit(120).lean(),
+      models.Material.find().sort({ createdAt: -1 }).limit(120).lean(),
+      models.Booking.find().select('-completionOtp').sort({ createdAt: -1 }).limit(120).lean(),
+      models.KycApplication.find().sort({ createdAt: -1 }).limit(100).lean(),
+      models.Dispute.find().sort({ createdAt: -1 }).limit(60).lean(),
     ]);
+    users = rawUsers.filter((u) => !isDemoRecord(u));
+    contractors = rawContractors.filter((c) => !isDemoRecord(c));
+    materials = rawMaterials.filter((m) => !isDemoRecord(m));
+    bookings = rawBookings.filter((b) => !isDemoRecord(b));
+    kycApplications = rawKyc.filter((k) => !isDemoRecord(k));
+    disputes = rawDisputes.filter((d) => !isDemoRecord(d));
   } else {
     const localData = readLocalDb();
-    users = (localData.users || []).map(({ passwordHash: _p, ...u }) => u);
-    contractors = localData.contractors || [];
-    materials = localData.materials || [];
-    bookings = (localData.bookings || []).map(({ completionOtp: _o, ...b }) => b);
-    kycApplications = localData.kycApplications || [];
-    disputes = localData.disputes || [];
+    users = (localData.users || []).filter((u) => !isDemoRecord(u)).map(({ passwordHash: _p, idProofUrl: _id, ...u }) => u);
+    contractors = (localData.contractors || []).filter((c) => !isDemoRecord(c)).map(({ bankAccount: _b, ifscCode: _i, upiId: _u, accountHolderName: _a, ...c }) => c);
+    materials = (localData.materials || []).filter((m) => !isDemoRecord(m));
+    bookings = (localData.bookings || []).filter((b) => !isDemoRecord(b)).map(({ completionOtp: _o, ...b }) => b);
+    kycApplications = (localData.kycApplications || []).filter((k) => !isDemoRecord(k));
+    disputes = (localData.disputes || []).filter((d) => !isDemoRecord(d));
   }
 
   let grossPlatformVolume = 0;
   let escrowFundsHeld = 0;
   let platformCommissionEarned = 0;
   for (const b of bookings) {
-    grossPlatformVolume += Number(b.grandTotal ?? b.totalLaborAmount) || 0;
-    if (!['COMPLETED', 'CANCELLED', 'REJECTED'].includes(b.status)) {
+    if (!['CANCELLED', 'REJECTED'].includes(b.status)) {
+      grossPlatformVolume += Number(b.grandTotal ?? b.totalLaborAmount) || 0;
+    }
+    if (!['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(b.status)) {
       escrowFundsHeld += Number(b.escrowAdvanceToken) || 0;
     }
-    platformCommissionEarned += Number(b.contractorPlatformFee) || 0;
+    if (b.isFeeDeducted || ['COMPLETED', 'SETTLED'].includes(b.status)) {
+      platformCommissionEarned += Number(b.contractorPlatformFee) || 0;
+    }
   }
 
   const pyProbe = await invokePythonEngine('boq_audit', { projectType: 'house', areaSqFt: 100 });
@@ -6025,6 +6998,30 @@ app.post('/api/admin/ai/command', requireAuth, requireRole('ADMIN'), async (req,
     return res.status(500).json({ success: false, error: 'SETU-HERO AI त्रुटि: ' + err.message });
   }
 });
+
+// Mount Phase P3 Marketplace, Supplier Quote-Cart, Multi-Bid Jobs, Verified Reviews, Chat & Admin Routes
+const p3Hooks = registerP3Routes(app, {
+  mongoose,
+  getDbStatus,
+  models,
+  readLocalDb,
+  writeLocalDb,
+  requireAuth,
+  optionalAuth,
+  requireRole,
+  asStr,
+  buildIdQuery,
+  canAccessBooking,
+  sanitizeBookingForActor,
+  loadMutableBooking,
+  emitNotification,
+  PRIVATE_UPLOADS_DIR,
+  buildCloudinaryAssetDownloadUrl,
+  aiRateLimiter,
+});
+if (p3Hooks && typeof p3Hooks.recordAdminAudit === 'function') {
+  recordAdminAuditFn = p3Hooks.recordAdminAudit;
+}
 
 // Serve frontend dist if available (NEVER hijack /api or missing /uploads paths!)
 const DIST_DIR = path.join(__dirname, '../dist');

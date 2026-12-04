@@ -1,9 +1,15 @@
 import { Contractor, MaterialItem } from './mockData';
+import {
+  parseExplicitBudget,
+  DeterministicQuoteSummary,
+} from '../../shared/quoteEngine';
+import { detectProjectTypeUnified } from '../../shared/tradeTaxonomy';
 
 export type PriceTier = 'budget' | 'standard' | 'luxury';
 
 export interface ShowroomProduct {
   id: string;
+  sku?: string;
   name: string;
   brand: string;
   qualitySpec?: string;
@@ -12,6 +18,18 @@ export interface ShowroomProduct {
   unit: string;
   approxQtyMultiplier?: number;
   supplierName: string;
+  supplierId?: string;
+  location?: string;
+  finish?: string;
+  thickness?: string;
+  grade?: string;
+  packSize?: string;
+  stockCount?: number;
+  stockStatus?: string;
+  deliveryInfo?: string;
+  warranty?: string;
+  swatchHex?: string;
+  isApproxTextureMatch?: boolean;
   imageUrl: string;
   visualDescriptor: string;
 }
@@ -68,84 +86,13 @@ function stripClientNegatedClauses(text = ''): string {
  * Normalizes any AI or user-provided project tag strictly so explicit customer text
  * ALWAYS takes priority over hallucinated/stale AI tags, handles negations & Hinglish spellings.
  */
-export function normalizeProjectType(rawType?: string | null, contextText = ''): ShowroomProjectType {
+export function normalizeProjectType(
+  rawType?: string | null,
+  contextText = '',
+  activeProjectType?: string | null
+): ShowroomProjectType {
   const cleanedText = stripClientNegatedClauses(contextText);
-  const textOnly = cleanedText.toLowerCase().trim();
-
-  const exactKeys: ShowroomProjectType[] = [
-    'bed',
-    'kitchen',
-    'wardrobe',
-    'tv_unit_living',
-    'door_window',
-    'house',
-    'tiles_flooring',
-    'false_ceiling',
-    'bathroom',
-    'painting',
-    'electrical',
-    'iron_gate',
-    'custom',
-  ];
-  const rawLower = (rawType || '').toLowerCase().trim() as ShowroomProjectType;
-
-  // 1. Check explicit user contextText FIRST so hallucinated rawType never overrides what customer asked!
-  if (textOnly) {
-    if (/(पेंट|पुट्टी|पॉलिश|वाटरप्रूफ|रंगना|paint|putty|polish|repaint)/i.test(textOnly) && !/(नया बेड|नया दरवाजा|नया किचन|नई अलमारी|build|banwana|बनवाना)/i.test(textOnly)) {
-      return 'painting';
-    }
-    if (/पूजा घर|पूजा रूम|पूजा कक्ष|pooja ghar|puja ghar|pooja room|mandir|मंदिर|temple|mandap/.test(textOnly)) {
-      return 'custom';
-    }
-    if (/ड्रेसिंग टेबल|dressing table|ड्रेसिंग यूनिट|dressing unit|ऑफिस केबिन|ऑफिस डेस्क|स्टडी टेबल|study table|office cabin|reception counter|शॉप काउंटर|दुकान काउंटर/.test(textOnly)) {
-      return 'custom';
-    }
-    if (/बेड(?=$|[\s,।.!?])|डबल बेड|सिंगल बेड|पलंग|पलँग|तखत|दीवान|\bbed\b|double bed|king bed|queen bed|hydraulic bed|\bcot\b|palangh?|takhat/.test(textOnly)) {
-      return 'bed';
-    }
-    if (/अलमारी|वॉर्डरोब|wardrobe|almirah|almari|almera|almira|cupboard|closet/.test(textOnly)) {
-      return 'wardrobe';
-    }
-    if (/किचन|रसोई|rasoi|kitchen|modular kitchen/.test(textOnly)) {
-      return 'kitchen';
-    }
-    if (/दरवाजा|दरवाज़ा|चौखट|खिड़की|पल्ला|\bdoor\b|window|chaukhat|chowkhat|darwa?za|khidaki|khidki/.test(textOnly)) {
-      return 'door_window';
-    }
-    if (/गेट|ग्रिल|रेलिंग|टीन शेड|शेड|शटर|लोहा|वेल्ड|\bgate\b|grill|railing|shed|steel|iron|fabrication/.test(textOnly)) {
-      return 'iron_gate';
-    }
-    if (/फॉल सीलिंग|सीलिंग|पीओपी|पैनल|ceiling|\bpop\b|gypsum|pvc panel/.test(textOnly)) {
-      return 'false_ceiling';
-    }
-    if (/टाइल्स|टाइल|मार्बल|ग्रेनाइट|फ्लोरिंग|फर्श|सीढ़ी|tile|marble|granite|flooring|farsh|stair/.test(textOnly)) {
-      return 'tiles_flooring';
-    }
-    if (/पेंट|पुट्टी|रंग|सफेदी|वाटरप्रूफ|पॉलिश|paint|putty|waterproof/.test(textOnly)) {
-      return 'painting';
-    }
-    if (/बिजली|वायर|स्विच|पंखा|झूमर|लाइट|सोलर|\bac\b|एसी |cooling|electric|wiring|light|mcb/.test(textOnly)) {
-      return 'electrical';
-    }
-    if (/बाथरूम|टॉयलेट|वॉशरूम|नहाने|गीजर|प्लंब|bathroom|washroom|toilet|sanitary|geyser/.test(textOnly)) {
-      return 'bathroom';
-    }
-    if (/टीवी|सोफा|डाइनिंग|मेज|कुर्सी|टेबल|tv unit|sofa|dining|crockery|living room|लिविंग रूम/.test(textOnly)) {
-      return 'tv_unit_living';
-    }
-    if (/घर|मकान|कमरा बना|दीवार बना|छत बना|छत टपक|प्लॉट|लेंटर|नींव|चिनाई|बिल्डिंग|house|home|makan|plot|wall|roof|duplex|masonry/.test(textOnly)) {
-      return 'house';
-    }
-    if (/काउंटर|counter|दुकान|dukaan?|shop|केबिन|cabin|ऑफिस|office|झूला|झुला|jhoola|jhula|jula|swing|ड्रेसिंग|dressing|bookshelf|shoe rack|shoe stand|partition/.test(textOnly)) {
-      return 'custom';
-    }
-  }
-
-  // 2. Fallback to AI-provided rawType when text alone was generic (e.g. "इसका कलर बदलो")
-  if (exactKeys.includes(rawLower)) {
-    return rawLower;
-  }
-  return 'custom';
+  return detectProjectTypeUnified(cleanedText, rawType, activeProjectType) as ShowroomProjectType;
 }
 
 /**
@@ -1394,70 +1341,12 @@ export function getRegionalRateProfile(locality = 'भोपाल'): RegionalRa
  * Parses explicit monetary budgets from text cleanly without falsely matching PIN codes or phone numbers.
  * Prioritizes current message budget (including Hindi words/fractions) over stale drawer preset.
  */
-function parseSingleBudgetStringClient(rawText = ''): number | null {
-  const clean = (rawText || '').replace(/,/g, '').trim();
-  if (!clean) return null;
-  if (/(?:बजट|budget|rs|₹)\s*[:=]?\s*-\d+/i.test(clean)) return null;
-
-  if (/डेढ़\s*(?:लाख|lakh|lac)/i.test(clean)) return 150000;
-  if (/सवा\s*(?:लाख|lakh|lac)/i.test(clean)) return 125000;
-  if (/ढाई\s*(?:लाख|lakh|lac)/i.test(clean)) return 250000;
-  if (/पौने\s*दो\s*(?:लाख|lakh|lac)/i.test(clean)) return 175000;
-  if (/पचास\s*(?:हजार|hajar)/i.test(clean)) return 50000;
-  if (/बीस\s*(?:हजार|hajar)/i.test(clean)) return 20000;
-  if (/तीस\s*(?:हजार|hajar)/i.test(clean)) return 30000;
-  if (/चालीस\s*(?:हजार|hajar)/i.test(clean)) return 40000;
-  if (/साठ\s*(?:हजार|hajar)/i.test(clean)) return 60000;
-  if (/अस्सी\s*(?:हजार|hajar)/i.test(clean)) return 80000;
-
-  const croreMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:करोड़|करोड|crore|cr\b)/i);
-  if (croreMatch) {
-    const val = Math.round(parseFloat(croreMatch[1]) * 10000000);
-    if (val >= 1000000 && val <= 100000000) return val;
-  }
-
-  const sadheLakhMatch = clean.match(/साढ़े\s*(\d+(?:\.\d+)?)\s*(?:लाख|lakh|lac)/i);
-  if (sadheLakhMatch) {
-    const val = Math.round((parseFloat(sadheLakhMatch[1]) + 0.5) * 100000);
-    if (val >= 50000 && val <= 50000000) return val;
-  }
-
-  const lakhMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:लाख|lakh|lac)/i);
-  if (lakhMatch) {
-    const val = Math.round(parseFloat(lakhMatch[1]) * 100000);
-    if (val >= 1000 && val <= 50000000) return val;
-  }
-  const kMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:हजार|hajar|k\b)/i);
-  if (kMatch) {
-    const val = Math.round(parseFloat(kMatch[1]) * 1000);
-    if (val >= 500 && val <= 50000000) return val;
-  }
-  const contextualMatch = clean.match(/(?:बजट|budget|under|अंदर|तक|के अंदर|rupaye|रुपये|रुपए|rs\.?|₹)\s*[:=]?\s*(\d{4,7})\b/i)
-    || clean.match(/\b(\d{4,7})\s*(?:रुपये|रुपए|rs\.?|rupees?|तक का बजट|का बजट|budget)/i);
-  if (contextualMatch) {
-    const val = Number(contextualMatch[1]);
-    if (val >= 1000 && val <= 50000000) return val;
-  }
-  return null;
-}
-
 export function parseBudgetFromClientText(
   text = '',
   explicitBudget?: number | null,
   fallbackHistoryTexts: string[] = []
 ): number | null {
-  const fromCurrentText = parseSingleBudgetStringClient(text);
-  if (fromCurrentText !== null) return fromCurrentText;
-
-  if (explicitBudget && Number(explicitBudget) >= 500 && Number(explicitBudget) <= 100000000) {
-    return Math.round(Number(explicitBudget));
-  }
-
-  for (let i = fallbackHistoryTexts.length - 1; i >= 0; i -= 1) {
-    const histVal = parseSingleBudgetStringClient(fallbackHistoryTexts[i]);
-    if (histVal !== null) return histVal;
-  }
-  return null;
+  return parseExplicitBudget(text, explicitBudget, fallbackHistoryTexts);
 }
 
 /**
@@ -1530,7 +1419,7 @@ export function buildCustomMaterialGroupsClient(userText = '', locality = 'भ�
     ];
   }
 
-  if (/ऑफिस|office|study|डेस्क|desk|केबिन|cabin|टेबल|table/.test(q)) {
+  if (/ऑफिस|\boffice\b|\bstudy\b|डेस्क|\bdesk\b|केबिन|\bcabin\b|टेबल|\btable\b/.test(q)) {
     return [
       {
         groupId: 'office_desk',
@@ -1556,12 +1445,21 @@ export interface ThreeWayQuoteItem {
 
 export interface ThreeWayQuotationData {
   includeQuotation: boolean;
+  quoteRevision?: number;
+  isProvisional?: boolean;
   projectTitle: string;
   projectType: ShowroomProjectType;
   locality: string;
   dimensionsSummary: string;
   estimatedDuration: string;
   customerBudget?: number | null;
+  remainingBudget?: number | null;
+  isOverBudget?: boolean;
+  carpenterTotal?: number;
+  helperTotal?: number;
+  deliveryCharge?: number;
+  deliveryKnown?: boolean;
+  pendingChargesLabelHi?: string;
   onlyKarigar: {
     title: string;
     subtitle: string;
@@ -1589,6 +1487,7 @@ export interface ThreeWayQuotationData {
   budgetFitNote: string;
   isWithinBudget: boolean | null;
   suggestedTierUpgradeOrSave?: string;
+  deterministicQuote?: DeterministicQuoteSummary | null;
 }
 
 /**
@@ -1607,6 +1506,7 @@ export function buildThreeWayQuotation(params: {
   selectedProducts?: ShowroomProduct[];
   aiItems?: ThreeWayQuoteItem[];
   aiLaborTotal?: number;
+  deterministicQuote?: DeterministicQuoteSummary | null;
 }): ThreeWayQuotationData {
   const {
     projectType,
@@ -1618,10 +1518,95 @@ export function buildThreeWayQuotation(params: {
     selectedProducts = [],
     aiItems = [],
     aiLaborTotal,
+    deterministicQuote = null,
   } = params;
 
   const region = getRegionalRateProfile(locality);
   const cleanArea = (locality || 'भोपाल').split('•')[0].trim();
+
+  if (deterministicQuote && (deterministicQuote.laborTotal > 0 || deterministicQuote.materialTotal > 0)) {
+    const detItems: ThreeWayQuoteItem[] = (deterministicQuote.materials || []).map((it) => ({
+      name: it.name,
+      gradeOrBrand: 'निर्धारित मानक ग्रेड',
+      qtyRate: `${it.qty} × ${it.unit || 'यूनिट'} @ ₹${Number(it.unitRate || 0).toLocaleString('en-IN')}`,
+      supplierStore: region.localHubs[0] || cleanArea,
+      amount: Math.round(it.amount),
+    }));
+    const dur = estimatedDuration || (deterministicQuote.days > 0 ? `${deterministicQuote.days} कार्य दिवस` : 'स्कोप अनुसार');
+    const labor = Math.round(deterministicQuote.laborTotal);
+    const matTotal = Math.round(deterministicQuote.materialTotal);
+    const deliv = deterministicQuote.deliveryKnown ? Math.round(deterministicQuote.deliveryCharge) : 0;
+    const gTotal = Math.round(deterministicQuote.grandTotal);
+    const bVal = deterministicQuote.budget ?? (customerBudget && customerBudget > 0 ? Math.round(customerBudget) : null);
+    const remBudget = bVal !== null ? bVal - gTotal : null;
+    const overBudget = bVal !== null && gTotal > bVal;
+
+    const laborParts: string[] = [];
+    if (deterministicQuote.carpenterTotal > 0) {
+      laborParts.push(`मुख्य कारीगर (${deterministicQuote.days} दिन × ₹${deterministicQuote.dailyRate.toLocaleString('en-IN')}): ₹${deterministicQuote.carpenterTotal.toLocaleString('en-IN')}`);
+    }
+    if (deterministicQuote.helperTotal > 0) {
+      laborParts.push(`हेल्पर (${deterministicQuote.days} दिन × ₹${deterministicQuote.helperRate.toLocaleString('en-IN')}): ₹${deterministicQuote.helperTotal.toLocaleString('en-IN')}`);
+    }
+    if (laborParts.length === 0 && labor > 0) {
+      laborParts.push(`निर्धारित लेबर कुल: ₹${labor.toLocaleString('en-IN')}`);
+    }
+
+    return {
+      includeQuotation: true,
+      quoteRevision: deterministicQuote.revision || 1,
+      isProvisional: true,
+      projectTitle,
+      projectType,
+      locality,
+      dimensionsSummary,
+      estimatedDuration: dur,
+      customerBudget: bVal,
+      remainingBudget: remBudget,
+      isOverBudget: overBudget,
+      carpenterTotal: deterministicQuote.carpenterTotal,
+      helperTotal: deterministicQuote.helperTotal,
+      deliveryCharge: deliv,
+      deliveryKnown: deterministicQuote.deliveryKnown,
+      pendingChargesLabelHi: deterministicQuote.pendingChargesLabelHi,
+      onlyKarigar: {
+        title: '1. बिना माल — केवल कारीगर',
+        subtitle: 'सिर्फ निर्धारित लेबर शुल्क • कच्चा माल आपका रहेगा',
+        laborTotal: labor,
+        estimatedDays: dur,
+        breakdown: [...laborParts, deterministicQuote.pendingChargesLabelHi],
+        rateNote: `पक्का रेट अनुबंध अनुमोदन पर लॉक होगा (Revision v${deterministicQuote.revision || 1})`,
+      },
+      materialAndKarigar: {
+        title: '2. कच्चा माल + कारीगर (सम्पूर्ण पैकेज)',
+        subtitle: 'निर्धारित मात्रा + सटीक लेबर योग',
+        items: detItems,
+        materialTotal: matTotal,
+        laborTotal: labor,
+        grandTotal: gTotal,
+        warrantyNote: `🛡️ Revision v${deterministicQuote.revision || 1} (अनुमानित / Provisional) • ${deterministicQuote.pendingChargesLabelHi}`,
+      },
+      onlyMaterial: {
+        title: '3. केवल कच्चा माल (थोक सप्लायर ऑर्डर)',
+        subtitle: 'निर्धारित सामग्री मात्रा व दर के अनुसार कुल',
+        items: detItems,
+        materialTotal: matTotal,
+        deliveryNote: deterministicQuote.deliveryKnown
+          ? `🚚 डिलीवरी शुल्क: ₹${deliv.toLocaleString('en-IN')}`
+          : `🚚 ${deterministicQuote.pendingChargesLabelHi}`,
+      },
+      budgetFitNote:
+        bVal === null
+          ? deterministicQuote.pendingChargesLabelHi
+          : overBudget
+          ? `⚠️ यह कुल राशि (₹${gTotal.toLocaleString('en-IN')}) आपके ₹${bVal.toLocaleString('en-IN')} बजट से ₹${(gTotal - bVal).toLocaleString('en-IN')} अधिक है।`
+          : `✅ बजट ₹${bVal.toLocaleString('en-IN')} में फिट — कुल ₹${gTotal.toLocaleString('en-IN')} के बाद शेष ₹${(remBudget || 0).toLocaleString('en-IN')} बचत।`,
+      isWithinBudget: bVal !== null ? !overBudget : null,
+      suggestedTierUpgradeOrSave: overBudget
+        ? 'किफ़ायती ग्रेड चुनकर या दिन/मात्रा बदलकर इसे बजट में ला सकते हैं।'
+        : undefined,
+    };
+  }
 
   // Build Raw Material BOM Items (Priority: Customer Picked Items -> AI Items -> Showroom Budget-Matched Tier)
   let rawItems: ThreeWayQuoteItem[] = [];
@@ -1691,7 +1676,7 @@ export function buildThreeWayQuotation(params: {
 
   const cfg = defaultLaborByType[projectType] || defaultLaborByType.custom;
   const computedLabor = aiLaborTotal && aiLaborTotal > 0
-    ? Math.round(aiLaborTotal * region.laborMultiplier)
+    ? Math.round(aiLaborTotal)
     : Math.max(Math.round(cfg.min * region.laborMultiplier), Math.round(materialTotal * cfg.ratio));
 
   const grandTotal = materialTotal + computedLabor;
@@ -1784,10 +1769,12 @@ export function buildLiveSupplierShowroomGroup(params: {
     groupId: 'live_supplier_stock',
     groupTitle: '🏪 लाइव सप्लायर स्टॉक (आपके शहर की दुकानों से सीधे जुड़े रेट)',
     items: ranked.map((m, idx) => {
-      const price = Number(m.sellingPrice) || Number(m.mrp) || 500;
-      const tier: PriceTier = price >= 2800 ? 'luxury' : price <= 1300 ? 'budget' : 'standard';
+      const price = Number(m.sellingPrice) || Number(m.mrp) || 0;
+      const tier: PriceTier = price >= 2800 ? 'luxury' : price > 0 && price <= 1300 ? 'budget' : 'standard';
+      const hasRealImage = Boolean(m.image && !String(m.image).includes('unsplash.com'));
       return {
         id: m.id || `live_mat_${idx}`,
+        sku: String(m.id || `SKU-${idx + 1}`).toUpperCase().slice(0, 14),
         name: m.name,
         brand: m.brand || m.storeName || 'वेरिफाइड सप्लायर',
         qualitySpec: `${m.brand ? `${m.brand} • ` : ''}${m.bulkOffer || (m.inStock !== false ? 'तुरंत स्टॉक उपलब्ध' : 'ऑर्डर पर उपलब्ध')}`,
@@ -1796,7 +1783,14 @@ export function buildLiveSupplierShowroomGroup(params: {
         unit: m.unit || 'प्रति नग',
         approxQtyMultiplier: 2,
         supplierName: m.storeName || 'लोकल SETU सप्लायर',
-        imageUrl: m.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=400&q=80',
+        supplierId: m.vendorId || m.id || '',
+        location: params.locality || 'भोपाल लोकल हब',
+        stockCount: (m as any).stockQuantity,
+        stockStatus: m.inStock !== false ? 'स्टॉक उपलब्ध' : 'ऑर्डर पर (24h)',
+        deliveryInfo: 'लोकल डिलीवरी 2–4 घंटे (भाड़ा बिल अनुसार)',
+        warranty: 'निर्माता मानक वारंटी लागू',
+        isApproxTextureMatch: !hasRealImage,
+        imageUrl: hasRealImage ? m.image! : '',
         visualDescriptor: `${m.brand || ''} ${m.name} (${m.category}) authentic Indian construction raw material`.trim(),
       };
     }),

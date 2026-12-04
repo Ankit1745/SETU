@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { ShowroomProjectType } from '../data/supplierShowroom';
 import { showAppAlert } from '../utils/appAlert';
+import { DesignVersion } from '../utils/aiProjectStore';
 
 export interface SetuVisualPlan {
   designType: ShowroomProjectType | 'bedroom' | 'repair_fix';
@@ -26,6 +27,7 @@ export interface SetuVisualPlan {
 interface SpaceDesignCanvasProps {
   userPhotoUri?: string;
   renderedImageUri?: string | null;
+  lastGoodImageUri?: string | null;
   isEditingPhoto?: boolean;
   isTextRender?: boolean;
   engineBadge?: string | null;
@@ -37,25 +39,19 @@ interface SpaceDesignCanvasProps {
   userFeedback?: 'like' | 'dislike' | null;
   onFeedback?: (rating: 'like' | 'dislike', comment?: string) => void;
   onQuickChangeStyle?: (instruction: string) => void;
+  designVersions?: DesignVersion[];
+  currentVersionIdx?: number;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onSelectVersion?: (index: number) => void;
+  onApproveVersion?: (versionId?: string) => void;
+  onSaveProject?: () => void;
+  approvedVersionId?: string;
+  targetZone?: string;
+  protectedObjects?: string[];
 }
-
-const FALLBACK_REAL_RENDERS: Record<string, string> = {
-  bed: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=900&q=80',
-  bedroom: 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=900&q=80',
-  kitchen: 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?auto=format&fit=crop&w=900&q=80',
-  wardrobe: 'https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=900&q=80',
-  tv_unit_living: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=80',
-  door_window: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80',
-  house: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80',
-  tiles_flooring: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80',
-  false_ceiling: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=80',
-  bathroom: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=900&q=80',
-  painting: 'https://images.unsplash.com/photo-1562259949-e8e7689d7828?auto=format&fit=crop&w=900&q=80',
-  electrical: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=80',
-  iron_gate: 'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80',
-  custom: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=900&q=80',
-  repair_fix: 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=900&q=80',
-};
 
 function isSafeMediaUri(uri?: string | null): boolean {
   if (!uri || typeof uri !== 'string') return false;
@@ -72,6 +68,7 @@ function isSafeMediaUri(uri?: string | null): boolean {
 export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
   userPhotoUri,
   renderedImageUri,
+  lastGoodImageUri = null,
   isEditingPhoto = false,
   isTextRender = false,
   engineBadge = null,
@@ -83,15 +80,42 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
   userFeedback = null,
   onFeedback,
   onQuickChangeStyle,
+  designVersions = [],
+  currentVersionIdx = -1,
+  canUndo = false,
+  canRedo = false,
+  onUndo,
+  onRedo,
+  onSelectVersion,
+  onApproveVersion,
+  onSaveProject,
+  approvedVersionId = '',
+  targetZone = '',
+  protectedObjects = [],
 }) => {
-  const [viewMode, setViewMode] = useState<'after' | 'before'>('after');
+  const isEn = language === 'en';
+  const [viewMode, setViewMode] = useState<'after' | 'before' | 'slider' | '3d'>('after');
   const [prevRenderedProp, setPrevRenderedProp] = useState<string | null | undefined>(renderedImageUri);
   const [loadedUri, setLoadedUri] = useState<string | null>(null);
   const [failedUri, setFailedUri] = useState<string | null>(null);
-  const [renderRetryNonce, setRenderRetryNonce] = useState<number>(0);
   const [showChangeOptions, setShowChangeOptions] = useState<boolean>(false);
   const [isFullscreenOpen, setIsFullscreenOpen] = useState<boolean>(false);
   const [isDownloading, setIsDownloading] = useState<boolean>(false);
+
+  // Full uncropped original aspect ratio (never crop walls, windows, sink or objects)
+  const [aspectRatio, setAspectRatio] = useState<number>(4 / 3);
+  const [stageWidth, setStageWidth] = useState<number>(340);
+  const [sliderPct, setSliderPct] = useState<number>(50);
+
+  // Fullscreen zoom & pan state
+  const [zoomScale, setZoomScale] = useState<number>(1);
+  const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [dragOrigin, setDragOrigin] = useState<{ px: number; py: number; bx: number; by: number }>({
+    px: 0,
+    py: 0,
+    bx: 0,
+    by: 0,
+  });
 
   if (renderedImageUri !== prevRenderedProp) {
     setPrevRenderedProp(renderedImageUri);
@@ -100,20 +124,18 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
     }
   }
 
-  const isEn = language === 'en';
-  const retrySep = renderedImageUri?.includes('?') ? '&' : '?';
-  const safeRenderedUri = isSafeMediaUri(renderedImageUri)
-    ? renderedImageUri! +
-      (renderRetryNonce > 0 && !renderedImageUri!.startsWith('data:')
-        ? `${retrySep}retry=${renderRetryNonce}`
-        : '')
-    : null;
+  const safeRenderedUri = isSafeMediaUri(renderedImageUri) ? renderedImageUri! : null;
+  const safeLastGoodUri = isSafeMediaUri(lastGoodImageUri) ? lastGoodImageUri! : null;
   const safeUserPhotoUri = isSafeMediaUri(userPhotoUri) ? userPhotoUri : undefined;
 
   const hasImgError = !!(safeRenderedUri && failedUri === safeRenderedUri);
-  const isInPlaceDataImg = !!(safeRenderedUri && safeRenderedUri.startsWith('data:image/'));
-  const isWatermarkSource = !!(safeRenderedUri && safeRenderedUri.toLowerCase().includes('pollinations.ai'));
-  const isBusyFallback = inPhotoEditError === 'RENDER_BUSY_FALLBACK';
+  const hasNewRender = Boolean(safeRenderedUri && !hasImgError);
+  // Keep last good image (never swap in unrelated stock room photos)
+  const afterUri = hasNewRender
+    ? safeRenderedUri!
+    : safeLastGoodUri || safeUserPhotoUri || '';
+  const activeImageUri = viewMode === 'before' && safeUserPhotoUri ? safeUserPhotoUri : afterUri;
+
   const isImgLoading = !!(
     isEditingPhoto ||
     (safeRenderedUri &&
@@ -122,14 +144,43 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
       loadedUri !== safeRenderedUri)
   );
 
-  // Never disguise the user's unedited raw messy photo as a finished "SETU Real Design"
-  const fallbackPhoto = FALLBACK_REAL_RENDERS[visualPlan.designType] || FALLBACK_REAL_RENDERS.custom;
-  const hasRealAiDesign = Boolean(safeRenderedUri && !hasImgError);
-  const afterUri = hasRealAiDesign ? safeRenderedUri! : (safeUserPhotoUri && isEditingPhoto ? safeUserPhotoUri : fallbackPhoto);
-  const activeImageUri = viewMode === 'before' && safeUserPhotoUri ? safeUserPhotoUri : afterUri;
+  // Honest media-kind label distinguishing edited photos vs concept sketches vs 3D interactive view
+  const currentVersionObj =
+    currentVersionIdx >= 0 && currentVersionIdx < designVersions.length
+      ? designVersions[currentVersionIdx]
+      : null;
+
+  const activeKindLabel =
+    viewMode === '3d'
+      ? isEn ? '3D View (Interactive Schematic)' : '3D लेआउट व्यू (स्कीमैटिक)'
+      : viewMode === 'before'
+      ? isEn ? 'Original Photo' : 'असली फोटो (Original)'
+      : currentVersionObj?.kind === 'original'
+      ? isEn ? 'Original Photo' : 'असली फोटो (Original)'
+      : safeUserPhotoUri && hasNewRender
+      ? isEn ? 'Edited Photo (Same Room)' : 'फ़ोटो एडिट (इसी कमरे में)'
+      : safeUserPhotoUri && !hasNewRender && safeLastGoodUri && safeLastGoodUri !== safeUserPhotoUri
+      ? isEn ? 'Last Good Edited Photo' : 'पिछला सही फ़ोटो एडिट'
+      : isTextRender || !safeUserPhotoUri
+      ? isEn ? 'Concept Sketch / AI Render' : 'कॉन्सेप्ट रेंडर (अनुमानित)'
+      : isEn ? 'Original Photo Preserved' : 'असली फोटो सुरक्षित';
+
+  const measureAndApplyAspect = (natW?: number, natH?: number) => {
+    if (natW && natH && natW > 10 && natH > 10) {
+      const nextRatio = Math.max(0.55, Math.min(2.25, natW / natH));
+      setAspectRatio(nextRatio);
+    }
+  };
+
+  const updateSliderFromX = (locX?: number) => {
+    if (typeof locX === 'number' && stageWidth > 40) {
+      const pct = Math.max(8, Math.min(92, Math.round((locX / stageWidth) * 100)));
+      setSliderPct(pct);
+    }
+  };
 
   const handleDownloadDesign = async () => {
-    const uriToSave = viewMode === 'before' && safeUserPhotoUri ? safeUserPhotoUri : afterUri;
+    const uriToSave = activeImageUri;
     if (!uriToSave || isDownloading) return;
     setIsDownloading(true);
     try {
@@ -137,7 +188,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
         const cleanTitle = String(visualPlan?.title || 'SETU-Design')
           .replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, '-')
           .slice(0, 32);
-        const filename = `SETU-HD-${cleanTitle || 'Design'}.png`;
+        const filename = `SETU-Design-${cleanTitle || 'Room'}.png`;
         const triggerAnchor = (href: string) => {
           const link = document.createElement('a');
           link.href = href;
@@ -159,7 +210,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
               try {
                 const canvas = document.createElement('canvas');
                 canvas.width = imgEl.naturalWidth || 1024;
-                canvas.height = imgEl.naturalHeight || 680;
+                canvas.height = imgEl.naturalHeight || 768;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) return resolve(false);
                 ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
@@ -187,41 +238,54 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
         if (!exported) triggerAnchor(uriToSave);
         showAppAlert(
           isEn ? 'Design Downloaded' : 'फोटो डाउनलोड हो गई!',
-          isEn ? 'Your HD SETU design image has been saved.' : 'आपकी साफ़ HD डिज़ाइन फोटो आपके डिवाइस में सेव हो गई है।'
+          isEn ? 'Your full design image has been saved.' : 'आपकी साफ़ पूरी डिज़ाइन फोटो डिवाइस में सेव हो गई है।'
         );
       } else {
         await Share.share({
-          title: `SETU HD Design — ${visualPlan?.title || ''}`,
+          title: `SETU Design — ${visualPlan?.title || ''}`,
           url: uriToSave,
-          message: `SETU HD Design (${visualPlan?.title || ''})${uriToSave.startsWith('http') ? `: ${uriToSave}` : ''}`,
+          message: `SETU Design (${visualPlan?.title || ''})${uriToSave.startsWith('http') ? `: ${uriToSave}` : ''}`,
         });
       }
     } catch {
       showAppAlert(
         isEn ? 'Save Option' : 'फोटो सेव विकल्प',
-        isEn ? 'Tap Fullscreen or press and hold the photo to save.' : 'फ़ोटो को फुल-स्क्रीन खोलकर या दबाए रखकर सेव करें।'
+        isEn ? 'Tap Fullscreen to save.' : 'फ़ोटो को फुल-स्क्रीन खोलकर सेव करें।'
       );
     } finally {
       setIsDownloading(false);
     }
   };
 
+  const hasBeforeAndAfter = Boolean(safeUserPhotoUri && afterUri && safeUserPhotoUri !== afterUri);
+  const stageHeightPx = Math.max(190, Math.round(stageWidth / Math.max(0.55, aspectRatio)));
+
   return (
     <View style={styles.container}>
-      {/* Before / After Toggle */}
+      {/* Top Mode & Honest Stage Label Header (outside image) */}
+      <View style={styles.topHeaderBar}>
+        <View style={styles.kindBadge}>
+          <Text style={styles.kindBadgeText}>{activeKindLabel}</Text>
+        </View>
+        {engineBadge && viewMode === 'after' && hasNewRender ? (
+          <View style={styles.engineChip}>
+            <Text style={styles.engineChipText} numberOfLines={1}>
+              ⚡ {String(engineBadge).replace(/\s*\([^)]*\)\s*$/, '').trim()}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* After / Before / Slider / 3D Switcher */}
       <View style={styles.topToggleBar}>
         <TouchableOpacity
           style={[styles.toggleBtn, viewMode === 'after' && styles.toggleBtnActive]}
           onPress={() => setViewMode('after')}
           activeOpacity={0.85}
         >
-          <Ionicons
-            name="sparkles"
-            size={13}
-            color={viewMode === 'after' ? '#0F172A' : '#94A3B8'}
-          />
+          <Ionicons name="sparkles" size={12} color={viewMode === 'after' ? '#0F172A' : '#94A3B8'} />
           <Text style={[styles.toggleText, viewMode === 'after' && styles.toggleTextActive]}>
-            {isEn ? 'SETU HD Design' : 'SETU साफ़ HD डिज़ाइन'}
+            {safeUserPhotoUri ? (isEn ? 'Edited' : 'एडिट') : isEn ? 'Design' : 'डिज़ाइन'}
           </Text>
         </TouchableOpacity>
 
@@ -231,218 +295,338 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
             onPress={() => setViewMode('before')}
             activeOpacity={0.85}
           >
-            <Ionicons
-              name="camera"
-              size={13}
-              color={viewMode === 'before' ? '#0F172A' : '#94A3B8'}
-            />
+            <Ionicons name="camera" size={12} color={viewMode === 'before' ? '#0F172A' : '#94A3B8'} />
             <Text style={[styles.toggleText, viewMode === 'before' && styles.toggleTextActive]}>
-              {isEn ? 'Your Original Photo' : 'आपकी असली फोटो'}
+              {isEn ? 'Original' : 'असली'}
             </Text>
           </TouchableOpacity>
         ) : null}
-      </View>
 
-      {/* Pure Photorealistic Visual Frame */}
-      <View style={styles.stageContainer}>
-        <TouchableOpacity
-          activeOpacity={0.95}
-          style={{ width: '100%', height: '100%' }}
-          onPress={() => setIsFullscreenOpen(true)}
-        >
-          <Image
-            source={{ uri: activeImageUri }}
-            style={[
-              styles.realPhoto,
-              viewMode === 'after' && isWatermarkSource && !isInPlaceDataImg && !hasImgError
-                ? styles.cropWatermarkEdge
-                : null,
-            ]}
-            resizeMode="cover"
-            onLoad={() => {
-              if (viewMode === 'after' && safeRenderedUri) {
-                setLoadedUri(safeRenderedUri);
-              }
-            }}
-            onError={() => {
-              if (viewMode === 'after' && safeRenderedUri) {
-                setFailedUri(safeRenderedUri);
-              }
-            }}
-          />
-        </TouchableOpacity>
-
-        {hasImgError && !isEditingPhoto && viewMode === 'after' ? (
+        {hasBeforeAndAfter ? (
           <TouchableOpacity
-            style={styles.retryRenderPill}
-            onPress={() => {
-              setFailedUri(null);
-              setRenderRetryNonce((n) => n + 1);
-            }}
+            style={[styles.toggleBtn, viewMode === 'slider' && styles.toggleBtnActive]}
+            onPress={() => setViewMode('slider')}
             activeOpacity={0.85}
           >
-            <Ionicons name="refresh" size={12} color="#0F172A" />
-            <Text style={styles.retryRenderPillText}>
-              {isEn ? 'Reload AI Render' : 'AI मॉडल पुनः लोड करें'}
+            <Ionicons name="swap-horizontal" size={12} color={viewMode === 'slider' ? '#0F172A' : '#94A3B8'} />
+            <Text style={[styles.toggleText, viewMode === 'slider' && styles.toggleTextActive]}>
+              {isEn ? 'Slider' : 'स्लाइडर'}
             </Text>
           </TouchableOpacity>
         ) : null}
 
-        {isImgLoading && (
+        <TouchableOpacity
+          style={[styles.toggleBtn, viewMode === '3d' && styles.toggleBtnActive]}
+          onPress={() => setViewMode('3d')}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="cube-outline" size={12} color={viewMode === '3d' ? '#0F172A' : '#94A3B8'} />
+          <Text style={[styles.toggleText, viewMode === '3d' && styles.toggleTextActive]}>
+            {isEn ? '3D View' : '3D लेआउट'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Pure Uncropped Visual Stage (100% original aspectRatio, contain, zero overlay text) */}
+      <View
+        style={[styles.stageContainer, { aspectRatio }]}
+        onLayout={(e) => {
+          const w = e.nativeEvent?.layout?.width;
+          if (w && w > 80) setStageWidth(w);
+        }}
+      >
+        {viewMode === '3d' ? (
+          <View style={styles.schematicBox}>
+            <Text style={styles.schematicTag}>📐 Interactive 3D Zone View (Conceptual Schematic)</Text>
+            <View style={styles.schematicRoom}>
+              <View style={[styles.schematicZone, targetZone?.toLowerCase().includes('left') && styles.schematicZoneActive]}>
+                <Text style={styles.schematicZoneText}>
+                  {isEn ? 'LEFT ZONE' : 'बायाँ हिस्सा'}
+                  {targetZone?.toLowerCase().includes('left') ? `\n✓ ${visualPlan.title}` : ''}
+                </Text>
+              </View>
+              <View style={[styles.schematicZone, targetZone?.toLowerCase().includes('center') && styles.schematicZoneActive]}>
+                <Text style={styles.schematicZoneText}>
+                  {isEn ? 'CENTER' : 'मध्य भाग'}
+                  {protectedObjects.length > 0 ? `\n🛡️ ${protectedObjects.slice(0, 2).join(', ')}` : ''}
+                </Text>
+              </View>
+              <View style={[styles.schematicZone, targetZone?.toLowerCase().includes('right') && styles.schematicZoneActive]}>
+                <Text style={styles.schematicZoneText}>{isEn ? 'RIGHT ZONE' : 'दायाँ हिस्सा'}</Text>
+              </View>
+            </View>
+            <Text style={styles.schematicDim}>
+              📏 {visualPlan.dimensionsLabel} ({isEn ? 'Approx — Contractor verified before fabrication' : 'अनुमानित माप'})
+            </Text>
+          </View>
+        ) : viewMode === 'slider' && hasBeforeAndAfter ? (
+          <View
+            style={{ width: '100%', height: stageHeightPx, position: 'relative' }}
+            onStartShouldSetResponder={() => true}
+            onMoveShouldSetResponder={() => true}
+            onResponderGrant={(e: any) => updateSliderFromX(e?.nativeEvent?.locationX)}
+            onResponderMove={(e: any) => updateSliderFromX(e?.nativeEvent?.locationX)}
+          >
+            {/* Bottom full-size After (Edited) layer */}
+            <Image
+              source={{ uri: afterUri }}
+              style={{ width: stageWidth, height: stageHeightPx }}
+              resizeMode="contain"
+            />
+            {/* Top clipped Before (Original) layer at exact same aligned bounds */}
+            <View
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                bottom: 0,
+                width: `${sliderPct}%`,
+                overflow: 'hidden',
+                borderRightWidth: 2,
+                borderRightColor: '#FBBF24',
+              }}
+            >
+              <Image
+                source={{ uri: safeUserPhotoUri! }}
+                style={{ width: stageWidth, height: stageHeightPx }}
+                resizeMode="contain"
+              />
+            </View>
+            <View style={[styles.sliderHandleBadge, { left: `${sliderPct}%` }]}>
+              <Text style={styles.sliderHandleText}>◀ {sliderPct}% ▶</Text>
+            </View>
+          </View>
+        ) : activeImageUri ? (
+          <TouchableOpacity
+            activeOpacity={0.95}
+            style={{ width: '100%', height: '100%' }}
+            onPress={() => {
+              setZoomScale(1);
+              setPanOffset({ x: 0, y: 0 });
+              setIsFullscreenOpen(true);
+            }}
+          >
+            <Image
+              source={{ uri: activeImageUri }}
+              style={styles.realPhoto}
+              resizeMode="contain"
+              onLoad={(ev: any) => {
+                const src = ev?.nativeEvent?.source;
+                const tgt = ev?.nativeEvent?.target;
+                measureAndApplyAspect(src?.width || tgt?.naturalWidth, src?.height || tgt?.naturalHeight);
+                if (viewMode === 'after' && safeRenderedUri) {
+                  setLoadedUri(safeRenderedUri);
+                }
+              }}
+              onError={() => {
+                if (viewMode === 'after' && safeRenderedUri) {
+                  setFailedUri(safeRenderedUri);
+                }
+              }}
+            />
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.emptyStageBox}>
+            <Ionicons name="image-outline" size={32} color="#64748B" />
+            <Text style={styles.emptyStageText}>
+              {isEn ? 'Design preview unavailable — upload photo or retry render.' : 'प्रीव्यू अभी उपलब्ध नहीं — फोटो भेजें या पुनः प्रयास करें।'}
+            </Text>
+          </View>
+        )}
+
+        {isImgLoading && viewMode !== '3d' && (
           <View style={styles.loadingOverlay}>
             <ActivityIndicator size="large" color="#F59E0B" />
             <Text style={styles.loadingRenderText}>
               {isEditingPhoto
                 ? isTextRender || !safeUserPhotoUri
                   ? isEn
-                    ? 'Creating HD interior render from your selected raw materials (8-12s)...'
-                    : 'आपके चुने हुए कच्चे माल से HD डिज़ाइन मॉडल तैयार हो रहा है (8-12s)...'
+                    ? 'Creating concept render from selected materials...'
+                    : 'चुने हुए कच्चे माल से कॉन्सेप्ट डिज़ाइन तैयार हो रहा है...'
                   : isEn
-                    ? 'Building your design right inside your photo (15-25s)...'
-                    : 'आपके चुने हुए कच्चे माल से आपकी असली फोटो में मॉडल बन रहा है (15-25s)...'
+                    ? 'Editing inside your photo while keeping protected objects intact...'
+                    : 'आपकी असली फोटो के अंदर एडिटिंग चल रही है (मौजूदा वस्तुएं सुरक्षित)...'
                 : isEn
-                  ? 'Rendering photorealistic design...'
-                  : 'SETU बिल्कुल असली मॉडल तैयार कर रहा है...'}
+                  ? 'Loading image...'
+                  : 'फोटो लोड हो रही है...'}
             </Text>
           </View>
         )}
-
-        {!isImgLoading && isBusyFallback && !safeRenderedUri && viewMode === 'after' ? (
-          <TouchableOpacity
-            style={styles.retryRenderPill}
-            onPress={onRegenerateAngle || onRetryInPhotoEdit}
-            activeOpacity={0.88}
-          >
-            <Ionicons name="refresh" size={12} color="#0F172A" />
-            <Text style={styles.retryRenderPillText}>
-              {isEn ? 'Sample Preview • Tap to Render HD' : 'सैंपल प्रीव्यू • AI HD बनाने के लिए दबाएं'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        {!isImgLoading && inPhotoEditError && !isBusyFallback && !safeRenderedUri && viewMode === 'after' ? (
-          <View style={styles.quotaBannerOverlay}>
-            <Ionicons name="alert-circle" size={20} color="#FBBF24" />
-            <Text style={styles.quotaBannerText}>
-              {inPhotoEditError === 'QUOTA_EXCEEDED'
-                ? isEn
-                  ? 'Free GPU in-photo edit daily quota reached for this IP. Your original photo is preserved cleanly.'
-                  : 'आज का फ़्री इन-फोटो 3D एडिटिंग GPU कोटा पूरा हो गया है — आपकी असली फोटो सुरक्षित रखी गई है।'
-                : inPhotoEditError}
-            </Text>
-            {onRetryInPhotoEdit ? (
-              <TouchableOpacity
-                style={styles.retryEditBtn}
-                onPress={onRetryInPhotoEdit}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="refresh" size={13} color="#0F172A" />
-                <Text style={styles.retryEditText}>
-                  {isEn ? 'Retry Photo Edit' : 'पुनः प्रयास करें'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        ) : null}
-
-        {engineBadge && viewMode === 'after' && !isImgLoading ? (
-          <View
-            style={{
-              position: 'absolute',
-              top: 10,
-              left: 10,
-              backgroundColor: 'rgba(15, 23, 42, 0.85)',
-              borderWidth: 1,
-              borderColor: 'rgba(52, 211, 153, 0.45)',
-              paddingHorizontal: 8,
-              paddingVertical: 4,
-              borderRadius: 12,
-              zIndex: 9,
-              maxWidth: '58%',
-            }}
-          >
-            <Text style={{ color: '#6EE7B7', fontSize: 9.5, fontWeight: '800' }} numberOfLines={1}>
-              ⚡ {engineBadge}
-            </Text>
-          </View>
-        ) : null}
-
-        {!isImgLoading && viewMode === 'after' ? (
-          <View style={styles.topRightActionsRow}>
-            <TouchableOpacity
-              style={styles.iconActionBtn}
-              onPress={() => setIsFullscreenOpen(true)}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="expand-outline" size={13} color="#FFFFFF" />
-              <Text style={styles.regenText}>{isEn ? 'Zoom' : 'बड़ा देखें'}</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.iconActionBtn, { backgroundColor: 'rgba(6, 95, 70, 0.92)', borderColor: '#34D399' }]}
-              onPress={handleDownloadDesign}
-              disabled={isDownloading}
-              activeOpacity={0.85}
-            >
-              <Ionicons name={isDownloading ? 'hourglass-outline' : 'download-outline'} size={13} color="#FFFFFF" />
-              <Text style={styles.regenText}>{isEn ? 'Save HD' : 'डाउनलोड'}</Text>
-            </TouchableOpacity>
-            {onRegenerateAngle ? (
-              <TouchableOpacity
-                style={styles.iconActionBtn}
-                onPress={onRegenerateAngle}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="refresh" size={12} color="#FFFFFF" />
-                <Text style={styles.regenText}>
-                  {isEn ? 'Fresh Style' : 'नया लुक'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View style={styles.captionOverlay}>
-          <Text style={styles.captionTitle} numberOfLines={1}>
-            📐 {visualPlan.dimensionsLabel} • {visualPlan.finishLabel}
-          </Text>
-          {visualPlan.afterCaption ? (
-            <Text style={styles.captionSub} numberOfLines={2}>
-              {visualPlan.afterCaption}
-            </Text>
-          ) : null}
-        </View>
       </View>
 
-      {/* Dedicated Action Bar for Download, Before/After Compare & Zoom */}
+      {/* Accessible Slider Step Bar */}
+      {viewMode === 'slider' && hasBeforeAndAfter && (
+        <View style={styles.sliderControlsBar}>
+          <TouchableOpacity style={styles.sliderStepBtn} onPress={() => setSliderPct((p) => Math.max(10, p - 10))}>
+            <Text style={styles.sliderStepText}>◀ -10%</Text>
+          </TouchableOpacity>
+          <Text style={styles.sliderCompareInfo}>
+            {isEn ? `Original ${sliderPct}% | Edited ${100 - sliderPct}%` : `असली ${sliderPct}% | एडिट ${100 - sliderPct}%`}
+          </Text>
+          <TouchableOpacity style={styles.sliderStepBtn} onPress={() => setSliderPct((p) => Math.min(90, p + 10))}>
+            <Text style={styles.sliderStepText}>+10% ▶</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {/* Error / Provider Unavailable Notice (OUTSIDE image, preserves last good image!) */}
+      {!isImgLoading && inPhotoEditError && !hasNewRender ? (
+        <View style={styles.errorBannerOutside}>
+          <Ionicons name="alert-circle" size={18} color="#FBBF24" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.errorBannerText}>
+              {inPhotoEditError === 'QUOTA_EXCEEDED'
+                ? isEn
+                  ? 'Free in-photo edit provider quota reached. Last good photo preserved cleanly.'
+                  : 'फ्री इन-फोटो एडिटिंग प्रदाता कोटा पूरा हुआ — आपकी पिछली सही फोटो सुरक्षित रखी गई है।'
+                : inPhotoEditError}
+            </Text>
+          </View>
+          {onRetryInPhotoEdit ? (
+            <TouchableOpacity style={styles.retryEditBtn} onPress={onRetryInPhotoEdit} activeOpacity={0.85}>
+              <Ionicons name="refresh" size={12} color="#0F172A" />
+              <Text style={styles.retryEditText}>{isEn ? 'Retry' : 'पुनः प्रयास'}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* Captions STRICTLY OUTSIDE the image */}
+      <View style={styles.captionFooterOutside}>
+        <Text style={styles.captionTitle}>
+          📐 {visualPlan.title} • {visualPlan.dimensionsLabel} ({isEn ? 'Approx' : 'अनुमानित'})
+        </Text>
+        <Text style={styles.captionSub}>
+          🎨 {visualPlan.finishLabel}{visualPlan.afterCaption ? ` — ${visualPlan.afterCaption}` : ''}
+        </Text>
+        {targetZone || protectedObjects.length > 0 ? (
+          <Text style={styles.zoneMetaText}>
+            {targetZone ? `📍 Zone: ${targetZone}  ` : ''}
+            {protectedObjects.length > 0 ? `🛡️ Protected: ${protectedObjects.join(', ')}` : ''}
+          </Text>
+        ) : null}
+      </View>
+
+      {/* Version Strip + Undo / Redo / Approve / Save */}
+      {(designVersions.length > 0 || onUndo || onRedo || onApproveVersion || onSaveProject) && (
+        <View style={styles.versionStrip}>
+          <View style={styles.undoRedoRow}>
+            {onUndo ? (
+              <TouchableOpacity
+                style={[styles.verActionBtn, !canUndo && styles.verActionBtnDisabled]}
+                onPress={onUndo}
+                disabled={!canUndo}
+                accessibilityLabel="Undo design edit"
+              >
+                <Ionicons name="arrow-undo" size={13} color={canUndo ? '#F8FAFC' : '#64748B'} />
+                <Text style={[styles.verActionText, !canUndo && { color: '#64748B' }]}>
+                  {isEn ? 'Undo' : 'पिछला (Undo)'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {onRedo ? (
+              <TouchableOpacity
+                style={[styles.verActionBtn, !canRedo && styles.verActionBtnDisabled]}
+                onPress={onRedo}
+                disabled={!canRedo}
+                accessibilityLabel="Redo design edit"
+              >
+                <Ionicons name="arrow-redo" size={13} color={canRedo ? '#F8FAFC' : '#64748B'} />
+                <Text style={[styles.verActionText, !canRedo && { color: '#64748B' }]}>
+                  {isEn ? 'Redo' : 'आगे (Redo)'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {onApproveVersion ? (
+              <TouchableOpacity
+                style={[
+                  styles.verActionBtn,
+                  currentVersionObj && approvedVersionId === currentVersionObj.id && styles.verActionBtnApproved,
+                ]}
+                onPress={() => onApproveVersion(currentVersionObj?.id)}
+              >
+                <Ionicons name="checkmark-done" size={13} color="#34D399" />
+                <Text style={[styles.verActionText, { color: '#6EE7B7' }]}>
+                  {currentVersionObj && approvedVersionId === currentVersionObj.id
+                    ? isEn ? 'Approved ✓' : 'पक्का (Approved ✓)'
+                    : isEn ? 'Approve' : 'डिज़ाइन पसंद करें'}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
+            {onSaveProject ? (
+              <TouchableOpacity style={styles.verActionBtn} onPress={onSaveProject}>
+                <Ionicons name="bookmark-outline" size={13} color="#FDE68A" />
+                <Text style={[styles.verActionText, { color: '#FDE68A' }]}>{isEn ? 'Save' : 'सेव'}</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          {designVersions.length > 0 && onSelectVersion ? (
+            <View style={styles.versionPillsRow}>
+              {designVersions.map((ver, vIdx) => {
+                const isActiveVer = vIdx === currentVersionIdx;
+                const isAppr = approvedVersionId === ver.id;
+                return (
+                  <TouchableOpacity
+                    key={ver.id}
+                    style={[styles.versionChip, isActiveVer && styles.versionChipActive]}
+                    onPress={() => onSelectVersion(vIdx)}
+                  >
+                    <Text style={[styles.versionChipText, isActiveVer && styles.versionChipTextActive]}>
+                      {ver.label}{isAppr ? ' ★' : ''}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+      )}
+
+      {/* Primary Action Bar */}
       {!isImgLoading && (
         <View style={styles.bottomActionStrip}>
           <TouchableOpacity
             style={styles.downloadPrimaryBtn}
             onPress={handleDownloadDesign}
-            disabled={isDownloading}
+            disabled={isDownloading || !activeImageUri}
             activeOpacity={0.88}
           >
             <Ionicons name="cloud-download-outline" size={14} color="#0F172A" />
             <Text style={styles.downloadPrimaryText}>
               {isDownloading
                 ? isEn ? 'Saving...' : 'सेव हो रहा...'
-                : isEn ? 'Download HD Design' : 'HD फोटो डाउनलोड करें'}
+                : isEn ? 'Download' : 'डाउनलोड'}
             </Text>
           </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.zoomSecondaryBtn}
-            onPress={() => setIsFullscreenOpen(true)}
+            onPress={() => {
+              setZoomScale(1);
+              setPanOffset({ x: 0, y: 0 });
+              setIsFullscreenOpen(true);
+            }}
             activeOpacity={0.88}
           >
             <Ionicons name="scan-outline" size={14} color="#FDE68A" />
             <Text style={styles.zoomSecondaryText}>
-              {isEn ? 'Full View' : 'पूरी स्क्रीन में देखें'}
+              {isEn ? 'Full View / Zoom' : 'बड़ा / ज़ूम'}
             </Text>
           </TouchableOpacity>
+
+          {onRegenerateAngle ? (
+            <TouchableOpacity style={styles.zoomSecondaryBtn} onPress={onRegenerateAngle} activeOpacity={0.88}>
+              <Ionicons name="refresh" size={14} color="#E2E8F0" />
+              <Text style={[styles.zoomSecondaryText, { color: '#E2E8F0' }]}>
+                {isEn ? 'New Look' : 'नया लुक'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       )}
 
-      {/* Fullscreen HD Lightbox Modal with Toggle & Download */}
+      {/* Fullscreen Zoom & Pan Lightbox */}
       <Modal
         visible={isFullscreenOpen}
         transparent
@@ -451,13 +635,13 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
       >
         <View style={styles.lightboxBackdrop}>
           <View style={styles.lightboxHeader}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
               <TouchableOpacity
                 style={[styles.lightboxTab, viewMode === 'after' && styles.lightboxTabActive]}
                 onPress={() => setViewMode('after')}
               >
                 <Text style={[styles.lightboxTabText, viewMode === 'after' && { color: '#0F172A' }]}>
-                  ✨ {isEn ? 'HD Design' : 'नया HD डिज़ाइन'}
+                  ✨ {isEn ? 'Edited' : 'नया डिज़ाइन'}
                 </Text>
               </TouchableOpacity>
               {safeUserPhotoUri ? (
@@ -470,6 +654,22 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
                   </Text>
                 </TouchableOpacity>
               ) : null}
+              <TouchableOpacity
+                style={styles.lightboxTab}
+                onPress={() => {
+                  const nextZ = Math.max(1, Number((zoomScale - 0.5).toFixed(1)));
+                  setZoomScale(nextZ);
+                  if (nextZ === 1) setPanOffset({ x: 0, y: 0 });
+                }}
+              >
+                <Text style={styles.lightboxTabText}>－</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.lightboxTab}
+                onPress={() => setZoomScale((z) => Math.min(3, Number((z + 0.5).toFixed(1))))}
+              >
+                <Text style={styles.lightboxTabText}>＋ ({zoomScale}x)</Text>
+              </TouchableOpacity>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
               <TouchableOpacity style={styles.lightboxSaveBtn} onPress={handleDownloadDesign}>
@@ -483,100 +683,120 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-          <View style={styles.lightboxImageWrap}>
-            <Image source={{ uri: activeImageUri }} style={styles.lightboxImage} resizeMode="contain" />
+
+          <View
+            style={styles.lightboxImageWrap}
+            onStartShouldSetResponder={() => zoomScale > 1}
+            onMoveShouldSetResponder={() => zoomScale > 1}
+            onResponderGrant={(e: any) =>
+              setDragOrigin({
+                px: Number(e?.nativeEvent?.pageX || 0),
+                py: Number(e?.nativeEvent?.pageY || 0),
+                bx: panOffset.x,
+                by: panOffset.y,
+              })
+            }
+            onResponderMove={(e: any) =>
+              setPanOffset({
+                x: Math.max(-240, Math.min(240, dragOrigin.bx + (Number(e?.nativeEvent?.pageX || 0) - dragOrigin.px))),
+                y: Math.max(-200, Math.min(200, dragOrigin.by + (Number(e?.nativeEvent?.pageY || 0) - dragOrigin.py))),
+              })
+            }
+          >
+            {activeImageUri ? (
+              <Image
+                source={{ uri: activeImageUri }}
+                style={[
+                  styles.lightboxImage,
+                  {
+                    transform: [
+                      { translateX: panOffset.x },
+                      { translateY: panOffset.y },
+                      { scale: zoomScale },
+                    ],
+                  },
+                ]}
+                resizeMode="contain"
+              />
+            ) : null}
           </View>
+
           <View style={styles.lightboxFooter}>
             <Text style={styles.captionTitle}>
-              📐 {visualPlan.title} • {visualPlan.dimensionsLabel}
+              📐 {visualPlan.title} • {visualPlan.dimensionsLabel} ({isEn ? 'Drag to pan when zoomed' : 'ज़ूम करने पर फोटो खिसकाकर देखें'})
             </Text>
             <Text style={styles.captionSub}>{visualPlan.finishLabel}</Text>
           </View>
         </View>
       </Modal>
 
-      {/* Customer-First Listening & Self-Learning Feedback Bar */}
-      {(onFeedback || onQuickChangeStyle) && !isImgLoading ? (
-        <View
-          style={{
-            backgroundColor: '#0F172A',
-            borderTopWidth: 1,
-            borderTopColor: '#1E293B',
-            paddingHorizontal: 10,
-            paddingVertical: 8,
-            gap: 6,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
-            <Text style={{ color: '#CBD5E1', fontSize: 10.5, fontWeight: '700' }}>
-              {userFeedback === 'like'
-                ? isEn ? '✓ Saved to your preferences!' : '✓ आपकी पसंद AI ने सीख ली है!'
-                : isEn ? 'Like this look or want changes?' : 'क्या यह डिज़ाइन आपकी पसंद के अनुसार है?'}
+      {/* Customer Design Satisfaction Strip */}
+      {!isImgLoading && onFeedback ? (
+        <View style={{ paddingHorizontal: 10, paddingVertical: 8, backgroundColor: '#020617', borderTopWidth: 1, borderTopColor: '#1E293B' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+            <Text style={{ color: '#94A3B8', fontSize: 10.5, fontWeight: '700' }}>
+              {isEn ? 'How does this look?' : 'क्या यह डिज़ाइन सही है?'}
             </Text>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              {onFeedback ? (
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowChangeOptions(false);
-                    onFeedback('like');
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 9,
-                    paddingVertical: 4.5,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: userFeedback === 'like' ? '#22C55E' : '#334155',
-                    backgroundColor: userFeedback === 'like' ? '#064E3B' : '#1E293B',
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name="thumbs-up" size={12} color={userFeedback === 'like' ? '#4ADE80' : '#CBD5E1'} />
-                  <Text style={{ color: userFeedback === 'like' ? '#A7F3D0' : '#E2E8F0', fontSize: 10.5, fontWeight: '800' }}>
-                    {isEn ? 'Love It' : 'पसंद आया'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-              {onFeedback || onQuickChangeStyle ? (
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowChangeOptions((v) => !v);
-                    if (onFeedback && userFeedback !== 'dislike') onFeedback('dislike');
-                  }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                    paddingHorizontal: 9,
-                    paddingVertical: 4.5,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor: showChangeOptions || userFeedback === 'dislike' ? '#F59E0B' : '#334155',
-                    backgroundColor: showChangeOptions || userFeedback === 'dislike' ? '#451A03' : '#1E293B',
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name="options" size={12} color={showChangeOptions ? '#FBBF24' : '#CBD5E1'} />
-                  <Text style={{ color: showChangeOptions ? '#FDE68A' : '#E2E8F0', fontSize: 10.5, fontWeight: '800' }}>
-                    {isEn ? 'Change Style' : 'बदलाव बताएं'}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
+              <TouchableOpacity
+                onPress={() => {
+                  setShowChangeOptions(false);
+                  onFeedback('like');
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: userFeedback === 'like' ? '#065F46' : '#1E293B',
+                  borderWidth: 1,
+                  borderColor: userFeedback === 'like' ? '#10B981' : '#334155',
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' }}>👍 {isEn ? 'Like' : 'पसंद आया'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowChangeOptions((v) => !v);
+                  onFeedback('dislike');
+                }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  backgroundColor: showChangeOptions ? '#78350F' : '#1E293B',
+                  borderWidth: 1,
+                  borderColor: showChangeOptions ? '#F59E0B' : '#334155',
+                  paddingHorizontal: 9,
+                  paddingVertical: 4,
+                  borderRadius: 12,
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' }}>🎨 {isEn ? 'Adjust' : 'बदलाव'}</Text>
+              </TouchableOpacity>
             </View>
           </View>
 
           {showChangeOptions && onQuickChangeStyle ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               {[
-                { label: isEn ? '🎨 Lighter / White Color' : '🎨 हल्का / सफ़ेद रंग करें', cmd: 'मुझे डार्क रंग नहीं चाहिए — इसे हल्के सफ़ेद/क्रीम और नेचुरल टीक रंग में दिखाओ' },
-                { label: isEn ? '✨ Simpler & Clean' : '✨ ज़्यादा सिंपल व क्लीन रखें', cmd: 'यह डिज़ाइन थोड़ा भारी लग रहा है — मुझे सिंपल, सादा और मिनिमल लुक चाहिए' },
-                { label: isEn ? '💰 Lower Budget' : '💰 सस्ता / कम बजट में दिखाएं', cmd: 'मेरा बजट कम है — इस डिज़ाइन को सबसे किफ़ायती कच्चे माल और कम खर्च में बनाकर दिखाओ' },
-                { label: isEn ? '💎 Royal / Modern' : '💎 थोड़ा और मॉडर्न / लक्ज़री', cmd: 'इसे थोड़ा और मॉडर्न, लग्ज़री और वार्म LED लाइटिंग के साथ दिखाओ' },
-              ].map((opt, idx) => (
+                {
+                  label: isEn ? '🌿 Sage-Green Doors' : '🌿 सेज-ग्रीन पल्ले (सिर्फ रंग)',
+                  cmd: isEn ? 'Make the cabinet doors sage green only' : 'केवल दरवाजों/पल्लों का रंग सेज-ग्रीन कर दो (बाकी डिज़ाइन वही रखो)',
+                },
+                {
+                  label: isEn ? '🪵 Walnut Finish' : '🪵 डार्क वॉलनट लुक',
+                  cmd: isEn ? 'Change finish color to dark walnut wood only' : 'केवल लकड़ी का रंग डार्क वॉलनट कर दो',
+                },
+                {
+                  label: isEn ? '✨ Bright & Simple' : '✨ सिंपल और ब्राइट लुक',
+                  cmd: isEn ? 'Keep geometry intact with bright minimal cream finish' : 'डिज़ाइन वही रखकर साफ क्रीम फिनिश दिखाओ',
+                },
+              ].map((opt, oIdx) => (
                 <TouchableOpacity
-                  key={idx}
+                  key={oIdx}
                   onPress={() => {
                     setShowChangeOptions(false);
                     onQuickChangeStyle(opt.cmd);
@@ -589,7 +809,6 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
                     paddingVertical: 5,
                     borderRadius: 8,
                   }}
-                  activeOpacity={0.85}
                 >
                   <Text style={{ color: '#FDE68A', fontSize: 10, fontWeight: '700' }}>{opt.label}</Text>
                 </TouchableOpacity>
@@ -612,6 +831,44 @@ const styles = StyleSheet.create({
     marginTop: 10,
     marginBottom: 6,
   },
+  topHeaderBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 4,
+    gap: 6,
+    backgroundColor: '#0F172A',
+  },
+  kindBadge: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  kindBadgeText: {
+    color: '#FDE68A',
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  engineChip: {
+    backgroundColor: 'rgba(6, 78, 59, 0.7)',
+    borderWidth: 1,
+    borderColor: 'rgba(52, 211, 153, 0.4)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    maxWidth: '100%',
+  },
+  engineChipText: {
+    color: '#6EE7B7',
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
   topToggleBar: {
     flexDirection: 'row',
     backgroundColor: '#1E293B',
@@ -623,8 +880,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 7,
+    gap: 4,
+    paddingVertical: 6,
     borderRadius: 8,
   },
   toggleBtnActive: {
@@ -632,7 +889,7 @@ const styles = StyleSheet.create({
   },
   toggleText: {
     color: '#94A3B8',
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
   },
   toggleTextActive: {
@@ -641,18 +898,114 @@ const styles = StyleSheet.create({
   },
   stageContainer: {
     width: '100%',
-    height: 310,
     position: 'relative',
-    overflow: 'hidden',
     backgroundColor: '#020617',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   realPhoto: {
     width: '100%',
     height: '100%',
   },
-  cropWatermarkEdge: {
-    height: '112%',
-    marginTop: '-2%',
+  emptyStageBox: {
+    padding: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyStageText: {
+    color: '#94A3B8',
+    fontSize: 11.5,
+    textAlign: 'center',
+  },
+  schematicBox: {
+    width: '100%',
+    height: '100%',
+    padding: 12,
+    justifyContent: 'space-between',
+    backgroundColor: '#0B1325',
+  },
+  schematicTag: {
+    color: '#93C5FD',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  schematicRoom: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 6,
+    marginVertical: 10,
+  },
+  schematicZone: {
+    flex: 1,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#475569',
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 6,
+    backgroundColor: '#111C35',
+  },
+  schematicZoneActive: {
+    borderStyle: 'solid',
+    borderColor: '#F59E0B',
+    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+  },
+  schematicZoneText: {
+    color: '#E2E8F0',
+    fontSize: 10.5,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  schematicDim: {
+    color: '#FDE68A',
+    fontSize: 10.5,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  sliderHandleBadge: {
+    position: 'absolute',
+    top: '44%',
+    marginLeft: -32,
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+  },
+  sliderHandleText: {
+    color: '#0F172A',
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  sliderControlsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: '#1E293B',
+    borderTopWidth: 1,
+    borderTopColor: '#334155',
+  },
+  sliderStepBtn: {
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#475569',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  sliderStepText: {
+    color: '#FDE68A',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  sliderCompareInfo: {
+    color: '#E2E8F0',
+    fontSize: 10.5,
+    fontWeight: '700',
   },
   loadingOverlay: {
     position: 'absolute',
@@ -660,7 +1013,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(2, 6, 23, 0.78)',
+    backgroundColor: 'rgba(2, 6, 23, 0.8)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
@@ -673,124 +1026,127 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
-  regenBtn: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
+  errorBannerOutside: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 14,
-    zIndex: 9,
-  },
-  regenText: {
-    color: '#FFFFFF',
-    fontSize: 10.5,
-    fontWeight: '800',
-  },
-  captionOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(2, 6, 23, 0.88)',
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    zIndex: 10,
-  },
-  captionTitle: {
-    color: '#FBBF24',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  captionSub: {
-    color: '#E2E8F0',
-    fontSize: 10,
-    marginTop: 2,
-    fontWeight: '600',
-  },
-  quotaBannerOverlay: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.92)',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: 12,
-    padding: 12,
-    alignItems: 'center',
     gap: 8,
-    zIndex: 11,
+    backgroundColor: '#1E1B18',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#D97706',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
-  quotaBannerText: {
+  errorBannerText: {
     color: '#FDE68A',
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 16,
+    lineHeight: 15,
   },
   retryEditBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#F59E0B',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
   },
   retryEditText: {
     color: '#0F172A',
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '900',
   },
-  retryRenderPill: {
-    position: 'absolute',
-    top: 10,
-    left: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#F59E0B',
+  captionFooterOutside: {
+    backgroundColor: '#0F172A',
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    zIndex: 9,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
   },
-  retryRenderPillText: {
-    color: '#0F172A',
+  captionTitle: {
+    color: '#F8FAFC',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  captionSub: {
+    color: '#94A3B8',
     fontSize: 10.5,
-    fontWeight: '900',
+    marginTop: 2,
+    lineHeight: 15,
   },
-  topRightActionsRow: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
+  zoneMetaText: {
+    color: '#6EE7B7',
+    fontSize: 10,
+    marginTop: 4,
+    fontWeight: '700',
+  },
+  versionStrip: {
+    backgroundColor: '#0B1325',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
     gap: 6,
-    zIndex: 9,
   },
-  iconActionBtn: {
+  undoRedoRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  verActionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(15, 23, 42, 0.88)',
+    backgroundColor: '#1E293B',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 14,
+    borderColor: '#334155',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  verActionBtnDisabled: {
+    opacity: 0.45,
+  },
+  verActionBtnApproved: {
+    backgroundColor: 'rgba(6, 95, 70, 0.5)',
+    borderColor: '#10B981',
+  },
+  verActionText: {
+    color: '#F8FAFC',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  versionPillsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+  },
+  versionChip: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  versionChipActive: {
+    backgroundColor: '#F59E0B',
+    borderColor: '#F59E0B',
+  },
+  versionChipText: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  versionChipTextActive: {
+    color: '#0F172A',
+    fontWeight: '900',
   },
   bottomActionStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 8,
     backgroundColor: '#0B1325',
@@ -798,14 +1154,14 @@ const styles = StyleSheet.create({
     borderTopColor: '#1E293B',
   },
   downloadPrimaryBtn: {
-    flex: 1.2,
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: '#34D399',
     paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: 10,
   },
   downloadPrimaryText: {
@@ -818,12 +1174,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#475569',
     paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     borderRadius: 10,
   },
   zoomSecondaryText: {
@@ -848,7 +1204,7 @@ const styles = StyleSheet.create({
   },
   lightboxTab: {
     backgroundColor: '#1E293B',
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 10,
     borderWidth: 1,

@@ -19,6 +19,7 @@ import { RateSurveyModal } from './RateSurveyModal';
 import { ApiService } from '../services/api';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { pickImageFromGallery } from '../utils/mediaPicker';
 
 interface ContractorDetailModalProps {
   visible: boolean;
@@ -26,6 +27,9 @@ interface ContractorDetailModalProps {
   onClose: () => void;
   onBookPress: (contractor: Contractor) => void;
   onCallPress: (contractor: Contractor) => void;
+  onOpenChat?: (contractor: Contractor) => void;
+  onToggleCompare?: (contractor: Contractor) => void;
+  isCompared?: boolean;
 }
 
 export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
@@ -34,6 +38,9 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   onClose,
   onBookPress,
   onCallPress,
+  onOpenChat,
+  onToggleCompare,
+  isCompared = false,
 }) => {
   const [activeTab, setActiveTab] = useState<'photos' | 'videos' | 'materials' | 'rates' | 'reviews'>('photos');
   const scrollViewRef = useRef<any>(null);
@@ -47,7 +54,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   const [showAddReviewModal, setShowAddReviewModal] = useState<boolean>(false);
   const [newRating, setNewRating] = useState<number>(5);
   const [newComment, setNewComment] = useState<string>('');
-  const [hasAttachedVideo, setHasAttachedVideo] = useState<boolean>(false);
+  const [reviewMediaUrls, setReviewMediaUrls] = useState<string[]>([]);
 
   // Track Y offsets of each section for smooth scroll & active tab sync
   const sectionYOffsets = useRef<{ [key: string]: number }>({
@@ -78,16 +85,25 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
       return;
     }
 
-    const res = ApiService.getAuthToken()
-      ? await ApiService.addContractorReview(contractor.id, {
-          rating: newRating,
-          comment: newComment.trim(),
-          workDone: contractor.specialtyHindi,
-        })
-      : null;
+    if (!ApiService.getAuthToken()) {
+      showAppAlert('लॉगिन आवश्यक', 'सत्यापित कार्य समीक्षा केवल पूर्ण हुई बुकिंग वाले लॉग-इन ग्राहक ही दे सकते हैं।');
+      return;
+    }
 
-    if (res && res.success === false) {
-      showAppAlert('त्रुटि', res.error || 'समीक्षा सर्वर पर दर्ज नहीं हो सकी।');
+    const res = await ApiService.submitVerifiedReview({
+      targetType: 'CONTRACTOR',
+      targetId: contractor.id,
+      rating: newRating,
+      comment: newComment.trim(),
+      workDone: contractor.specialtyHindi,
+      mediaUrls: reviewMediaUrls,
+    });
+
+    if (!res || res.success === false) {
+      showAppAlert(
+        'समीक्षा केवल पूर्ण कार्य पर',
+        res?.error || 'समीक्षा केवल इस कारीगर से काम पूरा (COMPLETED) होने के बाद "मेरी बुकिंग" या यहाँ से दी जा सकती है।'
+      );
       return;
     }
 
@@ -99,7 +115,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
       date: new Date().toLocaleDateString('hi-IN'),
       workDone: contractor.specialtyHindi,
       location: 'भोपाल',
-      verifiedWork: Boolean(ApiService.getAuthToken()),
+      verifiedWork: true,
     };
 
     setAddedReviewsByContractor((prev) => ({
@@ -108,9 +124,9 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
     }));
     setShowAddReviewModal(false);
     setNewComment('');
-    setHasAttachedVideo(false);
+    setReviewMediaUrls([]);
     showAppAlert(
-      '🎉 समीक्षा स्वीकृत!',
+      '🎉 सत्यापित समीक्षा स्वीकृत!',
       'आपकी समीक्षा प्रोफ़ाइल पर जोड़ दी गई है!'
     );
   };
@@ -167,6 +183,22 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             <Text style={styles.headerTitle} numberOfLines={1}>
               {contractor.name}
             </Text>
+            {onToggleCompare && (
+              <TouchableOpacity
+                onPress={() => onToggleCompare(contractor)}
+                style={{
+                  backgroundColor: isCompared ? '#2563EB' : '#EFF6FF',
+                  paddingHorizontal: 8,
+                  paddingVertical: 5,
+                  borderRadius: 8,
+                  marginRight: 6,
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: isCompared ? '#FFFFFF' : '#1D4ED8' }}>
+                  {isCompared ? '✓ तुलना में' : '⚖️ तुलना'}
+                </Text>
+              </TouchableOpacity>
+            )}
             <View style={styles.etaBadge}>
               <Text style={styles.etaText}>⚡ {contractor.distance} ({contractor.etaMinutes}m)</Text>
             </View>
@@ -272,11 +304,13 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                   <Text style={styles.specialtyText}>{contractor.specialtyHindi}</Text>
                   <View style={styles.statsRow}>
                     <View style={styles.ratingBadge}>
-                      <Text style={styles.ratingText}>{Number(contractor.rating || 0).toFixed(1)}</Text>
+                      <Text style={styles.ratingText}>
+                        {(contractor.reviewsCount || 0) > 0 ? Number(contractor.rating || 0).toFixed(1) : 'नया'}
+                      </Text>
                       <FontAwesome name="star" size={10} color="#FFFFFF" style={{ marginLeft: 2 }} />
                     </View>
                     <Text style={styles.statSub}>
-                      ({contractor.reviewsCount || 0} समीक्षाएं) • {contractor.jobsCompleted || 0} काम पूरे
+                      ({contractor.reviewsCount || 0} कार्य समीक्षा) • {contractor.jobsCompleted || 0} काम पूरे • {contractor.verified ? '✓ पहचान सत्यापित' : 'KYC लंबित'}
                     </Text>
                   </View>
                 </View>
@@ -705,8 +739,22 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
               activeOpacity={0.8}
             >
               <Ionicons name="call" size={16} color={COLORS.primary} />
-              <Text style={styles.callButtonText}>मास्क्ड कॉल</Text>
+              <Text style={styles.callButtonText}>कॉल</Text>
             </TouchableOpacity>
+
+            {onOpenChat && (
+              <TouchableOpacity
+                style={[styles.callButton, { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }]}
+                onPress={() => {
+                  onClose();
+                  onOpenChat(contractor);
+                }}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="chatbubbles-outline" size={16} color="#1D4ED8" />
+                <Text style={[styles.callButtonText, { color: '#1D4ED8' }]}>चैट</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               style={styles.bookButton}
@@ -717,7 +765,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
               activeOpacity={0.8}
             >
               <MaterialIcons name="event-available" size={18} color="#FFFFFF" />
-              <Text style={styles.bookButtonText}>बुकिंग करें / कोटेशन लें ➔</Text>
+              <Text style={styles.bookButtonText}>बुकिंग / कोटेशन ➔</Text>
             </TouchableOpacity>
           </View>
 
@@ -782,28 +830,33 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                   multiline
                 />
 
-                {/* Attach Video Testimonial */}
+                {/* Authentic Media Attachment (Gallery Pick + Server Upload) */}
                 <TouchableOpacity
-                  style={[styles.attachVideoBox, hasAttachedVideo && styles.attachVideoBoxActive]}
-                  onPress={() => {
-                    setHasAttachedVideo(!hasAttachedVideo);
-                    if (!hasAttachedVideo) {
-                      showAppAlert('🎥 वीडियो क्लिप जुड़ी', 'ग्राहक वीडियो फीडबैक क्लिप जोड़ दी गई है!');
+                  style={[styles.attachVideoBox, reviewMediaUrls.length > 0 && styles.attachVideoBoxActive]}
+                  onPress={async () => {
+                    const picked = await pickImageFromGallery();
+                    if (!picked) return;
+                    const up = await ApiService.uploadFile(picked.base64 || picked.uri, picked.name, 'portfolio', false, contractor.id);
+                    if (up?.success && up.fullUrl) {
+                      setReviewMediaUrls((prev) => [...prev, up.fullUrl]);
+                      showAppAlert('📸 असली मीडिया जुड़ा', 'आपकी कार्य फोटो समीक्षा के साथ अपलोड हो गई है।');
+                    } else {
+                      showAppAlert('अपलोड विफल', up?.error || 'कृपया पहले लॉगिन करें या पुनः प्रयास करें।');
                     }
                   }}
                   activeOpacity={0.8}
                 >
                   <MaterialIcons
-                    name={hasAttachedVideo ? 'check-circle' : 'video-call'}
+                    name={reviewMediaUrls.length > 0 ? 'check-circle' : 'add-a-photo'}
                     size={22}
-                    color={hasAttachedVideo ? '#059669' : '#D97706'}
+                    color={reviewMediaUrls.length > 0 ? '#059669' : '#D97706'}
                   />
                   <View style={{ flex: 1, marginLeft: 8 }}>
                     <Text style={styles.attachVideoTitle}>
-                      {hasAttachedVideo ? '✓ वीडियो टेस्टिमोनियल जुड़ा हुआ है' : '+ 15 सेकंड का वीडियो रिव्यू जोड़ें'}
+                      {reviewMediaUrls.length > 0 ? `✓ ${reviewMediaUrls.length} कार्य फोटो जुड़ा` : '+ पूरे काम की असली फोटो जोड़ें'}
                     </Text>
                     <Text style={styles.attachVideoSub}>
-                      {hasAttachedVideo ? 'काम की संतुष्टि पर 50 अतिरिक्त कॉइन्स' : 'काम पूरा होने के बाद वीडियो रिकॉर्डिंग अपलोड करें'}
+                      गैलरी से असली कार्य फोटो अपलोड करें (सत्यापित रिव्यू केवल COMPLETED बुकिंग पर)
                     </Text>
                   </View>
                 </TouchableOpacity>

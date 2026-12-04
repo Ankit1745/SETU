@@ -21,6 +21,14 @@ const KycApplication = require('./models/KycApplication');
 const Dispute = require('./models/Dispute');
 const Notification = require('./models/Notification');
 const AiKnowledge = require('./models/AiKnowledge');
+const Supplier = require('./models/Supplier');
+const JobPost = require('./models/JobPost');
+const Bid = require('./models/Bid');
+const SupplyOrder = require('./models/SupplyOrder');
+const Review = require('./models/Review');
+const Message = require('./models/Message');
+const SupportTicket = require('./models/SupportTicket');
+const AdminAudit = require('./models/AdminAudit');
 
 const DB_FILE = path.join(__dirname, 'database.json');
 
@@ -161,7 +169,11 @@ function getDbStatus() {
     mongoConnectionError,
     activeEngine: isConnected ? 'MongoDB (Cloud/Atlas)' : 'Persistent Local DB (database.json)',
     host: isConnected ? mongoose.connection.host : 'localhost (file)',
-    modelsLoaded: ['User', 'Contractor', 'Material', 'Booking', 'KycApplication', 'Dispute', 'Notification', 'AiKnowledge'],
+    modelsLoaded: [
+      'User', 'Contractor', 'Material', 'Booking', 'KycApplication', 'Dispute',
+      'Notification', 'AiKnowledge', 'Supplier', 'JobPost', 'Bid', 'SupplyOrder',
+      'Review', 'Message', 'SupportTicket', 'AdminAudit',
+    ],
   };
 }
 
@@ -177,5 +189,13 @@ module.exports = {
     Dispute,
     Notification,
     AiKnowledge,
+    Supplier,
+    JobPost,
+    Bid,
+    SupplyOrder,
+    Review,
+    Message,
+    SupportTicket,
+    AdminAudit,
   },
 };

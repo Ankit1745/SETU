@@ -6,6 +6,25 @@ let activeHtmlAudio: HTMLAudioElement | null = null;
 let activeAudioSource: AudioBufferSourceNode | null = null;
 let sharedAudioCtx: AudioContext | null = null;
 let activePlaySeq = 0;
+let globalVoiceMuted = false;
+let globalVoiceSpeed = 1.0; // 0.85 | 1.0 | 1.25
+
+export function setSetuVoiceMuted(muted: boolean): void {
+  globalVoiceMuted = Boolean(muted);
+  if (globalVoiceMuted) stopSetuVoicePlayback();
+}
+
+export function isSetuVoiceMuted(): boolean {
+  return globalVoiceMuted;
+}
+
+export function setSetuVoiceSpeed(speed: number): void {
+  globalVoiceSpeed = Math.max(0.75, Math.min(1.5, Number(speed) || 1.0));
+}
+
+export function getSetuVoiceSpeed(): number {
+  return globalVoiceSpeed;
+}
 
 export function stopSetuVoicePlayback(): void {
   activePlaySeq += 1;
@@ -74,8 +93,8 @@ async function playWithMascotPitchShift(
         if (seq !== activePlaySeq) return true;
         const src = sharedAudioCtx.createBufferSource();
         src.buffer = decoded;
-        // 1.38x creates the exact bright, cheerful chipmunk mascot frequency shift (~+5.6 semitones) matching the SETU video sample!
-        src.playbackRate.value = 1.38;
+        // 1.38x creates mascot frequency shift adjusted by P4 user playback speed
+        src.playbackRate.value = 1.38 * globalVoiceSpeed;
         src.connect(sharedAudioCtx.destination);
         activeAudioSource = src;
         src.onended = () => {
@@ -151,7 +170,7 @@ function speakWithTunedMascotWebSpeech(params: {
     if (preferredVoice) utt.voice = preferredVoice;
     // Matched playful chipmunk mascot pitch & crisp cadence from uploaded SETU video sample
     utt.pitch = 1.82;
-    utt.rate = 1.15;
+    utt.rate = 1.15 * globalVoiceSpeed;
     utt.onend = () => {
       idx += 1;
       playNext();
@@ -173,6 +192,10 @@ export async function speakSetuVoice(params: {
   onEnd?: () => void;
 }): Promise<void> {
   const { text, language = 'hi', onStart, onEnd } = params;
+  if (globalVoiceMuted) {
+    onEnd?.();
+    return;
+  }
   const cleanText = String(text || '')
     .replace(/\bSETU\b/gi, 'सेतु')
     .replace(/[*#_`~•→➔]/g, ' ')

@@ -62,6 +62,19 @@ const ContractorSchema = new mongoose.Schema({
   minProjectBudget: { type: Number, default: 0 },
   specialtyHindi: { type: String, required: true },
   bio: { type: String, default: '' },
+  workScope: [{ type: String }],
+  rateRangeHi: { type: String, default: '' },
+  billingBasisHi: { type: String, default: '' },
+  daNoteHi: { type: String, default: '' },
+  techniqueBadge: { type: String, default: '' },
+  techniqueDetail: { type: String, default: '' },
+  warrantyNote: { type: String, default: '' },
+  inclusions: [{ type: String }],
+  companyCapacity: {
+    teamSize: { type: Number, default: 1 },
+    maxProjectsPerMonth: { type: Number, default: 2 },
+    turnkeyTurnaround: { type: String, default: '' },
+  },
   avatar: { type: String, default: '' },
   // SETU Rule: Do not assign 5-star rating, 5yr experience, or verified badge to new contractors by default!
   rating: { type: Number, default: 0 },
@@ -69,11 +82,15 @@ const ContractorSchema = new mongoose.Schema({
   experienceYears: { type: Number, default: 0 },
   jobsCompleted: { type: Number, default: 0 },
   verified: { type: Boolean, default: false }, // Only true after Admin KYC approval
+  moderationStatus: { type: String, enum: ['APPROVED', 'PENDING', 'SUSPENDED'], default: 'APPROVED' },
   distance: { type: String, default: '' },
   city: { type: String, default: '' },
   locality: { type: String, default: '' },
+  serviceRadiusKm: { type: Number, default: 25 },
   etaMinutes: { type: Number, default: null },
   isQuickAvailable: { type: Boolean, default: false },
+  workingHours: { type: String, default: '09:00 AM - 07:00 PM' },
+  blockedDates: [{ type: String }],
 
   // Optional bank / payout fields (editable anytime from partner dashboard)
   accountHolderName: { type: String, default: '' },
@@ -86,12 +103,31 @@ const ContractorSchema = new mongoose.Schema({
   dailyWageRate: { type: Number, default: null }, // Nullable: null means "भाव पूछें"
   helperRate: { type: Number, default: null },    // Nullable: null means "भाव पूछें"
   contractUnitRate: { type: Number, default: null }, // Nullable: null means "भाव पूछें"
+  bathroomPackageRate: { type: Number, default: null },
+  perPlateRate: { type: Number, default: null },
   unitLabel: { type: String, default: 'प्रति काम' },
   additionalRateCards: [{ title: String, rate: String }],
+  rateMatrix: [
+    {
+      serviceName: String,
+      unitId: String,
+      rate: Number,
+      minCharge: Number,
+      overtimeRate: Number,
+      travelCharge: Number,
+      equipmentCharge: Number,
+      helperIncluded: Boolean,
+      materialsIncluded: Boolean,
+      inclusions: String,
+    },
+  ],
   tradeRateSpec: { type: mongoose.Schema.Types.Mixed, default: {} },
   
   walletBalance: { type: Number, default: 0 }, // Verified wallet balance
   available: { type: Boolean, default: true },
+  demo: { type: Boolean, default: false },
+  isDemo: { type: Boolean, default: false },
+  seedVersion: { type: String, default: '' },
   phone: { type: String }, // Real contact phone (private)
   phoneMasked: { type: String },
   skills: [{ type: String }],

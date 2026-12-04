@@ -10,7 +10,13 @@ export interface Category {
 
 export interface MaterialItem {
   id: string;
+  customId?: string;
   vendorId?: string; // Links product strictly to its vendor store
+  supplierId?: string;
+  sku?: string;
+  hsnCode?: string;
+  listingMode?: 'RETAIL' | 'WHOLESALE' | 'RENTAL' | 'QUOTE_ONLY';
+  variants?: string[];
   name: string;
   brand: string;
   category: string;
@@ -19,7 +25,17 @@ export interface MaterialItem {
   sellingPrice: number;
   quoteOnly?: boolean;
   unit: string;
+  packSize?: number;
+  minOrderQty?: number;
   bulkOffer: string;
+  bulkSlabs?: { minQty: number; maxQty: number; unitPrice: number }[];
+  rentalUnit?: '' | 'hour' | 'day' | 'week' | 'month';
+  rentalDeposit?: number;
+  stockQty?: number;
+  reservedQty?: number;
+  lowStockThreshold?: number;
+  gstPercent?: number;
+  deliveryFee?: number;
   storeName: string;
   storeDistance: string;
   city?: string;
@@ -30,9 +46,20 @@ export interface MaterialItem {
 
 export interface SupplierProfile {
   id: string;
+  customId?: string;
   name: string;
+  shopName?: string;
+  ownerName?: string;
+  businessType?: 'RETAILER' | 'WHOLESALER' | 'MANUFACTURER' | 'DISTRIBUTOR' | 'RENTAL';
   city: string;
   locality: string;
+  coverageRadiusKm?: number;
+  workingHours?: string;
+  gstin?: string;
+  deliveryRules?: { baseFee?: number; freeAboveAmount?: number; sameDayCutoffHour?: number; notes?: string };
+  verified?: boolean;
+  rating?: number;
+  reviewsCount?: number;
   supplyCategoryId: string;
   supplyCategoryNameHi?: string;
   supplyCategoryNameEn?: string;
@@ -114,6 +141,24 @@ export interface Contractor {
   supplyIds?: string[];
   city?: string;
   locality?: string;
+  serviceRadiusKm?: number;
+  workingHours?: string;
+  blockedDates?: string[];
+  warrantyNote?: string;
+  inclusions?: string[];
+  companyCapacity?: { teamSize?: number; maxProjectsPerMonth?: number; turnkeyTurnaround?: string };
+  rateMatrix?: {
+    serviceName: string;
+    unitId: string;
+    rate: number;
+    minCharge?: number;
+    overtimeRate?: number;
+    travelCharge?: number;
+    equipmentCharge?: number;
+    helperIncluded?: boolean;
+    materialsIncluded?: boolean;
+    inclusions?: string;
+  }[];
   accountHolderName?: string;
   bankAccount?: string;
   ifscCode?: string;
@@ -156,16 +201,117 @@ export interface QuickServiceItem {
 
 export interface JobRequest {
   id: string;
+  customId?: string;
   contractorId?: string; // Links direct booking specifically to chosen contractor
-  category?: 'carpenter' | 'plumber' | 'electrician' | 'mason' | 'painter' | 'wedding_tent' | 'wedding_catering' | 'wedding_makeup' | 'wedding_photo' | 'event_dj' | 'ac_repair';
+  contractorName?: string;
+  contractorPhone?: string;
+  customerId?: string;
+  customerPhone?: string;
+  category?: string;
   customerName: string;
   workType: string;
   location: string;
   date: string;
   hiringType: string;
+  serviceFlow?: 'INSTANT' | 'DAILY' | 'REPAIR' | 'QUOTE_ONLY' | 'TURNKEY' | 'SUPPLY_ONLY';
   budgetOffer: number;
+  totalLaborAmount?: number;
+  finalMaterialAmount?: number;
+  grandTotal?: number;
+  escrowAdvanceToken?: number;
+  paymentMethod?: 'CASH' | 'ONLINE_ESCROW';
+  paymentStatus?: 'PENDING' | 'UNPAID' | 'ADVANCE_PAID' | 'FULLY_PAID' | 'REFUNDED';
+  refundStatus?: string;
+  rateMissing?: boolean;
+  isPriceLocked?: boolean;
+  completionOtp?: string;
+  quotation?: any;
+  revisedQuotation?: any;
+  scheduledSlot?: { date?: string; window?: string; inspectionDate?: string; etaText?: string };
+  cancellationTerms?: string;
+  timeline?: Array<{ stage: string; status: string; label: string; note?: string; actorRole?: string; timestamp: string }>;
+  milestones?: Array<{ id: string; title: string; plannedAmount: number; actualAmount?: number; status: string; note?: string }>;
+  progressPhotos?: Array<{ id: string; url: string; caption?: string; stage?: string; uploadedByRole?: string; createdAt?: string }>;
+  workMeasurementSpec?: any;
   description: string;
-  status: 'PENDING' | 'REQUESTED' | 'ACCEPTED' | 'REJECTED';
+  status:
+    | 'PENDING'
+    | 'REQUESTED'
+    | 'QUOTED'
+    | 'APPROVED'
+    | 'AGREED'
+    | 'SCHEDULED'
+    | 'ACCEPTED'
+    | 'ON_THE_WAY'
+    | 'IN_PROGRESS'
+    | 'COMPLETION_APPROVAL'
+    | 'REJECTED'
+    | 'COMPLETED'
+    | 'SETTLED'
+    | 'DISPUTED'
+    | 'CANCELLED';
+}
+
+export interface SavedAddress {
+  id: string;
+  label: string;
+  address: string;
+  locality: string;
+  city: string;
+  pincode?: string;
+  lat?: number;
+  lng?: number;
+  isDefault?: boolean;
+}
+
+export interface BidItem {
+  id: string;
+  customId?: string;
+  jobPostId: string;
+  contractorId: string;
+  contractorName: string;
+  contractorPhone?: string;
+  amount: number;
+  unitType: string;
+  estimatedDays: number;
+  scopeSummary: string;
+  inclusions?: string;
+  warrantyText?: string;
+  materialIncluded?: boolean;
+  shortlisted?: boolean;
+  questions?: Array<{ senderRole: string; senderName: string; text: string; createdAt: string }>;
+  status: 'SUBMITTED' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
+  createdAt?: string;
+}
+
+export interface JobPostItem {
+  id: string;
+  customId?: string;
+  customerId: string;
+  customerName: string;
+  customerPhone?: string;
+  title: string;
+  category: string;
+  subCategory?: string;
+  description: string;
+  city: string;
+  locality?: string;
+  budget: number | null;
+  schedulePreference?: string;
+  measurements?: string;
+  materialNeeds?: string;
+  photos?: string[];
+  status: 'OPEN' | 'SHORTLISTED' | 'AWARDED' | 'CLOSED' | 'CANCELLED';
+  awardedBidId?: string;
+  awardedContractorId?: string;
+  linkedBookingId?: string;
+  bids?: BidItem[];
+  createdAt?: string;
+}
+
+export interface SupplyCartItem {
+  material: MaterialItem;
+  qty: number;
 }
 
 export interface MarketRateItem {

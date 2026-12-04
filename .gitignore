@@ -33,8 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 .env
-backend/uploads/private/
+backend/uploads/
 backend/database.json
+backend/database.json.bak
 
 # typescript
 *.tsbuildinfo

@@ -30,6 +30,30 @@ const _stack: BackStackItem[] = [];
 let _isInitialized = false;
 let _lastBackTime = 0;
 let _baseAnchored = false;
+let _lastFocusedElement: any = null;
+
+function syncModalDomSideEffects() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  try {
+    if (_stack.length > 0) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflowX = 'clip';
+    } else {
+      document.body.style.overflow = '';
+      if (_lastFocusedElement && typeof _lastFocusedElement.focus === 'function' && _lastFocusedElement.isConnected) {
+        const el = _lastFocusedElement;
+        _lastFocusedElement = null;
+        setTimeout(() => {
+          try { el.focus(); } catch {}
+        }, 0);
+      } else {
+        _lastFocusedElement = null;
+      }
+    }
+  } catch {
+    // ignore DOM side-effect errors
+  }
+}
 
 function formatHash(tag?: string): string {
   if (!tag) return '#/home';
@@ -75,10 +99,16 @@ function ensureUserGestureAnchor() {
  * Register a LIFO back handler when opening a modal, sub-screen, or portal.
  */
 export function pushBackHandler(id: string, handler: BackHandlerFn, hashTag?: string): () => void {
+  const wasEmpty = _stack.length === 0;
   const existingIdx = _stack.findIndex((item) => item.id === id);
   if (existingIdx !== -1) _stack.splice(existingIdx, 1);
 
+  if (wasEmpty && Platform.OS === 'web' && typeof document !== 'undefined') {
+    _lastFocusedElement = document.activeElement || null;
+  }
+
   _stack.push({ id, handler, hashTag });
+  syncModalDomSideEffects();
 
   if (Platform.OS === 'web' && typeof window !== 'undefined' && hashTag) {
     try {
@@ -106,6 +136,7 @@ export function removeBackHandler(id: string): void {
   if (idx !== -1) {
     const item = _stack[idx];
     _stack.splice(idx, 1);
+    syncModalDomSideEffects();
     if (Platform.OS === 'web' && typeof window !== 'undefined' && item.hashTag) {
       try {
         const curHash = window.location.hash || '';
@@ -136,6 +167,7 @@ export function processBackButton(fromPopState = false): boolean {
     try {
       const handled = topItem.handler();
       if (handled) {
+        syncModalDomSideEffects();
         if (Platform.OS === 'web' && typeof window !== 'undefined') {
           try {
             const nextTop = _stack[_stack.length - 1];
@@ -193,11 +225,37 @@ export function initWebBackHandler(): () => void {
     const onFirstUserGesture = () => {
       ensureUserGestureAnchor();
     };
+    let lastEscTime = 0;
+    const onKeyDown = (e: KeyboardEvent) => {
+      onFirstUserGesture();
+      if (e.key === 'Escape' && _stack.length > 0) {
+        const nowEsc = Date.now();
+        if (nowEsc - lastEscTime < 120) return;
+        lastEscTime = nowEsc;
+        e.preventDefault();
+        processBackButton(false);
+      }
+    };
     window.addEventListener('pointerdown', onFirstUserGesture, { capture: true, passive: true });
     window.addEventListener('touchstart', onFirstUserGesture, { capture: true, passive: true });
-    window.addEventListener('keydown', onFirstUserGesture, { capture: true, passive: true });
+    document.addEventListener('keydown', onKeyDown, { capture: true });
 
-    const onPopState = (_e: PopStateEvent) => {
+    const onPopState = (e: PopStateEvent) => {
+      const st = (e && e.state) || {};
+      const curHash = (window.location.hash || '').toLowerCase();
+      const isRouteHash = Boolean(
+        curHash &&
+        curHash !== '#' &&
+        curHash !== '#/' &&
+        curHash !== '#/home' &&
+        curHash !== '#/root'
+      );
+      const matchesTopStack = _stack.some(
+        (item) => item.hashTag && curHash.includes(item.hashTag.replace(/^#\/?/, '').toLowerCase())
+      );
+      if (!st.setuSentinel && !st.setuAppRoot && !st.setuModal && isRouteHash && !matchesTopStack) {
+        return;
+      }
       processBackButton(true);
     };
     window.addEventListener('popstate', onPopState);
@@ -209,7 +267,7 @@ export function initWebBackHandler(): () => void {
     return () => {
       window.removeEventListener('pointerdown', onFirstUserGesture, true);
       window.removeEventListener('touchstart', onFirstUserGesture, true);
-      window.removeEventListener('keydown', onFirstUserGesture, true);
+      document.removeEventListener('keydown', onKeyDown, true);
       window.removeEventListener('popstate', onPopState);
       rnSub.remove();
       _isInitialized = false;
@@ -233,9 +291,9 @@ export function initWebBackHandler(): () => void {
 
 export interface ScreenState {
   currentRole: 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
-  bottomTab: 'home' | 'quick' | 'estimator' | 'partner' | 'profile';
+  bottomTab: 'home' | 'quick' | 'estimator' | 'partner' | 'bookings' | 'profile';
   isGuestBrowsing: boolean;
-  activeModal?: '' | 'quick' | 'estimator' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'post_job' | 'rates';
+  activeModal?: '' | 'quick' | 'estimator' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'post_job' | 'rates' | 'bookings' | 'category';
   partnerRegistrationType?: 'CONTRACTOR' | 'VENDOR';
   partnerTier?: 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER';
   adminTab?: 'OVERVIEW' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';

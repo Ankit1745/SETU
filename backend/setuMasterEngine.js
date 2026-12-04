@@ -8,6 +8,21 @@
  *    with verified arithmetic, anti-double-inflation regional rates, and GST/freight transparency.
  */
 
+const {
+  parseExplicitBudget,
+  parseStructuredQuoteInputs,
+  calculateDeterministicQuote,
+  roundWholeRupee,
+} = require('../shared/quoteEngine');
+const {
+  normalizeSpellingVariants,
+  isObservationOnlyRequest,
+  isColorOrFinishOnlyEdit,
+  wantsExplicitVisualPreview,
+  detectProjectTypeUnified,
+  buildRepairDiagnosis,
+} = require('../shared/tradeTaxonomy');
+
 const RAW_PROJECT_CONFIGS = {
   bed: {
     tradeCategory: 'carpenter',
@@ -637,12 +652,12 @@ function detectCustomSubTopic(text = '') {
  * (e.g. "बेड भी बनवाना है और अलमारी भी" or "नल ठीक कराना है और पेंट भी").
  */
 function detectSecondaryIntents(text = '', primaryType = 'custom') {
-  const q = stripNegatedClauses(text).toLowerCase();
+  const q = stripNegatedClauses(normalizeSpellingVariants(text)).toLowerCase();
   const candidates = [
     { key: 'bed', label: 'बेड निर्माण', re: /बेड|पलंग|पलँग|तखत|bed\b|double bed|cot\b|takhat|palang/ },
     { key: 'wardrobe', label: 'अलमारी / वॉर्डरोब', re: /अलमारी|वॉर्डरोब|wardrobe|almirah|almari|almera|almira/ },
-    { key: 'kitchen', label: 'मॉड्यूलर किचन', re: /किचन|रसोई|kitchen/ },
-    { key: 'door_window', label: 'दरवाजा / खिड़की', re: /दरवाजा|दरवाज़ा|चौखट|खिड़की|door\b|window|darwaza|chowkhat/ },
+    { key: 'kitchen', label: 'मॉड्यूलर किचन', re: /किचन|रसोई|kitchen|cabinet|modular kitchen|sink\b|countertop/ },
+    { key: 'door_window', label: 'दरवाजा / खिड़की', re: /दरवाजा|दरवाज़ा|चौखट|खिड़की|main door|room door|darwaza|chowkhat/ },
     { key: 'iron_gate', label: 'लोहे का गेट / ग्रिल', re: /गेट|ग्रिल|रेलिंग|gate\b|grill|railing/ },
     { key: 'false_ceiling', label: 'फॉल सीलिंग / POP', re: /फॉल सीलिंग|सीलिंग|पीओपी|ceiling|pop\b/ },
     { key: 'tiles_flooring', label: 'टाइल्स / फ्लोरिंग', re: /टाइल्स|टाइल|मार्बल|फ्लोरिंग|tile|marble|flooring/ },
@@ -657,80 +672,7 @@ function detectSecondaryIntents(text = '', primaryType = 'custom') {
 
 function detectProjectTypeBackend(text = '', aiProjectType = '', activeProjectType = '') {
   const cleanedIntent = stripNegatedClauses(text);
-  const textLower = cleanStr(cleanedIntent).toLowerCase();
-  const validKeys = Object.keys(RAW_PROJECT_CONFIGS);
-
-  // 0. Painting/Polishing OVER an existing door/bed/wall should go to painting, not build new door/bed!
-  if (/(पेंट|पुट्टी|पॉलिश|वाटरप्रूफ|रंगना|paint|putty|polish|repaint)/i.test(textLower) && !/(नया बेड|नया दरवाजा|नया किचन|नई अलमारी|build|banwana|बनवाना)/i.test(textLower)) {
-    return 'painting';
-  }
-
-  // 1. Bespoke Pooja Mandir / Dressing Table / Counter checked BEFORE generic 'घर' (house) or 'टेबल' (tv_unit_living)!
-  if (/पूजा घर|पूजा रूम|पूजा कक्ष|pooja ghar|puja ghar|pooja room|mandir|मंदिर|temple|mandap/.test(textLower)) {
-    return 'custom';
-  }
-  if (/ड्रेसिंग टेबल|dressing table|ड्रेसिंग यूनिट|dressing unit/.test(textLower)) {
-    return 'custom';
-  }
-  if (/ऑफिस केबिन|ऑफिस डेस्क|स्टडी टेबल|study table|office cabin|reception counter|शॉप काउंटर|दुकान काउंटर/.test(textLower)) {
-    return 'custom';
-  }
-
-  // 2. Specific furniture & bespoke objects ALWAYS take priority before generic room names!
-  if (/बेड(?=$|[\s,।.!?])|डबल बेड|सिंगल बेड|पलंग|पलँग|तखत|दीवान|खटिया|\bbed\b|double bed|king bed|queen bed|hydraulic bed|\bcot\b|palangh?|takhat/.test(textLower)) {
-    return 'bed';
-  }
-  if (/अलमारी|वॉर्डरोब|wardrobe|almirah|almari|almera|almira|cupboard|closet/.test(textLower)) {
-    return 'wardrobe';
-  }
-  if (/किचन|रसोई|rasoi|kitchen/.test(textLower)) {
-    return 'kitchen';
-  }
-  if (/दरवाजा|दरवाज़ा|चौखट|खिड़की|पल्ला|\bdoor\b|window|chaukhat|chowkhat|darwa?za|khidaki|khidki/.test(textLower)) {
-    return 'door_window';
-  }
-  if (/गेट|ग्रिल|रेलिंग|टीन शेड|शेड|शटर|लोहा|वेल्ड|\bgate\b|grill|railing|shed|steel|iron|fabrication/.test(textLower)) {
-    return 'iron_gate';
-  }
-  if (/फॉल सीलिंग|सीलिंग|पीओपी|जिप्सम|ceiling|\bpop\b|gypsum|pvc पैनल/.test(textLower)) {
-    return 'false_ceiling';
-  }
-  if (/टाइल्स|टाइल|मार्बल|ग्रेनाइट|फ्लोरिंग|फर्श|tile|marble|granite|flooring|farsh/.test(textLower)) {
-    return 'tiles_flooring';
-  }
-  // Specific trades checked BEFORE generic "living room" / "house"
-  if (/पेंट|पुट्टी|रंग|सफेदी|वाटरप्रूफ|पॉलिश|paint|putty|waterproof/.test(textLower)) {
-    return 'painting';
-  }
-  if (/बिजली|वायरिंग|स्विच|पंखा|झूमर|लाइट|\bac\b|एसी |cooling|कंप्रेसर|wiring|electric|light|mcb|inverter/.test(textLower)) {
-    return 'electrical';
-  }
-  if (/बाथरूम|टॉयलेट|वॉशरूम|नहाने|नल|प्लंब|गीजर|bathroom|washroom|toilet|plumb|geyser/.test(textLower)) {
-    return 'bathroom';
-  }
-  if (/टीवी|सोफा|डाइनिंग|टेबल|मेज|कुर्सी|tv unit|sofa|dining|crockery|living room|लिविंग रूम/.test(textLower)) {
-    return 'tv_unit_living';
-  }
-  if (/घर|मकान|कमरा बनाना|दीवार बनाना|छत बनाना|छत टपक|प्लॉट|लेंटर|नींव|चिनाई|डुप्लेक्स|house|home|makan|plot|duplex|masonry/.test(textLower)) {
-    return 'house';
-  }
-
-  // 3. Other bespoke custom works not in standard presets (Counter, Jhoola, Office Partition, Dressing, Bookshelf...)
-  if (/काउंटर|counter|दुकान|dukaan?|shop|केबिन|cabin|ऑफिस|office|पार्टीशन|partition|झूला|झुला|jhoola|jhula|jula|swing|पर्गोला|pergola|गज़ीबो|gazebo|बुकशेल्फ|bookshelf|shoe rack|shoe stand|ड्रेसिंग|dressing/.test(textLower)) {
-    return 'custom';
-  }
-
-  const normalizedAiType = cleanStr(aiProjectType).toLowerCase();
-  if (validKeys.includes(normalizedAiType) && normalizedAiType !== 'custom') {
-    return normalizedAiType;
-  }
-  if (normalizedAiType === 'custom' && /नया|नई|बनवाना|बनाना|bnana|bnvana|design|डिज़ाइन/.test(textLower)) {
-    return 'custom';
-  }
-  if (activeProjectType && validKeys.includes(activeProjectType)) {
-    return activeProjectType;
-  }
-  return 'custom';
+  return detectProjectTypeUnified(cleanedIntent, aiProjectType, activeProjectType);
 }
 
 function buildCustomPromptDescriptor(userText = '') {
@@ -760,11 +702,11 @@ function isQuotationDemandBackend(text = '', quoteRequested = false) {
   if (quoteRequested === true) return true;
   const q = cleanStr(text).toLowerCase();
   // 1. Instant activation whenever customer states or asks about any budget (e.g. 30k, 25000, बजट, ₹)
-  if (/\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹|in\s*\d+|under\s*\d+/i.test(q)) {
+  if (/\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹|\b(?:in|under)\s+(?:₹|rs\.?)?\s*\d{3,7}|\b(?:in|under)\s+\d+\s*(?:k|hazar|lakh|lac)\b/i.test(q)) {
     return true;
   }
   // 2. Explicit quotation, cost, pricing, rate, or build inquiry
-  return /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|ab rate|रेट|rate|खर्चा|खर्च|कितना|कितने|पैसे|cost|price|estimate|बिल|3-टाइप|3 type|without maal|बिना माल|केवल कारीगर|सिर्फ माल|only karigar|only material|maal with karigar|बना दो|बना के दो|bana do|chahiye|चाहिए|तैयार होगा/.test(q);
+  return /कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|\bab rate\b|रेट|\brates?\b|खर्चा|खर्च|कितना|कितने|पैसे|\bcost\b|\bprice\b|\bestimate\b|बिल|3-टाइप|3 type|without maal|बिना माल|केवल कारीगर|सिर्फ माल|only karigar|only material|maal with karigar|बना दो|बना के दो|\bbana do\b|\bchahiye\b|चाहिए|तैयार होगा/.test(q);
 }
 
 /**
@@ -772,83 +714,7 @@ function isQuotationDemandBackend(text = '', quoteRequested = false) {
  * over stale drawer budgets, ignoring PIN codes (e.g. 462011) and LxW dimensions.
  */
 function parseBudgetFromText(text = '', explicitBudget = 0, fallbackHistoryTexts = []) {
-  const wordNumMap = {
-    'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5, 'छह': 6, 'सात': 7, 'आठ': 8, 'नौ': 9, 'दस': 10,
-    'ग्यारह': 11, 'बारह': 12, 'पंद्रह': 15, 'बीस': 20, 'पच्चीस': 25, 'तीस': 30, 'चालीस': 40, 'पचास': 50,
-    'साठ': 60, 'सत्तर': 70, 'अस्सी': 80, 'नब्बे': 90,
-  };
-
-  const extractSingle = (candidateText) => {
-    const clean = cleanStr(candidateText).replace(/,/g, '');
-    if (!clean) return null;
-
-    if (/(?:बजट|budget|rs|₹)\s*[:=]?\s*-\d+/i.test(clean)) return null;
-
-    // Fractional & colloquial Indian monetary units
-    if (/डेढ़\s*(?:लाख|lakh|lac)/i.test(clean)) return 150000;
-    if (/सवा\s*(?:लाख|lakh|lac)/i.test(clean)) return 125000;
-    if (/ढाई\s*(?:लाख|lakh|lac)/i.test(clean)) return 250000;
-    if (/आधा\s*(?:लाख|lakh|lac)/i.test(clean)) return 50000;
-    if (/पौने\s*दो\s*(?:लाख|lakh|lac)/i.test(clean)) return 175000;
-    if (/डेढ़\s*(?:हजार|hajar)/i.test(clean)) return 1500;
-
-    // Hindi word multipliers ("पचास हजार", "दो लाख")
-    for (const [w, n] of Object.entries(wordNumMap)) {
-      if (new RegExp(`${w}\\s*(?:लाख|lakh|lac)`, 'i').test(clean)) {
-        const val = n * 100000;
-        if (val >= 1000 && val <= 50000000) return val;
-      }
-      if (new RegExp(`${w}\\s*(?:हजार|हज़ार|hajar)`, 'i').test(clean)) {
-        const val = n * 1000;
-        if (val >= 500 && val <= 50000000) return val;
-      }
-    }
-
-    const crMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:करोड़|crore|cr\b)/i);
-    if (crMatch) {
-      const val = Math.round(parseFloat(crMatch[1]) * 10000000);
-      if (val >= 100000 && val <= 50000000) return val;
-    }
-
-    const lakhMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:लाख|lakh|lac)/i);
-    if (lakhMatch) {
-      const val = Math.round(parseFloat(lakhMatch[1]) * 100000);
-      if (val >= 1000 && val <= 50000000) return val;
-    }
-
-    const kMatch = clean.match(/(\d+(?:\.\d+)?)\s*(?:हजार|हज़ार|hajar|k\b)/i);
-    if (kMatch) {
-      const val = Math.round(parseFloat(kMatch[1]) * 1000);
-      if (val >= 500 && val <= 50000000) return val;
-    }
-
-    const contextualMatch = clean.match(/(?:बजट|budget|under|अंदर|तक|के अंदर|rupaye|रुपये|रुपए|rs\.?|₹)\s*[:=]?\s*(\d{4,7})\b/i)
-      || clean.match(/\b(\d{4,7})\s*(?:रुपये|रुपए|rs\.?|rupees?|तक का बजट|का बजट|budget)/i);
-    if (contextualMatch) {
-      const val = Number(contextualMatch[1]);
-      if (val >= 1000 && val <= 50000000) return val;
-    }
-    return null;
-  };
-
-  // Priority 1: Latest explicit chat budget overrides stale UI drawer preset!
-  const latestMatch = extractSingle(text);
-  if (latestMatch) return latestMatch;
-
-  // Priority 2: Explicit preset / budget from client UI state
-  const explicitVal = Number(explicitBudget);
-  if (Number.isFinite(explicitVal) && explicitVal >= 500 && explicitVal <= 50000000) {
-    return Math.round(explicitVal);
-  }
-
-  // Priority 3: Scan prior turns newest-first
-  if (Array.isArray(fallbackHistoryTexts)) {
-    for (let i = fallbackHistoryTexts.length - 1; i >= 0; i--) {
-      const histVal = extractSingle(fallbackHistoryTexts[i]);
-      if (histVal) return histVal;
-    }
-  }
-  return null;
+  return parseExplicitBudget(text, explicitBudget, fallbackHistoryTexts);
 }
 
 /**
@@ -890,6 +756,7 @@ function buildBackendThreeWayQuotation({
   aiQuotation = null,
   aiThreeWay = null,
   areaScale = 1,
+  deterministicQuote = null,
 }) {
   const cfg = RAW_PROJECT_CONFIGS[projectType] || RAW_PROJECT_CONFIGS.custom;
   const region = getRegionalRateProfileBackend(locality);
@@ -897,6 +764,96 @@ function buildBackendThreeWayQuotation({
   const safeScale = cfg.scalableByArea && Number.isFinite(Number(areaScale)) && Number(areaScale) > 0
     ? Math.max(0.4, Math.min(10, Number(areaScale)))
     : 1;
+
+  if (deterministicQuote && (deterministicQuote.laborTotal > 0 || deterministicQuote.materialTotal > 0)) {
+    const detItems = (deterministicQuote.materials || []).map((it) => ({
+      name: it.name,
+      gradeOrBrand: 'निर्धारित मानक ग्रेड',
+      qtyRate: `${it.qty} × ${it.unit || 'यूनिट'} @ ₹${Number(it.unitRate || 0).toLocaleString('en-IN')}`,
+      supplierStore: region.defaultStore,
+      amount: roundWholeRupee(it.amount),
+    }));
+    const dur = estimatedDuration || (deterministicQuote.days > 0 ? `${deterministicQuote.days} कार्य दिवस` : cfg.duration);
+    const labor = roundWholeRupee(deterministicQuote.laborTotal);
+    const material = roundWholeRupee(deterministicQuote.materialTotal);
+    const delivery = deterministicQuote.deliveryKnown ? roundWholeRupee(deterministicQuote.deliveryCharge) : 0;
+    const grandTotal = roundWholeRupee(deterministicQuote.grandTotal);
+    const budget = deterministicQuote.budget ?? (customerBudget && customerBudget > 0 ? roundWholeRupee(customerBudget) : null);
+    const remainingBudget = budget !== null ? budget - grandTotal : null;
+    const isOverBudget = budget !== null && grandTotal > budget;
+
+    const laborParts = [];
+    if (deterministicQuote.carpenterTotal > 0) {
+      laborParts.push(`मुख्य कारीगर (${deterministicQuote.days} दिन × ₹${deterministicQuote.dailyRate.toLocaleString('en-IN')}): ₹${deterministicQuote.carpenterTotal.toLocaleString('en-IN')}`);
+    }
+    if (deterministicQuote.helperTotal > 0) {
+      laborParts.push(`हेल्पर (${deterministicQuote.days} दिन × ₹${deterministicQuote.helperRate.toLocaleString('en-IN')}): ₹${deterministicQuote.helperTotal.toLocaleString('en-IN')}`);
+    }
+    if (laborParts.length === 0 && labor > 0) {
+      laborParts.push(`निर्धारित लेबर कुल: ₹${labor.toLocaleString('en-IN')}`);
+    }
+
+    const budgetFitNote =
+      budget === null
+        ? deterministicQuote.pendingChargesLabelHi
+        : isOverBudget
+        ? `⚠️ यह कुल राशि (₹${grandTotal.toLocaleString('en-IN')}) आपके ₹${budget.toLocaleString('en-IN')} बजट से ₹${(grandTotal - budget).toLocaleString('en-IN')} अधिक है।`
+        : `✅ बजट ₹${budget.toLocaleString('en-IN')} में फिट — कुल ₹${grandTotal.toLocaleString('en-IN')} के बाद शेष ₹${remainingBudget.toLocaleString('en-IN')} बचत।`;
+
+    return {
+      includeQuotation: true,
+      quoteRevision: deterministicQuote.revision || 1,
+      isProvisional: true,
+      projectTitle: projectTitle || cfg.titleHi,
+      projectType,
+      locality,
+      dimensionsSummary: dimensionsSummary || cfg.dimensions,
+      estimatedDuration: dur,
+      customerBudget: budget,
+      remainingBudget,
+      isOverBudget,
+      carpenterTotal: deterministicQuote.carpenterTotal || 0,
+      helperTotal: deterministicQuote.helperTotal || 0,
+      deliveryCharge: delivery,
+      deliveryKnown: Boolean(deterministicQuote.deliveryKnown),
+      pendingChargesLabelHi: deterministicQuote.pendingChargesLabelHi,
+      onlyKarigar: {
+        title: '1. बिना माल — केवल कारीगर',
+        subtitle: 'सिर्फ निर्धारित लेबर शुल्क • कच्चा माल आपका रहेगा',
+        laborTotal: labor,
+        estimatedDays: dur,
+        breakdown: [
+          ...laborParts,
+          deterministicQuote.pendingChargesLabelHi,
+        ],
+        rateNote: `पक्का रेट अनुबंध अनुमोदन पर लॉक होगा (Revision v${deterministicQuote.revision || 1})`,
+      },
+      materialAndKarigar: {
+        title: '2. कच्चा माल + कारीगर (सम्पूर्ण पैकेज)',
+        subtitle: 'निर्धारित मात्रा + सटीक लेबर योग',
+        items: detItems,
+        materialTotal: material,
+        laborTotal: labor,
+        deliveryCharge: delivery,
+        grandTotal,
+        warrantyNote: `🛡️ Revision v${deterministicQuote.revision || 1} (अनुमानित / Provisional) • ${deterministicQuote.pendingChargesLabelHi}`,
+      },
+      onlyMaterial: {
+        title: '3. केवल कच्चा माल (थोक सप्लायर BOM)',
+        subtitle: 'निर्धारित सामग्री मात्रा व दर के अनुसार कुल',
+        items: detItems,
+        materialTotal: material,
+        deliveryNote: deterministicQuote.deliveryKnown
+          ? `🚚 डिलीवरी शुल्क: ₹${delivery.toLocaleString('en-IN')}`
+          : `🚚 ${deterministicQuote.pendingChargesLabelHi}`,
+      },
+      budgetFitNote,
+      isWithinBudget: budget !== null ? !isOverBudget : null,
+      suggestedTierUpgradeOrSave: isOverBudget
+        ? '💡 किफ़ायती ग्रेड चुनकर या दिन/मात्रा समायोजित कर इसे बजट में ला सकते हैं।'
+        : null,
+    };
+  }
 
   // Build itemized Raw Material BOM
   let rawItems = [];
@@ -1108,7 +1065,7 @@ function buildFallbackCustomMaterialGroups(userText = '', locality = 'भोप�
     ];
   }
 
-  if (/ऑफिस|office|केबिन|cabin|स्टडी|study|पार्टीशन|partition/.test(q)) {
+  if (/ऑफिस|\boffice\b|केबिन|\bcabin\b|स्टडी|\bstudy\b|पार्टीशन|\bpartition\b/.test(q)) {
     return [
       {
         groupId: 'office_frame',
@@ -1161,4 +1118,9 @@ module.exports = {
   reconcileQuotationTotals,
   buildBackendThreeWayQuotation,
   buildFallbackCustomMaterialGroups,
+  normalizeSpellingVariants,
+  isObservationOnlyRequest,
+  isColorOrFinishOnlyEdit,
+  wantsExplicitVisualPreview,
+  buildRepairDiagnosis,
 };

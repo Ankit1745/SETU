@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,46 +8,69 @@ import {
   ScrollView,
 } from 'react-native';
 import { MaterialCommunityIcons, MaterialIcons, Ionicons } from '@expo/vector-icons';
-import { QUICK_SERVICES, QuickServiceItem } from '../data/mockData';
+import { Contractor, QUICK_SERVICES, QuickServiceItem } from '../data/mockData';
 import { COLORS } from '../theme/colors';
-import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { findQuickAvailablePros } from '../utils/contractorMatching';
 
 interface QuickServiceModalProps {
   visible: boolean;
   onClose: () => void;
-  onDispatchConfirmed: (service: QuickServiceItem, problem: string) => void;
+  contractors?: Contractor[];
+  currentLocation?: string;
+  language?: string;
+  onDispatchConfirmed: (
+    service: QuickServiceItem,
+    problem: string,
+    matchedPro?: Contractor | null,
+    scheduleSlot?: string
+  ) => Promise<boolean> | boolean | void;
+  onPostOpenJob?: (service: QuickServiceItem, problem: string) => void;
 }
 
 export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
   visible,
   onClose,
+  contractors = [],
+  currentLocation = 'भोपाल',
+  language = 'hi',
   onDispatchConfirmed,
+  onPostOpenJob,
 }) => {
+  const isEn = language === 'en';
   const [selectedService, setSelectedService] = useState<QuickServiceItem>(QUICK_SERVICES[0]);
   const [selectedProblem, setSelectedProblem] = useState<string>(QUICK_SERVICES[0].commonProblems[0]);
   const [isMatching, setIsMatching] = useState(false);
-  const dispatchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (dispatchTimerRef.current) clearTimeout(dispatchTimerRef.current);
-    };
-  }, []);
+  const quickMatch = useMemo(
+    () =>
+      findQuickAvailablePros({
+        contractors,
+        service: selectedService,
+        currentLocation,
+      }),
+    [contractors, selectedService, currentLocation]
+  );
 
-  const handleStartDispatch = () => {
+  const cleanLoc = (currentLocation || 'भोपाल').split('•')[0].trim();
+  const topMatchedPro = quickMatch.matchedPros[0] || null;
+
+  const handleStartDispatch = async (scheduleSlot?: string) => {
     if (isMatching) return;
     setIsMatching(true);
-    dispatchTimerRef.current = setTimeout(() => {
-      dispatchTimerRef.current = null;
-      setIsMatching(false);
-      onClose();
-      onDispatchConfirmed(selectedService, selectedProblem);
-      showAppAlert(
-        '⚡ अनुरोध भेजा गया',
-        `${selectedService.title} के लिए निकटतम उपलब्ध सत्यापित कारीगरों को सूचना भेज दी गई है। कारीगर द्वारा स्वीकार करते ही आपको लाइव स्टेटस दिखाई देगा।`
+    try {
+      const ok = await onDispatchConfirmed(
+        selectedService,
+        selectedProblem,
+        scheduleSlot ? null : topMatchedPro,
+        scheduleSlot
       );
-    }, 1200);
+      if (ok !== false) {
+        onClose();
+      }
+    } finally {
+      setIsMatching(false);
+    }
   };
 
   const { getModalStyles } = useResponsive();
@@ -128,43 +151,104 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
             </View>
 
             {/* Live Pro Nearby Status Card */}
-            <View style={styles.proNearbyCard}>
-              <View style={styles.proNearbyIcon}>
-                <MaterialCommunityIcons name="map-marker-radius" size={26} color="#059669" />
+            {quickMatch.matchedCount > 0 ? (
+              <View style={styles.proNearbyCard}>
+                <View style={styles.proNearbyIcon}>
+                  <MaterialCommunityIcons name="map-marker-radius" size={26} color="#059669" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={styles.proNearbyTitle}>
+                    {isEn
+                      ? `${quickMatch.matchedCount} nearby pro(s) available now!`
+                      : `${quickMatch.matchedCount} निकटतम कारीगर अभी खाली हैं!`}
+                  </Text>
+                  <Text style={styles.proNearbySub}>
+                    {topMatchedPro ? `${topMatchedPro.name} (${topMatchedPro.locality || cleanLoc}) • ` : ''}
+                    {isEn ? `ETA: ${quickMatch.etaTextEn}` : `अनुमानित पहुँच: ${quickMatch.etaTextHi}`} • ₹{quickMatch.visitFee} {isEn ? 'visit fee' : 'प्रारंभिक जांच/विज़िट फीस'}
+                  </Text>
+                  <Text style={[styles.proNearbySub, { marginTop: 3 }]}>
+                    {isEn ? quickMatch.inclusionsEn : quickMatch.inclusionsHi}
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text style={styles.proNearbyTitle}>2 निकटतम कारीगर अभी खाली हैं!</Text>
-                <Text style={styles.proNearbySub}>
-                  औसत पहुँच समय: {selectedService.estimatedTime} • मानक विजिट फीस: ₹{selectedService.startingPrice}
-                </Text>
+            ) : (
+              <View style={[styles.proNearbyCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
+                <View style={[styles.proNearbyIcon, { backgroundColor: '#FEF3C7' }]}>
+                  <MaterialCommunityIcons name="clock-alert-outline" size={24} color="#D97706" />
+                </View>
+                <View style={{ flex: 1, marginLeft: 10 }}>
+                  <Text style={[styles.proNearbyTitle, { color: '#92400E' }]}>
+                    {isEn
+                      ? `0 instant pros live in ${cleanLoc}`
+                      : `${cleanLoc} में अभी कोई लाइव एक्सप्रेस कारीगर खाली नहीं (0 उपलब्ध)`}
+                  </Text>
+                  <Text style={[styles.proNearbySub, { color: '#B45309' }]}>
+                    {isEn
+                      ? `Standard visit fee: ₹${quickMatch.visitFee}. ${quickMatch.inclusionsEn}`
+                      : `मानक विज़िट फीस: ₹${quickMatch.visitFee} • ${quickMatch.inclusionsHi}`}
+                  </Text>
+                </View>
               </View>
-            </View>
+            )}
 
             {/* Escrow Guarantee */}
             <View style={styles.guaranteeRow}>
               <Ionicons name="shield-checkmark" size={16} color="#059669" />
               <Text style={styles.guaranteeText}>
-                काम पूरा होने और संतुष्टि मिलने पर ही भुगतान करें।
+                {isEn
+                  ? 'Pay only after inspection confirmation & work completion.'
+                  : 'काम पूरा होने और संतुष्टि मिलने पर ही भुगतान करें।'}
               </Text>
             </View>
 
-            {/* Dispatch Action Button */}
-            <TouchableOpacity
-              style={[styles.dispatchBtn, isMatching && styles.dispatchBtnMatching]}
-              onPress={handleStartDispatch}
-              disabled={isMatching}
-              activeOpacity={0.85}
-            >
-              {isMatching ? (
+            {/* Dispatch or Fallback Schedule / Open Job Actions */}
+            {quickMatch.matchedCount > 0 ? (
+              <TouchableOpacity
+                style={[styles.dispatchBtn, isMatching && styles.dispatchBtnMatching]}
+                onPress={() => void handleStartDispatch()}
+                disabled={isMatching}
+                activeOpacity={0.85}
+              >
                 <Text style={styles.dispatchBtnText}>
-                  🔄 पास का कारीगर कनेक्ट हो रहा है...
+                  {isMatching
+                    ? isEn ? '🔄 Sending Dispatch Request...' : '🔄 पास के कारीगर को अनुरोध भेजा जा रहा है...'
+                    : isEn
+                    ? `⚡ Request Express Pro (₹${quickMatch.visitFee} visit fee) ➔`
+                    : `⚡ तत्काल कारीगर बुलाएँ (₹${quickMatch.visitFee} विज़िट फीस) ➔`}
                 </Text>
-              ) : (
-                <Text style={styles.dispatchBtnText}>
-                  ⚡ तत्काल कारीगर बुलाएँ (₹{selectedService.startingPrice}) ➔
-                </Text>
-              )}
-            </TouchableOpacity>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ gap: 8 }}>
+                <TouchableOpacity
+                  style={[styles.dispatchBtn, { backgroundColor: '#1E293B' }, isMatching && styles.dispatchBtnMatching]}
+                  onPress={() => void handleStartDispatch(isEn ? 'Next Available Slot' : 'अगला उपलब्ध स्लॉट (Scheduled)')}
+                  disabled={isMatching}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.dispatchBtnText}>
+                    {isMatching
+                      ? isEn ? '🔄 Scheduling Request...' : '🔄 स्लॉट अनुरोध भेजा जा रहा है...'
+                      : isEn
+                      ? `📅 Schedule Visit Request (₹${quickMatch.visitFee} visit fee)`
+                      : `📅 स्लॉट शेड्यूल अनुरोध भेजें (₹${quickMatch.visitFee} विज़िट)`}
+                  </Text>
+                </TouchableOpacity>
+                {onPostOpenJob ? (
+                  <TouchableOpacity
+                    style={[styles.dispatchBtn, { backgroundColor: '#059669' }]}
+                    onPress={() => {
+                      onClose();
+                      onPostOpenJob(selectedService, selectedProblem);
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.dispatchBtnText}>
+                      {isEn ? '📝 Post Open Job for Quotes ➔' : '📝 ओपन जॉब / कोटेशन पोस्ट करें ➔'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            )}
 
             <View style={{ height: 20 }} />
           </ScrollView>

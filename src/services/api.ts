@@ -5,6 +5,12 @@
 
 import { Platform } from 'react-native';
 import {
+  calculateDeterministicQuote,
+  parseExplicitBudget,
+  parseStructuredQuoteInputs,
+  type QuoteDraftState,
+} from '../../shared/quoteEngine';
+import {
   normalizeProjectType,
   buildThreeWayQuotation,
   parseBudgetFromClientText,
@@ -12,17 +18,26 @@ import {
   PROJECT_TYPE_LABELS,
   SUPPLIER_SHOWROOM,
 } from '../data/supplierShowroom';
+import {
+  normalizeSpellingVariants,
+  isObservationOnlyRequest,
+  isColorOrFinishOnlyEdit,
+  wantsExplicitVisualPreview,
+  buildRepairDiagnosis,
+} from '../../shared/tradeTaxonomy';
 
 const PRODUCTION_API_URL = 'https://setu-1-nine.vercel.app/api';
 
 const devPort =
   Platform.OS === 'web' && typeof window !== 'undefined' ? String(window.location?.port || '') : '';
+const isLocalWebHost =
+  Platform.OS === 'web' &&
+  typeof window !== 'undefined' &&
+  (window.location?.hostname === 'localhost' || window.location?.hostname === '127.0.0.1');
 const isDevBundlerOrigin =
   Platform.OS === 'web' &&
   typeof window !== 'undefined' &&
-  (['8081', '8082', '19006', '19000', '3000'].includes(devPort) ||
-    window.location?.hostname === 'localhost' ||
-    window.location?.hostname === '127.0.0.1');
+  ['8081', '8082', '19006', '19000', '3000'].includes(devPort);
 
 export const API_BASE_URL = isDevBundlerOrigin
   ? Platform.OS === 'web' && typeof window !== 'undefined'
@@ -115,10 +130,17 @@ function isSafeClientRemoteImageUrl(rawUrl: unknown): boolean {
 async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs = 20000): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const extSignal = init.signal;
+  const onAbort = () => controller.abort();
+  if (extSignal) {
+    if (extSignal.aborted) controller.abort();
+    else extSignal.addEventListener('abort', onAbort, { once: true });
+  }
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
+    if (extSignal) extSignal.removeEventListener('abort', onAbort);
   }
 }
 
@@ -420,6 +442,20 @@ export const ApiService = {
     });
   },
 
+  // 10b. Accept, Advance Timeline, or Cancel Booking / Quotation Request (Persisted in DB)
+  updateBookingStatus: async (
+    bookingId: string,
+    status: 'ACCEPTED' | 'AGREED' | 'SCHEDULED' | 'ON_THE_WAY' | 'IN_PROGRESS' | 'COMPLETION_APPROVAL' | 'SETTLED' | 'REJECTED' | 'CANCELLED',
+    reason = '',
+    scheduledSlot?: { date?: string; window?: string; inspectionDate?: string; etaText?: string }
+  ) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(bookingId)}/status`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ status, reason, ...(scheduledSlot ? { scheduledSlot } : {}) }),
+    });
+  },
+
   // 11. Admin Metrics & Disputes (Protected)
   getAdminMetrics: async () => {
     const data = await ApiService.requestJson('/admin/metrics', {
@@ -429,19 +465,19 @@ export const ApiService = {
   },
 
   // 12. Admin KYC & Dispute Actions
-  actionKyc: async (kycId: string, action: 'APPROVED' | 'REJECTED', phone?: string) => {
+  actionKyc: async (kycId: string, action: 'APPROVED' | 'REJECTED', phone?: string, reviewerNotes = '') => {
     return ApiService.requestJson('/admin/kyc/action', {
       method: 'POST',
       headers: ApiService.getHeaders(),
-      body: JSON.stringify({ id: kycId, action, phone }),
+      body: JSON.stringify({ id: kycId, action, phone, reviewerNotes }),
     });
   },
 
-  resolveDispute: async (disputeId: string, status: 'RESOLVED' | 'REFUNDED' = 'RESOLVED') => {
+  resolveDispute: async (disputeId: string, status: 'RESOLVED' | 'REFUNDED' = 'RESOLVED', resolutionNotes = '') => {
     return ApiService.requestJson(`/disputes/${encodeURIComponent(disputeId)}/resolve`, {
       method: 'POST',
       headers: ApiService.getHeaders(),
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, resolutionNotes }),
     });
   },
 
@@ -450,8 +486,9 @@ export const ApiService = {
   uploadFile: async (
     base64Data: string,
     filename = 'site_media.jpg',
-    type: 'portfolio' | 'kyc' | 'avatar' = 'portfolio',
-    isPrivate = false
+    type: 'portfolio' | 'kyc' | 'avatar' | 'room' | 'booking' | 'progress' | 'dispute' | 'chat' = 'portfolio',
+    isPrivate = false,
+    scopeId = ''
   ) => {
     try {
       const res = await fetchWithTimeout(
@@ -459,7 +496,7 @@ export const ApiService = {
         {
           method: 'POST',
           headers: ApiService.getHeaders(),
-          body: JSON.stringify({ imageBase64: base64Data, filename, type, isPrivate }),
+          body: JSON.stringify({ imageBase64: base64Data, filename, type, isPrivate, scopeId }),
         },
         25000
       );
@@ -469,7 +506,7 @@ export const ApiService = {
       }
       const data = await res.json();
       let fullUrl = data.url;
-      if (fullUrl && fullUrl.startsWith('/uploads/')) {
+      if (fullUrl && (fullUrl.startsWith('/uploads/') || fullUrl.startsWith('/api/'))) {
         const origin = API_BASE_URL.replace(/\/api$/, '');
         fullUrl = `${origin}${fullUrl}`;
       }
@@ -486,7 +523,9 @@ export const ApiService = {
   // 14. AI Multimodal Vision Diagnosis (Dual Engine: Backend REST + Production + Client Gemini Fallback)
   diagnoseVision: async (imageBase64: string, userQuery = '', locality = 'भोपाल', language = 'hi') => {
     const diagTargets =
-      API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+      !isLocalWebHost && API_BASE_URL !== PRODUCTION_API_URL
+        ? [API_BASE_URL, PRODUCTION_API_URL]
+        : [API_BASE_URL];
     for (const targetBase of diagTargets) {
       try {
         const res = await fetchWithTimeout(
@@ -656,6 +695,12 @@ Otherwise return PURE JSON:
     selectedProducts?: any[];
     sceneContextPrompt?: string;
     regenerateSeed?: number;
+    quoteDraftState?: QuoteDraftState | null;
+    targetZone?: string;
+    protectedObjects?: string[];
+    placementConfirmed?: boolean;
+    measurementLabel?: string;
+    signal?: AbortSignal;
   }) => {
     const {
       messages,
@@ -671,6 +716,12 @@ Otherwise return PURE JSON:
       selectedProducts = [],
       sceneContextPrompt = '',
       regenerateSeed = 0,
+      quoteDraftState = null,
+      targetZone = '',
+      protectedObjects = [],
+      placementConfirmed = true,
+      measurementLabel = '',
+      signal,
     } = params;
 
     const effectiveHasSitePhoto = Boolean(imageBase64 || hasActiveSitePhoto);
@@ -689,21 +740,32 @@ Otherwise return PURE JSON:
       selectedProducts,
       sceneContextPrompt,
       regenerateSeed,
+      quoteDraftState,
+      targetZone,
+      protectedObjects,
+      placementConfirmed,
+      measurementLabel,
     });
 
     const backendTargets =
-      API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+      !isLocalWebHost && API_BASE_URL !== PRODUCTION_API_URL
+        ? [API_BASE_URL, PRODUCTION_API_URL]
+        : [API_BASE_URL];
 
     for (const targetBase of backendTargets) {
       try {
+        if (signal?.aborted) {
+          return { success: false, aborted: true, error: 'अनुरोध रद्द कर दिया गया।' };
+        }
         const res = await fetchWithTimeout(
           `${targetBase}/ai/setu-chat`,
           {
             method: 'POST',
             headers: ApiService.getHeaders(),
             body: chatRequestBody,
+            signal,
           },
-          targetBase === PRODUCTION_API_URL ? 14000 : 12000
+          targetBase === PRODUCTION_API_URL ? 28000 : 25000
         );
         const json = await res.json().catch(() => null);
         if (res.ok && json?.success && json?.data) {
@@ -713,23 +775,120 @@ Otherwise return PURE JSON:
           return { success: false, error: json.error };
         }
       } catch (err: any) {
+        if (signal?.aborted) {
+          return { success: false, aborted: true, error: 'अनुरोध रद्द कर दिया गया।' };
+        }
         console.log(`[API] ${targetBase}/ai/setu-chat unreachable:`, err?.message);
       }
     }
 
     // Direct Client Fallback when running offline / Expo dev without backend server
-    const latestMsg = sanitizeClientPromptText(messages[messages.length - 1]?.text || '', 1200);
+    const latestMsgRaw = sanitizeClientPromptText(messages[messages.length - 1]?.text || '', 1200);
+    const latestMsg = normalizeSpellingVariants(latestMsgRaw) || latestMsgRaw;
+    const isObsOnly = isObservationOnlyRequest(latestMsg);
+    const isColorOnlyOffline = isColorOrFinishOnlyEdit(latestMsg);
+    const wantsVisualClient =
+      !isObsOnly &&
+      (wantsExplicitVisualPreview(latestMsg, {
+        hasNewPhoto: Boolean(imageBase64),
+        hasActivePhoto: hasActiveSitePhoto,
+      }) ||
+        selectedProducts.length > 0 ||
+        Number(regenerateSeed || 0) > 0);
     const safeLoc = sanitizeClientPromptText(locality || 'भोपाल', 100);
-    const isQuoteDemand =
-      Boolean(quoteRequested) ||
-      /कोटेशन|कोटिशन|cotion|quotation|\bquote\b|रेट बताओ|खर्चा बता|kitna kharcha|बिना माल|केवल कारीगर|सिर्फ माल/i.test(
-        latestMsg
-      );
+    let rollingDraftState: QuoteDraftState | null = quoteDraftState || null;
+    for (const msg of messages) {
+      if (msg?.role === 'user' && msg?.text) {
+        rollingDraftState = parseStructuredQuoteInputs(msg.text, rollingDraftState);
+      }
+    }
+    const explicitLatestBudget = parseExplicitBudget(latestMsg);
     const priorUserTexts = messages
       .slice(0, -1)
       .filter((m) => m.role === 'user')
       .map((m) => sanitizeClientPromptText(m.text, 400));
-    const resolvedBudget = parseBudgetFromClientText(latestMsg, budget, priorUserTexts);
+    const resolvedBudget =
+      explicitLatestBudget ||
+      Number(rollingDraftState?.budget || 0) ||
+      parseBudgetFromClientText(latestMsg, budget, priorUserTexts);
+    if (rollingDraftState && resolvedBudget && !rollingDraftState.budget) {
+      rollingDraftState = { ...rollingDraftState, budget: resolvedBudget };
+    }
+    const detQuote = rollingDraftState?.hasExplicitSpec
+      ? calculateDeterministicQuote(rollingDraftState)
+      : null;
+    const hasDetAmounts = Boolean(detQuote && (detQuote.laborTotal > 0 || detQuote.materialTotal > 0));
+    const isQuoteDemand =
+      Boolean(quoteRequested) ||
+      hasDetAmounts ||
+      Boolean(rollingDraftState?.hasExplicitSpec) ||
+      /कोटेशन|कोटिशन|cotion|quotation|\bquote\b|रेट बताओ|खर्चा बता|kitna kharcha|बिना माल|केवल कारीगर|सिर्फ माल/i.test(
+        latestMsg
+      );
+    const asksVisualOffline =
+      Boolean(effectiveHasSitePhoto) ||
+      /फोटो|तस्वीर|photo|image|design|डिज़ाइन|डिजाइन|रंग|color|look|कैसा दिखेगा|render|preview|model|स्टाइल/i.test(
+        latestMsg
+      );
+
+    if (detQuote && hasDetAmounts && !asksVisualOffline) {
+      const offlineDetType = normalizeProjectType(activeProjectType, latestMsg);
+      const offlineDetMeta = PROJECT_TYPE_LABELS[offlineDetType] || PROJECT_TYPE_LABELS.custom;
+      const threeWayDet = buildThreeWayQuotation({
+        projectType: offlineDetType,
+        projectTitle: offlineDetMeta.hi,
+        dimensionsSummary: detQuote.days > 0 ? `${detQuote.days} दिन / निर्धारित इकाई` : 'निर्धारित इकाई अनुसार',
+        estimatedDuration: detQuote.days > 0 ? `${detQuote.days} कार्य दिवस` : 'स्कोप अनुसार',
+        locality: safeLoc,
+        customerBudget: detQuote.budget ?? resolvedBudget,
+        selectedProducts,
+        deterministicQuote: detQuote,
+      });
+      const detSummaryLines: string[] = [];
+      if (detQuote.days > 0 && (detQuote.dailyRate > 0 || detQuote.helperRate > 0)) {
+        const carpStr = detQuote.carpenterTotal > 0 ? `मुख्य कारीगर (${detQuote.days} दिन × ₹${detQuote.dailyRate.toLocaleString('en-IN')}) = ₹${detQuote.carpenterTotal.toLocaleString('en-IN')}` : '';
+        const helpStr = detQuote.helperTotal > 0 ? `हेल्पर (${detQuote.days} दिन × ₹${detQuote.helperRate.toLocaleString('en-IN')}) = ₹${detQuote.helperTotal.toLocaleString('en-IN')}` : '';
+        detSummaryLines.push(`👷 लेबर गणना: ${[carpStr, helpStr].filter(Boolean).join(' + ')} → कुल लेबर ₹${detQuote.laborTotal.toLocaleString('en-IN')}`);
+      }
+      if (detQuote.materials.length > 0) {
+        const matBreakdown = detQuote.materials
+          .map((m) => `${m.qty} × ${m.name} @ ₹${Number(m.unitRate || 0).toLocaleString('en-IN')} = ₹${Number(m.amount || 0).toLocaleString('en-IN')}`)
+          .join(' + ');
+        detSummaryLines.push(`🪵 सामग्री गणना: ${matBreakdown} → कुल सामग्री ₹${detQuote.materialTotal.toLocaleString('en-IN')}`);
+      }
+      detSummaryLines.push(`✅ कुल योग (Revision v${detQuote.revision} • अनुमानित): ₹${detQuote.grandTotal.toLocaleString('en-IN')}`);
+      if (detQuote.budget !== null) {
+        detSummaryLines.push(
+          detQuote.isOverBudget
+            ? `⚠️ बजट स्थिति: आपका बजट ₹${detQuote.budget.toLocaleString('en-IN')} है (₹${detQuote.overBudgetBy.toLocaleString('en-IN')} बजट से ऊपर)`
+            : `💰 बजट स्थिति: बजट ₹${detQuote.budget.toLocaleString('en-IN')} • शेष राशि ₹${Number(detQuote.remainingBudget || 0).toLocaleString('en-IN')}`
+        );
+      }
+      if (detQuote.pendingChargesLabelHi) detSummaryLines.push(`📌 ${detQuote.pendingChargesLabelHi}`);
+
+      return {
+        success: true,
+        engine: 'SETU Deterministic Quote Engine',
+        data: {
+          unreadable: false,
+          intentMode: 'rate_quote',
+          interactionStage: 'quote_ready',
+          tradeCategory: offlineDetMeta.trade,
+          replyText: detSummaryLines.join('\n'),
+          showMaterialPicker: false,
+          productPickerProjectType: offlineDetType,
+          sceneContextPrompt: `${offlineDetMeta.en} quotation in ${safeLoc}`,
+          visualPreviewReady: false,
+          includeThreeWayQuotation: true,
+          quotation: { includeQuotation: false },
+          threeWayQuotations: threeWayDet,
+          customerBudget: detQuote.budget ?? resolvedBudget ?? null,
+          quoteDraftState: rollingDraftState,
+          locality: safeLoc,
+          quickReplies: ['केवल कारीगर बुक करें', 'सप्लायर से माल मंगवाएं'],
+        },
+      };
+    }
 
     const hashSeed = (input: string) => {
       let h = 2166136261;
@@ -826,19 +985,27 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
                 if (parsed.unreadable) {
                   return { success: false, error: parsed.error || 'फोटो साफ नहीं है, कृपया दोबारा लें।' };
                 }
-                const normalizedType = normalizeProjectType(parsed.productPickerProjectType || activeProjectType, latestMsg);
-                const effectiveStage = parsed.intentMode === 'repair' && !isQuoteDemand
+                const normalizedType = normalizeProjectType(parsed.productPickerProjectType || activeProjectType, latestMsg, activeProjectType);
+                const effectiveStage = isObsOnly
+                  ? 'observation'
+                  : parsed.intentMode === 'repair' && !isQuoteDemand
                   ? 'repair'
                   : isQuoteDemand
                   ? 'quote_ready'
                   : 'explore_design';
                 const hasUploadedPhoto = Boolean(imageBase64 || hasActiveSitePhoto);
                 const seed = regenerateSeed || hashSeed(`${normalizedType}|${latestMsg}|${selectedProducts.map((p) => p?.id).join(',')}`);
-                const showPreviewNow = effectiveStage === 'explore_design' ? parsed.visualPreviewReady !== false : Boolean(parsed.visualPreviewReady);
+                const showPreviewNow =
+                  !isObsOnly &&
+                  wantsVisualClient &&
+                  (effectiveStage === 'explore_design' ? parsed.visualPreviewReady !== false : Boolean(parsed.visualPreviewReady));
                 const pPrompt = (parsed.photorealisticPrompt || (parsed.visualPlan ? `Real architectural interior photograph of ${parsed.visualPlan.title}, ${parsed.visualPlan.finishLabel}, DSLR photography, no text` : '')).slice(0, 340);
-                const inPlaceEditPrompt = (parsed.inPlaceEditPrompt || (parsed.visualPlan
-                  ? `Keep the exact same room walls, ceiling, floor, doors, windows, existing furniture, perspective and lighting completely unchanged. Seamlessly install ONLY ${parsed.visualPlan.title} (${parsed.visualPlan.finishLabel}) into the space, realistic shadows, raw camera photo.`
-                  : '')).slice(0, 600);
+                const zoneStr = targetZone ? ` TARGET ZONE: ${targetZone}.` : '';
+                const protStr = protectedObjects.length > 0 ? ` KEEP PROTECTED AND UNCHANGED: ${protectedObjects.join(', ')}.` : '';
+                const colStr = isColorOnlyOffline ? ' COLOR/FINISH CHANGE ONLY: Keep cabinet shape, doors geometry, walls, window, sink and fixtures identical.' : '';
+                const inPlaceEditPrompt = `${(parsed.inPlaceEditPrompt || (parsed.visualPlan
+                  ? `Keep the exact same room walls, ceiling, floor, doors, windows, existing fixtures, perspective and lighting completely unchanged. Seamlessly install ONLY ${parsed.visualPlan.title} (${parsed.visualPlan.finishLabel}) into the space, realistic shadows, raw camera photo.`
+                  : ''))}${zoneStr}${protStr}${colStr}`.slice(0, 750);
 
                 const finalCustomGroups =
                   normalizedType === 'custom' && (!Array.isArray(parsed.customMaterialGroups) || parsed.customMaterialGroups.length === 0)
@@ -900,8 +1067,21 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
                           totalEstimate: Math.max(0, Number(parsed.quotation?.totalEstimate) || 0),
                         }
                       : { includeQuotation: false },
-                    threeWayQuotations,
-                    customerBudget: resolvedBudget,
+                    threeWayQuotations: hasDetAmounts
+                      ? buildThreeWayQuotation({
+                          projectType: normalizeProjectType(parsed.productPickerProjectType || activeProjectType, latestMsg),
+                          projectTitle:
+                            parsed.visualPlan?.title ||
+                            PROJECT_TYPE_LABELS[normalizeProjectType(parsed.productPickerProjectType || activeProjectType, latestMsg)]?.hi ||
+                            'कस्टम प्रोजेक्ट',
+                          locality: safeLoc,
+                          customerBudget: detQuote?.budget ?? resolvedBudget,
+                          selectedProducts,
+                          deterministicQuote: detQuote,
+                        })
+                      : threeWayQuotations,
+                    customerBudget: detQuote?.budget ?? resolvedBudget,
+                    quoteDraftState: rollingDraftState,
                     locality: safeLoc,
                   },
                 };
@@ -941,9 +1121,10 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
             const pJson = await pResp.json().catch(() => null);
             const parsed = safeParseClientJson(pJson?.choices?.[0]?.message?.content || '');
             if (parsed && parsed.replyText) {
-              const normalizedType = normalizeProjectType(parsed.productPickerProjectType || activeProjectType, latestMsg);
-              const effectiveStage = parsed.intentMode === 'repair' && !isQuoteDemand ? 'repair' : isQuoteDemand ? 'quote_ready' : 'explore_design';
+              const normalizedType = normalizeProjectType(parsed.productPickerProjectType || activeProjectType, latestMsg, activeProjectType);
+              const effectiveStage = isObsOnly ? 'observation' : parsed.intentMode === 'repair' && !isQuoteDemand ? 'repair' : isQuoteDemand ? 'quote_ready' : 'explore_design';
               const hasUploadedPhoto = Boolean(effectiveHasSitePhoto);
+              const showPollVisual = !isObsOnly && wantsVisualClient && effectiveStage === 'explore_design';
               const seed = regenerateSeed || hashSeed(`${normalizedType}|${latestMsg}`);
               const pPrompt = String(parsed.photorealisticPrompt || `Real interior DSLR photograph of ${PROJECT_TYPE_LABELS[normalizedType]?.en || 'custom woodwork'}, no text`).slice(0, 340);
               return {
@@ -954,20 +1135,21 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
                   replyText: sanitizeClientPromptText(parsed.replyText, 1500),
                   interactionStage: effectiveStage,
                   productPickerProjectType: normalizedType,
-                  showMaterialPicker: effectiveStage === 'explore_design',
-                  visualPreviewReady: effectiveStage === 'explore_design',
+                  showMaterialPicker: showPollVisual,
+                  visualPreviewReady: showPollVisual,
                   photorealisticPrompt: pPrompt,
                   renderedImageUrl: null,
-                  textRenderRequired: Boolean(!hasUploadedPhoto && effectiveStage === 'explore_design'),
+                  textRenderRequired: Boolean(!hasUploadedPhoto && showPollVisual),
                   renderSeed: seed,
-                  inPlaceEditRequired: Boolean(hasUploadedPhoto && effectiveStage === 'explore_design'),
+                  inPlaceEditRequired: Boolean(hasUploadedPhoto && showPollVisual),
                   inPlaceEditPrompt: `Keep the exact same room unchanged and build ${parsed.visualPlan?.title || PROJECT_TYPE_LABELS[normalizedType]?.en} cleanly.`,
                   serverHasPaidImageEditor: false,
                   threeWayQuotations: effectiveStage === 'quote_ready'
-                    ? buildThreeWayQuotation({ projectType: normalizedType, projectTitle: parsed.visualPlan?.title || PROJECT_TYPE_LABELS[normalizedType].hi, locality: safeLoc, customerBudget: resolvedBudget, selectedProducts })
+                    ? buildThreeWayQuotation({ projectType: normalizedType, projectTitle: parsed.visualPlan?.title || PROJECT_TYPE_LABELS[normalizedType].hi, locality: safeLoc, customerBudget: resolvedBudget, selectedProducts, deterministicQuote: detQuote })
                     : { includeQuotation: false },
                   quotation: { includeQuotation: false },
                   customerBudget: resolvedBudget,
+                  quoteDraftState: rollingDraftState,
                   locality: safeLoc,
                 },
               };
@@ -980,10 +1162,39 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     }
 
     // Deterministic Offline Fallback Engine when backend & LLMs are unavailable
-    const offlineProjectType = normalizeProjectType(activeProjectType, latestMsg);
+    const offlineProjectType = normalizeProjectType(activeProjectType, latestMsg, activeProjectType);
     const meta = PROJECT_TYPE_LABELS[offlineProjectType] || PROJECT_TYPE_LABELS.custom;
+    if (isObsOnly) {
+      return {
+        success: true,
+        engine: 'SETU Observation Fallback',
+        data: {
+          unreadable: false,
+          intentMode: 'observation',
+          interactionStage: 'observation',
+          tradeCategory: meta.trade,
+          replyText: effectiveHasSitePhoto
+            ? 'आपकी फोटो सुरक्षित है (कोई इमेज-एडिट नहीं किया गया)। ऑफलाइन मोड में लाइव विज़न विश्लेषण उपलब्ध नहीं है — कृपया बताएं कि इस जगह में क्या बदलाव या काम करवाना है।'
+            : 'आपको क्या काम करवाना है? (Aapko kya kaam karwana hai?) — कृपया कमरा/काम लिखें या फोटो जोड़ें।',
+          showMaterialPicker: false,
+          productPickerProjectType: offlineProjectType,
+          sceneContextPrompt: sceneContextPrompt || `${meta.en} residential project in ${safeLoc}`,
+          visualPreviewReady: false,
+          textRenderRequired: false,
+          inPlaceEditRequired: false,
+          quotation: { includeQuotation: false },
+          threeWayQuotations: { includeQuotation: false },
+          customerBudget: resolvedBudget,
+          quoteDraftState: rollingDraftState,
+          locality: safeLoc,
+          quickReplies: ['🎨 अब इसमें डिज़ाइन / बदलाव दिखाओ', '📋 3-टाइप कोटेशन दो'],
+        },
+      };
+    }
+
     const isRepairOffline = !isQuoteDemand && /टपक|लीक|crack|दरार|चिंगारी|spark|ट्रिप|सीलन|seepage|जाम|broken|खराब|टूटा|रिपेयर|repair/i.test(latestMsg);
     const offlineStage = isRepairOffline ? 'repair' : isQuoteDemand ? 'quote_ready' : 'explore_design';
+    const showOfflineVisual = offlineStage === 'explore_design' && wantsVisualClient;
     const offlineSeed = regenerateSeed || hashSeed(`${offlineProjectType}|${latestMsg}`);
     const offlineGroups = offlineProjectType === 'custom'
       ? buildCustomMaterialGroupsClient(latestMsg, safeLoc)
@@ -997,10 +1208,25 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
             locality: safeLoc,
             customerBudget: resolvedBudget,
             selectedProducts,
+            deterministicQuote: detQuote,
           })
         : { includeQuotation: false };
 
     const offlinePrompt = `Photorealistic Indian architectural interior photograph of bespoke ${meta.en} in ${safeLoc} residence, precision raw wood and premium finish craftsmanship, crisp natural lighting, DSLR shot, no text`;
+    const offlineZoneStr = targetZone ? ` TARGET ZONE: ${targetZone}.` : '';
+    const offlineProtStr = protectedObjects.length > 0 ? ` KEEP PROTECTED AND UNCHANGED: ${protectedObjects.join(', ')}.` : '';
+    const offlineColorStr = isColorOnlyOffline ? ' COLOR/FINISH CHANGE ONLY: Keep cabinet shape, doors geometry, walls, window, sink and fixtures identical.' : '';
+    const offlineRepairDiagnosis = isRepairOffline
+      ? buildRepairDiagnosis({
+          text: latestMsg,
+          locality: safeLoc,
+          tradeCategory: meta.trade,
+          hasPhoto: effectiveHasSitePhoto,
+          hasVisionAi: false,
+          language,
+        })
+      : undefined;
+
     return {
       success: true,
       engine: 'SETU Offline Master Engine',
@@ -1013,9 +1239,12 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
           offlineStage === 'quote_ready'
             ? `${meta.hi} के लिए ${safeLoc} के अनुसार आपके चुने हुए कच्चे माल और कारीगर मजदूरी का 3-टाइप पारदर्शी कोटेशन नीचे तैयार है।`
             : isRepairOffline
-            ? `${safeLoc} में आपकी समस्या समझ आ गई है। नीचे सुझाए गए स्टेप्स और अनुभवी कारीगर से सुरक्षित मरम्मत कराएं।`
-            : `${meta.hi} का शुरुआती मॉडल तैयार है! नीचे सप्लायर का असली कच्चा माल (बजट, स्टैंडर्ड या लक्ज़री ग्रेड) चुनकर अपना मनपसंद लुक तय करें, फिर "अब 3-टाइप कोटेशन दो" दबाएं।`,
-        showMaterialPicker: offlineStage === 'explore_design',
+            ? `${safeLoc} में आपकी समस्या समझ आ गई है। नीचे संरचनात्मक जांच और अनुभवी कारीगर से सुरक्षित मरम्मत विकल्प देखें।`
+            : showOfflineVisual
+            ? `${meta.hi} का शुरुआती मॉडल तैयार है! नीचे सप्लायर का असली कच्चा माल (बजट, स्टैंडर्ड या लक्ज़री ग्रेड) चुनकर अपना मनपसंद लुक तय करें, फिर "अब 3-टाइप कोटेशन दो" दबाएं।`
+            : `${meta.hi} के लिए आपका प्रश्न नोट कर लिया है। कृपया काम का साइज (फीट) या अपना बजट बताएं ताकि सटीक हिसाब दे सकूं।`,
+        repairDiagnosis: offlineRepairDiagnosis,
+        showMaterialPicker: showOfflineVisual,
         productPickerProjectType: offlineProjectType,
         customMaterialGroups: offlineProjectType === 'custom' ? offlineGroups : undefined,
         sceneContextPrompt: `${meta.en} residential project in ${safeLoc}`,
@@ -1023,13 +1252,18 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
         safetyMessage: /चिंगारी|spark|करंट|shock|short circuit|धुआं/i.test(latestMsg)
           ? '⚠️ सुरक्षा चेतावनी: तुरंत मुख्य MCB स्विच बंद करें और किसी खुले तार को हाथ न लगाएं!'
           : undefined,
-        visualPreviewReady: offlineStage === 'explore_design',
+        visualPreviewReady: showOfflineVisual,
         photorealisticPrompt: offlinePrompt,
         renderedImageUrl: null,
-        textRenderRequired: Boolean(!effectiveHasSitePhoto && offlineStage === 'explore_design'),
+        textRenderRequired: Boolean(!effectiveHasSitePhoto && showOfflineVisual),
         renderSeed: offlineSeed,
-        inPlaceEditRequired: Boolean(effectiveHasSitePhoto && offlineStage === 'explore_design'),
-        inPlaceEditPrompt: `Keep the existing room structure untouched. Seamlessly install ${meta.en} in the selected grade finish.`,
+        inPlaceEditRequired: Boolean(effectiveHasSitePhoto && showOfflineVisual),
+        inPlaceEditPrompt: `Keep the existing room structure untouched. Seamlessly install ${meta.en} in the selected grade finish.${offlineZoneStr}${offlineProtStr}${offlineColorStr}`,
+        colorOnlyEdit: isColorOnlyOffline,
+        targetZone,
+        protectedObjects,
+        placementConfirmed,
+        measurementLabel,
         serverHasPaidImageEditor: false,
         visualPlan: {
           designType: offlineProjectType,
@@ -1042,6 +1276,7 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
         quotation: { includeQuotation: false },
         threeWayQuotations: threeWayOffline,
         customerBudget: resolvedBudget,
+        quoteDraftState: rollingDraftState,
         locality: safeLoc,
         quickReplies:
           offlineStage === 'quote_ready'
@@ -1062,6 +1297,8 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     editedImageBase64?: string;
     engine?: string;
     quotaExceeded?: boolean;
+    providerUnavailable?: boolean;
+    lastGoodPreserved?: boolean;
     error?: string;
   }> => {
     const { imageBase64, editPrompt, seed = 42, preferServer = true } = params;
@@ -1078,7 +1315,10 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       : `data:image/jpeg;base64,${imageBase64}`;
 
     const callBackendEditor = async () => {
-      const targets = API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+      const targets =
+        !isLocalWebHost && API_BASE_URL !== PRODUCTION_API_URL
+          ? [API_BASE_URL, PRODUCTION_API_URL]
+          : [API_BASE_URL];
       let lastResult: any = { success: false, error: 'इन-फोटो एडिटिंग सर्वर अभी उपलब्ध नहीं है।' };
       for (const targetBase of targets) {
         try {
@@ -1262,7 +1502,11 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       return {
         success: false,
         quotaExceeded: Boolean((kontextRes as any).quotaExceeded),
-        error: 'फ्री इन-फोटो GPU अभी व्यस्त है — आपके स्थान के लिए HD 3D डिज़ाइन मॉडल तैयार किया जा रहा है।',
+        providerUnavailable: !Boolean((kontextRes as any).quotaExceeded),
+        lastGoodPreserved: true,
+        error: Boolean((kontextRes as any).quotaExceeded)
+          ? 'इन-फोटो एडिटिंग का आज का फ़्री GPU कोटा पूरा हो गया है — पिछली सही फोटो सुरक्षित रखी गई है।'
+          : 'इन-फोटो एडिटिंग प्रदाता अभी उपलब्ध या कॉन्फ़िगर नहीं है — पिछली सही फोटो सुरक्षित रखी गई है।',
       };
     }
 
@@ -1270,24 +1514,35 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     const kontextFirst = await callDirectFluxKontext();
     if (kontextFirst.success) return kontextFirst;
 
+    let srvErr = '';
+    let srvQuota = false;
     try {
       const srvRes = await callBackendEditor();
       if (srvRes.success) return srvRes;
+      srvErr = srvRes.error || '';
+      srvQuota = Boolean(srvRes.quotaExceeded);
     } catch {
       // continue
     }
 
+    let frQuota = false;
     try {
       const directRes = await callDirectFireRed();
       if (directRes.success) return directRes;
+      frQuota = Boolean((directRes as any).quotaExceeded);
     } catch (directErr: any) {
       console.log('[API] Direct FireRed call failed:', directErr?.message);
     }
 
+    const isQuotaErr = Boolean((kontextFirst as any).quotaExceeded || srvQuota || frQuota);
     return {
       success: false,
-      quotaExceeded: true,
-      error: 'इन-फोटो GPU कोटा अभी व्यस्त है — कृपया HD डिज़ाइन विकल्प देखें।',
+      quotaExceeded: isQuotaErr,
+      providerUnavailable: !isQuotaErr,
+      lastGoodPreserved: true,
+      error: isQuotaErr
+        ? 'इन-फोटो एडिट प्रदाता कोटा पूरा हो गया है — आपकी पिछली सही फोटो सुरक्षित है, कृपया बाद में पुनः प्रयास करें।'
+        : srvErr || 'इन-फोटो एडिट प्रदाता अभी उपलब्ध या कॉन्फ़िगर नहीं है — आपकी पिछली सही फोटो सुरक्षित रखी गई है।',
     };
   },
 
@@ -1365,7 +1620,10 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     };
 
     const callBackendRender = async () => {
-      const targets = API_BASE_URL !== PRODUCTION_API_URL ? [API_BASE_URL, PRODUCTION_API_URL] : [API_BASE_URL];
+      const targets =
+        !isLocalWebHost && API_BASE_URL !== PRODUCTION_API_URL
+          ? [API_BASE_URL, PRODUCTION_API_URL]
+          : [API_BASE_URL];
       let lastBusy = true;
       for (const targetBase of targets) {
         try {
@@ -1663,5 +1921,355 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       { method: 'DELETE', headers: ApiService.getHeaders() },
       12000
     );
+  },
+
+  // 21. Phase P3 Marketplace, Search, Favourites, Jobs/Bids, Supply Cart, Chat, Reviews & Admin Endpoints
+  getAuthMe: async () => {
+    return ApiService.requestJson('/auth/me', { headers: ApiService.getHeaders() }, 10000);
+  },
+
+  saveUserPreferences: async (payload: { savedAddresses?: any[]; preferences?: any; gstin?: string }) => {
+    return ApiService.requestJson('/auth/preferences', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  toggleFavourite: async (targetType: 'CONTRACTOR' | 'SUPPLIER' | 'MATERIAL', targetId: string) => {
+    return ApiService.requestJson('/auth/favourites', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ targetType, targetId }),
+    });
+  },
+
+  exportUserData: async () => {
+    return ApiService.requestJson('/auth/export-data', { headers: ApiService.getHeaders() }, 12000);
+  },
+
+  searchMarketplace: async (params: {
+    q?: string;
+    category?: string;
+    locality?: string;
+    verified?: boolean;
+    availableToday?: boolean;
+    minRating?: number;
+    maxPrice?: number;
+    sort?: string;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.category) qs.set('category', params.category);
+    if (params.locality) qs.set('locality', params.locality);
+    if (params.verified) qs.set('verified', 'true');
+    if (params.availableToday) qs.set('availableToday', 'true');
+    if (params.minRating) qs.set('minRating', String(params.minRating));
+    if (params.maxPrice) qs.set('maxPrice', String(params.maxPrice));
+    if (params.sort) qs.set('sort', params.sort);
+    return ApiService.requestJson(`/search?${qs.toString()}`, {}, 12000);
+  },
+
+  getContractorById: async (id: string) => {
+    return ApiService.requestJson(`/contractors/${encodeURIComponent(id)}`, {
+      headers: ApiService.getHeaders(),
+    });
+  },
+
+  updateContractorCalendar: async (id: string, payload: any) => {
+    return ApiService.requestJson(`/contractors/${encodeURIComponent(id)}/calendar`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateSupplierProfile: async (id: string, payload: any) => {
+    return ApiService.requestJson(`/suppliers/${encodeURIComponent(id)}/profile`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteMaterial: async (id: string) => {
+    return ApiService.requestJson(`/materials/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: ApiService.getHeaders(),
+    });
+  },
+
+  getBookingDetail: async (id: string) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(id)}`, { headers: ApiService.getHeaders() });
+  },
+
+  upsertBookingMilestone: async (bookingId: string, payload: any) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(bookingId)}/milestones`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  addBookingProgressPhoto: async (bookingId: string, payload: { url: string; caption?: string; stage?: string }) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(bookingId)}/progress-photos`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  rescheduleBooking: async (bookingId: string, payload: { date: string; window?: string; isInspection?: boolean; reason?: string; etaText?: string }) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(bookingId)}/reschedule`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  raiseBookingDispute: async (bookingId: string, issueDescription: string, evidenceUrls: string[] = []) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(bookingId)}/dispute`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ issueDescription, evidenceUrls }),
+    });
+  },
+
+  getJobs: async (params?: { mine?: boolean; category?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.mine) qs.set('mine', 'true');
+    if (params?.category) qs.set('category', params.category);
+    return ApiService.requestJson(`/jobs?${qs.toString()}`, { headers: ApiService.getHeaders() });
+  },
+
+  createJobPost: async (payload: any) => {
+    return ApiService.requestJson('/jobs', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  submitJobBid: async (jobId: string, payload: any) => {
+    return ApiService.requestJson(`/jobs/${encodeURIComponent(jobId)}/bids`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  actOnJobBid: async (jobId: string, bidId: string, action: 'ASK_QUESTION' | 'SHORTLIST' | 'REJECT' | 'ACCEPT', text = '') => {
+    return ApiService.requestJson(`/jobs/${encodeURIComponent(jobId)}/bids/${encodeURIComponent(bidId)}/action`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ action, text }),
+    });
+  },
+
+  checkSupplyStock: async (items: Array<{ materialId: string; qty: number }>) => {
+    return ApiService.requestJson('/supply-orders/check-availability', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ items }),
+    });
+  },
+
+  createSupplyOrder: async (payload: {
+    items: Array<{ materialId: string; qty: number }>;
+    orderType?: 'QUOTE_CART' | 'DIRECT_ORDER' | 'SAMPLE_REQUEST';
+    deliveryAddress: string;
+    customerName?: string;
+    idempotencyKey?: string;
+  }) => {
+    return ApiService.requestJson('/supply-orders', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getSupplyOrders: async () => {
+    return ApiService.requestJson('/supply-orders', { headers: ApiService.getHeaders() });
+  },
+
+  sendSupplyOffer: async (orderId: string, payload: { storeIndex?: number; itemPrices?: any[]; deliveryCharge?: number; offerExpiry?: string }) => {
+    return ApiService.requestJson(`/supply-orders/${encodeURIComponent(orderId)}/offer`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  confirmSupplyOrder: async (orderId: string, payload?: { storeIndex?: number; approveSubstitutions?: boolean }) => {
+    return ApiService.requestJson(`/supply-orders/${encodeURIComponent(orderId)}/confirm`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload || {}),
+    });
+  },
+
+  fulfillSupplyOrder: async (orderId: string, payload: { storeIndex?: number; dispatchQtys?: Record<string, number>; challanNo?: string; delivered?: boolean }) => {
+    return ApiService.requestJson(`/supply-orders/${encodeURIComponent(orderId)}/fulfill`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  actOnSupplyReturn: async (orderId: string, payload: { action: 'REQUEST' | 'APPROVED' | 'REPLACED' | 'REJECTED'; storeIndex?: number; materialId?: string; qty?: number; reason?: string; returnId?: string }) => {
+    return ApiService.requestJson(`/supply-orders/${encodeURIComponent(orderId)}/return`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  cancelSupplyOrder: async (orderId: string) => {
+    return ApiService.requestJson(`/supply-orders/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+    });
+  },
+
+  getMessages: async (scopeType: 'BOOKING' | 'JOB' | 'ORDER' | 'SUPPORT', scopeId: string) => {
+    return ApiService.requestJson(
+      `/messages?scopeType=${encodeURIComponent(scopeType)}&scopeId=${encodeURIComponent(scopeId)}`,
+      { headers: ApiService.getHeaders() }
+    );
+  },
+
+  sendMessage: async (payload: { scopeType: 'BOOKING' | 'JOB' | 'ORDER' | 'SUPPORT'; scopeId: string; text: string; attachments?: string[]; quoteRef?: any }) => {
+    return ApiService.requestJson('/messages', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getVerifiedReviews: async (targetType: 'CONTRACTOR' | 'SUPPLIER' | 'MATERIAL', targetId: string) => {
+    return ApiService.requestJson(
+      `/reviews?targetType=${encodeURIComponent(targetType)}&targetId=${encodeURIComponent(targetId)}`,
+      { headers: ApiService.getHeaders() }
+    );
+  },
+
+  submitVerifiedReview: async (payload: {
+    targetType: 'CONTRACTOR' | 'SUPPLIER' | 'MATERIAL';
+    targetId: string;
+    bookingId?: string;
+    orderId?: string;
+    rating: number;
+    qualityScore?: number;
+    punctualityScore?: number;
+    communicationScore?: number;
+    workDone?: string;
+    comment: string;
+    mediaUrls?: string[];
+  }) => {
+    return ApiService.requestJson('/reviews', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  replyToReview: async (reviewId: string, reply: string) => {
+    return ApiService.requestJson(`/reviews/${encodeURIComponent(reviewId)}/reply`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ reply }),
+    });
+  },
+
+  reportReview: async (reviewId: string, reason = 'अनुचित सामग्री') => {
+    return ApiService.requestJson(`/reviews/${encodeURIComponent(reviewId)}/report`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  getSupportTickets: async () => {
+    return ApiService.requestJson('/support-tickets', { headers: ApiService.getHeaders() });
+  },
+
+  createSupportTicket: async (payload: { subject: string; description: string; category?: string }) => {
+    return ApiService.requestJson('/support-tickets', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getAdminAuditLogs: async () => {
+    return ApiService.requestJson('/admin/audit-logs', { headers: ApiService.getHeaders() }, 12000);
+  },
+
+  getAdminReconciliation: async () => {
+    return ApiService.requestJson('/admin/reconciliation', { headers: ApiService.getHeaders() }, 12000);
+  },
+
+  moderateReview: async (reviewId: string, status: 'VISIBLE' | 'HIDDEN' | 'FLAGGED') => {
+    return ApiService.requestJson(`/admin/reviews/${encodeURIComponent(reviewId)}/moderate`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  moderateCatalogItem: async (type: 'CONTRACTOR' | 'SUPPLIER' | 'MATERIAL', id: string, status: 'APPROVED' | 'PENDING' | 'SUSPENDED') => {
+    return ApiService.requestJson(`/admin/catalog/${encodeURIComponent(type)}/${encodeURIComponent(id)}/moderate`, {
+      method: 'PATCH',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  setUserStatus: async (userId: string, status: 'ACTIVE' | 'SUSPENDED') => {
+    return ApiService.requestJson(`/admin/users/${encodeURIComponent(userId)}/status`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  getAdminRateOverrides: async () => {
+    return ApiService.requestJson('/admin/rate-overrides', { headers: ApiService.getHeaders() });
+  },
+
+  saveAdminRateOverride: async (payload: { itemName: string; city: string; rate: number; unit: string; source: string }) => {
+    return ApiService.requestJson('/admin/rate-overrides', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateAdminSupportTicket: async (id: string, status: string, adminNotes = '') => {
+    return ApiService.requestJson(`/admin/support-tickets/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ status, adminNotes }),
+    });
+  },
+
+  getAdminKycDocumentDataUrl: async (kycId: string): Promise<string | null> => {
+    try {
+      const headers = ApiService.getHeaders();
+      const res = await fetchWithTimeout(`${API_BASE_URL}/admin/kyc/${encodeURIComponent(kycId)}/document`, { headers }, 15000);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (typeof FileReader !== 'undefined') {
+        return await new Promise((resolve) => {
+          const fr = new FileReader();
+          fr.onloadend = () => resolve(typeof fr.result === 'string' ? fr.result : null);
+          fr.onerror = () => resolve(null);
+          fr.readAsDataURL(blob);
+        });
+      }
+      return null;
+    } catch {
+      return null;
+    }
   },
 };

@@ -37,6 +37,8 @@ interface CustomerProfileModalProps {
   onLoginSuccess: (user: any) => void;
   onLogout: () => void;
   onOpenWorkWithUs: () => void;
+  onOpenBookings?: () => void;
+  onOpenSupplyCart?: () => void;
   currentLocation?: string;
   onLocationUpdate?: (location: string) => void;
   language?: Language;
@@ -94,6 +96,8 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   onLoginSuccess,
   onLogout,
   onOpenWorkWithUs,
+  onOpenBookings,
+  onOpenSupplyCart,
   currentLocation = 'एमपी नगर, भोपाल • 462011',
   onLocationUpdate,
   language = 'hi',
@@ -136,6 +140,69 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const [idProofUrl, setIdProofUrl] = useState<string>('');
   const [isUploadingPhoto, setIsUploadingPhoto] = useState<boolean>(false);
   const [legalModalType, setLegalModalType] = useState<'PRIVACY' | 'TERMS' | 'REFUND' | null>(null);
+  const [showSupportModal, setShowSupportModal] = useState<boolean>(false);
+  const [supportTickets, setSupportTickets] = useState<any[]>([]);
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketDesc, setTicketDesc] = useState('');
+  const [isLoadingTickets, setIsLoadingTickets] = useState(false);
+
+  const handleOpenSupport = async () => {
+    setShowSupportModal(true);
+    if (ApiService.getAuthToken()) {
+      setIsLoadingTickets(true);
+      try {
+        const res = await ApiService.getSupportTickets();
+        if (res?.success && Array.isArray(res.data)) setSupportTickets(res.data);
+      } finally {
+        setIsLoadingTickets(false);
+      }
+    }
+  };
+
+  const handleCreateSupportTicket = async () => {
+    if (!ticketSubject.trim() || !ticketDesc.trim()) {
+      showAppAlert('विवरण आवश्यक', 'कृपया समस्या का विषय और विवरण लिखें।');
+      return;
+    }
+    const res = await ApiService.createSupportTicket({
+      subject: ticketSubject.trim(),
+      description: ticketDesc.trim(),
+      category: 'GENERAL',
+    });
+    if (res?.success && res.ticket) {
+      setSupportTickets((prev) => [res.ticket, ...prev]);
+      setTicketSubject('');
+      setTicketDesc('');
+      showAppAlert('🎫 टिकट दर्ज हुआ', 'SETU सहायता टीम शीघ्र उत्तर देगी।');
+    } else {
+      showAppAlert('त्रुटि', res?.error || 'कृपया पहले लॉगिन करें।');
+    }
+  };
+
+  const handleExportMyData = async () => {
+    if (!ApiService.getAuthToken()) {
+      showAppAlert('लॉगिन आवश्यक', 'डेटा डाउनलोड करने के लिए कृपया लॉगिन करें।');
+      return;
+    }
+    const res = await ApiService.exportUserData();
+    if (!res?.success) {
+      showAppAlert('त्रुटि', res?.error || 'डेटा एक्सपोर्ट विफल रहा।');
+      return;
+    }
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SETU-Account-Data-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else {
+      showAppAlert('✅ डेटा तैयार', `Bookings: ${res.bookings?.length || 0} • Orders: ${res.supplyOrders?.length || 0}`);
+    }
+  };
 
   const handleDeleteAccount = () => {
     showAppAlert(
@@ -819,18 +886,60 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     style={styles.menuItem}
                     onPress={() => {
                       onClose();
-                      showAppAlert(
-                        isHindi ? 'मेरी बुकिंग्स' : 'My Bookings',
-                        isHindi
-                          ? 'आपकी सक्रिय बुकिंग्स और एस्क्रो स्टेटस होम स्क्रीन पर नीचे दिख रहे हैं।'
-                          : 'Your active bookings and escrow status are displayed on the home screen.'
-                      );
+                      if (onOpenBookings) {
+                        onOpenBookings();
+                      } else {
+                        showAppAlert(
+                          isHindi ? 'मेरी बुकिंग्स' : 'My Bookings',
+                          isHindi
+                            ? 'आपकी सक्रिय बुकिंग्स और एस्क्रो स्टेटस होम स्क्रीन पर नीचे दिख रहे हैं।'
+                            : 'Your active bookings and escrow status are displayed on the home screen.'
+                        );
+                      }
                     }}
                   >
                     <Ionicons name="receipt-outline" size={20} color={COLORS.primary} />
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Text style={styles.menuItemText}>
                         {isHindi ? 'मेरी बुकिंग्स & ऑर्डर हिस्ट्री' : 'My Bookings & Orders'}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+
+                  {onOpenSupplyCart && (
+                    <TouchableOpacity
+                      style={styles.menuItem}
+                      onPress={() => {
+                        onClose();
+                        onOpenSupplyCart();
+                      }}
+                    >
+                      <Ionicons name="cart-outline" size={20} color="#0F766E" />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={styles.menuItemText}>
+                          {isHindi ? 'सामग्री कोटेशन कार्ट & स्टोर ऑर्डर' : 'Supply Quote Cart & Store Orders'}
+                        </Text>
+                      </View>
+                      <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
+                    </TouchableOpacity>
+                  )}
+
+                  <TouchableOpacity style={styles.menuItem} onPress={handleOpenSupport}>
+                    <Ionicons name="help-buoy-outline" size={20} color="#7C3AED" />
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={styles.menuItemTextBold}>
+                        {isHindi ? 'सहायता व शिकायत टिकट (Support Desk)' : 'Help & Support Tickets'}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={styles.menuItem} onPress={handleExportMyData}>
+                    <Ionicons name="download-outline" size={20} color="#0369A1" />
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={styles.menuItemText}>
+                        {isHindi ? 'मेरा अकाउंट डेटा एक्सपोर्ट करें (JSON)' : 'Export My Account Data (JSON)'}
                       </Text>
                     </View>
                     <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
@@ -1482,6 +1591,69 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
             <View style={{ height: 25 }} />
           </ScrollView>
             </>
+          )}
+
+          {showSupportModal && (
+            <View
+              style={[
+                StyleSheet.absoluteFill,
+                { backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'center', padding: 16, zIndex: 60 },
+              ]}
+            >
+              <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14, maxHeight: '85%' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>
+                    🎫 {isHindi ? 'सहायता व शिकायत टिकट' : 'SETU Support Tickets'}
+                  </Text>
+                  <TouchableOpacity onPress={() => setShowSupportModal(false)}>
+                    <MaterialIcons name="close" size={22} color="#0F172A" />
+                  </TouchableOpacity>
+                </View>
+                <TextInput
+                  style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 6, fontSize: 12.5, color: '#0F172A' }}
+                  value={ticketSubject}
+                  onChangeText={setTicketSubject}
+                  placeholder={isHindi ? 'विषय (जैसे: भुगतान / बुकिंग सहायता)' : 'Subject'}
+                  placeholderTextColor="#94A3B8"
+                />
+                <TextInput
+                  style={{ borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 8, marginBottom: 8, minHeight: 60, fontSize: 12.5, color: '#0F172A' }}
+                  value={ticketDesc}
+                  onChangeText={setTicketDesc}
+                  multiline
+                  placeholder={isHindi ? 'अपनी समस्या विस्तार से लिखें...' : 'Describe issue...'}
+                  placeholderTextColor="#94A3B8"
+                />
+                <TouchableOpacity
+                  style={{ backgroundColor: COLORS.primary, borderRadius: 8, paddingVertical: 10, alignItems: 'center', marginBottom: 10 }}
+                  onPress={handleCreateSupportTicket}
+                >
+                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                    {isHindi ? 'नया टिकट भेजें' : 'Submit Ticket'}
+                  </Text>
+                </TouchableOpacity>
+                <ScrollView style={{ maxHeight: 220 }}>
+                  {isLoadingTickets ? (
+                    <ActivityIndicator color={COLORS.primary} />
+                  ) : supportTickets.length === 0 ? (
+                    <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center', paddingVertical: 12 }}>
+                      {isHindi ? 'कोई सक्रिय टिकट नहीं है।' : 'No tickets submitted yet.'}
+                    </Text>
+                  ) : (
+                    supportTickets.map((t) => (
+                      <View key={t.id || t.customId} style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 8, padding: 8, marginBottom: 6 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                          <Text style={{ fontWeight: '800', fontSize: 12.5, color: '#0F172A' }}>{t.subject}</Text>
+                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: COLORS.primary }}>{t.status}</Text>
+                        </View>
+                        <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>{t.description}</Text>
+                        {!!t.adminNotes && <Text style={{ fontSize: 11, color: '#047857', marginTop: 3 }}>Admin: {t.adminNotes}</Text>}
+                      </View>
+                    ))
+                  )}
+                </ScrollView>
+              </View>
+            </View>
           )}
         </View>
       </View>

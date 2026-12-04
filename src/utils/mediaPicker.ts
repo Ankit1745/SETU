@@ -40,7 +40,7 @@ async function normalizePickedImageBase64(uri: string, rawBase64?: string | null
       if (!fallbackDataUri.startsWith('data:') && !fallbackDataUri.startsWith('blob:')) {
         img.crossOrigin = 'anonymous';
       }
-      img.onload = () => {
+      img.onload = async () => {
         try {
           const maxDim = 896;
           const origW = img.naturalWidth || img.width || 896;
@@ -56,13 +56,25 @@ async function normalizePickedImageBase64(uri: string, rawBase64?: string | null
           // Fill white background before drawing transparent PNG/WEBP so JPEG conversion doesn't turn black
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(0, 0, targetW, targetH);
-          ctx.drawImage(img, 0, 0, targetW, targetH);
-          let compressed = canvas.toDataURL('image/jpeg', 0.78);
-          if (compressed.length > 1400000) {
-            compressed = canvas.toDataURL('image/jpeg', 0.58);
+          // Respect EXIF orientation cleanly on modern browsers when supported
+          const createBitmapFn = (window as any).createImageBitmap;
+          if (typeof createBitmapFn === 'function') {
+            try {
+              const bmp = await createBitmapFn(img, { imageOrientation: 'from-image' });
+              ctx.drawImage(bmp, 0, 0, targetW, targetH);
+              bmp.close?.();
+            } catch {
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+            }
+          } else {
+            ctx.drawImage(img, 0, 0, targetW, targetH);
           }
-          if (compressed.length > 2200000) {
-            compressed = canvas.toDataURL('image/jpeg', 0.45);
+          let compressed = canvas.toDataURL('image/jpeg', 0.78);
+          if (compressed.length > 220000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.62);
+          }
+          if (compressed.length > 420000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.48);
           }
           done(
             compressed && compressed.startsWith('data:image/') && compressed.length > 200

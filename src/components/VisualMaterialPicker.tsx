@@ -37,16 +37,60 @@ interface VisualMaterialPickerProps {
 
 const TIER_META: Record<PriceTier, { hi: string; en: string; bg: string; border: string; text: string }> = {
   budget: { hi: 'किफ़ायती', en: 'Budget', bg: '#065F46', border: '#10B981', text: '#6EE7B7' },
-  standard: { hi: 'पॉपुलर', en: 'Popular', bg: '#1E3A8A', border: '#3B82F6', text: '#93C5FD' },
-  luxury: { hi: 'लक्ज़री', en: 'Luxury', bg: '#78350F', border: '#F59E0B', text: '#FDE68A' },
+  standard: { hi: 'स्टैंडर्ड', en: 'Standard', bg: '#1E3A8A', border: '#3B82F6', text: '#93C5FD' },
+  luxury: { hi: 'प्रीमियम', en: 'Premium', bg: '#78350F', border: '#F59E0B', text: '#FDE68A' },
 };
+
+function resolveSwatchMeta(item: ShowroomProduct, locality: string) {
+  const txt = `${item.name} ${item.brand || ''} ${item.qualitySpec || ''} ${item.visualDescriptor || ''}`.toLowerCase();
+  let swatchHex = item.swatchHex || '#8B6F4E';
+  let finishLabel = item.finish || 'मैट टेक्सचर';
+  if (/sage|ग्रीन|green|hdhmr/.test(txt)) {
+    swatchHex = /hdhmr/.test(txt) ? '#2E6F56' : '#8FA893';
+    finishLabel = item.finish || 'सेज / ग्रीन मैट';
+  } else if (/walnut|वॉलनट|सागवान|teak|wood/.test(txt)) {
+    swatchHex = '#5C4033';
+    finishLabel = item.finish || 'नेचुरल वुड ग्रेन';
+  } else if (/black|ग्रेनाइट|granite|slate/.test(txt)) {
+    swatchHex = '#1F2937';
+    finishLabel = item.finish || 'पॉलिश स्टोन';
+  } else if (/cream|beige|व्हाइट|white|marble|acrylic/.test(txt)) {
+    swatchHex = '#EFECE6';
+    finishLabel = item.finish || 'हाई-ग्लॉस / क्रीम';
+  } else if (/brass|पीतल|gold/.test(txt)) {
+    swatchHex = '#C5A059';
+    finishLabel = item.finish || 'ब्रास / मेटैलिक';
+  } else if (/ss|स्टील|steel|hydraulic|channel|hinge/.test(txt)) {
+    swatchHex = '#94A3B8';
+    finishLabel = item.finish || 'SS-304 ब्रश्ड स्टील';
+  } else if (/grey|ग्रे/.test(txt)) {
+    swatchHex = '#9CA3AF';
+    finishLabel = item.finish || 'मैट ग्रे';
+  }
+
+  const thickMatch = txt.match(/(\d+(?:\.\d+)?\s*mm|\d+(?:\.\d+)?["'])/i);
+  const gradeMatch = txt.match(/(IS:\s*\d+|BWP\s*\d*|BWR\s*\d*|HDHMR|SS-\d+|40D)/i);
+
+  return {
+    sku: item.sku || item.id.toUpperCase().slice(0, 12),
+    swatchHex,
+    finishLabel,
+    thickness: item.thickness || (thickMatch ? thickMatch[1] : 'मानक मोटाई'),
+    grade: item.grade || (gradeMatch ? gradeMatch[1].toUpperCase() : 'ISI ग्रेड'),
+    packSize: item.packSize || item.unit || 'यूनिट',
+    stockStatus: item.stockStatus || 'स्टॉक उपलब्ध',
+    location: item.location || locality.split('•')[0].trim() || 'भोपाल',
+    deliveryInfo: item.deliveryInfo || 'लोकल डिलीवरी 2–4h (भाड़ा अनुसार)',
+    warranty: item.warranty || (item.tier === 'luxury' ? '5–10 वर्ष वारंटी' : item.tier === 'standard' ? '3 वर्ष वारंटी' : '1 वर्ष मानक'),
+  };
+}
 
 export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
   projectType,
   customGroups = null,
   livePlatformMaterials = [],
   tradeCategory,
-  locality = '',
+  locality = 'भोपाल',
   initialSelected = [],
   popularMaterialIds = [],
   budget = null,
@@ -77,9 +121,10 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
     return baseGroups;
   }, [customGroups, normalizedType, livePlatformMaterials, tradeCategory, locality]);
 
-  // Sparse user selection overrides so switching categories/budgets never causes stale state or effect loops
   const [userOverrides, setUserOverrides] = useState<Record<string, ShowroomProduct>>({});
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
+  const [tierFilter, setTierFilter] = useState<'ALL' | PriceTier>('ALL');
+  const [pendingApply, setPendingApply] = useState<boolean>(false);
 
   const selectedByGroup = useMemo(() => {
     const preferredTier: PriceTier =
@@ -124,12 +169,16 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
     PROJECT_TYPE_LABELS[normalizedType]?.[isEn ? 'en' : 'hi'] ||
     (isEn ? 'Raw Materials' : 'कच्चा माल चुनें');
 
-  const isSafeThumbUrl = (url?: string) =>
-    typeof url === 'string' && /^(https?:\/\/|data:image\/)/i.test(url.trim());
+  // Strict real-image check: never display unrelated generic stock room photos from Unsplash!
+  const isVerifiedProductPhoto = (url?: string) =>
+    typeof url === 'string' &&
+    /^(https?:\/\/|data:image\/)/i.test(url.trim()) &&
+    !url.toLowerCase().includes('unsplash.com');
 
   const handleSelectItem = (groupId: string, product: ShowroomProduct) => {
     const nextOverrides = { ...userOverrides, [groupId]: product };
     setUserOverrides(nextOverrides);
+    setPendingApply(true);
     if (onSelectionChange) {
       const nextList = groups
         .map((g) => {
@@ -149,28 +198,62 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
         <View style={{ flex: 1 }}>
           <Text style={styles.headerTitle}>
             {isEn
-              ? `Raw Materials Showroom — ${projectBadgeLabel}`
-              : `कच्चा माल प्रयोगशाला — ${projectBadgeLabel}`}
+              ? `Material Specs & Suppliers — ${projectBadgeLabel}`
+              : `सामग्री व सप्लायर चयन — ${projectBadgeLabel}`}
           </Text>
           <Text style={styles.headerSub}>
             {isEn
-              ? 'Compare raw material quality & rates — tap any combination to see live design!'
-              : 'सिर्फ इस काम का शुद्ध कच्चा माल (रेट & क्वालिटी सहित) — बदल-बदलकर नया मॉडल देखें:'}
+              ? 'Compare SKU, grade, thickness, supplier & price delta before applying to your design:'
+              : 'SKU, ग्रेड, मोटाई, सप्लायर व दाम का अंतर जांचें — कन्फर्म करने पर ही डिज़ाइन व बिल अपडेट होगा:'}
           </Text>
         </View>
       </View>
 
+      {/* Budget / Standard / Premium Alternatives Filter */}
+      <View style={styles.tierFilterRow}>
+        {(['ALL', 'budget', 'standard', 'luxury'] as const).map((tf) => {
+          const active = tierFilter === tf;
+          const label =
+            tf === 'ALL'
+              ? isEn ? 'All Tiers' : 'सभी विकल्प'
+              : isEn ? TIER_META[tf].en : TIER_META[tf].hi;
+          return (
+            <TouchableOpacity
+              key={tf}
+              style={[styles.tierFilterChip, active && styles.tierFilterChipActive]}
+              onPress={() => setTierFilter(tf)}
+            >
+              <Text style={[styles.tierFilterText, active && styles.tierFilterTextActive]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
       {groups.map((group) => {
-        const activeId = selectedByGroup[group.groupId]?.id;
+        const activeItem = selectedByGroup[group.groupId];
+        const activeId = activeItem?.id;
+        const activeLineCost = activeItem ? activeItem.price * (activeItem.approxQtyMultiplier || 1) : 0;
+        const visibleItems =
+          tierFilter === 'ALL'
+            ? group.items
+            : group.items.filter((i) => i.tier === tierFilter).length > 0
+            ? group.items.filter((i) => i.tier === tierFilter)
+            : group.items;
+
         return (
           <View key={group.groupId} style={styles.groupBlock}>
             <Text style={styles.groupTitle}>{group.groupTitle}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
               <View style={styles.cardsRow}>
-                {group.items.map((item) => {
+                {visibleItems.map((item) => {
                   const isSelected = activeId === item.id;
                   const tier = TIER_META[item.tier] || TIER_META.standard;
-                  const hasSafeThumb = isSafeThumbUrl(item.imageUrl);
+                  const hasRealPhoto = isVerifiedProductPhoto(item.imageUrl) && !failedThumbIds[item.id];
+                  const meta = resolveSwatchMeta(item, locality);
+                  const qty = item.approxQtyMultiplier || 1;
+                  const lineCost = item.price * qty;
+                  const delta = activeItem ? lineCost - activeLineCost : 0;
+
                   return (
                     <TouchableOpacity
                       key={item.id}
@@ -179,17 +262,21 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
                       activeOpacity={0.85}
                     >
                       <View style={styles.thumbWrap}>
-                        {failedThumbIds[item.id] || !hasSafeThumb ? (
-                          <View style={[styles.productThumb, styles.thumbFallback]}>
-                            <Ionicons name="layers" size={24} color="#F59E0B" />
-                          </View>
-                        ) : (
+                        {hasRealPhoto ? (
                           <Image
                             source={{ uri: item.imageUrl }}
                             style={styles.productThumb}
-                            resizeMode="cover"
+                            resizeMode="contain"
                             onError={() => setFailedThumbIds((prev) => ({ ...prev, [item.id]: true }))}
                           />
+                        ) : (
+                          <View style={[styles.productThumb, styles.swatchTile, { backgroundColor: meta.swatchHex }]}>
+                            <View style={styles.swatchOverlayPill}>
+                              <Text style={styles.swatchOverlayText}>
+                                {isEn ? 'Approx Texture Swatch' : 'सैंपल रंग / टेक्सचर'}
+                              </Text>
+                            </View>
+                          </View>
                         )}
                         <View
                           style={[
@@ -210,26 +297,45 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
 
                       <View style={styles.cardBody}>
                         {popularMaterialIds.includes(item.id) ? (
-                          <View style={{ backgroundColor: '#78350F', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1.5, alignSelf: 'flex-start', marginBottom: 3 }}>
-                            <Text style={{ color: '#FDE68A', fontSize: 8.5, fontWeight: '900' }}>
-                              🔥 {isEn ? 'Top Pick' : 'सबसे लोकप्रिय'}
-                            </Text>
+                          <View style={styles.popularBadge}>
+                            <Text style={styles.popularBadgeText}>🔥 {isEn ? 'Popular' : 'लोकप्रिय'}</Text>
                           </View>
                         ) : null}
+
+                        <Text style={styles.skuText}>SKU: {meta.sku}</Text>
                         <Text style={styles.itemName} numberOfLines={2}>
                           {item.name}
                         </Text>
-                        {item.qualitySpec ? (
-                          <Text style={styles.itemSpec} numberOfLines={1}>
-                            {item.qualitySpec}
+                        <Text style={styles.itemSpec} numberOfLines={2}>
+                          {meta.grade} • {meta.finishLabel} • {meta.thickness}
+                        </Text>
+
+                        <Text style={styles.itemPrice}>
+                          {item.price > 0
+                            ? `₹${Number(item.price).toLocaleString('en-IN')}`
+                            : isEn ? 'Ask for quote' : 'भाव पूछें'}
+                          <Text style={styles.itemUnit}> / {meta.packSize} (×{qty})</Text>
+                        </Text>
+
+                        {!isSelected && delta !== 0 && item.price > 0 ? (
+                          <Text style={[styles.deltaText, { color: delta < 0 ? '#6EE7B7' : '#FDE68A' }]}>
+                            {delta > 0
+                              ? `+₹${delta.toLocaleString('en-IN')} ${isEn ? 'diff' : 'अधिक'}`
+                              : `-₹${Math.abs(delta).toLocaleString('en-IN')} ${isEn ? 'savings' : 'बचत'}`}
                           </Text>
                         ) : null}
-                        <Text style={styles.itemPrice}>
-                          ₹{Number(item.price || 0).toLocaleString('en-IN')}{' '}
-                          <Text style={styles.itemUnit}>/ {item.unit}</Text>
+
+                        <Text style={styles.itemMetaLine} numberOfLines={1}>
+                          🏷️ {item.brand}
                         </Text>
-                        <Text style={styles.itemStore} numberOfLines={1}>
-                          {item.brand} • {item.supplierName}
+                        <Text style={styles.itemMetaLine} numberOfLines={1}>
+                          🏪 {item.supplierName} ({meta.location})
+                        </Text>
+                        <Text style={styles.itemMetaLine} numberOfLines={1}>
+                          📦 {meta.stockStatus} • {meta.deliveryInfo}
+                        </Text>
+                        <Text style={styles.warrantyLine} numberOfLines={1}>
+                          🛡️ {meta.warranty}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -241,29 +347,44 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
         );
       })}
 
-      {/* Interactive Playground Footer */}
+      {/* Confirmation Banner & Interactive Apply */}
       <View style={styles.footerBar}>
         <View style={styles.estimateSummaryRow}>
           <Text style={styles.estimateLabel}>
             {isEn
-              ? `Selected Raw Material (${selectedList.length} items):`
-              : `चुने हुए कच्चे माल (${selectedList.length} आइटम):`}
+              ? `Selected (${selectedList.length} items • Qty Total):`
+              : `चयनित सामग्री (${selectedList.length} आइटम • अनुमानित):`}
           </Text>
           <Text style={styles.estimateAmount}>
             ~₹{approxRawMaterialTotal.toLocaleString('en-IN')}
           </Text>
         </View>
 
+        {pendingApply && (
+          <Text style={styles.confirmApplyHint}>
+            {isEn
+              ? 'New material choice ready — confirm below to update design model & quote together.'
+              : 'नया मटीरियल चुना गया है — नीचे कन्फर्म बटन दबाकर डिज़ाइन व कोटेशन दोनों अपडेट करें।'}
+          </Text>
+        )}
+
         <TouchableOpacity
           style={styles.generateRealBtn}
-          onPress={() => onGenerateWithSelection(selectedList)}
+          onPress={() => {
+            setPendingApply(false);
+            onGenerateWithSelection(selectedList);
+          }}
           activeOpacity={0.88}
         >
           <Ionicons name="sparkles" size={16} color="#0F172A" />
           <Text style={styles.generateRealText}>
-            {isEn
-              ? 'Rebuild Design Model From Selected Raw Materials'
-              : 'इन चुने हुए कच्चे माल से नया मॉडल बनाकर दिखाओ'}
+            {pendingApply
+              ? isEn
+                ? 'Confirm & Update Design + Totals Together'
+                : 'कन्फर्म करें: डिज़ाइन व खर्च एक साथ अपडेट करें'
+              : isEn
+              ? 'Update Design Model From Selected Materials'
+              : 'इन चुने हुए कच्चे माल से मॉडल बनाकर दिखाओ'}
           </Text>
         </TouchableOpacity>
 
@@ -276,8 +397,8 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
             <Ionicons name="document-text-outline" size={15} color="#A7F3D0" />
             <Text style={styles.quoteReadyText}>
               {isEn
-                ? 'Design Finalized? Get 3-Type Quotation Now'
-                : 'डिज़ाइन पसंद है? अब 3-टाइप कोटेशन पाएं (लोकेशन & बजट अनुसार)'}
+                ? 'Generate 3-Way BOQ & Quotation Now'
+                : 'अब 3-टाइप BOQ व पक्का एस्टीमेट पाएं'}
             </Text>
           </TouchableOpacity>
         ) : null}
@@ -302,7 +423,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 7,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   headerTitle: {
     color: '#FBBF24',
@@ -314,6 +435,33 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     marginTop: 1,
     lineHeight: 14,
+  },
+  tierFilterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginBottom: 10,
+  },
+  tierFilterChip: {
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  tierFilterChipActive: {
+    backgroundColor: '#F59E0B',
+    borderColor: '#F59E0B',
+  },
+  tierFilterText: {
+    color: '#CBD5E1',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  tierFilterTextActive: {
+    color: '#0F172A',
+    fontWeight: '900',
   },
   groupBlock: {
     marginBottom: 12,
@@ -330,7 +478,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   productCard: {
-    width: 158,
+    width: 194,
     backgroundColor: '#0F172A',
     borderRadius: 11,
     overflow: 'hidden',
@@ -343,7 +491,7 @@ const styles = StyleSheet.create({
   },
   thumbWrap: {
     width: '100%',
-    height: 80,
+    height: 76,
     position: 'relative',
     backgroundColor: '#1E293B',
   },
@@ -351,10 +499,23 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  thumbFallback: {
+  swatchTile: {
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E293B',
+    justifyContent: 'flex-end',
+    paddingBottom: 6,
+  },
+  swatchOverlayPill: {
+    backgroundColor: 'rgba(15, 23, 42, 0.84)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.2)',
+  },
+  swatchOverlayText: {
+    color: '#F8FAFC',
+    fontSize: 8.5,
+    fontWeight: '800',
   },
   tierBadge: {
     position: 'absolute',
@@ -377,36 +538,63 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   cardBody: {
-    padding: 7,
+    padding: 8,
+    gap: 2,
+  },
+  popularBadge: {
+    backgroundColor: '#78350F',
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    alignSelf: 'flex-start',
+    marginBottom: 2,
+  },
+  popularBadgeText: {
+    color: '#FDE68A',
+    fontSize: 8.5,
+    fontWeight: '900',
+  },
+  skuText: {
+    color: '#64748B',
+    fontSize: 8.5,
+    fontWeight: '800',
   },
   itemName: {
     color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '800',
     lineHeight: 14.5,
-    minHeight: 29,
   },
   itemSpec: {
     color: '#93C5FD',
     fontSize: 9.5,
     fontWeight: '600',
-    marginTop: 1,
   },
   itemPrice: {
     color: '#34D399',
-    fontSize: 12,
+    fontSize: 12.5,
     fontWeight: '900',
-    marginTop: 3,
+    marginTop: 2,
   },
   itemUnit: {
     color: '#94A3B8',
     fontSize: 9.5,
     fontWeight: '600',
   },
-  itemStore: {
-    color: '#94A3B8',
+  deltaText: {
     fontSize: 9.5,
-    marginTop: 2,
+    fontWeight: '800',
+  },
+  itemMetaLine: {
+    color: '#CBD5E1',
+    fontSize: 9,
+    marginTop: 1,
+  },
+  warrantyLine: {
+    color: '#A7F3D0',
+    fontSize: 9,
+    fontWeight: '700',
+    marginTop: 1,
   },
   footerBar: {
     borderTopWidth: 1,
@@ -428,6 +616,15 @@ const styles = StyleSheet.create({
     color: '#FBBF24',
     fontSize: 14,
     fontWeight: '900',
+  },
+  confirmApplyHint: {
+    color: '#FDE68A',
+    fontSize: 10.5,
+    fontWeight: '700',
+    backgroundColor: 'rgba(245, 158, 11, 0.14)',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 7,
   },
   generateRealBtn: {
     flexDirection: 'row',

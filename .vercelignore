@@ -1,9 +1,10 @@
 node_modules
 .expo
+dist
 .git
 scratch
-assets
 *.log
+*.bak
 .env
-backend/uploads/private
+backend/uploads
 backend/database.json

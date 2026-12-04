@@ -10,6 +10,7 @@ import {
   Platform,
   Linking,
   Image,
+  Pressable,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import {
@@ -21,8 +22,9 @@ import {
   QuickServiceItem,
   JobRequest,
   SupplierProfile,
+  SupplyCartItem,
 } from '../data/mockData';
-import { showAppAlert } from '../utils/appAlert';
+import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { ContractorCard } from '../components/ContractorCard';
 import { MaterialCard } from '../components/MaterialCard';
 import { BookingModal } from '../components/BookingModal';
@@ -31,6 +33,12 @@ import { QuickServiceModal } from '../components/QuickServiceModal';
 import { MegaContractModal } from '../components/MegaContractModal';
 import { RateSurveyModal } from '../components/RateSurveyModal';
 import { SetuAIStudioModal, SetuBookingPrefill } from '../components/SetuAIStudioModal';
+import { CompareProsModal } from '../components/CompareProsModal';
+import { JobBidsModal } from '../components/JobBidsModal';
+import { SupplyCartModal } from '../components/SupplyCartModal';
+import { PartnerChatModal } from '../components/PartnerChatModal';
+import { scoreSearchMatch } from '../../shared/searchNormalizer';
+import { ApiService } from '../services/api';
 import { COLORS } from '../theme/colors';
 import { Language, TRANSLATIONS } from '../i18n/translations';
 import { getSetuLogo } from '../constants/logos';
@@ -47,9 +55,12 @@ import {
 } from '../data/serviceCatalog';
 import { SupplyCategoryPicker } from '../components/SupplyCategoryPicker';
 import { WorkSupplyList } from '../components/WorkSupplyList';
-import { getWorkSupplyIds, matchesSupplyCategory, getSupplyCategory } from '../data/supplyCatalog';
+import { getWorkSupplyIds, matchesSupplyCategory, getSupplyCategory, supplyGroups } from '../data/supplyCatalog';
 import { CascadingCategoryDropdowns } from '../components/CascadingCategoryDropdowns';
+import { HorizontalScrollChips } from '../components/HorizontalScrollChips';
+import { AppFooter } from '../components/AppFooter';
 import { pushBackHandler } from '../utils/webBackHandler';
+import { isContractorQuickEligible, doesContractorServeLocation, resolveCanonicalCity } from '../utils/contractorMatching';
 
 interface CustomerHomeProps {
   contractors: Contractor[];
@@ -59,14 +70,18 @@ interface CustomerHomeProps {
   currentLocation: string;
   isLocationPickerOpen?: boolean;
   onOpenLocationPicker: () => void;
-  onNewBookingCreated: (booking: any) => void;
+  onNewBookingCreated: (booking: any) => Promise<boolean> | boolean | void;
+  onRefreshBookings?: () => void;
   showQuickModalDirectly?: boolean;
   onCloseQuickModalDirectly?: () => void;
   showEstimatorDirectly?: boolean;
   onCloseEstimatorDirectly?: () => void;
+  showCartDirectly?: boolean;
+  onCloseCartDirectly?: () => void;
   language?: Language;
   currentUser?: any;
   onRequestLogin?: () => void;
+  onOpenWorkWithUs?: () => void;
 }
 
 function safeSessionGet(key: string): string | null {
@@ -118,14 +133,20 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   isLocationPickerOpen = false,
   onOpenLocationPicker,
   onNewBookingCreated,
+  onRefreshBookings,
   showQuickModalDirectly = false,
   onCloseQuickModalDirectly,
   showEstimatorDirectly = false,
   onCloseEstimatorDirectly,
+  showCartDirectly = false,
+  onCloseCartDirectly,
   language = 'hi',
   currentUser,
   onRequestLogin,
+  onOpenWorkWithUs,
 }) => {
+  const tr = (hi: string, en: string, hg: string) =>
+    language === 'en' ? en : language === 'hinglish' ? hg : hi;
   const t = TRANSLATIONS[language];
   const {
     width,
@@ -149,30 +170,124 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const [quoteCityText, setQuoteCityText] = useState('');
   const [quoteNoteText, setQuoteNoteText] = useState('');
   const [selectedNeed, setSelectedNeed] = useState<'ALL' | 'QUICK' | 'CONSTRUCTION' | 'WEDDING' | 'MATERIALS'>('ALL');
-  const [selectedTierFilter, setSelectedTierFilter] = useState<'ALL' | 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR'>(() => {
+  const [selectedTierFilter, setSelectedTierFilter] = useState<'ALL' | 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'QUICK_LIVE'>(() => {
     const saved = safeSessionGet('setu_home_tier_filter');
-    return saved === 'SKILLED_WORKER' || saved === 'TURNKEY_CONTRACTOR' ? saved : 'ALL';
+    return saved === 'SKILLED_WORKER' || saved === 'TURNKEY_CONTRACTOR' || saved === 'QUICK_LIVE' ? saved : 'ALL';
   });
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedMainCategory, setSelectedMainCategory] = useState<string>(() => safeSessionGet('setu_home_main_cat') || 'all');
   const [selectedSubCategory, setSelectedSubCategory] = useState<ServiceSubcategoryItem | null>(null);
   const [selectedRateType, setSelectedRateType] = useState<string>('ALL');
 
+  // Phase P3: Search History, Filters, Sort, Compare Tray, Favourites, Supply Cart, Bids & Scoped Chat
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => {
+    try {
+      const raw = safeLocalGet('setu_recent_searches');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  });
+  const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [availableTodayOnly, setAvailableTodayOnly] = useState(false);
+  const [minRatingFilter, setMinRatingFilter] = useState<number>(0);
+  const [maxPriceFilter, setMaxPriceFilter] = useState<string>('');
+  const [sortBy, setSortBy] = useState<'RELEVANCE' | 'RATING' | 'PRICE_ASC' | 'ETA' | 'JOBS'>('RELEVANCE');
+  const [showAllSupplierCities, setShowAllSupplierCities] = useState(false);
+  const [favouriteIds, setFavouriteIds] = useState<string[]>(() => {
+    try {
+      const raw = safeLocalGet('setu_favourites');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  });
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+  const [showJobBidsModal, setShowJobBidsModal] = useState(false);
+  const [supplyCart, setSupplyCart] = useState<SupplyCartItem[]>(() => {
+    try {
+      const raw = safeLocalGet('setu_supply_cart');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  });
+  const [showSupplyCartModal, setShowSupplyCartModal] = useState(false);
+  const [chatTarget, setChatTarget] = useState<{
+    scopeType: 'BOOKING' | 'JOB' | 'ORDER' | 'SUPPORT';
+    scopeId: string;
+    peerName: string;
+  } | null>(null);
+
+  const recordSearchTerm = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      safeLocalSet('setu_recent_searches', JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const handleToggleFavourite = (targetType: 'CONTRACTOR' | 'MATERIAL', targetId: string) => {
+    setFavouriteIds((prev) => {
+      const exists = prev.includes(targetId);
+      const next = exists ? prev.filter((x) => x !== targetId) : [targetId, ...prev];
+      safeLocalSet('setu_favourites', JSON.stringify(next));
+      return next;
+    });
+    if (ApiService.getAuthToken()) {
+      ApiService.toggleFavourite(targetType, targetId).catch(() => {});
+    }
+  };
+
+  const handleToggleCompare = (contractor: Contractor) => {
+    setCompareIds((prev) => {
+      if (prev.includes(contractor.id)) return prev.filter((id) => id !== contractor.id);
+      if (prev.length >= 3) {
+        showAppAlert(tr('अधिकतम 3 प्रोफाइल', 'Max 3 Pros', 'Max 3 Pros'), tr('तुलना में अधिकतम 3 कारीगर चुन सकते हैं।', 'You can compare up to 3 pros side-by-side.', 'Maximum 3 pros compare ho sakte hain.'));
+        return prev;
+      }
+      return [...prev, contractor.id];
+    });
+  };
+
+  const handleAddSupplyCartItem = (mat: MaterialItem, qty = 1) => {
+    setSupplyCart((prev) => {
+      const existing = prev.find((i) => i.material.id === mat.id);
+      const next = existing
+        ? prev.map((i) => (i.material.id === mat.id ? { ...i, qty: i.qty + qty } : i))
+        : [{ material: mat, qty: Math.max(qty, Number(mat.minOrderQty) || 1) }, ...prev];
+      safeLocalSet('setu_supply_cart', JSON.stringify(next));
+      return next;
+    });
+    showAppToast('🛒 कार्ट में जुड़ा', `${mat.name} सामग्री कार्ट में सहेजा गया।`, 'success');
+  };
+
   // Real Speech Recognition
   const [isListening, setIsListening] = useState(false);
 
-  // Unified SETU AI Studio & Modals state (restored on reload)
+  // Unified SETU AI Studio & Modals state (restored on reload when no explicit URL hash overrides)
+  const initialHomeHash =
+    typeof window !== 'undefined' ? (window.location?.hash || '').toLowerCase() : '';
+  const hasExplicitHomeHash = Boolean(
+    initialHomeHash && initialHomeHash !== '#' && initialHomeHash !== '#/'
+  );
+
+  const [visibleProsLimit, setVisibleProsLimit] = useState<number>(12);
+  const [visibleMaterialsLimit, setVisibleMaterialsLimit] = useState<number>(12);
+
   const [showSetuAI, setShowSetuAI] = useState(() => {
-    if (typeof window !== 'undefined' && window.location?.hash?.includes('ai')) return true;
+    if (hasExplicitHomeHash) return false;
     return safeSessionGet('setu_home_active_modal') === 'ai';
   });
   const [setuInitialPrompt, setSetuInitialPrompt] = useState('');
   const [showQuickModal, setShowQuickModal] = useState(() => {
-    if (typeof window !== 'undefined' && window.location?.hash?.includes('quick')) return true;
+    if (hasExplicitHomeHash) return false;
     return safeSessionGet('setu_home_active_modal') === 'quick';
   });
   const [showRateSurveyModal, setShowRateSurveyModal] = useState(() => {
-    if (typeof window !== 'undefined' && window.location?.hash?.includes('rates')) return true;
+    if (hasExplicitHomeHash) return initialHomeHash.includes('rates');
     return safeSessionGet('setu_home_active_modal') === 'rates';
   });
   const [selectedMegaContract, setSelectedMegaContract] = useState<MegaContract | null>(null);
@@ -198,8 +313,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
   // Custom Job Posting (Task & Budget Posting)
   const [showPostTaskModal, setShowPostTaskModal] = useState(() => {
-    if (typeof window !== 'undefined' && window.location?.hash?.includes('post_job')) return true;
+    if (hasExplicitHomeHash) return initialHomeHash.includes('post_job');
     return safeSessionGet('setu_home_active_modal') === 'post_job';
+  });
+  const [showCategoryModal, setShowCategoryModal] = useState(() => {
+    if (hasExplicitHomeHash) return initialHomeHash.includes('category');
+    return safeSessionGet('setu_home_active_modal') === 'category';
   });
 
   React.useEffect(() => {
@@ -219,9 +338,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       ? 'rates'
       : showPostTaskModal
       ? 'post_job'
+      : showCategoryModal
+      ? 'category'
       : '';
     safeSessionSet('setu_home_active_modal', activeModalTag);
-  }, [showSetuAI, showQuickModal, showRateSurveyModal, showPostTaskModal]);
+  }, [showSetuAI, showQuickModal, showRateSurveyModal, showPostTaskModal, showCategoryModal]);
   const [postTaskTitle, setPostTaskTitle] = useState('');
   const [postTaskBudget, setPostTaskBudget] = useState('');
   const [postTaskAddress, setPostTaskAddress] = useState('');
@@ -232,7 +353,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const scrollViewRef = React.useRef<any>(null);
   const [prosSectionY, setProsSectionY] = useState<number>(0);
 
-  const handlePostTaskSubmit = () => {
+  const handlePostTaskSubmit = async () => {
     const budgetNum = Number(postTaskBudget.trim());
     const finalSiteAddr = (postTaskAddress.trim() || currentLocation.split('•')[0].trim() || 'भोपाल');
     const customLabel = postCustomWork.trim();
@@ -269,7 +390,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       date: 'तत्काल / आज ही',
       status: 'PENDING',
     };
-    onNewBookingCreated(newJob);
+    const postedOk = await onNewBookingCreated(newJob);
+    if (postedOk === false) return;
     setShowPostTaskModal(false);
     setPostTaskTitle('');
     setPostTaskBudget('');
@@ -317,13 +439,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   };
 
   React.useEffect(() => {
-    if (showQuickModal) {
+    if (showQuickModal && !showQuickModalDirectly) {
       return pushBackHandler('quick_service', () => {
         setShowQuickModal(false);
         return true;
       }, 'quick');
     }
-  }, [showQuickModal]);
+  }, [showQuickModal, showQuickModalDirectly]);
 
   React.useEffect(() => {
     if (showRateSurveyModal) {
@@ -342,6 +464,32 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       }, 'post_job');
     }
   }, [showPostTaskModal]);
+
+  React.useEffect(() => {
+    if (showCategoryModal) {
+      return pushBackHandler('category_picker', () => {
+        setShowCategoryModal(false);
+        return true;
+      }, 'category');
+    }
+  }, [showCategoryModal]);
+
+  React.useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const syncHomeHash = () => {
+      const h = (window.location?.hash || '').toLowerCase();
+      const isRoot = !h || h === '#' || h === '#/' || h === '#/home' || h === '#/root';
+      setShowRateSurveyModal(!isRoot && h.includes('rates'));
+      setShowPostTaskModal(!isRoot && h.includes('post_job'));
+      setShowCategoryModal(!isRoot && h.includes('category'));
+      if (isRoot) {
+        setShowQuickModal(false);
+        setShowSetuAI(false);
+      }
+    };
+    window.addEventListener('hashchange', syncHomeHash);
+    return () => window.removeEventListener('hashchange', syncHomeHash);
+  }, []);
 
   React.useEffect(() => {
     if (selectedContractorForDetail) {
@@ -388,14 +536,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       normProCat === 'turnkey_builder' ||
       cat === 'project_contract';
 
+    if (!doesContractorServeLocation(c, currentLocation)) return false;
+
     if (marketFlow === 'TURNKEY') {
       if (!isTurnkeyPro) return false;
     } else if (marketFlow === 'SERVICES') {
       if (selectedTierFilter === 'TURNKEY_CONTRACTOR' && !isTurnkeyPro) return false;
       if (selectedTierFilter === 'SKILLED_WORKER' && isTurnkeyPro) return false;
+      if (selectedTierFilter === 'QUICK_LIVE' && !isContractorQuickEligible(c, currentLocation)) return false;
     }
     // 1. Need filter
-    if (selectedNeed === 'QUICK' && !c.isQuickAvailable) return false;
+    if (selectedNeed === 'QUICK' && !isContractorQuickEligible(c, currentLocation)) return false;
     if (
       selectedNeed === 'CONSTRUCTION' &&
       !['carpenter', 'mason', 'painter', 'electrician', 'plumber', 'tiling', 'false_ceiling', 'welder', 'aluminium_upvc', 'waterproofing', 'ac_repair', 'labor'].includes(normProCat)
@@ -429,22 +580,55 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       if (normProCat !== catNorm) return false;
     }
 
-    // 3. Rate Type filter
+    // 3. Rate Type + Quality Filters
     if (selectedRateType !== 'ALL') {
       if (selectedRateType === 'दिहाड़ी' && (!c.dailyWageRate || c.dailyWageRate <= 0)) return false;
-      if (selectedRateType !== 'दिहाड़ी' && c.primaryRateType !== selectedRateType) return false;
+      if (selectedRateType === 'ठेका' && (!c.contractUnitRate || c.contractUnitRate <= 0)) return false;
+      if (selectedRateType === 'भाव_पूछें' && ((c.dailyWageRate && c.dailyWageRate > 0) || (c.contractUnitRate && c.contractUnitRate > 0))) return false;
+      if (!['दिहाड़ी', 'ठेका', 'भाव_पूछें'].includes(selectedRateType) && c.primaryRateType !== selectedRateType) return false;
     }
+    if (verifiedOnly && !c.verified) return false;
+    if (availableTodayOnly && c.available === false) return false;
+    if (minRatingFilter > 0 && Number(c.rating || 0) < minRatingFilter) return false;
+    const maxBudgetNum = Number(maxPriceFilter.replace(/[^0-9]/g, '')) || 0;
+    if (maxBudgetNum > 0) {
+      const effPrice = Number(c.contractUnitRate || c.dailyWageRate || c.rateMatrix?.[0]?.rate || 0);
+      if (effPrice > maxBudgetNum) return false;
+    }
+    if (showSavedOnly && !favouriteIds.includes(c.id)) return false;
 
-    // 4. Search query (null-safe)
+    // 4. Typo-tolerant Hindi/Hinglish/English Search query
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = (c.name || '').toLowerCase().includes(q);
-      const matchSpecialty = (c.specialtyHindi || '').toLowerCase().includes(q);
-      const matchSkill = Array.isArray(c.skills) && c.skills.some((s) => String(s).toLowerCase().includes(q));
-      if (!matchName && !matchSpecialty && !matchSkill) return false;
+      const score = scoreSearchMatch(searchQuery, [
+        c.name,
+        c.specialtyHindi,
+        c.bio,
+        c.subCategory,
+        c.workScope,
+        c.skills,
+        c.locality,
+        c.city,
+      ]);
+      if (score <= 0) return false;
     }
 
     return true;
+  }).sort((a, b) => {
+    if (searchQuery.trim() && sortBy === 'RELEVANCE') {
+      return (
+        scoreSearchMatch(searchQuery, [b.name, b.specialtyHindi, b.skills, b.subCategory]) -
+        scoreSearchMatch(searchQuery, [a.name, a.specialtyHindi, a.skills, a.subCategory])
+      );
+    }
+    if (sortBy === 'RATING') return Number(b.rating || 0) - Number(a.rating || 0);
+    if (sortBy === 'PRICE_ASC') {
+      const pa = Number(a.contractUnitRate || a.dailyWageRate || 999999);
+      const pb = Number(b.contractUnitRate || b.dailyWageRate || 999999);
+      return pa - pb;
+    }
+    if (sortBy === 'ETA') return Number(a.etaMinutes || 99) - Number(b.etaMinutes || 99);
+    if (sortBy === 'JOBS') return Number(b.jobsCompleted || 0) - Number(a.jobsCompleted || 0);
+    return 0;
   });
 
   const handleCall = (contractor: Contractor) => {
@@ -474,39 +658,70 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     }
   };
 
-  const handleBookingConfirmed = (booking: any) => {
+  const handleBookingConfirmed = async (booking: any) => {
     handleCloseBooking();
-    onNewBookingCreated(booking);
+    const persistedOk = await onNewBookingCreated(booking);
+    if (persistedOk === false) return;
+    if (booking.isQuoteRequest) {
+      showAppAlert(
+        language === 'en' ? '📩 Quotation Request Sent (Unconfirmed)' : '📩 कोटेशन अनुरोध भेजा गया (पुष्टि नहीं)',
+        language === 'en'
+          ? `Quotation request sent to ${booking.contractorName}. This is not a confirmed booking until the contractor sends a quote and you accept.`
+          : `${booking.contractorName} को कोटेशन अनुरोध भेजा गया है। ठेकेदार से रेट आने और आपकी मंजूरी के बाद ही बुकिंग कन्फर्म होगी।`,
+        [{ text: language === 'en' ? 'OK' : 'ठीक है' }]
+      );
+      return;
+    }
+    const isCashZeroAdvance = booking.paymentMethod === 'CASH' || !booking.escrowAdvanceToken;
     showAppAlert(
-      language === 'en' ? '🎉 Booking Confirmed!' : '🎉 बुकिंग सफल!',
-      language === 'en'
-        ? `Booking sent to ${booking.contractorName}. Token of ₹${booking.escrowAdvanceToken} is safe in SETU Escrow.`
-        : `आपकी बुकिंग ${booking.contractorName} के पास भेज दी गई है। ₹${booking.escrowAdvanceToken} का टोकन SETU एस्क्रो में सुरक्षित है।`,
+      language === 'en' ? '✓ Booking Request Saved!' : '✓ बुकिंग अनुरोध दर्ज हुआ!',
+      isCashZeroAdvance
+        ? language === 'en'
+          ? `Booking request sent to ${booking.contractorName}. ₹0 advance due now; pay directly on completion.`
+          : `आपकी बुकिंग ${booking.contractorName} के पास दर्ज हो गई है। अभी ₹0 अग्रिम देय है।`
+        : language === 'en'
+        ? `Booking request saved for ${booking.contractorName}. Escrow advance token (₹${booking.escrowAdvanceToken}) payment is pending confirmation.`
+        : `आपकी बुकिंग ${booking.contractorName} के पास दर्ज हो गई है। एस्क्रो टोकन (₹${booking.escrowAdvanceToken}) की पुष्टि भुगतान के बाद होगी।`,
       [{ text: language === 'en' ? 'OK' : 'ठीक है' }]
     );
   };
 
-  const handleQuickDispatch = (service: QuickServiceItem, problem: string) => {
-    setShowQuickModal(false);
-    if (onCloseQuickModalDirectly) onCloseQuickModalDirectly();
-    onNewBookingCreated({
-      contractorId: 'c_quick',
+  const handleQuickDispatch = async (
+    service: QuickServiceItem,
+    problem: string,
+    matchedPro?: Contractor | null,
+    scheduleSlot?: string
+  ): Promise<boolean> => {
+    const saved = await onNewBookingCreated({
+      contractorId: matchedPro?.id || '',
+      contractorPhone: matchedPro?.phone || '',
       category: service.category || 'general',
-      bookingMode: 'क्विक रिपेयर',
-      workType: `क्विक रिपेयर: ${service.title}`,
-      contractorName: `${service.title} (SETU एक्सप्रेस कारीगर)`,
+      bookingMode: scheduleSlot ? 'भाव_पूछें' : 'क्विक रिपेयर',
+      workType: scheduleSlot ? `शेड्यूल्ड रिपेयर: ${service.title}` : `क्विक रिपेयर: ${service.title}`,
+      contractorName: matchedPro?.name || `${service.title} (ओपन स्लॉट अनुरोध)`,
       totalLaborAmount: service.startingPrice,
       escrowAdvanceToken: 0,
+      paymentMethod: 'CASH',
       workAddress: currentLocation,
-      description: `इमरजेंसी समस्या: ${problem}`,
-      date: 'तत्काल (15 मिनट)',
+      description: `समस्या: ${problem}${scheduleSlot ? ` | समय: ${scheduleSlot}` : ''}`,
+      date: scheduleSlot || 'तत्काल (उपलब्धता अनुसार)',
     });
+    if (saved === false) return false;
+    setShowQuickModal(false);
+    if (onCloseQuickModalDirectly) onCloseQuickModalDirectly();
     showAppAlert(
-      language === 'en' ? '⚡ Nearby Pro Dispatched!' : '⚡ नजदीकी कारीगर रवाना!',
-      language === 'en'
-        ? `Nearby pro alerted for ${service.title}. Reaching your location in 15-20 minutes.`
-        : `${service.title} के लिए पास के कारीगर को अलर्ट भेज दिया गया है। 15-20 मिनट में आपकी लोकेशन पर पहुंचेगा।`
+      scheduleSlot
+        ? language === 'en' ? '📅 Visit Slot Requested!' : '📅 स्लॉट अनुरोध दर्ज हुआ!'
+        : language === 'en' ? '⚡ Express Request Sent!' : '⚡ एक्सप्रेस अनुरोध भेजा गया!',
+      scheduleSlot
+        ? language === 'en'
+          ? `Visit request logged for ${service.title} (${scheduleSlot}). Nearby pros will confirm availability.`
+          : `${service.title} के लिए ${scheduleSlot} का अनुरोध दर्ज हो गया है। उपलब्ध कारीगर जल्द पुष्टि करेंगे।`
+        : language === 'en'
+        ? `Request sent to ${matchedPro?.name || 'nearby pro'} (${matchedPro?.locality || currentLocation}). Estimated arrival: ${matchedPro?.etaMinutes ? `${matchedPro.etaMinutes} mins` : service.estimatedTime}.`
+        : `${matchedPro?.name || 'निकटतम कारीगर'} को अनुरोध भेजा गया है। अनुमानित समय: ${matchedPro?.etaMinutes ? `${matchedPro.etaMinutes} मिनट` : service.estimatedTime}।`
     );
+    return true;
   };
 
   // Real Speech Recognition (Voice AI)
@@ -641,13 +856,21 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <Ionicons name="search" size={20} color="#2563EB" />
             <TextInput
               style={styles.mainSearchInput}
-              placeholder={language === 'hi' ? 'क्या काम करवाना है? (बढ़ई, प्लंबर, वायरिंग, पुट्टी...)' : 'What work do you need? (Carpenter, Plumber, Wiring...)'}
+              placeholder={language === 'hi' ? 'क्या काम करवाना है? (बढ़ई, प्लंबर, plambar, नल, पुट्टी...)' : 'What work do you need? (Carpenter, Plumber, Tiles, Pipe repair...)'}
               placeholderTextColor="#94A3B8"
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              onFocus={() => setShowSearchSuggestions(true)}
+              onChangeText={(txt) => {
+                setSearchQuery(txt);
+                setShowSearchSuggestions(true);
+              }}
+              onSubmitEditing={() => {
+                recordSearchTerm(searchQuery);
+                setShowSearchSuggestions(false);
+              }}
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
+              <TouchableOpacity onPress={() => { setSearchQuery(''); setShowSearchSuggestions(false); }} style={{ padding: 4 }}>
                 <Ionicons name="close-circle" size={18} color="#94A3B8" />
               </TouchableOpacity>
             )}
@@ -658,6 +881,38 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <MaterialIcons name="mic" size={20} color={isListening ? '#EF4444' : '#2563EB'} />
             </TouchableOpacity>
           </View>
+
+          {(showSearchSuggestions || recentSearches.length > 0) && (
+            <View style={{ marginBottom: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+                {recentSearches.map((rs, idx) => (
+                  <TouchableOpacity
+                    key={`rec_${idx}`}
+                    style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 }}
+                    onPress={() => {
+                      setSearchQuery(rs);
+                      setShowSearchSuggestions(false);
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>🕘 {rs}</Text>
+                  </TouchableOpacity>
+                ))}
+                {['प्लंबर', 'नल मरम्मत', 'बढ़ई', 'इलेक्ट्रीशियन', 'टाइल्स', 'A-to-Z निर्माण', 'सीमेंट'].map((sug) => (
+                  <TouchableOpacity
+                    key={`sug_${sug}`}
+                    style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 }}
+                    onPress={() => {
+                      setSearchQuery(sug);
+                      recordSearchTerm(sug);
+                      setShowSearchSuggestions(false);
+                    }}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: '#334155' }}>🔍 {sug}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
 
           {/* Location Selector & Search Action */}
           <View style={styles.locAndActionRow}>
@@ -676,12 +931,51 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <TouchableOpacity
               style={styles.findProsBtn}
               onPress={() => {
+                recordSearchTerm(searchQuery);
+                setShowSearchSuggestions(false);
                 scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
               }}
               activeOpacity={0.85}
             >
               <Text style={styles.findProsBtnText}>
                 {language === 'hi' ? 'कारीगर खोजें ➔' : 'Find Pros ➔'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* P3 Quick Utility Row: Multi-Bid Job Post, Supply Quote Cart, Saved Favourites */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+            <TouchableOpacity
+              style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}
+              onPress={() => setShowJobBidsModal(true)}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#1D4ED8' }}>
+                📢 {tr('मल्टी-बिड जॉब व कोटेशन तुलना', 'Open Jobs & Multi-Bids', 'Open Jobs & Bids')}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}
+              onPress={() => setShowSupplyCartModal(true)}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#047857' }}>
+                🛒 {tr(`सामग्री कार्ट (${supplyCart.reduce((s, i) => s + i.qty, 0)})`, `Supply Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`, `Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`)}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={{
+                backgroundColor: showSavedOnly ? '#FFE4E6' : '#F8FAFC',
+                borderWidth: 1,
+                borderColor: showSavedOnly ? '#F43F5E' : '#CBD5E1',
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 10,
+              }}
+              onPress={() => setShowSavedOnly((v) => !v)}
+            >
+              <Text style={{ fontSize: 11.5, fontWeight: '800', color: showSavedOnly ? '#BE123C' : '#334155' }}>
+                ❤️ {tr(`सहेजे गए (${favouriteIds.length})`, `Saved (${favouriteIds.length})`, `Saved (${favouriteIds.length})`)}
               </Text>
             </TouchableOpacity>
           </View>
@@ -738,25 +1032,33 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           </TouchableOpacity>
 
           {/* Primary 3-Flow Tabs */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingBottom: 10 }}
-          >
+          <HorizontalScrollChips containerStyle={{ marginBottom: 10 }}>
             {[
               {
                 id: 'SERVICES' as const,
-                label: language === 'en' ? `👷 Skills & Services (${SERVICE_CATEGORIES.length})` : `👷 कारीगर और सेवाएँ (${SERVICE_CATEGORIES.length} श्रेणियाँ)`,
+                label: tr(
+                  `👷 कारीगर और सेवाएँ (${SERVICE_CATEGORIES.length} श्रेणियाँ)`,
+                  `👷 Skills & Services (${SERVICE_CATEGORIES.length})`,
+                  `👷 Karigar & Services (${SERVICE_CATEGORIES.length})`
+                ),
                 color: '#2563EB',
               },
               {
                 id: 'TURNKEY' as const,
-                label: language === 'en' ? `🏢 Turnkey Projects (${PROJECT_SERVICE_CATEGORIES.length})` : `🏢 टर्नकी प्रोजेक्ट A-to-Z (${PROJECT_SERVICE_CATEGORIES.length})`,
+                label: tr(
+                  `🏢 टर्नकी प्रोजेक्ट A-to-Z (${PROJECT_SERVICE_CATEGORIES.length})`,
+                  `🏢 Turnkey Projects (${PROJECT_SERVICE_CATEGORIES.length})`,
+                  `🏢 Turnkey A-to-Z (${PROJECT_SERVICE_CATEGORIES.length})`
+                ),
                 color: '#7C3AED',
               },
               {
                 id: 'SUPPLIERS' as const,
-                label: language === 'en' ? `🏪 Material Suppliers (${SUPPLIER_STORE_CATEGORIES.length})` : `🏪 सामग्री सप्लायर (${SUPPLIER_STORE_CATEGORIES.length})`,
+                label: tr(
+                  `🏪 सामग्री सप्लायर (${SUPPLIER_STORE_CATEGORIES.length})`,
+                  `🏪 Material Suppliers (${SUPPLIER_STORE_CATEGORIES.length})`,
+                  `🏪 Material Suppliers (${SUPPLIER_STORE_CATEGORIES.length})`
+                ),
                 color: '#0F766E',
               },
             ].map((tab) => {
@@ -794,7 +1096,27 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </TouchableOpacity>
               );
             })}
-          </ScrollView>
+            <TouchableOpacity
+              onPress={() => setShowCategoryModal(true)}
+              activeOpacity={0.85}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 999,
+                backgroundColor: '#F1F5F9',
+                borderWidth: 1.5,
+                borderColor: '#94A3B8',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <Ionicons name="grid-outline" size={13} color="#0F172A" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                {tr('सभी श्रेणियाँ चुनें', 'Category Picker', 'Sabhi Categories')}
+              </Text>
+            </TouchableOpacity>
+          </HorizontalScrollChips>
 
           {marketFlow !== 'SUPPLIERS' && (() => {
             const activeCatalogList = marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES;
@@ -860,11 +1182,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     })}
                   </View>
                 ) : (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.categoryPillsScroll}
-                  >
+                  <HorizontalScrollChips contentContainerStyle={styles.categoryPillsScroll}>
                     {catList.map((cat) => {
                       const isActive =
                         (cat.id === 'all' &&
@@ -891,13 +1209,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         </TouchableOpacity>
                       );
                     })}
-                  </ScrollView>
+                  </HorizontalScrollChips>
                 )}
 
                 {activeMainObj && (
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
+                  <HorizontalScrollChips
+                    containerStyle={{ marginTop: 6 }}
                     contentContainerStyle={styles.subCategoryBar}
                   >
                     <TouchableOpacity
@@ -919,7 +1236,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           !selectedSubCategory && { color: '#FFFFFF', fontWeight: '800' },
                         ]}
                       >
-                        {language === 'en' ? `All ${activeMainObj.nameEn}` : 'सभी उप-श्रेणियाँ'}
+                        {tr('सभी उप-श्रेणियाँ', `All ${activeMainObj.nameEn}`, 'Sabhi Sub-categories')}
                       </Text>
                     </TouchableOpacity>
                     {activeMainObj.subcategories.map((sub) => {
@@ -950,7 +1267,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         </TouchableOpacity>
                       );
                     })}
-                  </ScrollView>
+                  </HorizontalScrollChips>
                 )}
 
                 {/* Researched India Benchmark Rates, DA Policy & Work-to-Supply Links */}
@@ -1171,6 +1488,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               { id: 'ALL' as const, label: language === 'en' ? '🌟 All Pros' : '🌟 सभी विशेषज्ञ व कॉन्ट्रैक्टर', color: COLORS.primary },
               { id: 'SKILLED_WORKER' as const, label: language === 'en' ? '👷 Skilled Pros' : '👷 विशेषज्ञ व कारीगर', color: '#0369A1' },
               { id: 'TURNKEY_CONTRACTOR' as const, label: language === 'en' ? '🏢 Turnkey Projects' : '🏢 टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर', color: '#6D28D9' },
+              { id: 'QUICK_LIVE' as const, label: language === 'en' ? '⚡ Quick Live Now' : '⚡ तुरंत खाली (Quick)', color: '#059669' },
             ].map((tierTab) => {
               const active = selectedTierFilter === tierTab.id;
               return (
@@ -1200,6 +1518,121 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               );
             })}
           </ScrollView>
+
+          {/* P3 Transparent Filter & Sort Bar + Floating Compare Bar */}
+          {marketFlow !== 'SUPPLIERS' && (
+            <View style={{ marginBottom: 8, gap: 6 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+                {(['ALL', 'दिहाड़ी', 'ठेका', 'भाव_पूछें'] as const).map((rt) => (
+                  <TouchableOpacity
+                    key={rt}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 16,
+                      backgroundColor: selectedRateType === rt ? '#0F172A' : '#F1F5F9',
+                    }}
+                    onPress={() => setSelectedRateType(rt)}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: selectedRateType === rt ? '#FFFFFF' : '#334155' }}>
+                      {rt === 'ALL' ? tr('सभी दरें', 'All Rates', 'All Rates') : rt === 'भाव_पूछें' ? tr('भाव पूछें', 'Ask Quote', 'Bhav Poochen') : rt}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 16,
+                    backgroundColor: verifiedOnly ? '#047857' : '#F1F5F9',
+                  }}
+                  onPress={() => setVerifiedOnly((v) => !v)}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: verifiedOnly ? '#FFFFFF' : '#334155' }}>✓ KYC सत्यापित</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 16,
+                    backgroundColor: availableTodayOnly ? '#0369A1' : '#F1F5F9',
+                  }}
+                  onPress={() => setAvailableTodayOnly((v) => !v)}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: availableTodayOnly ? '#FFFFFF' : '#334155' }}>⚡ आज उपलब्ध</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 5,
+                    borderRadius: 16,
+                    backgroundColor: minRatingFilter >= 4.5 ? '#D97706' : '#F1F5F9',
+                  }}
+                  onPress={() => setMinRatingFilter((r) => (r >= 4.5 ? 0 : 4.5))}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: minRatingFilter >= 4.5 ? '#FFFFFF' : '#334155' }}>⭐ 4.5+</Text>
+                </TouchableOpacity>
+                <TextInput
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    borderRadius: 14,
+                    paddingHorizontal: 9,
+                    paddingVertical: 3,
+                    fontSize: 11,
+                    width: 96,
+                    color: '#0F172A',
+                  }}
+                  value={maxPriceFilter}
+                  onChangeText={setMaxPriceFilter}
+                  keyboardType="numeric"
+                  placeholder={tr('अधिकतम ₹', 'Max ₹', 'Max ₹')}
+                  placeholderTextColor="#94A3B8"
+                />
+              </ScrollView>
+
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#64748B' }}>{tr('क्रम:', 'Sort:', 'Sort:')}</Text>
+                {([
+                  { id: 'RELEVANCE', label: tr('प्रासंगिक', 'Relevance', 'Relevance') },
+                  { id: 'RATING', label: tr('★ उच्च रेटिंग', 'Highest Rated', 'Top Rated') },
+                  { id: 'PRICE_ASC', label: tr('₹ कम-से-अधिक', 'Price Low→High', 'Lowest Price') },
+                  { id: 'ETA', label: tr('⚡ सबसे तेज', 'Nearest / ETA', 'Fastest') },
+                  { id: 'JOBS', label: tr('🏆 अधिक अनुभव', 'Most Completed', 'Most Jobs') },
+                ] as const).map((sOpt) => (
+                  <TouchableOpacity
+                    key={sOpt.id}
+                    style={{
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: sortBy === sOpt.id ? COLORS.primary : '#CBD5E1',
+                      backgroundColor: sortBy === sOpt.id ? '#EFF6FF' : '#FFFFFF',
+                    }}
+                    onPress={() => setSortBy(sOpt.id)}
+                  >
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: sortBy === sOpt.id ? COLORS.primary : '#475569' }}>{sOpt.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+
+              {compareIds.length > 0 && (
+                <View style={{ backgroundColor: '#1E293B', borderRadius: 10, padding: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800', flex: 1 }}>
+                    ⚖️ {compareIds.length}/3 {tr('प्रोफाइल तुलना के लिए चुनी गईं', 'selected for side-by-side comparison', 'selected for compare')}
+                  </Text>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#3B82F6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
+                    onPress={() => setShowCompareModal(true)}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>{tr('तुलना देखें ➔', 'Compare Now ➔', 'Compare ➔')}</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          )}
 
           {marketFlow !== 'SUPPLIERS' && (
             <>
@@ -1258,6 +1691,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     setSelectedSubCategory(null);
                     setSelectedCategory('all');
                     setSelectedRateType('ALL');
+                    setVerifiedOnly(false);
+                    setAvailableTodayOnly(false);
+                    setMinRatingFilter(0);
+                    setMaxPriceFilter('');
+                    setShowSavedOnly(false);
                   }}
                 >
                   <Text style={styles.resetBtnText}>
@@ -1267,22 +1705,50 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               )}
             </View>
           ) : (
-            <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
-              {filteredContractors.map((contractor) => (
-                <ContractorCard
-                  key={contractor.id}
-                  contractor={contractor}
-                  language={language}
-                  onViewProfilePress={handleOpenContractorDetail}
-                  onBookPress={handleOpenBooking}
-                  onCallPress={handleCall}
-                  containerStyle={
-                    proCols > 1
-                      ? { width: proCardWidth as any, marginBottom: 0 }
-                      : undefined
-                  }
-                />
-              ))}
+            <View>
+              <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
+                {filteredContractors.slice(0, visibleProsLimit).map((contractor) => (
+                  <ContractorCard
+                    key={contractor.id}
+                    contractor={contractor}
+                    language={language}
+                    onViewProfilePress={handleOpenContractorDetail}
+                    onBookPress={handleOpenBooking}
+                    onCallPress={handleCall}
+                    isFavourite={favouriteIds.includes(contractor.id)}
+                    onToggleFavourite={(c) => handleToggleFavourite('CONTRACTOR', c.id)}
+                    isCompared={compareIds.includes(contractor.id)}
+                    onToggleCompare={handleToggleCompare}
+                    containerStyle={
+                      proCols > 1
+                        ? { width: proCardWidth as any, marginBottom: 0 }
+                        : undefined
+                    }
+                  />
+                ))}
+              </View>
+              {filteredContractors.length > visibleProsLimit && (
+                <View style={{ alignItems: 'center', marginTop: 12, marginBottom: 6 }}>
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: '#0F172A',
+                      paddingHorizontal: 18,
+                      paddingVertical: 10,
+                      borderRadius: 999,
+                    }}
+                    onPress={() => setVisibleProsLimit((prev) => prev + 24)}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                      {tr(
+                        `और कारीगर दिखाएं (${filteredContractors.length - visibleProsLimit} शेष)`,
+                        `Show More Pros (${filteredContractors.length - visibleProsLimit} remaining)`,
+                        `Aur Karigar Dekhein (${filteredContractors.length - visibleProsLimit} bache)`
+                      )}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           )}
             </>
@@ -1299,7 +1765,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 ? new Set([selectedSupplyCatId])
                 : linkedWorkSupplySet;
 
+            const activeSupplyUserCity = resolveCanonicalCity(currentLocation);
             const matchingSuppliers = supplierProfiles.filter((sp) => {
+              if (!showAllSupplierCities && activeSupplyUserCity) {
+                const spCity = resolveCanonicalCity([sp.city, sp.locality].filter(Boolean).join(' '));
+                if (spCity && spCity !== activeSupplyUserCity) return false;
+              }
+              if (showSavedOnly && !favouriteIds.includes(sp.id)) return false;
+              if (searchQuery.trim()) {
+                const sc = scoreSearchMatch(searchQuery, [sp.name, sp.locality, sp.city, sp.categoryLabel, sp.itemNames]);
+                if (sc <= 0) return false;
+              }
               if (marketFlow === 'SUPPLIERS') {
                 return sp.supplyCategoryId === selectedSupplyCatId;
               }
@@ -1311,6 +1787,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
             const visibleMaterials = materials.filter((m) => {
               if (m.inStock === false) return false;
+              if (!showAllSupplierCities && activeSupplyUserCity) {
+                const matCity = resolveCanonicalCity([m.storeDistance, m.storeName].filter(Boolean).join(' '));
+                if (matCity && matCity !== activeSupplyUserCity) return false;
+              }
+              if (showSavedOnly && !favouriteIds.includes(m.id)) return false;
               if (marketFlow === 'SUPPLIERS') {
                 if (!matchesSupplyCategory(m, activeSupplySet)) return false;
               } else if (selectedSubCategory || selectedCategory !== 'all') {
@@ -1334,17 +1815,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 }
               }
               if (searchQuery.trim()) {
-                const q = searchQuery.toLowerCase();
-                return (
-                  (m.name || '').toLowerCase().includes(q) ||
-                  (m.brand || '').toLowerCase().includes(q) ||
-                  (m.storeName || '').toLowerCase().includes(q)
-                );
+                return scoreSearchMatch(searchQuery, [m.name, m.brand, m.storeName, m.category, m.sku]) > 0;
               }
               return true;
             });
 
             const selectedSupplyCatObj = getSupplyCategory(selectedSupplyCatId);
+            const totalSupplyGroups = supplyGroups.length;
+            const totalSupplyCategories = supplyGroups.reduce((sum, g) => sum + g.items.length, 0);
 
             return (
               <View style={{ marginTop: 22 }}>
@@ -1352,13 +1830,23 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.prosSectionTitle}>
                       {marketFlow === 'SUPPLIERS'
-                        ? (language === 'en' ? '🏪 Material & Equipment Suppliers (40 Categories)' : '🏪 सामग्री व उपकरण सप्लायर (9 समूह • 40 श्रेणियाँ)')
-                        : (language === 'en' ? '🏪 Linked Materials & Supplier Stock' : '🏪 इस काम से जुड़े सप्लायर व कच्चा माल')}
+                        ? tr(
+                            `🏪 सामग्री व उपकरण सप्लायर (${totalSupplyGroups} समूह • ${totalSupplyCategories} श्रेणियाँ)`,
+                            `🏪 Material & Equipment Suppliers (${totalSupplyCategories} Categories)`,
+                            `🏪 Material & Equipment Suppliers (${totalSupplyGroups} Groups • ${totalSupplyCategories} Categories)`
+                          )
+                        : tr(
+                            '🏪 इस काम से जुड़े सप्लायर व कच्चा माल',
+                            '🏪 Linked Materials & Supplier Stock',
+                            '🏪 Is Kaam Se Jude Suppliers & Samaan'
+                          )}
                     </Text>
                     <Text style={styles.prosSectionSub}>
-                      {language === 'hi'
-                        ? `${matchingSuppliers.length} सप्लायर दुकानें • ${visibleMaterials.length} सामान आइटम (दर न होने पर "भाव पूछें")`
-                        : `${matchingSuppliers.length} supplier stores • ${visibleMaterials.length} items ("Ask Rate" when unpriced)`}
+                      {tr(
+                        `श्रेणियाँ: ${totalSupplyCategories} • उपलब्ध सप्लायर दुकानें: ${matchingSuppliers.length} • सूचीबद्ध आइटम: ${visibleMaterials.length} (दर न होने पर "भाव पूछें")`,
+                        `${totalSupplyCategories} supply categories • ${matchingSuppliers.length} available seller(s) • ${visibleMaterials.length} item(s) ("Ask Rate" when unpriced)`,
+                        `${totalSupplyCategories} categories • ${matchingSuppliers.length} available dukaanein • ${visibleMaterials.length} items ("Bhav Puchhein")`
+                      )}
                     </Text>
                   </View>
                 </View>
@@ -1368,6 +1856,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     value={selectedSupplyCatId}
                     onChange={setSelectedSupplyCatId}
                     isEn={language === 'en'}
+                    language={language}
                   />
                 )}
 
@@ -1378,8 +1867,20 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       {selectedSupplyCatObj ? (language === 'en' ? selectedSupplyCatObj.nameEn : selectedSupplyCatObj.nameHi) : 'सप्लायर श्रेणी'}
                     </Text>
                     <Text style={styles.emptySub}>
-                      {selectedSupplyCatObj?.examplesHi || 'इस श्रेणी में स्थानीय दुकानदार और थोक विक्रेता तेजी से जुड़ रहे हैं।'}
+                      {!showAllSupplierCities && activeSupplyUserCity && supplierProfiles.length > 0
+                        ? tr('इस शहर में अभी कोई स्टोर सूचीबद्ध नहीं। नीचे बटन से अन्य शहरों के सप्लायर देख सकते हैं या नया स्टोर रजिस्टर करें।', 'No suppliers matched this city yet. Toggle Show All Cities below to view pan-India stores.', 'Is city me abhi stores kam hain.')
+                        : tr('इस श्रेणी में नए स्थानीय स्टोर जुड़ रहे हैं। "पार्टनर बनें" में सप्लायर दुकान रजिस्टर करें।', 'Suppliers are joining this category.', 'Is category me stores jud rahe hain.')}
                     </Text>
+                    {!showAllSupplierCities && activeSupplyUserCity && (
+                      <TouchableOpacity
+                        style={{ marginTop: 8, backgroundColor: '#0F766E', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 }}
+                        onPress={() => setShowAllSupplierCities(true)}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                          {tr('सभी शहरों के सप्लायर देखें ➔', 'Show All Cities Suppliers ➔', 'All Cities Suppliers ➔')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       style={[styles.resetBtn, { backgroundColor: '#0F766E' }]}
                       onPress={() => {
@@ -1453,23 +1954,43 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 )}
 
                 {visibleMaterials.length > 0 && (
-                  <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
-                    {visibleMaterials.map((item) => (
-                      <View
-                        key={item.id}
-                        style={proCols > 1 ? { width: proCardWidth as any } : undefined}
-                      >
-                        <MaterialCard
-                          item={item}
-                          onAddToCart={(mat) => {
-                            setQuoteQtyText('10');
-                            setQuoteCityText(currentLocation.split('•')[0].trim());
-                            setQuoteNoteText('');
-                            setQuoteMaterialItem(mat);
-                          }}
-                        />
+                  <View>
+                    <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
+                      {visibleMaterials.slice(0, visibleMaterialsLimit).map((item) => (
+                        <View
+                          key={item.id}
+                          style={proCols > 1 ? { width: proCardWidth as any } : undefined}
+                        >
+                          <MaterialCard
+                            item={item}
+                            language={language}
+                            isFavourite={favouriteIds.includes(item.id)}
+                            onToggleFavourite={(mat) => handleToggleFavourite('MATERIAL', mat.id)}
+                            cartQty={supplyCart.find((c) => c.material.id === item.id)?.qty || 0}
+                            onAddToCart={(mat) => {
+                              handleAddSupplyCartItem(mat, 1);
+                            }}
+                          />
+                        </View>
+                      ))}
+                    </View>
+                    {visibleMaterials.length > visibleMaterialsLimit && (
+                      <View style={{ alignItems: 'center', marginTop: 10 }}>
+                        <TouchableOpacity
+                          style={{ backgroundColor: '#0F766E', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999 }}
+                          onPress={() => setVisibleMaterialsLimit((prev) => prev + 24)}
+                          activeOpacity={0.85}
+                        >
+                          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+                            {tr(
+                              `और सामग्री देखें (${visibleMaterials.length - visibleMaterialsLimit} शेष)`,
+                              `Show More Items (${visibleMaterials.length - visibleMaterialsLimit} left)`,
+                              `Aur Items Dekhein (${visibleMaterials.length - visibleMaterialsLimit})`
+                            )}
+                          </Text>
+                        </TouchableOpacity>
                       </View>
-                    ))}
+                    )}
                   </View>
                 )}
               </View>
@@ -1513,30 +2034,48 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               ))}
             </View>
           )}
+
+          {/* Responsive Platform Footer & Policy Dialogs */}
+          <AppFooter
+            language={language}
+            onOpenWorkWithUs={onOpenWorkWithUs || (() => {})}
+            onOpenRates={() => setShowRateSurveyModal(true)}
+          />
         </View>
         </View>
       </ScrollView>
 
-      {/* ✨ UNIFIED SETU AI FLOATING BUTTON */}
-      <TouchableOpacity
-        style={[
-          styles.floatingAIFab,
-          {
-            bottom: isDesktop ? 24 : 20,
-            right: isTabletOrDesktop ? 24 : 14,
-          },
-        ]}
-        onPress={() => {
-          setSetuInitialPrompt('');
-          setShowSetuAI(true);
-        }}
-        activeOpacity={0.88}
-        accessibilityLabel="SETU AI"
-      >
-        <Ionicons name="sparkles" size={16} color="#FBBF24" />
-        <Text style={styles.floatingFabLabel}>SETU</Text>
-        <View style={styles.floatingFabBadgePulse} />
-      </TouchableOpacity>
+      {/* ✨ UNIFIED SETU AI FLOATING BUTTON — Hidden whenever SETU Studio or any modal is open */}
+      {!isSetuModalOpen &&
+        !isQuickModalOpen &&
+        !showRateSurveyModal &&
+        !showPostTaskModal &&
+        !showCategoryModal &&
+        !selectedMegaContract &&
+        !selectedContractorForDetail &&
+        !selectedContractorForBooking &&
+        !selectedSupplierShop &&
+        !quoteMaterialItem && (
+          <TouchableOpacity
+            style={[
+              styles.floatingAIFab,
+              {
+                bottom: isDesktop ? 24 : 20,
+                right: isTabletOrDesktop ? 24 : 14,
+              },
+            ]}
+            onPress={() => {
+              setSetuInitialPrompt('');
+              setShowSetuAI(true);
+            }}
+            activeOpacity={0.88}
+            accessibilityLabel="SETU AI"
+          >
+            <Ionicons name="sparkles" size={16} color="#FBBF24" />
+            <Text style={styles.floatingFabLabel}>SETU</Text>
+            <View style={styles.floatingFabBadgePulse} />
+          </TouchableOpacity>
+        )}
 
       {/* MODALS */}
       {/* 0. Unified SETU Master Artisan Chat & In-Photo Designer */}
@@ -1607,6 +2146,15 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             handleOpenBooking(c);
           }}
           onCallPress={handleCall}
+          isCompared={compareIds.includes(selectedContractorForDetail.id)}
+          onToggleCompare={handleToggleCompare}
+          onOpenChat={(c) => {
+            if (!ApiService.getAuthToken()) {
+              showAppAlert('लॉगिन आवश्यक', 'चैट शुरू करने के लिए कृपया लॉगिन करें।');
+              return;
+            }
+            setChatTarget({ scopeType: 'BOOKING', scopeId: `inquiry_${c.id}`, peerName: c.name });
+          }}
         />
       )}
 
@@ -1637,11 +2185,21 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       {/* 4. SETU Express Quick SOS Service Modal */}
       <QuickServiceModal
         visible={isQuickModalOpen}
+        contractors={contractors}
+        currentLocation={currentLocation}
+        language={language}
         onClose={() => {
           setShowQuickModal(false);
           if (onCloseQuickModalDirectly) onCloseQuickModalDirectly();
         }}
         onDispatchConfirmed={handleQuickDispatch}
+        onPostOpenJob={(service, problem) => {
+          setShowQuickModal(false);
+          if (onCloseQuickModalDirectly) onCloseQuickModalDirectly();
+          setPostTaskCategory(service.category || 'general');
+          setPostTaskTitle(`${service.title} — ${problem}`);
+          setShowPostTaskModal(true);
+        }}
       />
 
       {/* 5. Turnkey Mega Contract Modal */}
@@ -1916,46 +2474,163 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
               <TouchableOpacity
                 style={[styles.submitPostJobBtn, { backgroundColor: '#0F766E' }]}
-                onPress={() => {
+                onPress={async () => {
                   if (!quoteMaterialItem) return;
+                  const targetItem = quoteMaterialItem;
                   const cityVal = quoteCityText.trim() || currentLocation.split('•')[0].trim() || 'भोपाल';
                   const qtyVal = quoteQtyText.trim() || 'तय मात्रा';
-                  const priceLabel = Number(quoteMaterialItem.sellingPrice) > 0
-                    ? `₹${quoteMaterialItem.sellingPrice}/${quoteMaterialItem.unit}`
+                  const priceLabel = Number(targetItem.sellingPrice) > 0
+                    ? `₹${targetItem.sellingPrice}/${targetItem.unit}`
                     : 'भाव पूछें';
-                  onNewBookingCreated({
+                  const ok = await onNewBookingCreated({
                     id: 'mat_q_' + Date.now(),
-                    contractorId: quoteMaterialItem.vendorId || 'supplier',
-                    contractorName: quoteMaterialItem.storeName || 'SETU सप्लायर',
-                    category: quoteMaterialItem.category || 'general',
+                    contractorId: targetItem.vendorId || 'supplier',
+                    contractorName: targetItem.storeName || 'SETU सप्लायर',
+                    category: targetItem.category || 'general',
                     isQuoteRequest: true,
                     status: 'REQUESTED',
                     bookingMode: 'भाव_पूछें',
-                    workType: `भाव पूछताछ (${quoteMaterialItem.name} • मात्रा: ${qtyVal})`,
+                    workType: `भाव पूछताछ (${targetItem.name} • मात्रा: ${qtyVal})`,
                     totalLaborAmount: 0,
-                    finalMaterialAmount: Number(quoteMaterialItem.sellingPrice) || 0,
+                    finalMaterialAmount: Number(targetItem.sellingPrice) || 0,
                     workAddress: cityVal,
-                    description: `${quoteMaterialItem.name} — ${priceLabel} | मात्रा: ${qtyVal} | नोट: ${quoteNoteText.trim() || 'ताज़ा मंडी भाव बताएं'}`,
+                    description: `${targetItem.name} — ${priceLabel} | मात्रा: ${qtyVal} | नोट: ${quoteNoteText.trim() || 'ताज़ा मंडी भाव बताएं'}`,
                     date: new Date().toLocaleDateString('hi-IN'),
                   });
                   setQuoteMaterialItem(null);
+                  if (ok === false) return;
                   showAppAlert(
-                    language === 'hi' ? '✅ भाव अनुरोध भेजा गया!' : '✅ Rate Inquiry Sent!',
-                    language === 'hi'
-                      ? `"${quoteMaterialItem.name}" के ताज़ा भाव के लिए ${quoteMaterialItem.storeName} को कोटेशन अनुरोध भेज दिया गया है।`
-                      : `Rate inquiry sent to ${quoteMaterialItem.storeName}.`
+                    tr('✅ भाव अनुरोध भेजा गया!', '✅ Rate Inquiry Sent!', '✅ Rate Inquiry Bheji Gayi!'),
+                    tr(
+                      `"${targetItem.name}" के ताज़ा भाव के लिए ${targetItem.storeName} को कोटेशन अनुरोध भेज दिया गया है।`,
+                      `Rate inquiry sent to ${targetItem.storeName}.`,
+                      `"${targetItem.name}" ke rate ke liye ${targetItem.storeName} ko inquiry bhej di gayi hai.`
+                    )
                   );
                 }}
                 activeOpacity={0.85}
               >
                 <Text style={styles.submitPostJobBtnText}>
-                  {language === 'hi' ? 'भाव अनुरोध भेजें (पुष्टि नहीं) ➔' : 'Send Rate Inquiry ➔'}
+                  {tr('भाव अनुरोध भेजें (पुष्टि नहीं) ➔', 'Send Rate Inquiry ➔', 'Rate Inquiry Bhejein ➔')}
                 </Text>
               </TouchableOpacity>
             </ScrollView>
           </View>
         </View>
       </Modal>
+
+      {/* 10. Category Picker Modal (#/category deep link) */}
+      <Modal
+        visible={showCategoryModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCategoryModal(false)}
+      >
+        <View style={postModalResponsive.overlayStyle}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowCategoryModal(false)} />
+          <View style={[styles.postModalCard, postModalResponsive.containerStyle]}>
+            <View style={styles.postModalHeader}>
+              <Text style={styles.postModalTitle}>
+                {tr('सभी कार्य श्रेणियाँ चुनें', 'Browse All Categories', 'Sabhi Categories Chuno')}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setShowCategoryModal(false)}
+                accessibilityLabel="Close category picker"
+              >
+                <Ionicons name="close" size={22} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <CascadingCategoryDropdowns
+                selectedMainId={selectedMainCategory !== 'all' ? selectedMainCategory : SERVICE_CATEGORIES[0].id}
+                selectedSubId={selectedSubCategory?.id || SERVICE_CATEGORIES[0].subcategories[0].id}
+                categories={marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES}
+                language={language}
+                onChangeMain={(main, defaultSub) => {
+                  setSelectedMainCategory(main.id);
+                  setSelectedSubCategory(defaultSub);
+                  setSelectedCategory(defaultSub.canonicalTradeId);
+                  setSelectedNeed('ALL');
+                }}
+                onChangeSub={(sub) => {
+                  setSelectedSubCategory(sub);
+                  setSelectedCategory(sub.canonicalTradeId);
+                  setShowCategoryModal(false);
+                }}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* P3 Customer Experience Modals: Side-by-Side Compare, Multi-Bid Jobs, Supply Quote Cart & Chat */}
+      <CompareProsModal
+        visible={showCompareModal}
+        contractors={contractors.filter((c) => compareIds.includes(c.id))}
+        onClose={() => setShowCompareModal(false)}
+        onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
+        onClear={() => {
+          setCompareIds([]);
+          setShowCompareModal(false);
+        }}
+        onBookContractor={(c) => handleOpenBooking(c)}
+        language={language}
+      />
+
+      <JobBidsModal
+        visible={showJobBidsModal}
+        onClose={() => setShowJobBidsModal(false)}
+        currentLocation={currentLocation}
+        currentUser={currentUser}
+        language={language}
+        onJobAwarded={() => onRefreshBookings?.()}
+        onRequestLogin={onRequestLogin}
+      />
+
+      <SupplyCartModal
+        visible={showSupplyCartModal || showCartDirectly}
+        onClose={() => {
+          setShowSupplyCartModal(false);
+          onCloseCartDirectly?.();
+        }}
+        cartItems={supplyCart}
+        onUpdateQty={(materialId, qty) => {
+          setSupplyCart((prev) => {
+            const next = prev.map((x) => (x.material.id === materialId ? { ...x, qty } : x));
+            safeLocalSet('setu_supply_cart', JSON.stringify(next));
+            return next;
+          });
+        }}
+        onRemoveItem={(materialId) => {
+          setSupplyCart((prev) => {
+            const next = prev.filter((x) => x.material.id !== materialId);
+            safeLocalSet('setu_supply_cart', JSON.stringify(next));
+            return next;
+          });
+        }}
+        onClearCart={() => {
+          setSupplyCart([]);
+          safeLocalSet('setu_supply_cart', JSON.stringify([]));
+        }}
+        currentLocation={currentLocation}
+        currentUser={currentUser}
+        language={language}
+        onRequestLogin={onRequestLogin}
+        onOpenChat={(orderId, storeName) => {
+          setShowSupplyCartModal(false);
+          setChatTarget({ scopeType: 'ORDER', scopeId: orderId, peerName: storeName });
+        }}
+      />
+
+      <PartnerChatModal
+        visible={Boolean(chatTarget)}
+        scopeType={chatTarget?.scopeType || 'BOOKING'}
+        scopeId={chatTarget?.scopeId || ''}
+        peerName={chatTarget?.peerName || 'SETU Partner'}
+        onClose={() => setChatTarget(null)}
+        language={language}
+        currentUser={currentUser}
+      />
     </View>
   );
 };

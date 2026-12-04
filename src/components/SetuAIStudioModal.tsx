@@ -10,6 +10,8 @@ import {
   Image,
   ActivityIndicator,
   Platform,
+  KeyboardAvoidingView,
+  Pressable,
 } from 'react-native';
 import { showAppAlert } from '../utils/appAlert';
 import { Ionicons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
@@ -20,11 +22,43 @@ import { Contractor, MaterialItem } from '../data/mockData';
 import { ApiService } from '../services/api';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { openWhatsAppChat } from '../utils/whatsapp';
-import { speakSetuVoice, stopSetuVoicePlayback } from '../utils/setuVoice';
+import {
+  speakSetuVoice,
+  stopSetuVoicePlayback,
+  setSetuVoiceMuted,
+  setSetuVoiceSpeed,
+  getSetuVoiceSpeed,
+} from '../utils/setuVoice';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { SpaceDesignCanvas, SetuVisualPlan } from './SpaceDesignCanvas';
 import { VisualMaterialPicker } from './VisualMaterialPicker';
 import { ThreeWayQuotationCard, QuoteModeKey } from './ThreeWayQuotationCard';
+import { FEATURE_FLAGS } from '../config/featureFlags';
+import { GuidedVideoCaptureModal } from './GuidedVideoCaptureModal';
+import { InteractiveSpacePlannerModal } from './InteractiveSpacePlannerModal';
+import {
+  parseExplicitBudget,
+  parseStructuredQuoteInputs,
+  QuoteDraftState,
+} from '../../shared/quoteEngine';
+import {
+  RepairDiagnosis,
+  isColorOrFinishOnlyEdit,
+} from '../../shared/tradeTaxonomy';
+import {
+  SetuAiProject,
+  DesignVersion,
+  createEmptyProject,
+  listAiProjects,
+  getActiveAiProjectId,
+  setActiveAiProjectId,
+  upsertAiProject,
+  hydrateProjectVersions,
+  deleteAiProject,
+  exportAiProjectJson,
+  saveDurableMediaRef,
+  clearDurableMediaRef,
+} from '../utils/aiProjectStore';
 import { useResponsive } from '../hooks/useResponsive';
 import {
   ShowroomGroup,
@@ -63,14 +97,20 @@ export interface SetuBookingPrefill {
 }
 
 export interface SetuAssistantPayload {
-  intentMode: 'repair' | 'build_design' | 'rate_quote';
-  interactionStage?: 'repair' | 'explore_design' | 'quote_ready';
+  intentMode: 'repair' | 'build_design' | 'rate_quote' | 'observation';
+  interactionStage?: 'repair' | 'explore_design' | 'quote_ready' | 'observation';
   tradeCategory: string;
   replyText: string;
+  repairDiagnosis?: RepairDiagnosis;
   showMaterialPicker?: boolean;
   productPickerProjectType?: ShowroomProjectType | string;
   customMaterialGroups?: ShowroomGroup[] | null;
   sceneContextPrompt?: string;
+  colorOnlyEdit?: boolean;
+  targetZone?: string;
+  protectedObjects?: string[];
+  placementConfirmed?: boolean;
+  measurementLabel?: string;
   isSafetyHazard?: boolean;
   safetyMessage?: string;
   visualPreviewReady?: boolean;
@@ -95,6 +135,7 @@ export interface SetuAssistantPayload {
   quotation?: SetuQuotation;
   threeWayQuotations?: ThreeWayQuotationData;
   customerBudget?: number | null;
+  quoteDraftState?: QuoteDraftState | null;
   locality?: string;
   upsellPrompt?: string;
   quickReplies?: string[];
@@ -128,11 +169,12 @@ interface SetuAIStudioModalProps {
 
 function detectCustomSubTopicClient(text = ''): string {
   const q = (text || '').toLowerCase();
-  if (/मंदिर|mandir|temple|पूजा/.test(q)) return 'mandir';
-  if (/काउंटर|counter|दुकान|shop|showroom|कैफे|cafe/.test(q)) return 'counter';
-  if (/ड्रेसिंग|dressing|vanity|आईना|mirror/.test(q)) return 'dressing';
-  if (/झूला|jhula|jhoola|swing/.test(q)) return 'jhula';
-  if (/ऑफिस|office|study|डेस्क|desk|केबिन|cabin/.test(q)) return 'office';
+  if (/\b(?:kitchen|cabinet|cabinets|wardrobe|almari|almirah|bathroom)\b|किचन|रसोई|कैबिनेट|अलमारी/.test(q)) return '';
+  if (/मंदिर|\bmandir\b|\btemple\b|पूजा/.test(q)) return 'mandir';
+  if (/काउंटर|\bcounter\b|दुकान|\bshop\b|\bshowroom\b|कैफे|\bcafe\b/.test(q)) return 'counter';
+  if (/ड्रेसिंग|\bdressing\b|\bvanity\b|आईना|\bmirror\b/.test(q)) return 'dressing';
+  if (/झूला|\bjhula\b|\bjhoola\b|\bswing\b/.test(q)) return 'jhula';
+  if (/ऑफिस|\boffice\b|\bstudy\b|डेस्क|\bdesk\b|केबिन|\bcabin\b/.test(q)) return 'office';
   return '';
 }
 
@@ -207,14 +249,19 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const cityLabel = (currentLocation || 'भोपाल').split('•')[0].trim();
 
   // Universal Back Handler registration for Setu AI Studio
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (visible) {
       return pushBackHandler('setu_ai_studio', () => {
-        onClose();
+        onCloseRef.current();
         return true;
       }, 'ai');
     }
-  }, [visible, onClose]);
+  }, [visible]);
 
   const [guestMsgCount, setGuestMsgCount] = useState<number>(() => {
     if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -224,33 +271,143 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     return 0;
   });
 
+  const [initialBootProject] = useState<SetuAiProject>(() => {
+    const existingList = listAiProjects();
+    const activeId = getActiveAiProjectId();
+    const found = existingList.find((p) => p.id === activeId) || existingList[0];
+    if (found) return hydrateProjectVersions(found);
+    return createEmptyProject('प्रोजेक्ट 1', cityLabel || 'भोपाल');
+  });
+
+  const [projectsList, setProjectsList] = useState<SetuAiProject[]>(() => {
+    const existing = listAiProjects();
+    return existing.length > 0 ? existing : [initialBootProject];
+  });
+  const [currentProjectId, setCurrentProjectId] = useState<string>(initialBootProject.id);
+  const [currentProjectName, setCurrentProjectName] = useState<string>(initialBootProject.name);
+  const [showProjectDrawer, setShowProjectDrawer] = useState<boolean>(false);
+  const [renameProjectText, setRenameProjectText] = useState<string>(initialBootProject.name);
+
   const [initialAiDraft] = useState<AiChatDraft | null>(() => loadAiChatDraft());
 
-  const [messages, setMessages] = useState<ChatMessage[]>(
-    Array.isArray(initialAiDraft?.messages) ? (initialAiDraft.messages as ChatMessage[]) : []
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    initialBootProject.messages && initialBootProject.messages.length > 0
+      ? (initialBootProject.messages as ChatMessage[])
+      : Array.isArray(initialAiDraft?.messages)
+      ? (initialAiDraft.messages as ChatMessage[])
+      : []
   );
   const [inputText, setInputText] = useState('');
   const [pendingPhotoUri, setPendingPhotoUri] = useState<string>('');
   const [pendingPhotoBase64, setPendingPhotoBase64] = useState<string>('');
 
-  // Active workspace context across turns (prevents category drift like Bed -> Kitchen)
-  const [activeSitePhotoUri, setActiveSitePhotoUri] = useState<string>('');
-  const [activeSitePhotoBase64, setActiveSitePhotoBase64] = useState<string>('');
-  const [sceneContextPrompt, setSceneContextPrompt] = useState<string>('');
-  const [activeProjectType, setActiveProjectType] = useState<string>(initialAiDraft?.activeProjectType || '');
-  const [activeCustomTopic, setActiveCustomTopic] = useState<string>(initialAiDraft?.activeCustomTopic || '');
-  const [lastSelectedProducts, setLastSelectedProducts] = useState<ShowroomProduct[]>([]);
+  // Active room / project workspace memory (with durable media refs & protected zones)
+  const [activeSitePhotoUri, setActiveSitePhotoUri] = useState<string>(
+    initialBootProject.activeSitePhotoUri || ''
+  );
+  const [activeSitePhotoBase64, setActiveSitePhotoBase64] = useState<string>(
+    initialBootProject.activeSitePhotoUri || ''
+  );
+  const [sceneContextPrompt, setSceneContextPrompt] = useState<string>(
+    initialBootProject.sceneContextPrompt || ''
+  );
+  const [activeProjectType, setActiveProjectType] = useState<string>(
+    initialBootProject.activeProjectType || initialAiDraft?.activeProjectType || ''
+  );
+  const [activeCustomTopic, setActiveCustomTopic] = useState<string>(
+    initialBootProject.activeCustomTopic || initialAiDraft?.activeCustomTopic || ''
+  );
+  const [lastSelectedProducts, setLastSelectedProducts] = useState<ShowroomProduct[]>(
+    initialBootProject.selectedProducts || []
+  );
   const [manualPickerMsgId, setManualPickerMsgId] = useState<string | null>(null);
+  // P4 Feature-Flagged States: Voice Speed/Mute/Transcript, Guided Capture & 2D/3D Room Planner
+  const [voiceSpeed, setVoiceSpeedState] = useState<number>(() => getSetuVoiceSpeed());
+  const [showVoiceTranscript, setShowVoiceTranscript] = useState<boolean>(false);
+  const [showGuidedCapture, setShowGuidedCapture] = useState<boolean>(false);
+  const [showSpacePlanner, setShowSpacePlanner] = useState<boolean>(false);
+
+  // Target Zone, Protected Objects, Measurements & Versioned Design History
+  const [targetZone, setTargetZone] = useState<string>(initialBootProject.targetZone || '');
+  const [protectedObjects, setProtectedObjects] = useState<string[]>(
+    initialBootProject.protectedObjects || []
+  );
+  const [customProtectedInput, setCustomProtectedInput] = useState<string>('');
+  const [placementConfirmed, setPlacementConfirmed] = useState<boolean>(true);
+  const [measurementLabel, setMeasurementLabel] = useState<string>(
+    initialBootProject.measurements || ''
+  );
+  const [designVersions, setDesignVersions] = useState<DesignVersion[]>(
+    initialBootProject.designVersions || []
+  );
+  const [currentVersionIdx, setCurrentVersionIdx] = useState<number>(
+    initialBootProject.currentVersionIdx ?? (initialBootProject.designVersions?.length ? initialBootProject.designVersions.length - 1 : -1)
+  );
+  const [approvedVersionId, setApprovedVersionId] = useState<string>(
+    initialBootProject.approvedVersionId || ''
+  );
+  const [loadingStageText, setLoadingStageText] = useState<string>('');
 
   // Customer Budget & Pre-Quote Drawer state
-  const [customerBudget, setCustomerBudget] = useState<number>(initialAiDraft?.customerBudget || 0);
+  const [customerBudget, setCustomerBudget] = useState<number>(
+    initialBootProject.customerBudget || initialAiDraft?.customerBudget || 0
+  );
+  const [quoteDraftState, setQuoteDraftState] = useState<QuoteDraftState | null>(
+    initialBootProject.quoteDraftState || null
+  );
   const [customBudgetInput, setCustomBudgetInput] = useState<string>(
-    initialAiDraft?.customerBudget ? String(initialAiDraft.customerBudget) : ''
+    initialBootProject.customerBudget || initialAiDraft?.customerBudget
+      ? String(initialBootProject.customerBudget || initialAiDraft?.customerBudget)
+      : ''
   );
   const [showBudgetDrawer, setShowBudgetDrawer] = useState<boolean>(false);
   const [quotePromptMsgId, setQuotePromptMsgId] = useState<string | null>(null);
 
+  const [isLoading, setIsLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [autoSpeakEnabled, setAutoSpeakEnabled] = useState<boolean>(true);
+
+  const scrollRef = useRef<any>(null);
+  const isSendingRef = useRef<boolean>(false);
+  const sessionSeqRef = useRef<number>(0);
+  const activeProjectIdRef = useRef<string>(initialBootProject.id);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const recognitionRef = useRef<any>(null);
+  const lastHandledPromptRef = useRef<string>('');
+  const ttsActiveRef = useRef<boolean>(false);
+  const autoSpeakEnabledRef = useRef<boolean>(true);
+  const speakingMsgIdRef = useRef<string | null>(null);
+
   useEffect(() => {
+    activeProjectIdRef.current = currentProjectId;
+    setActiveAiProjectId(currentProjectId);
+  }, [currentProjectId]);
+
+  useEffect(() => {
+    const projectSnapshot: SetuAiProject = {
+      id: currentProjectId,
+      name: currentProjectName || 'प्रोजेक्ट 1',
+      updatedAt: Date.now(),
+      location: currentLocation || cityLabel,
+      activeProjectType,
+      activeCustomTopic,
+      originalPhotoUri: designVersions.find((v) => v.kind === 'original')?.imageUri || activeSitePhotoUri,
+      activeSitePhotoUri,
+      sceneContextPrompt,
+      targetZone,
+      protectedObjects,
+      measurements: measurementLabel,
+      customerBudget,
+      selectedProducts: lastSelectedProducts,
+      designVersions,
+      currentVersionIdx,
+      approvedVersionId,
+      quoteDraftState,
+      messages,
+    };
+    upsertAiProject(projectSnapshot);
+
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
         const sanitizedMsgs = messages.slice(-15).map((m) => ({
@@ -285,21 +442,26 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     } catch {
       // ignore storage quota errors
     }
-  }, [messages, customerBudget, activeProjectType, activeCustomTopic]);
-
-  const [isLoading, setIsLoading] = useState(false);
-  const [isListening, setIsListening] = useState(false);
-  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
-  const [autoSpeakEnabled, setAutoSpeakEnabled] = useState<boolean>(true);
-
-  const scrollRef = useRef<any>(null);
-  const isSendingRef = useRef<boolean>(false);
-  const sessionSeqRef = useRef<number>(0);
-  const recognitionRef = useRef<any>(null);
-  const lastHandledPromptRef = useRef<string>('');
-  const ttsActiveRef = useRef<boolean>(false);
-  const autoSpeakEnabledRef = useRef<boolean>(true);
-  const speakingMsgIdRef = useRef<string | null>(null);
+  }, [
+    currentProjectId,
+    currentProjectName,
+    currentLocation,
+    cityLabel,
+    messages,
+    customerBudget,
+    activeProjectType,
+    activeCustomTopic,
+    activeSitePhotoUri,
+    sceneContextPrompt,
+    targetZone,
+    protectedObjects,
+    measurementLabel,
+    lastSelectedProducts,
+    designVersions,
+    currentVersionIdx,
+    approvedVersionId,
+    quoteDraftState,
+  ]);
 
   // Stop SETU voice playback & active microphone stream automatically whenever modal closes or unmounts
   useEffect(() => {
@@ -382,6 +544,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     setAutoSpeakEnabled((prev) => {
       const next = !prev;
       autoSpeakEnabledRef.current = next;
+      setSetuVoiceMuted(!next);
       if (!next) {
         ttsActiveRef.current = false;
         speakingMsgIdRef.current = null;
@@ -392,7 +555,172 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     });
   };
 
+  const handleCycleVoiceSpeed = () => {
+    const next = voiceSpeed >= 1.2 ? 0.85 : voiceSpeed < 0.95 ? 1.0 : 1.25;
+    setVoiceSpeedState(next);
+    setSetuVoiceSpeed(next);
+  };
+
+  const loadProjectStateIntoModal = (projRaw: SetuAiProject) => {
+    const proj = hydrateProjectVersions(projRaw);
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    sessionSeqRef.current += 1;
+    activeProjectIdRef.current = proj.id;
+    setCurrentProjectId(proj.id);
+    setCurrentProjectName(proj.name);
+    setRenameProjectText(proj.name);
+    setMessages((proj.messages || []) as ChatMessage[]);
+    setQuoteDraftState(proj.quoteDraftState || null);
+    setCustomerBudget(proj.customerBudget || 0);
+    setCustomBudgetInput(proj.customerBudget ? String(proj.customerBudget) : '');
+    setActiveSitePhotoUri(proj.activeSitePhotoUri || '');
+    setActiveSitePhotoBase64(proj.activeSitePhotoUri || '');
+    setSceneContextPrompt(proj.sceneContextPrompt || '');
+    setActiveProjectType(proj.activeProjectType || '');
+    setActiveCustomTopic(proj.activeCustomTopic || '');
+    setLastSelectedProducts(proj.selectedProducts || []);
+    setTargetZone(proj.targetZone || '');
+    setProtectedObjects(proj.protectedObjects || []);
+    setMeasurementLabel(proj.measurements || '');
+    const vers = proj.designVersions || [];
+    setDesignVersions(vers);
+    setCurrentVersionIdx(
+      typeof proj.currentVersionIdx === 'number' && proj.currentVersionIdx >= 0
+        ? Math.min(proj.currentVersionIdx, Math.max(-1, vers.length - 1))
+        : vers.length - 1
+    );
+    setApprovedVersionId(proj.approvedVersionId || '');
+    setPendingPhotoUri('');
+    setPendingPhotoBase64('');
+    setIsLoading(false);
+    setLoadingStageText('');
+    isSendingRef.current = false;
+  };
+
+  const handleCreateNewProject = () => {
+    const num = projectsList.length + 1;
+    const fresh = createEmptyProject(`प्रोजेक्ट ${num}`, currentLocation || cityLabel);
+    upsertAiProject(fresh);
+    setProjectsList(listAiProjects());
+    loadProjectStateIntoModal(fresh);
+    setShowProjectDrawer(false);
+  };
+
+  const handleSelectProject = (id: string) => {
+    const target = listAiProjects().find((p) => p.id === id);
+    if (target) {
+      loadProjectStateIntoModal(target);
+    }
+    setShowProjectDrawer(false);
+  };
+
+  const handleRenameProject = () => {
+    const clean = renameProjectText.trim();
+    if (!clean) return;
+    setCurrentProjectName(clean);
+    const cur = listAiProjects().find((p) => p.id === currentProjectId);
+    if (cur) {
+      upsertAiProject({ ...hydrateProjectVersions(cur), name: clean });
+      setProjectsList(listAiProjects());
+    }
+  };
+
+  const handleDeleteProject = (id: string) => {
+    const rem = deleteAiProject(id);
+    if (id === currentProjectId) {
+      if (rem.length > 0) {
+        loadProjectStateIntoModal(rem[0]);
+      } else {
+        const fresh = createEmptyProject('प्रोजेक्ट 1', currentLocation || cityLabel);
+        upsertAiProject(fresh);
+        loadProjectStateIntoModal(fresh);
+      }
+    }
+    setProjectsList(listAiProjects());
+  };
+
+  const handleSaveCurrentProject = () => {
+    const snap: SetuAiProject = {
+      id: currentProjectId,
+      name: currentProjectName || 'प्रोजेक्ट 1',
+      updatedAt: Date.now(),
+      location: currentLocation || cityLabel,
+      activeProjectType,
+      activeCustomTopic,
+      originalPhotoUri: designVersions.find((v) => v.kind === 'original')?.imageUri || activeSitePhotoUri,
+      activeSitePhotoUri,
+      sceneContextPrompt,
+      targetZone,
+      protectedObjects,
+      measurements: measurementLabel,
+      customerBudget,
+      selectedProducts: lastSelectedProducts,
+      designVersions,
+      currentVersionIdx,
+      approvedVersionId,
+      quoteDraftState,
+      messages,
+    };
+    upsertAiProject(snap);
+    setProjectsList(listAiProjects());
+    showAppAlert(
+      isEn ? 'Project Saved' : 'प्रोजेक्ट सेव हुआ!',
+      isEn ? `"${snap.name}" saved with all versions and quote history.` : `"${snap.name}" सभी वर्जन और कोटेशन सहित सुरक्षित सेव हो गया है।`
+    );
+  };
+
+  const handleCancelRequest = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    sessionSeqRef.current += 1;
+    setIsLoading(false);
+    setLoadingStageText('');
+    isSendingRef.current = false;
+  };
+
+  const applyDesignVersionAtIndex = (idx: number, nextVersionsList?: DesignVersion[]) => {
+    const list = nextVersionsList || designVersions;
+    if (idx < 0 || idx >= list.length) return;
+    const ver = list[idx];
+    setCurrentVersionIdx(idx);
+    if (ver?.imageUri) {
+      setActiveSitePhotoUri(ver.imageUri);
+      setActiveSitePhotoBase64(ver.imageUri);
+      saveDurableMediaRef(`${currentProjectId}_active`, ver.imageUri);
+    }
+  };
+
+  const handleUndoDesign = () => {
+    if (currentVersionIdx > 0) {
+      applyDesignVersionAtIndex(currentVersionIdx - 1);
+    }
+  };
+
+  const handleRedoDesign = () => {
+    if (currentVersionIdx >= 0 && currentVersionIdx < designVersions.length - 1) {
+      applyDesignVersionAtIndex(currentVersionIdx + 1);
+    }
+  };
+
+  const handleApproveVersion = (versionId?: string) => {
+    const idToApprove = versionId || designVersions[currentVersionIdx]?.id;
+    if (!idToApprove) return;
+    setApprovedVersionId(idToApprove);
+    setDesignVersions((prev) =>
+      prev.map((v) => ({ ...v, approved: v.id === idToApprove }))
+    );
+  };
+
   const handleResetChat = () => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
     sessionSeqRef.current += 1;
     ttsActiveRef.current = false;
     speakingMsgIdRef.current = null;
@@ -406,7 +734,10 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       recognitionRef.current = null;
     }
     clearAiChatDraft();
+    clearDurableMediaRef(`${currentProjectId}_orig`);
+    clearDurableMediaRef(`${currentProjectId}_active`);
     setMessages([]);
+    setQuoteDraftState(null);
     setInputText('');
     setPendingPhotoUri('');
     setPendingPhotoBase64('');
@@ -416,29 +747,61 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     setActiveProjectType('');
     setActiveCustomTopic('');
     setLastSelectedProducts([]);
+    setTargetZone('');
+    setProtectedObjects([]);
+    setMeasurementLabel('');
+    setDesignVersions([]);
+    setCurrentVersionIdx(-1);
+    setApprovedVersionId('');
     setManualPickerMsgId(null);
     setQuotePromptMsgId(null);
     setSpeakingMsgId(null);
     setIsListening(false);
     setIsLoading(false);
+    setLoadingStageText('');
     isSendingRef.current = false;
   };
 
   const handleClearActiveSitePhoto = () => {
+    clearDurableMediaRef(`${currentProjectId}_orig`);
+    clearDurableMediaRef(`${currentProjectId}_active`);
     setActiveSitePhotoUri('');
     setActiveSitePhotoBase64('');
+    setPendingPhotoUri('');
+    setPendingPhotoBase64('');
     setSceneContextPrompt('');
+    setTargetZone('');
+    setProtectedObjects([]);
+    setDesignVersions([]);
+    setCurrentVersionIdx(-1);
+    setApprovedVersionId('');
   };
 
   const handleAttachPhoto = async (source: 'camera' | 'gallery') => {
     const picked =
       source === 'camera' ? await capturePhotoFromCamera() : await pickImageFromGallery();
     if (!picked) return;
+    const photoB64 = picked.base64 || picked.uri;
     setPendingPhotoUri(picked.uri);
-    setPendingPhotoBase64(picked.base64 || picked.uri);
+    setPendingPhotoBase64(photoB64);
     setActiveSitePhotoUri(picked.uri);
-    setActiveSitePhotoBase64(picked.base64 || picked.uri);
+    setActiveSitePhotoBase64(photoB64);
+    saveDurableMediaRef(`${currentProjectId}_orig`, photoB64);
+    saveDurableMediaRef(`${currentProjectId}_active`, photoB64);
+    // Reset stale previous-room context whenever a new photo replaces an old one
     setSceneContextPrompt('');
+    setTargetZone('');
+    setProtectedObjects([]);
+    const origVer: DesignVersion = {
+      id: `orig_${Date.now()}`,
+      label: 'Original',
+      kind: 'original',
+      imageUri: photoB64,
+      createdAt: Date.now(),
+    };
+    setDesignVersions([origVer]);
+    setCurrentVersionIdx(0);
+    setApprovedVersionId('');
   };
 
   const triggerInPlaceEdit = useCallback(
@@ -448,11 +811,13 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       editPrompt: string,
       seed = 0,
       preferServer = false,
-      fallbackHdPrompt = '',
-      projectType = 'custom'
+      projectType = 'custom',
+      instructionSummary = ''
     ) => {
       if (!sitePhotoB64 || !editPrompt) return;
       const seqAtStart = sessionSeqRef.current;
+      const projAtStart = activeProjectIdRef.current;
+      setLoadingStageText(isEn ? 'Editing inside your photo...' : 'आपकी असली फोटो के अंदर एडिटिंग हो रही है...');
       setMessages((prev) =>
         prev.map((m) =>
           m.id === targetMsgId && m.payload
@@ -473,9 +838,39 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         editRes = { success: false, error: editErr?.message || 'In-photo edit failed' };
       }
 
-      if (seqAtStart !== sessionSeqRef.current) return;
+      if (seqAtStart !== sessionSeqRef.current || projAtStart !== activeProjectIdRef.current) return;
+      setLoadingStageText('');
 
       if (editRes?.success && editRes?.editedImageBase64) {
+        const editedUri = editRes.editedImageBase64;
+        setActiveSitePhotoUri(editedUri);
+        setActiveSitePhotoBase64(editedUri);
+        saveDurableMediaRef(`${projAtStart}_active`, editedUri);
+
+        const curVersions = designVersions;
+        const baseList: DesignVersion[] = curVersions.length > 0
+          ? curVersions
+          : [{
+              id: `orig_${Date.now()}`,
+              label: 'Original',
+              kind: 'original',
+              imageUri: sitePhotoB64,
+              createdAt: Date.now(),
+            }];
+        const vNum = baseList.filter((v) => v.kind === 'edited_photo').length + 1;
+        const nextVer: DesignVersion = {
+          id: `edit_${Date.now()}`,
+          label: `Edit v${vNum}`,
+          kind: 'edited_photo',
+          imageUri: editedUri,
+          instruction: instructionSummary || editPrompt.slice(0, 80),
+          projectType,
+          createdAt: Date.now(),
+        };
+        const trimmed = [...baseList.slice(0, currentVersionIdx >= 0 ? currentVersionIdx + 1 : baseList.length), nextVer];
+        setDesignVersions(trimmed);
+        setCurrentVersionIdx(trimmed.length - 1);
+
         setMessages((prev) =>
           prev.map((m) =>
             m.id === targetMsgId && m.payload
@@ -483,7 +878,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
                   ...m,
                   payload: {
                     ...m.payload,
-                    editedImageBase64: editRes.editedImageBase64,
+                    editedImageBase64: editedUri,
                     activeImageEngine: editRes.engine || 'SETU In-Photo Studio',
                     isEditingInPhoto: false,
                     inPhotoEditError: null,
@@ -495,40 +890,8 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         return;
       }
 
-      // Automatic Seamless HD Architectural Render Fallback (never leave user staring at messy raw photo!)
-      if (fallbackHdPrompt) {
-        try {
-          const hdRes = await ApiService.renderDesignInBackground({
-            prompt: fallbackHdPrompt,
-            seed: seed || 42,
-            projectType,
-            preferServer: true,
-          });
-          if (seqAtStart !== sessionSeqRef.current) return;
-          if (hdRes?.success && hdRes?.renderedImageBase64) {
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === targetMsgId && m.payload
-                  ? {
-                      ...m,
-                      payload: {
-                        ...m.payload,
-                        renderedImageUrl: hdRes.renderedImageBase64,
-                        activeImageEngine: 'SETU HD Studio Render',
-                        isEditingInPhoto: false,
-                        inPhotoEditError: null,
-                      },
-                    }
-                  : m
-              )
-            );
-            return;
-          }
-        } catch {
-          // fall through to clean retry state
-        }
-      }
-
+      // Failed edits NEVER invent/replace the user's room photo with stock/generated rooms!
+      // Preserve last good image cleanly and surface Retry + honest provider status.
       setMessages((prev) =>
         prev.map((m) => {
           if (m.id !== targetMsgId || !m.payload) return m;
@@ -539,13 +902,13 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
               isEditingInPhoto: false,
               inPhotoEditError: editRes?.quotaExceeded
                 ? 'QUOTA_EXCEEDED'
-                : editRes?.error || 'In-photo edit failed',
+                : editRes?.error || 'इन-फोटो एडिट प्रदाता अभी उपलब्ध नहीं है — पिछली फोटो सुरक्षित है।',
             },
           };
         })
       );
     },
-    []
+    [isEn, currentVersionIdx, designVersions]
   );
 
   const triggerTextDesignRender = useCallback(
@@ -558,6 +921,8 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     ) => {
       if (!prompt) return;
       const seqAtStart = sessionSeqRef.current;
+      const projAtStart = activeProjectIdRef.current;
+      setLoadingStageText(isEn ? 'Rendering concept design...' : 'कॉन्सेप्ट डिज़ाइन प्रीव्यू बन रहा है...');
       setMessages((prev) =>
         prev.map((m) =>
           m.id === targetMsgId && m.payload
@@ -586,7 +951,25 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         renderRes = { success: false, busy: true };
       }
 
-      if (seqAtStart !== sessionSeqRef.current) return;
+      if (seqAtStart !== sessionSeqRef.current || projAtStart !== activeProjectIdRef.current) return;
+      setLoadingStageText('');
+
+      if (renderRes?.success && renderRes?.renderedImageBase64) {
+        const renderedUri = renderRes.renderedImageBase64;
+        const vNum = designVersions.filter((v) => v.kind === 'concept_render').length + 1;
+        const nextVer: DesignVersion = {
+          id: `render_${Date.now()}`,
+          label: `Render v${vNum}`,
+          kind: 'concept_render',
+          imageUri: renderedUri,
+          instruction: prompt.slice(0, 80),
+          projectType,
+          createdAt: Date.now(),
+        };
+        const nextList = [...designVersions.slice(0, currentVersionIdx >= 0 ? currentVersionIdx + 1 : designVersions.length), nextVer];
+        setDesignVersions(nextList);
+        setCurrentVersionIdx(nextList.length - 1);
+      }
 
       setMessages((prev) =>
         prev.map((m) => {
@@ -597,7 +980,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
               payload: {
                 ...m.payload,
                 renderedImageUrl: renderRes.renderedImageBase64,
-                activeImageEngine: renderRes.engine || 'SETU Studio AI',
+                activeImageEngine: renderRes.engine || 'SETU Concept Studio',
                 isEditingInPhoto: false,
                 isTextRenderLoading: false,
                 inPhotoEditError: null,
@@ -611,13 +994,15 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
               renderedImageUrl: null,
               isEditingInPhoto: false,
               isTextRenderLoading: false,
-              inPhotoEditError: 'RENDER_BUSY_FALLBACK',
+              inPhotoEditError: isEn
+                ? 'Concept render provider is currently unavailable — please retry.'
+                : 'रेंडर प्रदाता अभी उपलब्ध नहीं है — कृपया पुनः प्रयास करें।',
             },
           };
         })
       );
     },
-    []
+    [isEn, designVersions, currentVersionIdx]
   );
 
   const handleSendMessage = useCallback(
@@ -631,40 +1016,84 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       if (isSendingRef.current || isLoading) return;
       const textToSend = (overrideText !== undefined ? overrideText : inputText).trim();
       const photoToSendUri = pendingPhotoUri;
-      const photoToSendB64 = pendingPhotoBase64 || activeSitePhotoBase64;
+      const activeVersionUri =
+        currentVersionIdx >= 0 && designVersions[currentVersionIdx]?.imageUri
+          ? designVersions[currentVersionIdx].imageUri
+          : '';
+      const photoToSendB64 = pendingPhotoBase64 || activeVersionUri || activeSitePhotoBase64;
       const hasActivePhotoFlag = Boolean(photoToSendB64);
       const activeBudget = budgetOverride !== undefined ? budgetOverride : customerBudget;
 
       if (!textToSend && !photoToSendUri) return;
 
-      // 1. Guest demo gate: allow 2 free questions, then ask for login
-      if (!currentUser) {
-        if (guestMsgCount >= 2) {
-          const lockMsg: ChatMessage = {
-            id: 'lock_' + Date.now(),
-            role: 'assistant',
-            text: isEn
-              ? '🔒 You have used your 2 free guest demo questions! Please login with your mobile number to get unlimited AI access, save your 3-way quotation, and connect with verified local contractors.'
-              : '🔒 नमस्ते! आप अतिथि (Guest) के रूप में 2 डेमो सवाल पूछ चुके हैं। असीमित AI इस्तेमाल, पक्का 3-टाइप कोटेशन सुरक्षित करने और पास के कारीगर से सीधा काम कराने के लिए कृपया 1 मिनट में मोबाइल नंबर से लॉगिन करें।',
-            payload: {
-              intentMode: 'rate_quote',
-              tradeCategory: 'all',
-              replyText: isEn ? 'Please sign in to continue' : 'आगे बातचीत जारी रखने के लिए लॉगिन करें',
-              quickReplies: ['📲 1 मिनट में लॉगिन करें'],
+      // Local undo/redo command handling without wasting quota or hitting image generation
+      if (/^(?:undo|पिछला\s*डिज़ाइन|वापस\s*जाओ)$/i.test(textToSend) && designVersions.length > 0) {
+        if (overrideText === undefined) setInputText('');
+        if (currentVersionIdx > 0) {
+          const prevIdx = currentVersionIdx - 1;
+          const prevVer = designVersions[prevIdx];
+          setCurrentVersionIdx(prevIdx);
+          if (prevVer?.imageUri) {
+            setActiveSitePhotoUri(prevVer.imageUri);
+            setActiveSitePhotoBase64(prevVer.imageUri);
+          }
+          setMessages((prev) => [
+            ...prev.slice(-23),
+            { id: 'u_' + Date.now(), role: 'user', text: textToSend },
+            {
+              id: 'a_' + Date.now(),
+              role: 'assistant',
+              text: isEn
+                ? `Reverted cleanly to "${prevVer?.label || 'previous version'}". Protected objects remain intact.`
+                : `पिछला वर्जन "${prevVer?.label || 'पिछली फोटो'}" वापस लागू कर दिया गया है।`,
+              payload: {
+                intentMode: 'observation',
+                interactionStage: 'observation',
+                tradeCategory: 'carpenter',
+                replyText: `Restored ${prevVer?.label}`,
+                productPickerProjectType: activeProjectType || 'kitchen',
+                visualPreviewReady: true,
+                visualPlan: {
+                  designType: (activeProjectType as any) || 'kitchen',
+                  title: currentProjectName || 'प्रोजेक्ट प्रीव्यू',
+                  finishLabel: prevVer?.label || 'Restored',
+                  dimensionsLabel: measurementLabel || 'अनुमानित साइज',
+                  afterCaption: prevVer?.instruction || '',
+                },
+                editedImageBase64: prevVer?.kind === 'edited_photo' ? prevVer.imageUri : null,
+                renderedImageUrl: prevVer?.kind === 'concept_render' ? prevVer.imageUri : null,
+                sitePhotoUri: designVersions[0]?.imageUri || activeSitePhotoUri || undefined,
+              },
             },
-          };
-          setMessages((prev) => [...prev, lockMsg]);
-          scrollToBottom();
-          return;
+          ]);
         }
-        const nextCount = guestMsgCount + 1;
-        setGuestMsgCount(nextCount);
-        if (typeof window !== 'undefined' && window.sessionStorage) {
-          window.sessionStorage.setItem('setu_guest_ai_count', String(nextCount));
-        }
+        return;
+      }
+
+      // 1. Guest demo gate: allow 2 free successful questions, restore on failure/cancel
+      if (!currentUser && guestMsgCount >= 2) {
+        const lockMsg: ChatMessage = {
+          id: 'lock_' + Date.now(),
+          role: 'assistant',
+          text: isEn
+            ? '🔒 You have used your 2 free guest demo questions! Please login with your mobile number to get unlimited AI access, save your 3-way quotation, and connect with verified local contractors.'
+            : '🔒 नमस्ते! आप अतिथि (Guest) के रूप में 2 डेमो सवाल पूछ चुके हैं। असीमित AI इस्तेमाल, पक्का 3-टाइप कोटेशन सुरक्षित करने और पास के कारीगर से सीधा काम कराने के लिए कृपया 1 मिनट में मोबाइल नंबर से लॉगिन करें।',
+          payload: {
+            intentMode: 'rate_quote',
+            tradeCategory: 'all',
+            replyText: isEn ? 'Please sign in to continue' : 'आगे बातचीत जारी रखने के लिए लॉगिन करें',
+            quickReplies: [],
+          },
+        };
+        setMessages((prev) => [...prev, lockMsg]);
+        scrollToBottom();
+        return;
       }
 
       const seqAtSend = sessionSeqRef.current;
+      const projAtSend = activeProjectIdRef.current;
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      abortControllerRef.current = controller;
       isSendingRef.current = true;
 
       const userMsg: ChatMessage = {
@@ -688,12 +1117,17 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       setManualPickerMsgId(null);
       setQuotePromptMsgId(null);
       setIsLoading(true);
+      setLoadingStageText(
+        photoToSendUri
+          ? isEn ? 'Uploading & inspecting photo...' : 'फोटो अपलोड व विश्लेषण हो रहा है...'
+          : isEn ? 'Analyzing request & local rates...' : 'आपका सवाल और स्थानीय दरें जांची जा रही हैं...'
+      );
       scrollToBottom();
 
-      // Keep activeProjectType sharp while switching immediately on new item OR custom-to-custom subtopic switch
+      // Keep activeProjectType sharp (preserve kitchen/wardrobe on color/shutter follow-ups!)
       const customSubTopic = detectCustomSubTopicClient(textToSend);
       const explicitCustomTopic = Boolean(customSubTopic);
-      const detectedCurrent = normalizeProjectType(undefined, textToSend);
+      const detectedCurrent = normalizeProjectType(undefined, textToSend, activeProjectType);
       const switchedCustomSubtopic = Boolean(
         explicitCustomTopic && activeCustomTopic && customSubTopic !== activeCustomTopic
       );
@@ -704,7 +1138,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
               (explicitCustomTopic && activeProjectType !== 'custom')))
       );
 
-      if (switchedProject) {
+      if (switchedProject && !isColorOrFinishOnlyEdit(textToSend)) {
         setLastSelectedProducts([]);
       }
       if (explicitCustomTopic) {
@@ -719,7 +1153,6 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         ? detectedCurrent
         : activeProjectType;
 
-      // Optimize network bandwidth: compact pro/material metadata + skip re-sending heavy imageBase64 when sceneContextPrompt is already known
       const compactContractors = contractors.slice(0, 10).map((c) => ({
         id: c.id,
         name: c.name,
@@ -735,31 +1168,30 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         sellingPrice: m.sellingPrice,
         storeName: m.storeName,
       }));
-      // Auto-detect explicit monetary budget or quotation intent from customer text/speech
-      const budgetKMatch = textToSend.match(/(\d+)\s*k\b/i);
-      const budgetNumMatch = textToSend.match(/(?:बजट|budget|₹|rs\.?|रुपये|रुपए)\s*[:=]?\s*(\d{4,7})\b/i);
-      const parsedTextBudget = budgetKMatch
-        ? parseInt(budgetKMatch[1], 10) * 1000
-        : budgetNumMatch
-        ? parseInt(budgetNumMatch[1], 10)
-        : 0;
+      const parsedTextBudget = parseExplicitBudget(textToSend) || 0;
+      const nextQuoteDraft = parseStructuredQuoteInputs(textToSend, quoteDraftState);
+      setQuoteDraftState(nextQuoteDraft);
 
       const effectiveBudget = parsedTextBudget > 0
         ? parsedTextBudget
+        : nextQuoteDraft.budget && nextQuoteDraft.budget > 0
+        ? nextQuoteDraft.budget
         : activeBudget > 0
         ? activeBudget
         : null;
 
-      if (parsedTextBudget > 0) {
-        setCustomerBudget(parsedTextBudget);
-        setCustomBudgetInput(String(parsedTextBudget));
+      if (effectiveBudget && effectiveBudget > 0 && (parsedTextBudget > 0 || (nextQuoteDraft.budget && nextQuoteDraft.budget > 0))) {
+        setCustomerBudget(effectiveBudget);
+        setCustomBudgetInput(String(parsedTextBudget > 0 ? parsedTextBudget : effectiveBudget));
       }
 
       const hasBudgetOrQuoteIntent = Boolean(
         quoteRequested ||
         parsedTextBudget > 0 ||
+        (nextQuoteDraft.budget && nextQuoteDraft.budget > 0) ||
+        nextQuoteDraft.hasExplicitSpec ||
         (activeBudget && activeBudget > 0) ||
-        /\b\d+\s*k\b|\b\d{4,7}\b|हजार|लाख|बजट|budget|rupaye|रुपए|रुपये|rs\.?|₹|कोटेशन|कोटिशन|कौटेशन|cotion|quotation|quote|rate|रेट|खर्च|लागत|bill|3-टाइप/i.test(textToSend)
+        /\b\d+\s*k\b|\b\d{4,7}\b|हजार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹|कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|\brates?\b|रेट|खर्च|लागत|\bbill\b|3-टाइप/i.test(textToSend)
       );
 
       const shouldSendImageToChat = Boolean(pendingPhotoBase64 || (!sceneContextPrompt && activeSitePhotoBase64));
@@ -781,6 +1213,12 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
             selectedProducts: chosenProducts || (switchedProject ? [] : lastSelectedProducts),
             sceneContextPrompt,
             regenerateSeed,
+            quoteDraftState: nextQuoteDraft,
+            targetZone,
+            protectedObjects,
+            placementConfirmed,
+            measurementLabel,
+            signal: controller?.signal,
           }),
           new Promise((_, reject) =>
             setTimeout(() => reject(new Error('नेटवर्क टाइमआउट — कृपया पुनः प्रयास करें।')), 45000)
@@ -791,13 +1229,28 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       } finally {
         if (seqAtSend === sessionSeqRef.current) {
           setIsLoading(false);
+          setLoadingStageText('');
           isSendingRef.current = false;
+        }
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
         }
       }
 
-      if (seqAtSend !== sessionSeqRef.current) return;
+      // Discard late/stale responses if project switched or user cancelled/reset
+      if (seqAtSend !== sessionSeqRef.current || projAtSend !== activeProjectIdRef.current) return;
+      if (resp?.aborted) return;
 
       if (resp?.success && resp?.data) {
+        // Count successful guest turn ONLY after response succeeded cleanly (never on failed/cancelled turn)
+        if (!currentUser) {
+          const nextCount = guestMsgCount + 1;
+          setGuestMsgCount(nextCount);
+          if (typeof window !== 'undefined' && window.sessionStorage) {
+            window.sessionStorage.setItem('setu_guest_ai_count', String(nextCount));
+          }
+        }
+
         const payload: SetuAssistantPayload = resp.data;
         if (payload.sceneContextPrompt) {
           setSceneContextPrompt(payload.sceneContextPrompt);
@@ -805,27 +1258,34 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         if (payload.productPickerProjectType) {
           setActiveProjectType(String(payload.productPickerProjectType));
         }
+        if (payload.quoteDraftState) {
+          setQuoteDraftState(payload.quoteDraftState);
+        }
         if (payload.customerBudget && payload.customerBudget > 0) {
           const parsedB = Number(payload.customerBudget);
           setCustomerBudget(parsedB);
           setCustomBudgetInput(String(parsedB));
         }
 
+        const isObsStage = payload.intentMode === 'observation' || payload.interactionStage === 'observation';
         const needsInPlaceEdit = Boolean(
-          payload.visualPreviewReady &&
-            (payload.inPlaceEditRequired || hasActivePhotoFlag) &&
+          !isObsStage &&
+            payload.visualPreviewReady === true &&
+            payload.inPlaceEditRequired === true &&
             !payload.editedImageBase64 &&
             photoToSendB64
         );
         const needsTextRender = Boolean(
-          payload.visualPreviewReady &&
+          !isObsStage &&
+            payload.visualPreviewReady === true &&
+            payload.textRenderRequired === true &&
             !needsInPlaceEdit &&
             !hasActivePhotoFlag &&
             !payload.editedImageBase64 &&
             !payload.renderedImageUrl &&
-            (payload.textRenderRequired || payload.photorealisticPrompt)
+            payload.photorealisticPrompt
         );
-        const turnSiteUri = needsInPlaceEdit ? (photoToSendUri || activeSitePhotoUri || undefined) : undefined;
+        const turnSiteUri = needsInPlaceEdit ? (photoToSendUri || designVersions[0]?.imageUri || activeSitePhotoUri || undefined) : undefined;
         const assistantId = 'a_' + Date.now();
         const assistantMsg: ChatMessage = {
           id: assistantId,
@@ -839,7 +1299,6 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         };
         setMessages((prev) => {
           const combined = [...prev, assistantMsg].slice(-25);
-          // Prune stale heavy base64 images from older turns (>4 assistant turns old) to prevent mobile RAM bloat
           let assistantSeen = 0;
           for (let i = combined.length - 1; i >= 0; i--) {
             if (combined[i].role === 'assistant') {
@@ -866,15 +1325,15 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         if (needsInPlaceEdit) {
           const fallbackEditPrompt =
             payload.inPlaceEditPrompt ||
-            `Preserve the camera angle, room walls and floor footprint while completely decluttering messy loose packets, jars, cables and flash glare in the work zone. Build a spotless modern ${payload.visualPlan?.title || 'requested installation'} (${payload.visualPlan?.finishLabel || 'realistic natural wood and glass showcase finish'}) with crisp architectural edges and warm LED lighting, 8K DSLR photo, no distorted text.`;
+            `Preserve the camera angle, walls, window, sink and existing objects while installing ONLY ${payload.visualPlan?.title || 'requested unit'} cleanly.`;
           triggerInPlaceEdit(
             assistantId,
             photoToSendB64,
             fallbackEditPrompt,
             regenerateSeed,
             Boolean(payload.serverHasPaidImageEditor),
-            renderPromptText,
-            String(payload.productPickerProjectType || effectiveActiveProject || 'custom')
+            String(payload.productPickerProjectType || effectiveActiveProject || 'custom'),
+            textToSend
           );
         } else if (needsTextRender) {
           triggerTextDesignRender(
@@ -889,8 +1348,8 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         const errText =
           resp?.error ||
           (isEn
-            ? 'Could not reach SETU right now. Please try again.'
-            : 'अभी SETU से जुड़ने में दिक्कत आई, कृपया दोबारा प्रयास करें।');
+            ? 'Could not reach SETU right now. Your guest quota was not deducted — please retry.'
+            : 'अभी SETU से जुड़ने में दिक्कत आई — आपका प्रश्न कोटा नहीं काटा गया है, कृपया पुनः प्रयास करें।');
         const errMsg: ChatMessage = {
           id: 'err_' + Date.now(),
           role: 'assistant',
@@ -908,6 +1367,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       activeSitePhotoUri,
       activeSitePhotoBase64,
       customerBudget,
+      quoteDraftState,
       isEn,
       messages,
       scrollToBottom,
@@ -925,6 +1385,13 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       speakText,
       currentUser,
       guestMsgCount,
+      designVersions,
+      currentVersionIdx,
+      currentProjectName,
+      measurementLabel,
+      targetZone,
+      protectedObjects,
+      placementConfirmed,
     ]
   );
 
@@ -1038,138 +1505,287 @@ ${itemsText || '• साइट विज़िट पर तय किया �
   return (
     <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={isDialog} onRequestClose={onClose}>
       <View style={overlayStyle}>
+        {isDialog ? <Pressable style={StyleSheet.absoluteFill} onPress={onClose} /> : null}
         <View style={[styles.container, containerStyle]}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            keyboardVerticalOffset={Platform.OS === 'ios' ? 20 : 0}
+          >
         {/* Clean Master Karigar Header */}
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <View style={styles.headerLogoBox}>
-              <Image source={logoSource} style={styles.headerLogoImg} resizeMode="cover" />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={styles.headerTopRow}>
+            <View style={styles.headerLeft}>
+              <View style={styles.headerLogoBox}>
+                <Image source={logoSource} style={styles.headerLogoImg} resizeMode="cover" />
+              </View>
               <View style={styles.brandRow}>
                 <Text style={styles.brandName}>SETU</Text>
                 <View style={styles.expertPill}>
                   <Text style={styles.expertPillText} numberOfLines={1}>
-                    {isEn ? 'Master Karigar AI' : 'मास्टर कारीगर AI'}
+                    {isEn ? 'Karigar AI' : 'कारीगर AI'}
                   </Text>
                 </View>
               </View>
-              <View style={styles.headerSubRow}>
-                <TouchableOpacity
-                  style={styles.headerLocChip}
-                  onPress={onOpenLocationPicker}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons name="location" size={11} color="#F59E0B" />
-                  <Text style={styles.headerLocText} numberOfLines={1}>
-                    {cityLabel}
-                  </Text>
-                  {onOpenLocationPicker ? (
-                    <Ionicons name="chevron-down" size={11} color="#94A3B8" />
-                  ) : null}
-                </TouchableOpacity>
+            </View>
 
-                <TouchableOpacity
-                  style={[styles.headerBudgetChip, customerBudget > 0 && styles.headerBudgetChipActive]}
-                  onPress={() => setShowBudgetDrawer((v) => !v)}
-                  activeOpacity={0.8}
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                style={[styles.voiceToggleChip, { maxWidth: 74 }, showProjectDrawer && { borderColor: '#38BDF8', backgroundColor: '#0C4A6E' }]}
+                onPress={() => {
+                  setProjectsList(listAiProjects());
+                  setShowProjectDrawer((v) => !v);
+                }}
+                activeOpacity={0.8}
+                accessibilityLabel="Projects"
+              >
+                <Ionicons name="folder-open-outline" size={13} color="#38BDF8" />
+                <Text style={[styles.voiceToggleText, { color: '#E0F2FE', flexShrink: 1 }]} numberOfLines={1}>
+                  {currentProjectName}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.voiceToggleChip,
+                  autoSpeakEnabled ? styles.voiceToggleChipActive : styles.voiceToggleChipMuted,
+                ]}
+                onPress={toggleAutoSpeak}
+                activeOpacity={0.8}
+                accessibilityLabel={autoSpeakEnabled ? 'Mute AI Voice' : 'Enable AI Voice'}
+              >
+                <Ionicons
+                  name={autoSpeakEnabled ? 'volume-high' : 'volume-mute'}
+                  size={13}
+                  color={autoSpeakEnabled ? '#FBBF24' : '#94A3B8'}
+                />
+                <Text
+                  style={[
+                    styles.voiceToggleText,
+                    { color: autoSpeakEnabled ? '#FDE68A' : '#94A3B8' },
+                  ]}
                 >
-                  <Ionicons name="wallet-outline" size={11} color={customerBudget > 0 ? '#34D399' : '#CBD5E1'} />
-                  <Text style={[styles.headerBudgetText, customerBudget > 0 && styles.headerBudgetTextActive]} numberOfLines={1}>
-                    {customerBudget > 0
-                      ? `₹${customerBudget.toLocaleString('en-IN')}`
-                      : isEn
-                      ? 'Set Budget'
-                      : 'बजट सेट'}
-                  </Text>
+                  {autoSpeakEnabled ? 'ON' : isEn ? 'Mute' : 'म्यूट'}
+                </Text>
+              </TouchableOpacity>
+              {messages.length > 0 && (
+                <TouchableOpacity style={styles.iconCircleBtn} onPress={handleResetChat} activeOpacity={0.8}>
+                  <Ionicons name="refresh" size={16} color="#CBD5E1" />
                 </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 3,
-                    paddingHorizontal: 7,
-                    paddingVertical: 3,
-                    borderRadius: 999,
-                    backgroundColor: currentUser ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.18)',
-                    borderWidth: 1,
-                    borderColor: currentUser ? '#34D399' : '#F59E0B',
-                  }}
-                  onPress={() => {
-                    if (!currentUser && onRequestLogin) onRequestLogin();
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name={currentUser ? 'checkmark-circle' : 'lock-open-outline'}
-                    size={11}
-                    color={currentUser ? '#34D399' : '#FBBF24'}
-                  />
-                  <Text
-                    style={{
-                      fontSize: 10,
-                      fontWeight: '800',
-                      color: currentUser ? '#A7F3D0' : '#FDE68A',
-                    }}
-                    numberOfLines={1}
-                  >
-                    {currentUser
-                      ? isEn
-                        ? 'Logged In ✓'
-                        : 'लॉगिन ✓'
-                      : isEn
-                      ? `Demo ${Math.max(0, 2 - guestMsgCount)}/2`
-                      : `डेमो: ${Math.max(0, 2 - guestMsgCount)}/2 बचे`}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              )}
+              <TouchableOpacity
+                style={styles.iconCircleBtn}
+                onPress={() => {
+                  ttsActiveRef.current = false;
+                  speakingMsgIdRef.current = null;
+                  stopSetuVoicePlayback();
+                  setSpeakingMsgId(null);
+                  onClose();
+                }}
+                activeOpacity={0.8}
+                accessibilityLabel="Close AI Studio"
+              >
+                <Ionicons name="close" size={18} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
           </View>
 
-          <View style={styles.headerActions}>
+          <View style={styles.headerSubRow}>
             <TouchableOpacity
-              style={[
-                styles.voiceToggleChip,
-                autoSpeakEnabled ? styles.voiceToggleChipActive : styles.voiceToggleChipMuted,
-              ]}
-              onPress={toggleAutoSpeak}
+              style={styles.headerLocChip}
+              onPress={onOpenLocationPicker}
               activeOpacity={0.8}
             >
-              <Ionicons
-                name={autoSpeakEnabled ? 'volume-high' : 'volume-mute'}
-                size={14}
-                color={autoSpeakEnabled ? '#FBBF24' : '#94A3B8'}
-              />
-              <Text
-                style={[
-                  styles.voiceToggleText,
-                  { color: autoSpeakEnabled ? '#FDE68A' : '#94A3B8' },
-                ]}
-              >
-                {autoSpeakEnabled ? (isEn ? 'Voice ON' : 'आवाज़ ON') : isEn ? 'Muted' : 'म्यूट'}
+              <Ionicons name="location" size={11} color="#F59E0B" />
+              <Text style={styles.headerLocText} numberOfLines={1}>
+                {cityLabel}
+              </Text>
+              {onOpenLocationPicker ? (
+                <Ionicons name="chevron-down" size={11} color="#94A3B8" />
+              ) : null}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.headerBudgetChip, customerBudget > 0 && styles.headerBudgetChipActive]}
+              onPress={() => setShowBudgetDrawer((v) => !v)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="wallet-outline" size={11} color={customerBudget > 0 ? '#34D399' : '#CBD5E1'} />
+              <Text style={[styles.headerBudgetText, customerBudget > 0 && styles.headerBudgetTextActive]} numberOfLines={1}>
+                {customerBudget > 0
+                  ? `₹${customerBudget.toLocaleString('en-IN')}`
+                  : isEn
+                  ? 'Set Budget'
+                  : 'बजट सेट'}
               </Text>
             </TouchableOpacity>
-            {messages.length > 0 && (
-              <TouchableOpacity style={styles.iconCircleBtn} onPress={handleResetChat} activeOpacity={0.8}>
-                <Ionicons name="refresh" size={18} color="#CBD5E1" />
-              </TouchableOpacity>
-            )}
+
             <TouchableOpacity
-              style={styles.iconCircleBtn}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 3,
+                paddingHorizontal: 7,
+                paddingVertical: 3,
+                borderRadius: 999,
+                backgroundColor: currentUser ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.18)',
+                borderWidth: 1,
+                borderColor: currentUser ? '#34D399' : '#F59E0B',
+              }}
               onPress={() => {
-                ttsActiveRef.current = false;
-                speakingMsgIdRef.current = null;
-                stopSetuVoicePlayback();
-                setSpeakingMsgId(null);
-                onClose();
+                if (!currentUser && onRequestLogin) onRequestLogin();
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name="close" size={20} color="#FFFFFF" />
+              <Ionicons
+                name={currentUser ? 'checkmark-circle' : 'lock-open-outline'}
+                size={11}
+                color={currentUser ? '#34D399' : '#FBBF24'}
+              />
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '800',
+                  color: currentUser ? '#A7F3D0' : '#FDE68A',
+                }}
+                numberOfLines={1}
+              >
+                {currentUser
+                  ? isEn
+                    ? 'Logged In ✓'
+                    : 'लॉगिन ✓'
+                  : isEn
+                  ? `Demo ${Math.max(0, 2 - guestMsgCount)}/2`
+                  : `डेमो: ${Math.max(0, 2 - guestMsgCount)}/2 बचे`}
+              </Text>
             </TouchableOpacity>
+
+            {FEATURE_FLAGS.ENABLE_VOICE_CONTROLS && (
+              <>
+                <TouchableOpacity
+                  style={styles.headerBudgetChip}
+                  onPress={handleCycleVoiceSpeed}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.headerBudgetText}>{voiceSpeed}x 🔊</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.headerBudgetChip, showVoiceTranscript && styles.headerBudgetChipActive]}
+                  onPress={() => setShowVoiceTranscript((v) => !v)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.headerBudgetText, showVoiceTranscript && styles.headerBudgetTextActive]}>
+                    📝 {isEn ? 'Transcript' : 'ट्रांसक्रिप्ट'}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            )}
+
+            {FEATURE_FLAGS.ENABLE_GUIDED_VIDEO_CAPTURE && (
+              <TouchableOpacity
+                style={styles.headerBudgetChip}
+                onPress={() => setShowGuidedCapture(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.headerBudgetText}>🎥 {isEn ? 'Guided Photo' : 'गाइडेड फोटो'}</Text>
+              </TouchableOpacity>
+            )}
+
+            {FEATURE_FLAGS.ENABLE_INTERACTIVE_2D_3D_PLANNER && (
+              <TouchableOpacity
+                style={styles.headerBudgetChip}
+                onPress={() => setShowSpacePlanner(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.headerBudgetText}>📐 {isEn ? '2D/3D Plan' : '2D/3D प्लानर'}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
+
+        {FEATURE_FLAGS.ENABLE_VOICE_CONTROLS && showVoiceTranscript && (
+          <View style={styles.budgetDrawer}>
+            <Text style={styles.budgetDrawerLabel}>
+              📝 {isEn ? 'Latest Voice Transcript:' : 'वॉयस ट्रांसक्रिप्ट (लिखित रूप):'}
+            </Text>
+            <Text style={{ color: '#E2E8F0', fontSize: 12, lineHeight: 18 }}>
+              {sanitizeAiDisplayText(
+                [...messages].reverse().find((m) => m.role === 'assistant')?.text ||
+                  (isEn ? 'Ask any renovation or cost question to see transcript.' : 'कोई भी डिज़ाइन या रेट प्रश्न पूछें — पूरा उत्तर यहाँ दिखेगा।')
+              )}
+            </Text>
+          </View>
+        )}
+
+        {/* Per-Project Memory Manager Drawer (New, Resume, Rename, Save, Export, Delete) */}
+        {showProjectDrawer && (
+          <View style={styles.projectDrawer}>
+            <View style={styles.projectDrawerTopRow}>
+              <Text style={styles.projectDrawerTitle}>
+                📁 {isEn ? 'Saved Rooms & Projects' : 'मेरे सेव प्रोजेक्ट्स (मेमोरी)'}
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <TouchableOpacity style={styles.projNewBtn} onPress={handleCreateNewProject}>
+                  <Text style={styles.projNewText}>+ {isEn ? 'New' : 'नया प्रोजेक्ट'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.projBtnSmall} onPress={handleSaveCurrentProject}>
+                  <Text style={styles.projBtnSmallText}>💾 {isEn ? 'Save' : 'सेव'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.projBtnSmall}
+                  onPress={() => {
+                    const target = listAiProjects().find((x) => x.id === currentProjectId);
+                    if (target) {
+                      const ok = exportAiProjectJson(target);
+                      if (ok) {
+                        showAppAlert(
+                          isEn ? 'Exported' : 'एक्सपोर्ट हुआ',
+                          isEn ? 'Project JSON exported cleanly.' : 'प्रोजेक्ट बैकअप फ़ाइल डाउनलोड हो गई।'
+                        );
+                      }
+                    }
+                  }}
+                >
+                  <Text style={styles.projBtnSmallText}>📤 {isEn ? 'Export' : 'Export'}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.projRenameRow}>
+              <TextInput
+                style={styles.projRenameInput}
+                value={renameProjectText}
+                onChangeText={setRenameProjectText}
+                placeholder={isEn ? 'Rename current project...' : 'प्रोजेक्ट का नाम बदलें...'}
+                placeholderTextColor="#64748B"
+              />
+              <TouchableOpacity style={styles.projBtnSmall} onPress={handleRenameProject}>
+                <Text style={styles.projBtnSmallText}>{isEn ? 'Rename' : 'नाम बदलें'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+                {projectsList.map((proj) => {
+                  const isAct = proj.id === currentProjectId;
+                  return (
+                    <View key={proj.id} style={[styles.projItemPill, isAct && styles.projItemPillActive]}>
+                      <TouchableOpacity onPress={() => handleSelectProject(proj.id)}>
+                        <Text style={[styles.projItemText, isAct && { color: '#0F172A', fontWeight: '900' }]}>
+                          {proj.name} ({proj.messages?.length || 0})
+                        </Text>
+                      </TouchableOpacity>
+                      {projectsList.length > 1 && (
+                        <TouchableOpacity onPress={() => handleDeleteProject(proj.id)} style={{ marginLeft: 4 }}>
+                          <Ionicons name="trash-outline" size={13} color={isAct ? '#7F1D1D' : '#F87171'} />
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
+          </View>
+        )}
 
         {/* Expandable Top Budget Selector Drawer */}
         {showBudgetDrawer && (
@@ -1233,12 +1849,14 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                 <Image source={logoSource} style={styles.welcomeAvatarImg} resizeMode="cover" />
               </View>
               <Text style={styles.welcomeTitle}>
-                {isEn ? 'Namaste Friends! Welcome to SETU' : 'नमस्ते दोस्तों! आपका स्वागत है हमारे SETU पर'}
+                {isEn
+                  ? 'Aapko kya kaam karwana hai? (What work do you need?)'
+                  : 'नमस्ते! आपको क्या काम करवाना है? (Aapko kya kaam karwana hai?)'}
               </Text>
               <Text style={styles.welcomeSub}>
                 {isEn
-                  ? 'Your Master Karigar for any work in the world. First preview realistic models crafted from different raw material grades right inside your photo — and when ready, unlock your 3-Way Smart Quotation (Karigar Only / Maal+Karigar / Raw Maal Only).'
-                  : 'हर काम का उस्ताद! पहले अपनी जगह की फोटो या जरूरत बताएं — अलग-अलग कच्चे माल में असली मॉडल बनाकर देखें। जब डिज़ाइन दिल को भा जाए, तब एक क्लिक में 3-टाइप कोटेशन पाएं!'}
+                  ? 'Tell me your room, repair issue, or quote need — one clear step at a time. Upload a photo anytime to inspect or preview real material changes without cropping.'
+                  : 'बताएं — नया काम (किचन, अलमारी, बेड), रेट/बजट कोटेशन, या घर की कोई मरम्मत? एक बार में एक साफ सवाल या अपनी जगह की फोटो भेजकर सही डिज़ाइन व खर्च देखें।'}
               </Text>
               <TouchableOpacity
                 style={styles.welcomeVoiceBtn}
@@ -1334,9 +1952,11 @@ ${itemsText || '• साइट विज़िट पर तय किया �
               }
 
               const p = msg.payload;
+              const prevUserMsg = [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user')?.text || '';
               const normalizedType = normalizeProjectType(
                 p?.productPickerProjectType || activeProjectType,
-                msg.text
+                p?.productPickerProjectType && p.productPickerProjectType !== 'custom' ? '' : prevUserMsg,
+                activeProjectType
               );
               const matchedPros = p
                 ? rankContractorsForProject({
@@ -1453,11 +2073,67 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       </View>
                     ) : null}
 
+                    {/* Structured Repair Diagnosis Card (visible issue, uncertainty, trade, scope, reference basis) */}
+                    {p?.repairDiagnosis ? (
+                      <View style={styles.diagCard}>
+                        <View style={styles.diagHdr}>
+                          <Text style={styles.diagTitle}>
+                            🩺 {isEn ? 'Repair Diagnosis & Inspection' : 'तकनीकी जांच विवरण (Repair Diagnosis)'}
+                          </Text>
+                          {p.repairDiagnosis.needsQualifiedInspection ? (
+                            <View style={styles.diagInspectBadge}>
+                              <Text style={styles.diagInspectText}>
+                                ⚠️ {isEn ? 'Inspection Needed' : 'साइट जांच जरूरी'}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.diagLine}>
+                          <Text style={styles.diagBold}>{isEn ? 'Visible / Indicated: ' : 'संभावित समस्या: '}</Text>
+                          {p.repairDiagnosis.visibleIssue}
+                        </Text>
+                        <Text style={styles.diagLine}>
+                          <Text style={styles.diagBold}>{isEn ? 'Trade & Scope: ' : 'कारीगर व कार्य: '}</Text>
+                          {p.repairDiagnosis.tradeLabel} • {p.repairDiagnosis.likelyScope}
+                        </Text>
+                        <Text style={styles.diagLine}>
+                          <Text style={styles.diagBold}>{isEn ? 'Estimated Time: ' : 'अनुमानित समय: '}</Text>
+                          {p.repairDiagnosis.timeRange}
+                        </Text>
+                        <Text style={styles.diagMuted}>
+                          ❓ {isEn ? 'Uncertainty: ' : 'अनिश्चितता: '}{p.repairDiagnosis.uncertainty}
+                        </Text>
+                        {Array.isArray(p.repairDiagnosis.neededInfo) && p.repairDiagnosis.neededInfo.length > 0 ? (
+                          <Text style={styles.diagMuted}>
+                            📌 {isEn ? 'Still needed: ' : 'और जानकारी चाहिए: '}{p.repairDiagnosis.neededInfo.join(' • ')}
+                          </Text>
+                        ) : null}
+                        <Text style={styles.diagBasis}>{p.repairDiagnosis.referenceBasis}</Text>
+                        {p.repairDiagnosis.askAnotherAngle ? (
+                          <TouchableOpacity
+                            style={styles.diagPhotoBtn}
+                            onPress={() => handleAttachPhoto('gallery')}
+                            activeOpacity={0.85}
+                          >
+                            <Ionicons name="camera-outline" size={14} color="#FDE68A" />
+                            <Text style={styles.diagPhotoBtnText}>
+                              {isEn ? 'Add 2nd Angle Photo / Reference Size' : '📸 दूसरा एंगल / नाप फोटो जोड़ें'}
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    ) : null}
+
                     {/* Visual Model Canvas */}
                     {p?.visualPreviewReady && p?.visualPlan ? (
                       <SpaceDesignCanvas
-                        userPhotoUri={p.sitePhotoUri || (p.inPlaceEditRequired ? activeSitePhotoUri : undefined)}
+                        userPhotoUri={p.sitePhotoUri || (p.inPlaceEditRequired ? (designVersions[0]?.imageUri || activeSitePhotoUri) : undefined)}
                         renderedImageUri={p.editedImageBase64 || p.renderedImageUrl}
+                        lastGoodImageUri={
+                          currentVersionIdx >= 0 && designVersions[currentVersionIdx]?.imageUri
+                            ? designVersions[currentVersionIdx].imageUri
+                            : activeSitePhotoUri
+                        }
                         isEditingPhoto={Boolean(p.isEditingInPhoto)}
                         isTextRender={Boolean(p.isTextRenderLoading)}
                         engineBadge={p.activeImageEngine}
@@ -1466,16 +2142,19 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                           const hdPrompt =
                             p.photorealisticPrompt ||
                             `Crisp 8K architectural interior photograph of spotless modern ${p.visualPlan?.title || 'custom interior woodwork'}, crafted with ${p.visualPlan?.finishLabel || 'natural wood and matte laminate'}, warm LED lighting, no clutter, no text`;
-                          if (p.inPlaceEditRequired && activeSitePhotoBase64) {
+                          const retryBasePhoto =
+                            (currentVersionIdx >= 0 && designVersions[currentVersionIdx]?.imageUri) ||
+                            activeSitePhotoBase64;
+                          if (p.inPlaceEditRequired && retryBasePhoto) {
                             triggerInPlaceEdit(
                               msg.id,
-                              activeSitePhotoBase64,
+                              retryBasePhoto,
                               p.inPlaceEditPrompt ||
-                                `Preserve the room camera angle, walls and floor footprint while completely decluttering messy loose items, bags and flash glare. Install a crisp, spotless modern ${p.visualPlan?.title || 'requested finish'} with clean edges and warm LED lighting.`,
+                                `Preserve the room camera angle, walls, window, sink and fixtures while building a clean ${p.visualPlan?.title || 'requested finish'}.`,
                               Math.floor(Math.random() * 900000) + 100,
                               Boolean(p.serverHasPaidImageEditor),
-                              hdPrompt,
-                              normalizedType
+                              normalizedType,
+                              msg.text
                             );
                           } else {
                             triggerTextDesignRender(
@@ -1489,6 +2168,18 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                         }}
                         visualPlan={p.visualPlan}
                         language={language}
+                        designVersions={designVersions}
+                        currentVersionIdx={currentVersionIdx}
+                        canUndo={currentVersionIdx > 0}
+                        canRedo={currentVersionIdx >= 0 && currentVersionIdx < designVersions.length - 1}
+                        onUndo={handleUndoDesign}
+                        onRedo={handleRedoDesign}
+                        onSelectVersion={(vIdx) => applyDesignVersionAtIndex(vIdx)}
+                        onApproveVersion={handleApproveVersion}
+                        onSaveProject={handleSaveCurrentProject}
+                        approvedVersionId={approvedVersionId}
+                        targetZone={p.targetZone || targetZone}
+                        protectedObjects={p.protectedObjects || protectedObjects}
                         userFeedback={p.customerFeedback || null}
                         onFeedback={(rating, comment) => {
                           setMessages((prev) =>
@@ -1636,7 +2327,27 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                         quotation={p.threeWayQuotations}
                         matchedPro={matchedPro}
                         language={language}
-                        onBookMode={(mode: QuoteModeKey, amount: number, summaryText: string) => {
+                        onSaveQuote={() => handleSaveCurrentProject()}
+                        onPostOpenRequest={
+                          onOpenBudgetJobPost
+                            ? (summaryText, budgetVal) => {
+                                onClose();
+                                onOpenBudgetJobPost({
+                                  title: summaryText,
+                                  category: p?.tradeCategory || 'general',
+                                  budget: budgetVal > 0 ? budgetVal : undefined,
+                                });
+                              }
+                            : undefined
+                        }
+                        onBookMode={(
+                          mode: QuoteModeKey,
+                          amount: number,
+                          summaryText: string,
+                          editedItems,
+                          editedLabor,
+                          editedMaterial
+                        ) => {
                           void ApiService.submitAiFeedback({
                             rating: 'like',
                             quoteMode: mode,
@@ -1645,6 +2356,15 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                             selectedProducts: lastSelectedProducts,
                           });
                           if (!matchedPro) {
+                            if (onOpenBudgetJobPost) {
+                              onClose();
+                              onOpenBudgetJobPost({
+                                title: summaryText,
+                                category: p?.tradeCategory || 'general',
+                                budget: amount > 0 ? amount : undefined,
+                              });
+                              return;
+                            }
                             onClose();
                             onFilterCategory(p?.tradeCategory || 'all');
                             return;
@@ -1659,19 +2379,25 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                               : matchedPro.dailyWageRate
                               ? 'दिहाड़ी'
                               : 'भाव_पूछें';
+                          const laborEst =
+                            editedLabor !== undefined
+                              ? editedLabor
+                              : Number(p.threeWayQuotations?.onlyKarigar?.laborTotal || 0);
+                          const matEst =
+                            editedMaterial !== undefined
+                              ? editedMaterial
+                              : Number(p.threeWayQuotations?.materialAndKarigar?.materialTotal || 0);
+                          const itemsNote =
+                            Array.isArray(editedItems) && editedItems.length > 0
+                              ? ` • सामग्री: ${editedItems.slice(0, 3).map((x) => x.name).join(', ')}`
+                              : '';
                           onClose();
                           onBookContractor(matchedPro, {
                             mode: chosenMode,
                             includeMaterials: mode === 'material_and_karigar',
-                            initialLaborEstimate:
-                              mode === 'only_material'
-                                ? 0
-                                : Number(p.threeWayQuotations?.onlyKarigar?.laborTotal || 0),
-                            initialMaterialEstimate:
-                              mode === 'material_and_karigar'
-                                ? Number(p.threeWayQuotations?.materialAndKarigar?.materialTotal || 0)
-                                : 0,
-                            description: `${summaryText} • अनुमान: ₹${Number(amount || 0).toLocaleString('en-IN')}`,
+                            initialLaborEstimate: mode === 'only_material' ? 0 : laborEst,
+                            initialMaterialEstimate: mode === 'material_and_karigar' ? matEst : 0,
+                            description: `${summaryText}${itemsNote} • अनुमान: ₹${Number(amount || 0).toLocaleString('en-IN')}`,
                           });
                         }}
                         onChangeMaterials={() => setManualPickerMsgId(msg.id)}
@@ -1962,42 +2688,161 @@ ${itemsText || '• साइट विज़िट पर तय किया �
             <View style={styles.loadingRow}>
               <ActivityIndicator size="small" color="#F59E0B" />
               <Text style={styles.loadingText}>
-                {isEn ? 'SETU is crafting your model & rates...' : 'SETU आपका मॉडल और कच्चा माल हिसाब तैयार कर रहा है...'}
+                {loadingStageText ||
+                  (isEn ? 'SETU is processing your request...' : 'SETU आपका अनुरोध जांच रहा है...')}
               </Text>
+              <TouchableOpacity style={styles.cancelReqBtn} onPress={handleCancelRequest}>
+                <Text style={styles.cancelReqText}>{isEn ? 'Cancel' : 'रद्द करें'}</Text>
+              </TouchableOpacity>
             </View>
           )}
         </ScrollView>
 
-        {/* Bottom Clean Chat Composer */}
+        {/* Bottom Clean Chat Composer with Zone, Protection & Attachment Controls */}
         <View style={styles.composerWrap}>
-          {pendingPhotoUri ? (
-            <View style={styles.pendingPhotoStrip}>
-              <Image source={{ uri: pendingPhotoUri }} style={styles.pendingThumb} />
-              <Text style={styles.pendingPhotoLabel} numberOfLines={1}>
-                {isEn
-                  ? 'Photo ready — tell SETU what to build (e.g. "build double bed here") or tap Send'
-                  : 'फोटो तैयार है — लिखें क्या बनवाना है (जैसे "यहाँ बेड बनाना है") या भेजें ➤'}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setPendingPhotoUri('');
-                  setPendingPhotoBase64('');
-                }}
-              >
-                <Ionicons name="close-circle" size={20} color="#EF4444" />
-              </TouchableOpacity>
-            </View>
-          ) : activeSitePhotoUri ? (
-            <View style={styles.pendingPhotoStrip}>
-              <Image source={{ uri: activeSitePhotoUri }} style={styles.pendingThumb} />
-              <Text style={styles.pendingPhotoLabel} numberOfLines={1}>
-                {isEn
-                  ? 'Active room photo attached for edits — tap × to switch room/photo'
-                  : 'आपकी जगह की फोटो सक्रिय है — नई जगह देखने के लिए × दबाकर हटाएं'}
-              </Text>
-              <TouchableOpacity onPress={handleClearActiveSitePhoto}>
-                <Ionicons name="close-circle" size={20} color="#94A3B8" />
-              </TouchableOpacity>
+          {(pendingPhotoUri || activeSitePhotoUri) ? (
+            <View style={styles.activePhotoCard}>
+              <View style={styles.pendingPhotoStrip}>
+                <Pressable
+                  onPress={(e: any) => {
+                    const lx = Number(e?.nativeEvent?.locationX ?? -1);
+                    if (lx >= 0) {
+                      const ratio = lx / 56;
+                      const pickedZone =
+                        ratio < 0.35 ? 'Left Wall' : ratio > 0.65 ? 'Right Wall' : 'Center';
+                      setTargetZone(pickedZone);
+                    }
+                  }}
+                >
+                  <Image
+                    source={{ uri: pendingPhotoUri || activeSitePhotoUri }}
+                    style={styles.pendingThumbLarge}
+                    resizeMode="contain"
+                  />
+                </Pressable>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.pendingPhotoLabel} numberOfLines={2}>
+                    {pendingPhotoUri
+                      ? isEn
+                        ? 'Photo ready — mark target area & protected objects, or type instructions'
+                        : 'फोटो तैयार — नीचे काम की जगह व सुरक्षित वस्तु चुनें या सीधा लिखें'
+                      : isEn
+                      ? 'Active room memory — tap Replace or × Clear to switch rooms cleanly'
+                      : 'कमरे की फोटो सक्रिय है — नई जगह के लिए बदलें या × दबाएं'}
+                  </Text>
+                  <View style={styles.photoActionMiniRow}>
+                    <TouchableOpacity
+                      style={styles.photoMiniBtn}
+                      onPress={() => handleAttachPhoto('gallery')}
+                    >
+                      <Text style={styles.photoMiniBtnText}>🔄 {isEn ? 'Replace' : 'फोटो बदलें'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.photoMiniBtn, { borderColor: '#EF4444' }]}
+                      onPress={() => {
+                        if (pendingPhotoUri && !activeSitePhotoUri) {
+                          setPendingPhotoUri('');
+                          setPendingPhotoBase64('');
+                        } else {
+                          handleClearActiveSitePhoto();
+                        }
+                      }}
+                    >
+                      <Text style={[styles.photoMiniBtnText, { color: '#FCA5A5' }]}>
+                        ✕ {isEn ? 'Remove' : 'हटाएं'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+
+              {/* Target Zone Selector & Protected Objects Strip */}
+              <View style={styles.zoneProtectWrap}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
+                  <Text style={styles.zoneMiniLabel}>{isEn ? 'Zone:' : 'जगह:'}</Text>
+                  {['Left Wall', 'Center', 'Right Wall', 'Full Wall'].map((z) => {
+                    const act = targetZone === z;
+                    return (
+                      <TouchableOpacity
+                        key={z}
+                        style={[styles.zoneChipBtn, act && styles.zoneChipBtnActive]}
+                        onPress={() => setTargetZone(act ? '' : z)}
+                      >
+                        <Text style={[styles.zoneChipText, act && { color: '#0F172A', fontWeight: '900' }]}>
+                          {z}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, alignItems: 'center', marginTop: 4 }}>
+                  <Text style={styles.zoneMiniLabel}>{isEn ? 'Keep safe:' : 'बचाएं:'}</Text>
+                  {['Window', 'Sink', 'Kettle', 'Door', 'Tiles'].map((obj) => {
+                    const isProt = protectedObjects.includes(obj);
+                    return (
+                      <TouchableOpacity
+                        key={obj}
+                        style={[styles.protChipBtn, isProt && styles.protChipBtnActive]}
+                        onPress={() =>
+                          setProtectedObjects((prev) =>
+                            isProt ? prev.filter((x) => x !== obj) : [...prev, obj]
+                          )
+                        }
+                      >
+                        <Text style={[styles.protChipText, isProt && { color: '#064E3B', fontWeight: '900' }]}>
+                          {isProt ? `✓ ${obj}` : `+ ${obj}`}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <TouchableOpacity
+                    style={[styles.protChipBtn, placementConfirmed && { borderColor: '#38BDF8', backgroundColor: '#0C4A6E' }]}
+                    onPress={() => setPlacementConfirmed((v) => !v)}
+                  >
+                    <Text style={{ color: '#E0F2FE', fontSize: 10, fontWeight: '800' }}>
+                      {placementConfirmed ? '✓ Placement Confirmed' : 'Confirm Placement'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={styles.customProtRow}>
+                  <TextInput
+                    style={styles.customProtInput}
+                    value={customProtectedInput}
+                    onChangeText={setCustomProtectedInput}
+                    placeholder={isEn ? '+ Protect custom object / Add approx size (e.g. 8x7 ft)' : '+ सुरक्षित वस्तु या साइज लिखें (जैसे blue window / 8x7 ft)'}
+                    placeholderTextColor="#64748B"
+                    onSubmitEditing={() => {
+                      const v = customProtectedInput.trim();
+                      if (v) {
+                        if (/\d+\s*[x×*]\s*\d+|ft|फीट|inch/i.test(v)) {
+                          setMeasurementLabel(v);
+                        } else if (!protectedObjects.includes(v)) {
+                          setProtectedObjects((prev) => [...prev, v]);
+                        }
+                        setCustomProtectedInput('');
+                      }
+                    }}
+                  />
+                  {customProtectedInput.trim() ? (
+                    <TouchableOpacity
+                      style={styles.projBtnSmall}
+                      onPress={() => {
+                        const v = customProtectedInput.trim();
+                        if (/\d+\s*[x×*]\s*\d+|ft|फीट|inch/i.test(v)) {
+                          setMeasurementLabel(v);
+                        } else if (!protectedObjects.includes(v)) {
+                          setProtectedObjects((prev) => [...prev, v]);
+                        }
+                        setCustomProtectedInput('');
+                      }}
+                    >
+                      <Text style={styles.projBtnSmallText}>{isEn ? 'Add' : 'जोड़ें'}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
             </View>
           ) : null}
 
@@ -2071,8 +2916,42 @@ ${itemsText || '• साइट विज़िट पर तय किया �
             </TouchableOpacity>
           </View>
         </View>
+          </KeyboardAvoidingView>
         </View>
       </View>
+
+      {FEATURE_FLAGS.ENABLE_GUIDED_VIDEO_CAPTURE && (
+        <GuidedVideoCaptureModal
+          visible={showGuidedCapture}
+          onClose={() => setShowGuidedCapture(false)}
+          language={language}
+          onComplete={(captured) => {
+            const first = captured[0]?.media;
+            if (first) {
+              setPendingPhotoUri(first.uri);
+              setPendingPhotoBase64(first.base64 || first.uri);
+              setInputText((prev) =>
+                prev.trim()
+                  ? prev
+                  : isEn
+                  ? `Captured ${captured.length} guided room angle(s). Suggest layout & material.`
+                  : `${captured.length} गाइडेड एंगल फोटो लिए गए हैं। इस जगह के लिए सही डिज़ाइन व अनुमान बताएं।`
+              );
+            }
+          }}
+        />
+      )}
+
+      {FEATURE_FLAGS.ENABLE_INTERACTIVE_2D_3D_PLANNER && (
+        <InteractiveSpacePlannerModal
+          visible={showSpacePlanner}
+          onClose={() => setShowSpacePlanner(false)}
+          language={language}
+          onApplyLayout={(summaryPrompt) => {
+            setInputText(summaryPrompt);
+          }}
+        />
+      )}
     </Modal>
   );
 };
@@ -2086,32 +2965,36 @@ const styles = StyleSheet.create({
     backgroundColor: '#020617',
   },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: Platform.OS === 'ios' ? 48 : 14,
+    flexDirection: 'column',
+    gap: 7,
+    paddingTop: Platform.OS === 'ios' ? 48 : 12,
     paddingBottom: 10,
     paddingHorizontal: 12,
     backgroundColor: '#0F172A',
     borderBottomWidth: 1,
     borderBottomColor: '#1E293B',
   },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     flex: 1,
     minWidth: 0,
-    overflow: 'hidden',
-    marginRight: 6,
   },
   headerLogoBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 9,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#334155',
+    flexShrink: 0,
   },
   headerLogoImg: {
     width: '100%',
@@ -2120,11 +3003,14 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
+    flex: 1,
+    minWidth: 0,
+    flexWrap: 'wrap',
   },
   brandName: {
     color: '#FFFFFF',
-    fontSize: 16.5,
+    fontSize: 15.5,
     fontWeight: '900',
     letterSpacing: 0.6,
   },
@@ -2135,6 +3021,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
+    flexShrink: 0,
   },
   expertPillText: {
     color: '#FBBF24',
@@ -2145,7 +3032,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: 4,
     flexWrap: 'wrap',
   },
   headerLocChip: {
@@ -2153,10 +3039,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
     backgroundColor: '#1E293B',
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     borderRadius: 10,
-    maxWidth: 112,
+    maxWidth: 195,
     flexShrink: 1,
   },
   headerLocText: {
@@ -2193,15 +3079,15 @@ const styles = StyleSheet.create({
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     flexShrink: 0,
   },
   voiceToggleChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
     borderRadius: 14,
     borderWidth: 1,
   },
@@ -2218,9 +3104,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   iconCircleBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: '#1E293B',
     alignItems: 'center',
     justifyContent: 'center',
@@ -2773,7 +3659,11 @@ const styles = StyleSheet.create({
     borderTopColor: '#1E293B',
     paddingHorizontal: 10,
     paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+    paddingBottom: Platform.select({
+      web: 'max(12px, env(safe-area-inset-bottom, 12px))' as any,
+      ios: 24,
+      default: 12,
+    }),
   },
   pendingPhotoStrip: {
     flexDirection: 'row',
@@ -2857,5 +3747,267 @@ const styles = StyleSheet.create({
   sendBtnDisabled: {
     backgroundColor: '#475569',
     opacity: 0.6,
+  },
+  projectDrawer: {
+    backgroundColor: '#0F172A',
+    borderBottomWidth: 1,
+    borderBottomColor: '#334155',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 6,
+  },
+  projectDrawerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  projectDrawerTitle: {
+    color: '#38BDF8',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
+  projNewBtn: {
+    backgroundColor: '#0284C7',
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+  },
+  projNewText: {
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  projBtnSmall: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  projBtnSmallText: {
+    color: '#FDE68A',
+    fontSize: 10,
+    fontWeight: '800',
+  },
+  projRenameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  projRenameInput: {
+    flex: 1,
+    backgroundColor: '#020617',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 7,
+    color: '#FFFFFF',
+    fontSize: 11,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  projItemPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  projItemPillActive: {
+    backgroundColor: '#F59E0B',
+    borderColor: '#F59E0B',
+  },
+  projItemText: {
+    color: '#E2E8F0',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  diagCard: {
+    backgroundColor: '#172554',
+    borderWidth: 1,
+    borderColor: '#3B82F6',
+    borderRadius: 11,
+    padding: 10,
+    marginTop: 8,
+    gap: 4,
+  },
+  diagHdr: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 2,
+  },
+  diagTitle: {
+    color: '#93C5FD',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  diagInspectBadge: {
+    backgroundColor: '#7F1D1D',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  diagInspectText: {
+    color: '#FECACA',
+    fontSize: 9.5,
+    fontWeight: '800',
+  },
+  diagLine: {
+    color: '#F1F5F9',
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  diagBold: {
+    color: '#FDE68A',
+    fontWeight: '800',
+  },
+  diagMuted: {
+    color: '#CBD5E1',
+    fontSize: 10.5,
+    lineHeight: 15,
+  },
+  diagBasis: {
+    color: '#6EE7B7',
+    fontSize: 9.5,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  diagPhotoBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 5,
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 8,
+    paddingVertical: 6,
+  },
+  diagPhotoBtnText: {
+    color: '#FDE68A',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  cancelReqBtn: {
+    backgroundColor: '#7F1D1D',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 7,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    marginLeft: 'auto',
+  },
+  cancelReqText: {
+    color: '#FECACA',
+    fontSize: 10.5,
+    fontWeight: '800',
+  },
+  activePhotoCard: {
+    backgroundColor: '#0F172A',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#334155',
+    padding: 8,
+    marginBottom: 6,
+    gap: 6,
+  },
+  pendingThumbLarge: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    backgroundColor: '#020617',
+    borderWidth: 1,
+    borderColor: '#475569',
+  },
+  photoActionMiniRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  photoMiniBtn: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  photoMiniBtnText: {
+    color: '#E2E8F0',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  zoneProtectWrap: {
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
+    paddingTop: 5,
+  },
+  zoneMiniLabel: {
+    color: '#94A3B8',
+    fontSize: 10,
+    fontWeight: '800',
+    marginRight: 2,
+  },
+  zoneChipBtn: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  zoneChipBtnActive: {
+    backgroundColor: '#F59E0B',
+    borderColor: '#F59E0B',
+  },
+  zoneChipText: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  protChipBtn: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  protChipBtnActive: {
+    backgroundColor: '#6EE7B7',
+    borderColor: '#10B981',
+  },
+  protChipText: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  customProtRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 5,
+  },
+  customProtInput: {
+    flex: 1,
+    backgroundColor: '#020617',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 7,
+    color: '#FFFFFF',
+    fontSize: 10.5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
 });

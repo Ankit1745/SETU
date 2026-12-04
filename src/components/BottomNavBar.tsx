@@ -6,8 +6,8 @@ import { useResponsive } from '../hooks/useResponsive';
 
 interface BottomNavBarProps {
   language: Language;
-  activeTab: 'home' | 'quick' | 'estimator' | 'partner' | 'profile';
-  onTabPress: (tab: 'home' | 'quick' | 'estimator' | 'partner' | 'profile') => void;
+  activeTab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile';
+  onTabPress: (tab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile') => void;
 }
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({
@@ -16,7 +16,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   onTabPress,
 }) => {
   const t = TRANSLATIONS[language];
-  const { isDesktop, isTabletOrDesktop } = useResponsive();
+  const { isDesktop, isTabletOrDesktop, isCompactPhone } = useResponsive();
 
   // Desktop (>= 1024px) displays navigation directly in the top Header bar
   if (isDesktop) {
@@ -91,7 +91,31 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
         </Text>
       </TouchableOpacity>
 
-      {/* 4. Partner Hub */}
+      {/* 4. My Bookings */}
+      <TouchableOpacity
+        style={styles.tabItem}
+        activeOpacity={0.8}
+        onPress={() => onTabPress('bookings')}
+      >
+        <View style={[styles.iconWrap, activeTab === 'bookings' && styles.iconWrapActive]}>
+          <Ionicons
+            name={activeTab === 'bookings' ? 'receipt' : 'receipt-outline'}
+            size={19}
+            color={activeTab === 'bookings' ? '#FFFFFF' : '#94A3B8'}
+          />
+        </View>
+        <Text
+          style={[
+            styles.tabLabel,
+            activeTab === 'bookings' && styles.tabLabelActive,
+          ]}
+          numberOfLines={1}
+        >
+          {isCompactPhone ? (language === 'en' ? 'Bookings' : language === 'hinglish' ? 'Bookings' : 'बुकिंग्स') : t.navBookings}
+        </Text>
+      </TouchableOpacity>
+
+      {/* 5. Partner Hub */}
       <TouchableOpacity
         style={styles.tabItem}
         activeOpacity={0.8}
@@ -109,12 +133,13 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
             styles.tabLabel,
             activeTab === 'partner' && { color: '#FB923C', fontWeight: '900' },
           ]}
+          numberOfLines={1}
         >
           {t.navPartner}
         </Text>
       </TouchableOpacity>
 
-      {/* 5. Account / Profile */}
+      {/* 6. Account / Profile */}
       <TouchableOpacity
         style={styles.tabItem}
         activeOpacity={0.8}

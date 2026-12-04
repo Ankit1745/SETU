@@ -109,7 +109,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'ONLINE_ESCROW'>('CASH');
   const [daysCount, setDaysCount] = useState<string>('1'); // Default: 1 day
   const [thekaUnits, setThekaUnits] = useState<string>(
-    String(initialModeObj?.defaultUnits || 150)
+    initialModeObj?.defaultUnits && initialModeObj.defaultUnits !== 150
+      ? String(initialModeObj.defaultUnits)
+      : '1'
   );
   const [includeHelper, setIncludeHelper] = useState<boolean>(false); // Default: false (0 helpers)
   const [includeMaterialsCombo, setIncludeMaterialsCombo] = useState<boolean>(initialIncludeMaterials); // Default: false (0 materials)
@@ -120,6 +122,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   // Real Media attachments (Photo / Video of the problem or site)
   const [attachedMedia, setAttachedMedia] = useState<MediaAttachment[]>([]);
+  const [scheduledDate, setScheduledDate] = useState<string>('आज / तत्काल');
+  const [scheduledWindow, setScheduledWindow] = useState<string>('10:00 AM - 01:00 PM');
+  const [utrRef, setUtrRef] = useState<string>('');
+  const [useRewardCoins, setUseRewardCoins] = useState<boolean>(false);
   const { getModalStyles } = useResponsive();
   const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
 
@@ -237,13 +243,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   const handleAddMedia = async (type: 'photo' | 'video') => {
     try {
+      if (type === 'video') {
+        showAppAlert(
+          isHindi ? 'वीडियो अपलोड (फोटो/स्नैपशॉट सहायता)' : 'Video / Site Clip Helper',
+          isHindi
+            ? 'तेज व सटीक कोटेशन के लिए गैलरी से साइट की स्पष्ट फोटो या वीडियो स्नैपशॉट चुनें — वास्तविक फाइल ही सर्वर पर सेव होगी।'
+            : 'Please pick a clear site photo or snapshot from gallery; authentic media uploads securely to server.'
+        );
+      }
       const picked = await pickImageFromGallery();
       if (!picked || !picked.base64) return;
 
       const uploadRes = await ApiService.uploadFile(
         picked.base64,
         picked.name || (type === 'photo' ? 'site_photo.jpg' : 'site_snapshot.jpg'),
-        'portfolio'
+        'portfolio',
+        true,
+        contractor.id
       );
 
       if (uploadRes && uploadRes.success && (uploadRes.fullUrl || uploadRes.url)) {
@@ -257,7 +273,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         setAttachedMedia((prev) => [...prev, newMedia]);
         showAppAlert(
           isHindi ? '📸 असली फोटो सर्वर पर सेव हुई' : '📸 Photo Uploaded',
-          isHindi ? 'साइट की असली फोटो सर्वर पर सुरक्षित जुड़ चुकी है।' : 'Site media uploaded and saved to server.'
+          isHindi ? 'साइट की असली मीडिया सुरक्षित वॉल्ट में जुड़ चुकी है।' : 'Site media uploaded and saved securely.'
         );
       } else {
         showAppAlert('अपलोड विफल', uploadRes?.error || 'फोटो अपलोड नहीं हो सकी। कृपया पुनः प्रयास करें।');
@@ -351,6 +367,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
     const isTurnkeyOrQuoteReq = Boolean(isQuoteInquiryMode || contractor.category === 'project_contract' || bookingMode === 'भाव_पूछें');
 
+    const coinDiscount = useRewardCoins && grandTotal >= 500 ? Math.min(100, Math.round(grandTotal * 0.05)) : 0;
+
     onConfirmBooking({
       contractorId: contractor.id,
       contractorName: contractor.name,
@@ -362,14 +380,17 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         ? `कोटेशन अनुरोध (${contractor.specialtyHindi || tradeProfile.nameHindi})`
         : `${tradeProfile.nameHindi} — ${activeMode.labelHi}`,
       paymentMethod,
+      utrNumber: paymentMethod === 'ONLINE_ESCROW' ? utrRef.trim() : '',
+      rewardCoinsRedeemed: coinDiscount,
       totalLaborAmount,
       finalMaterialAmount,
-      grandTotal,
+      grandTotal: Math.max(0, grandTotal - coinDiscount),
       escrowAdvanceToken: paymentMethod === 'CASH' ? 0 : escrowAdvanceToken,
-      balanceOnOtpRelease: paymentMethod === 'CASH' ? grandTotal : balanceOnOtpRelease,
+      balanceOnOtpRelease: paymentMethod === 'CASH' ? Math.max(0, grandTotal - coinDiscount) : Math.max(0, balanceOnOtpRelease - coinDiscount),
       escrowInsuranceFee: 0,
       contractorPlatformFee: platformFee,
       workAddress: workAddress.trim(),
+      scheduledSlot: { date: scheduledDate, window: scheduledWindow },
       description: fullDescription,
       attachedMedia,
       includeMaterialsCombo,
@@ -381,8 +402,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         units,
         subValues,
         breakdownLineHi: tradeCalc.breakdownLineHi,
+        rateMissing: Boolean(tradeCalc.rateMissing),
       },
-      date: new Date().toLocaleDateString('hi-IN'),
+      date: scheduledDate,
     });
   };
 
@@ -426,7 +448,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       setIsQuoteInquiryMode(false);
                       setSelectedModeId(mode.id);
                       setBookingMode(mode.backendBookingMode === 'दिहाड़ी' ? 'दिहाड़ी' : 'ठेका');
-                      setThekaUnits(String(mode.defaultUnits));
+                      setThekaUnits(mode.defaultUnits && mode.defaultUnits !== 150 ? String(mode.defaultUnits) : '1');
+                      setIncludeHelper(false);
+                      setSubValues((prev) => {
+                        const allowedKeys = new Set(
+                          tradeProfile.bookingFields
+                            .filter((f) => !f.visibleInModes || f.visibleInModes.includes(mode.id))
+                            .map((f) => f.id)
+                        );
+                        const next: Record<string, string> = {};
+                        for (const f of tradeProfile.bookingFields) {
+                          if (allowedKeys.has(f.id)) {
+                            if (prev[f.id] !== undefined) next[f.id] = prev[f.id];
+                            else if (f.type === 'select' && f.options?.[0]?.value) next[f.id] = f.options[0].value;
+                          }
+                        }
+                        return next;
+                      });
                     }}
                   >
                     <Text
@@ -562,8 +600,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         <View style={{ flex: 1, marginLeft: 8 }}>
                           <Text style={styles.toggleTitle}>
                             {isHindi
-                              ? `सहायक हेल्पर कारीगर जोड़ें (${contractor.helperRate ? `+₹${contractor.helperRate}/दिन` : '+₹550/दिन मानक'})`
-                              : `Add Assistant Helper (${contractor.helperRate ? `+₹${contractor.helperRate}/day` : '+₹550/day'})`}
+                              ? `सहायक हेल्पर कारीगर जोड़ें (${contractor.helperRate ? `+₹${contractor.helperRate}/दिन` : 'दर: भाव पूछें'})`
+                              : `Add Assistant Helper (${contractor.helperRate ? `+₹${contractor.helperRate}/day` : 'Ask for quote'})`}
                           </Text>
                           <Text style={styles.toggleSub}>
                             {isHindi
@@ -928,7 +966,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <Text style={styles.summaryLabel}>
                   {isHindi ? `कुल लेबर मजदूरी (${bookingMode}):` : `Total Labor Wage (${bookingMode}):`}
                 </Text>
-                <Text style={styles.summaryValue}>₹{totalLaborAmount.toLocaleString('en-IN')}</Text>
+                <Text style={styles.summaryValue}>
+                  {(isQuoteInquiryMode || tradeCalc.rateMissing) && totalLaborAmount === 0
+                    ? isHindi ? 'भाव पूछें' : 'Ask for quote'
+                    : `₹${totalLaborAmount.toLocaleString('en-IN')}`}
+                </Text>
               </View>
 
               {includeMaterialsCombo && finalMaterialAmount > 0 && (
@@ -944,7 +986,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <Text style={styles.grandTotalLabel}>
                   {isHindi ? 'कुल काम का बिल (Total Project):' : 'Total Project Estimate:'}
                 </Text>
-                <Text style={styles.grandTotalValue}>₹{grandTotal.toLocaleString('en-IN')}</Text>
+                <Text style={styles.grandTotalValue}>
+                  {(isQuoteInquiryMode || tradeCalc.rateMissing) && grandTotal === 0
+                    ? isHindi ? 'भाव पूछें (Ask for quote)' : 'Ask for quote'
+                    : `₹${grandTotal.toLocaleString('en-IN')}`}
+                </Text>
               </View>
 
               {/* Dynamic Split based on Payment Method */}
@@ -957,7 +1003,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     </Text>
                   </View>
                   <Text style={styles.cashNoticeSub}>
-                    {isHindi
+                    {tradeCalc.rateMissing && grandTotal === 0
+                      ? isHindi
+                        ? `• अंतिम दर व कुल राशि कारीगर द्वारा काम देखकर तय होगी।\n• ठेकेदार के SETU वॉलेट से मात्र ₹${platformFee} फ्लैट प्लेटफ़ॉर्म लीड फीस कटेगी।`
+                        : `• Final rate & total will be confirmed after pro inspects scope.\n• Minimal ₹${platformFee} flat platform lead fee deducted from pro wallet.`
+                      : isHindi
                       ? `• पूरा ₹${grandTotal.toLocaleString('en-IN')} काम पूरा होने पर सीधे मिस्त्री को नकद या UPI द्वारा दें।\n• ठेकेदार के SETU वॉलेट से मात्र ₹${platformFee} फ्लैट प्लेटफ़ॉर्म लीड फीस कटेगी।`
                       : `• Pay full ₹${grandTotal.toLocaleString('en-IN')} directly to pro via Cash/UPI on completion.\n• Minimal ₹${platformFee} flat platform lead fee deducted from pro wallet.`}
                   </Text>
@@ -1024,10 +1074,100 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                           {isHindi ? `PhonePe / GPay से ₹${escrowAdvanceToken} दें ➔` : `Pay ₹${escrowAdvanceToken} via UPI App ➔`}
                         </Text>
                       </TouchableOpacity>
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#312E81', marginTop: 10 }}>
+                        {isHindi ? 'UTR / ट्रांजैक्शन रेफरेंस नंबर (भुगतान के बाद दर्ज करें):' : 'UPI UTR / Reference Number (if paid):'}
+                      </Text>
+                      <TextInput
+                        style={{
+                          backgroundColor: '#FFFFFF',
+                          borderWidth: 1,
+                          borderColor: '#C7D2FE',
+                          borderRadius: 8,
+                          paddingHorizontal: 10,
+                          paddingVertical: 7,
+                          fontSize: 12,
+                          color: '#0F172A',
+                          marginTop: 4,
+                        }}
+                        value={utrRef}
+                        onChangeText={setUtrRef}
+                        placeholder="उदा. 412398765432 (12 अंक)"
+                        placeholderTextColor="#94A3B8"
+                      />
                     </View>
                   )}
                 </View>
               )}
+
+              {/* Scheduled Date & Time Window Selector + Reward Coins */}
+              <View style={styles.cardBox}>
+                <Text style={styles.boxLabel}>
+                  {isHindi ? '📅 पसंदीदा तारीख व समय स्लॉट चुनें:' : '📅 Preferred Date & Time Window:'}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  {['आज / तत्काल', 'कल सुबह', 'इस सप्ताह'].map((dOpt) => (
+                    <TouchableOpacity
+                      key={dOpt}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: scheduledDate === dOpt ? COLORS.primary : '#CBD5E1',
+                        backgroundColor: scheduledDate === dOpt ? '#EFF6FF' : '#F8FAFC',
+                      }}
+                      onPress={() => setScheduledDate(dOpt)}
+                    >
+                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: scheduledDate === dOpt ? COLORS.primary : '#334155' }}>
+                        {dOpt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  {['09:00 AM - 12:00 PM', '12:00 PM - 03:00 PM', '03:00 PM - 06:00 PM'].map((wOpt) => (
+                    <TouchableOpacity
+                      key={wOpt}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 6,
+                        borderRadius: 8,
+                        borderWidth: 1,
+                        borderColor: scheduledWindow === wOpt ? '#0F766E' : '#CBD5E1',
+                        backgroundColor: scheduledWindow === wOpt ? '#ECFDF5' : '#F8FAFC',
+                      }}
+                      onPress={() => setScheduledWindow(wOpt)}
+                    >
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: scheduledWindow === wOpt ? '#047857' : '#334155' }}>
+                        {wOpt}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {grandTotal >= 500 && (
+                  <TouchableOpacity
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginTop: 10,
+                      padding: 8,
+                      borderRadius: 8,
+                      backgroundColor: useRewardCoins ? '#FEF3C7' : '#F8FAFC',
+                      borderWidth: 1,
+                      borderColor: useRewardCoins ? '#F59E0B' : '#E2E8F0',
+                    }}
+                    onPress={() => setUseRewardCoins((v) => !v)}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#92400E' }}>
+                      🪙 {isHindi ? 'SETU रिवॉर्ड कॉइन्स छूट लागू करें (₹100 तक)' : 'Apply SETU Reward Coins Discount (up to ₹100)'}
+                    </Text>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#B45309' }}>
+                      {useRewardCoins ? '✓ लागू' : 'लागू करें'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
 
               {/* Contractor & Platform Win-Win-Win Transparency */}
               <View style={styles.transparencyBox}>
@@ -1085,7 +1225,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
               <View style={styles.preConfirmRow}>
                 <Text style={styles.preConfirmLabel}>तारीख & समय:</Text>
-                <Text style={styles.preConfirmVal}>आज / तत्काल अथवा आपकी सुविधानुसार</Text>
+                <Text style={styles.preConfirmVal}>{scheduledDate} ({scheduledWindow})</Text>
               </View>
 
               <View style={styles.preConfirmRow}>

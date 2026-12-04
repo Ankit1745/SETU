@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import { COLORS } from '../theme/colors';
 import { useResponsive } from '../hooks/useResponsive';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { showAppAlert } from '../utils/appAlert';
+import { SavedAddress } from '../data/mockData';
+import { ApiService } from '../services/api';
 
 interface LocationPickerModalProps {
   visible: boolean;
@@ -21,6 +23,33 @@ interface LocationPickerModalProps {
   onClose: () => void;
   onSelectLocation: (loc: string) => void;
 }
+
+const CITY_LOCALITIES_BY_NAME: Record<string, Array<{ name: string; pincode: string; eta: string }>> = {
+  दिल्ली: [
+    { name: 'कनॉट प्लेस / करोल बाग, दिल्ली', pincode: '110001', eta: '15-25 मिनट' },
+    { name: 'रोहिणी / पीतमपुरा, दिल्ली', pincode: '110085', eta: '18-25 मिनट' },
+    { name: 'साकेत / मालवीय नगर, दिल्ली', pincode: '110017', eta: '15-22 मिनट' },
+  ],
+  मुंबई: [
+    { name: 'अंधेरी वेस्ट / बांद्रा, मुंबई', pincode: '400053', eta: '15-25 मिनट' },
+    { name: 'पवई / हीरानंदानी, मुंबई', pincode: '400076', eta: '18-25 मिनट' },
+    { name: 'ठाणे वेस्ट, मुंबई MMR', pincode: '400601', eta: '20-30 मिनट' },
+  ],
+  बेंगलुरु: [
+    { name: 'इंदिरानगर / कोरमंगला, बेंगलुरु', pincode: '560038', eta: '15-25 मिनट' },
+    { name: 'व्हाइटफील्ड, बेंगलुरु', pincode: '560066', eta: '18-28 मिनट' },
+  ],
+  इंदौर: [
+    { name: 'विजय नगर / पलासिया, इंदौर', pincode: '452010', eta: '12-18 मिनट' },
+    { name: 'भंवरकुआं / राजवाड़ा, इंदौर', pincode: '452001', eta: '12-20 मिनट' },
+  ],
+  जयपुर: [
+    { name: 'वैशाली नगर / मालवीय नगर, जयपुर', pincode: '302021', eta: '12-18 मिनट' },
+  ],
+  लखनऊ: [
+    { name: 'गोमती नगर / हजरतगंज, लखनऊ', pincode: '226010', eta: '12-20 मिनट' },
+  ],
+};
 
 const PAN_INDIA_CITIES = [
   { name: 'दिल्ली (Delhi / NCR)', pincode: '110001', eta: '15-25 मिनट' },
@@ -37,11 +66,12 @@ const POPULAR_LOCALITIES = [
   { name: 'एमपी नगर (ज़ोन 1 & 2), भोपाल', pincode: '462011', eta: '10-15 मिनट' },
   { name: 'कोलार रोड & मंदाकिनी, भोपाल', pincode: '462042', eta: '12-18 मिनट' },
   { name: 'अरेरा कॉलोनी (E-1 से E-7), भोपाल', pincode: '462016', eta: '10-15 मिनट' },
+  { name: 'हबीबगंज / रानी कमलापति, भोपाल', pincode: '462016', eta: '10-15 मिनट' },
+  { name: 'शाहपुरा & चूना भट्टी, भोपाल', pincode: '462016', eta: '10-15 मिनट' },
   { name: 'होशंगाबाद रोड & मिसरोद, भोपाल', pincode: '462026', eta: '15-20 मिनट' },
   { name: 'इंद्रपुरी & भेल (BHEL), भोपाल', pincode: '462022', eta: '12-18 मिनट' },
   { name: 'अयोध्या बाईपास & मिनाल, भोपाल', pincode: '462041', eta: '15-22 मिनट' },
   { name: 'बैरागढ़ / संत हिरदाराम नगर, भोपाल', pincode: '462030', eta: '15-20 मिनट' },
-  { name: 'चूना भट्टी & शाहपुरा, भोपाल', pincode: '462016', eta: '10-15 मिनट' },
   { name: 'करोंद & लांबाखेड़ा, भोपाल', pincode: '462038', eta: '15-20 मिनट' },
   { name: 'न्यू मार्केट & टीटी नगर, भोपाल', pincode: '462003', eta: '10-14 मिनट' },
 ];
@@ -54,14 +84,89 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 }) => {
   const [isLocating, setIsLocating] = useState(false);
   const [customCityQuery, setCustomCityQuery] = useState('');
+  const [manualPincode, setManualPincode] = useState('');
+  const [savedLabel, setSavedLabel] = useState<'Home' | 'Site' | 'Office'>('Home');
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        const raw = window.localStorage?.getItem('setu_saved_addresses');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      }
+    } catch {}
+    return [];
+  });
+
+  useEffect(() => {
+    if (visible && ApiService.getAuthToken()) {
+      ApiService.getAuthMe().then((res) => {
+        if (res?.success && Array.isArray(res.user?.savedAddresses) && res.user.savedAddresses.length > 0) {
+          setSavedAddresses(res.user.savedAddresses);
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage?.setItem('setu_saved_addresses', JSON.stringify(res.user.savedAddresses));
+            }
+          } catch {}
+        }
+      }).catch(() => {});
+    }
+  }, [visible]);
+
+  const persistAddresses = (next: SavedAddress[]) => {
+    setSavedAddresses(next);
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage?.setItem('setu_saved_addresses', JSON.stringify(next));
+      }
+    } catch {}
+    if (ApiService.getAuthToken()) {
+      ApiService.saveUserPreferences({ savedAddresses: next }).catch(() => {});
+    }
+  };
+
+  const handleSaveCurrentAddress = () => {
+    const locStr = customCityQuery.trim() || currentLocation;
+    if (!locStr) return;
+    const pin = manualPincode.replace(/\D/g, '').slice(0, 6);
+    const full = pin.length === 6 && !locStr.includes(pin) ? `${locStr} • ${pin}` : locStr;
+    const entry: SavedAddress = {
+      id: `addr_${Date.now()}`,
+      label: savedLabel,
+      address: full,
+      locality: full.split(',')[0] || full,
+      city: full.split(',')[1]?.split('•')[0]?.trim() || 'भोपाल',
+      pincode: pin || undefined,
+    };
+    const next = [entry, ...savedAddresses.filter((a) => a.address !== full)].slice(0, 6);
+    persistAddresses(next);
+    onSelectLocation(full);
+    setCustomCityQuery('');
+    setManualPincode('');
+    onClose();
+  };
 
   const handleApplyCustomLocation = () => {
     const clean = customCityQuery.trim();
-    if (!clean) return;
-    onSelectLocation(clean);
+    const pin = manualPincode.replace(/\D/g, '').slice(0, 6);
+    if (!clean && pin.length !== 6) {
+      showAppAlert('पता या पिनकोड लिखें', 'कृपया शहर/कॉलोनी लिखें या 6-अंकीय पिनकोड दर्ज करें।');
+      return;
+    }
+    const formatted = clean
+      ? pin.length === 6 && !clean.includes(pin)
+        ? `${clean} • ${pin}`
+        : clean
+      : `Pincode Area • ${pin}`;
+    onSelectLocation(formatted);
     setCustomCityQuery('');
+    setManualPincode('');
     onClose();
   };
+
+  const activeCityKey = Object.keys(CITY_LOCALITIES_BY_NAME).find((k) => currentLocation.includes(k));
+  const displayedLocalities = activeCityKey ? CITY_LOCALITIES_BY_NAME[activeCityKey] : POPULAR_LOCALITIES;
 
   const handleDetectGps = async () => {
     setIsLocating(true);
@@ -100,22 +205,49 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             आपके शहर के असली लेबर रेट व नजदीकी सप्लायर दिखाने के लिए लोकेशन चुनें या लिखें:
           </Text>
 
-          {/* Custom City / Area Search */}
+          {/* Custom City / Area Search + 6-digit Pincode fallback */}
           <View style={styles.searchRow}>
             <TextInput
-              style={styles.searchInput}
-              placeholder="अपना शहर या कॉलोनी लिखें (उदा. इंदौर, विजय नगर)..."
+              style={[styles.searchInput, { flex: 1.5 }]}
+              placeholder="शहर / कॉलोनी लिखें (उदा. इंदौर)..."
               placeholderTextColor={COLORS.textMuted}
               value={customCityQuery}
               onChangeText={setCustomCityQuery}
               onSubmitEditing={handleApplyCustomLocation}
               returnKeyType="done"
             />
-            {customCityQuery.trim() ? (
+            <TextInput
+              style={[styles.searchInput, { flex: 0.7 }]}
+              placeholder="पिनकोड"
+              placeholderTextColor={COLORS.textMuted}
+              value={manualPincode}
+              onChangeText={(t) => setManualPincode(t.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="numeric"
+              maxLength={6}
+            />
+            {(customCityQuery.trim() || manualPincode.length === 6) ? (
               <TouchableOpacity style={styles.applyBtn} onPress={handleApplyCustomLocation}>
                 <Text style={styles.applyBtnText}>सेट करें</Text>
               </TouchableOpacity>
             ) : null}
+          </View>
+
+          {/* Save Address Label Book Bar */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+            {(['Home', 'Site', 'Office'] as const).map((lbl) => (
+              <TouchableOpacity
+                key={lbl}
+                style={[styles.cityChip, savedLabel === lbl && { backgroundColor: COLORS.primary }]}
+                onPress={() => setSavedLabel(lbl)}
+              >
+                <Text style={[styles.cityChipText, savedLabel === lbl && { color: '#FFFFFF' }]}>
+                  {lbl === 'Home' ? '🏠 Home' : lbl === 'Site' ? '🏗️ Site' : '🏢 Office'}
+                </Text>
+              </TouchableOpacity>
+            ))}
+            <TouchableOpacity style={[styles.applyBtn, { backgroundColor: '#0F766E' }]} onPress={handleSaveCurrentAddress}>
+              <Text style={styles.applyBtnText}>+ पता सहेजें</Text>
+            </TouchableOpacity>
           </View>
 
           {/* Pan-India City Quick Chips */}
@@ -157,10 +289,36 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             <MaterialIcons name="chevron-right" size={20} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <Text style={styles.popularHeader}>भोपाल के प्रमुख क्षेत्र (Popular Localities):</Text>
+          {savedAddresses.length > 0 && (
+            <View style={{ marginBottom: 10 }}>
+              <Text style={styles.popularHeader}>सहेजे गए पते (Saved Address Book):</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <View style={{ flexDirection: 'row', gap: 6 }}>
+                  {savedAddresses.map((addr) => (
+                    <TouchableOpacity
+                      key={addr.id}
+                      style={[styles.cityChip, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}
+                      onPress={() => {
+                        onSelectLocation(addr.address);
+                        onClose();
+                      }}
+                    >
+                      <Text style={[styles.cityChipText, { color: '#15803D' }]}>
+                        {addr.label}: {addr.locality}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </ScrollView>
+            </View>
+          )}
+
+          <Text style={styles.popularHeader}>
+            {activeCityKey ? `${activeCityKey} के प्रमुख क्षेत्र:` : 'भोपाल व चयनित शहर के प्रमुख क्षेत्र:'}
+          </Text>
 
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
-            {POPULAR_LOCALITIES.map((loc, idx) => {
+            {displayedLocalities.map((loc, idx) => {
               const isSelected = currentLocation.includes(loc.name.split(',')[0]);
               return (
                 <TouchableOpacity
