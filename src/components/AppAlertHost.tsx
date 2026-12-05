@@ -7,8 +7,22 @@ import {
   StyleSheet,
   Platform,
   Pressable,
+  ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+
+function renderWebOverlayNode(node: React.ReactNode): React.ReactNode {
+  if (Platform.OS === 'web' && typeof document !== 'undefined' && document.body) {
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const ReactDOM = require('react-dom');
+      if (ReactDOM && typeof ReactDOM.createPortal === 'function') {
+        return ReactDOM.createPortal(node, document.body);
+      }
+    } catch {}
+  }
+  return node;
+}
+import { SetuIcon, SetuIconName } from './SetuIcon';
 import {
   AlertButton,
   AlertTone,
@@ -19,24 +33,24 @@ import {
 
 const TONE_THEME: Record<
   AlertTone,
-  { icon: keyof typeof Ionicons.glyphMap; bg: string; color: string; accent: string; border: string }
+  { icon: SetuIconName; bg: string; color: string; accent: string; border: string }
 > = {
   success: {
-    icon: 'checkmark-circle',
+    icon: 'check-circle',
     bg: '#ECFDF5',
     color: '#059669',
     accent: '#10B981',
     border: '#A7F3D0',
   },
   warning: {
-    icon: 'shield-half',
+    icon: 'shield-check',
     bg: '#FFFBEB',
     color: '#D97706',
     accent: '#F59E0B',
     border: '#FDE68A',
   },
   error: {
-    icon: 'alert-circle',
+    icon: 'alert',
     bg: '#FEF2F2',
     color: '#DC2626',
     accent: '#EF4444',
@@ -88,128 +102,145 @@ export const AppAlertHost: React.FC = () => {
         } catch (err) {
           console.warn('Alert action error:', err);
         }
-      }, 30);
+      }, 20);
     }
   };
 
-  return (
-    <>
-      {/* 1. Branded Sliding Top Notification Toast */}
-      {activeToast && (
-        <View style={styles.toastWrapper} pointerEvents="box-none">
-          <TouchableOpacity
-            activeOpacity={0.92}
-            onPress={() => setActiveToast(null)}
-            style={[styles.toastCard, { borderLeftColor: toastTheme.accent }]}
-          >
-            <View style={[styles.toastIconCircle, { backgroundColor: toastTheme.bg }]}>
-              <Ionicons name={toastTheme.icon} size={18} color={toastTheme.color} />
-            </View>
-            <View style={styles.toastTextWrap}>
-              <Text style={styles.toastTitle} numberOfLines={1}>
-                {activeToast.title}
-              </Text>
-              {activeToast.message ? (
-                <Text style={styles.toastMessage} numberOfLines={2}>
-                  {activeToast.message}
-                </Text>
-              ) : null}
+  const renderAlertCard = () => {
+    if (!currentAlert) return null;
+    return (
+      <Pressable
+        style={styles.overlay}
+        onPress={() => {
+          if (currentAlert.buttons.length <= 1) {
+            dismissCurrentAlert(currentAlert.buttons[0]);
+          }
+        }}
+      >
+        <Pressable style={styles.dialogCard} onPress={() => {}}>
+          <View style={styles.dialogHeaderRow}>
+            <View style={styles.brandChip}>
+              <View style={styles.brandDot} />
+              <Text style={styles.brandChipText}>SETU</Text>
             </View>
             <TouchableOpacity
-              onPress={() => setActiveToast(null)}
-              style={styles.toastCloseBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              onPress={() =>
+                dismissCurrentAlert(currentAlert.buttons.find((b) => b.style === 'cancel') || currentAlert.buttons[0])
+              }
+              style={styles.closeIconBtn}
             >
-              <Ionicons name="close" size={16} color="#94A3B8" />
+              <SetuIcon name="x" size={16} color="#64748B" />
             </TouchableOpacity>
-          </TouchableOpacity>
-        </View>
-      )}
+          </View>
 
-      {/* 2. Branded Custom SETU Dialog / Confirmation Modal */}
-      <Modal
-        visible={Boolean(currentAlert)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => dismissCurrentAlert(currentAlert?.buttons.find((b) => b.style === 'cancel'))}
-      >
-        <Pressable
-          style={styles.overlay}
-          onPress={() => {
-            if (currentAlert && currentAlert.buttons.length <= 1) {
-              dismissCurrentAlert(currentAlert.buttons[0]);
-            }
-          }}
-        >
-          <Pressable style={styles.dialogCard} onPress={() => {}}>
-            {/* Top Brand Accent Header */}
-            <View style={styles.dialogHeaderRow}>
-              <View style={styles.brandChip}>
-                <View style={styles.brandDot} />
-                <Text style={styles.brandChipText}>SETU</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() =>
-                  dismissCurrentAlert(currentAlert?.buttons.find((b) => b.style === 'cancel') || currentAlert?.buttons[0])
-                }
-                style={styles.closeIconBtn}
+          <View style={styles.bodyCenter}>
+            <View style={[styles.heroIconWrap, { backgroundColor: toneStyle.bg, borderColor: toneStyle.border }]}>
+              <SetuIcon name={toneStyle.icon} size={26} color={toneStyle.color} />
+            </View>
+            <Text style={styles.dialogTitle}>{currentAlert.title}</Text>
+            {currentAlert.message ? (
+              <ScrollView
+                style={styles.messageScrollWrap}
+                contentContainerStyle={{ paddingBottom: 4 }}
+                showsVerticalScrollIndicator={false}
               >
-                <Ionicons name="close" size={17} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Tone Icon + Title + Message */}
-            <View style={styles.bodyCenter}>
-              <View style={[styles.heroIconWrap, { backgroundColor: toneStyle.bg, borderColor: toneStyle.border }]}>
-                <Ionicons name={toneStyle.icon} size={28} color={toneStyle.color} />
-              </View>
-              <Text style={styles.dialogTitle}>{currentAlert?.title}</Text>
-              {currentAlert?.message ? (
                 <Text style={styles.dialogMessage}>{currentAlert.message}</Text>
-              ) : null}
-            </View>
+              </ScrollView>
+            ) : null}
+          </View>
 
-            {/* Action Buttons */}
-            <View
-              style={[
-                styles.buttonRow,
-                (currentAlert?.buttons.length || 0) > 2 && styles.buttonColumn,
-              ]}
-            >
-              {(currentAlert?.buttons || []).map((btn, idx) => {
-                const isCancel = btn.style === 'cancel';
-                const isDestructive = btn.style === 'destructive';
-                const isSingle = (currentAlert?.buttons.length || 0) === 1;
-                return (
-                  <TouchableOpacity
-                    key={`${idx}_${btn.text || 'ok'}`}
-                    activeOpacity={0.86}
-                    onPress={() => dismissCurrentAlert(btn)}
+          <View
+            style={[
+              styles.buttonRow,
+              currentAlert.buttons.length > 2 && styles.buttonColumn,
+            ]}
+          >
+            {currentAlert.buttons.map((btn, idx) => {
+              const isCancel = btn.style === 'cancel';
+              const isDestructive = btn.style === 'destructive';
+              const isSingle = currentAlert.buttons.length === 1;
+              return (
+                <TouchableOpacity
+                  key={`${idx}_${btn.text || 'ok'}`}
+                  activeOpacity={0.86}
+                  onPress={() => dismissCurrentAlert(btn)}
+                  style={[
+                    styles.actionBtn,
+                    !isSingle && currentAlert.buttons.length <= 2 && { flex: 1 },
+                    isCancel
+                      ? styles.cancelBtn
+                      : isDestructive
+                      ? styles.destructiveBtn
+                      : [styles.primaryBtn, { backgroundColor: currentAlert.tone === 'error' ? '#DC2626' : '#0F172A' }],
+                  ]}
+                >
+                  <Text
                     style={[
-                      styles.actionBtn,
-                      !isSingle && (currentAlert?.buttons.length || 0) <= 2 && { flex: 1 },
-                      isCancel
-                        ? styles.cancelBtn
-                        : isDestructive
-                        ? styles.destructiveBtn
-                        : [styles.primaryBtn, { backgroundColor: currentAlert?.tone === 'error' ? '#DC2626' : '#0F172A' }],
+                      styles.actionBtnText,
+                      isCancel ? styles.cancelBtnText : styles.primaryBtnText,
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.actionBtnText,
-                        isCancel ? styles.cancelBtnText : styles.primaryBtnText,
-                      ]}
-                    >
-                      {btn.text || (isCancel ? 'रद्द करें' : 'ठीक है')}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </Pressable>
+                    {btn.text || (isCancel ? 'Cancel' : 'OK')}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </Pressable>
+      </Pressable>
+    );
+  };
+
+  const toastNode = activeToast ? (
+    <View style={styles.toastWrapper} pointerEvents="box-none">
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={() => setActiveToast(null)}
+        style={[styles.toastCard, { borderLeftColor: toastTheme.accent }]}
+      >
+        <View style={[styles.toastIconCircle, { backgroundColor: toastTheme.bg }]}>
+          <SetuIcon name={toastTheme.icon} size={17} color={toastTheme.color} />
+        </View>
+        <View style={styles.toastTextWrap}>
+          <Text style={styles.toastTitle} numberOfLines={1}>
+            {activeToast.title}
+          </Text>
+          {activeToast.message ? (
+            <Text style={styles.toastMessage} numberOfLines={2}>
+              {activeToast.message}
+            </Text>
+          ) : null}
+        </View>
+        <TouchableOpacity
+          onPress={() => setActiveToast(null)}
+          style={styles.toastCloseBtn}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <SetuIcon name="x" size={16} color="#94A3B8" />
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </View>
+  ) : null;
+
+  const alertNode = currentAlert ? (
+    Platform.OS === 'web' ? (
+      renderWebOverlayNode(<View style={styles.webAlertBackdrop}>{renderAlertCard()}</View>)
+    ) : (
+      <Modal
+        visible={true}
+        transparent
+        animationType="none"
+        onRequestClose={() => dismissCurrentAlert(currentAlert.buttons.find((b) => b.style === 'cancel'))}
+      >
+        {renderAlertCard()}
       </Modal>
+    )
+  ) : null;
+
+  return (
+    <>
+      {Platform.OS === 'web' ? renderWebOverlayNode(toastNode) : toastNode}
+      {alertNode}
     </>
   );
 };
@@ -270,12 +301,22 @@ const styles = StyleSheet.create({
   toastCloseBtn: {
     padding: 4,
   },
+  webAlertBackdrop: {
+    position: 'fixed' as any,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100vw' as any,
+    height: '100dvh' as any,
+    zIndex: 100001,
+  },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(2, 6, 23, 0.65)',
+    backgroundColor: 'rgba(15, 23, 42, 0.62)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
+    padding: 14,
     ...Platform.select({
       web: {
         backdropFilter: 'blur(6px)',
@@ -284,7 +325,8 @@ const styles = StyleSheet.create({
   },
   dialogCard: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: 420,
+    maxHeight: '88%',
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
     padding: 18,
@@ -292,12 +334,18 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     ...Platform.select({
       web: {
+        maxHeight: '86dvh' as any,
         boxShadow: '0 24px 48px rgba(2, 6, 23, 0.32)',
       },
       default: {
         elevation: 14,
       },
     }),
+  },
+  messageScrollWrap: {
+    width: '100%',
+    maxHeight: 300,
+    marginTop: 2,
   },
   dialogHeaderRow: {
     flexDirection: 'row',
@@ -318,7 +366,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F59E0B',
+    backgroundColor: '#EA580C',
   },
   brandChipText: {
     color: '#FFFFFF',

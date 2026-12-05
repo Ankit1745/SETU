@@ -363,8 +363,10 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               <MaterialIcons name="event-available" size={16} color="#FFFFFF" />
               <Text style={styles.bookActionText} numberOfLines={1}>
                 {language === 'en'
-                  ? (contractor.category === 'project_contract' ? 'Request Quote ➔' : 'Quote / Book ➔')
-                  : (contractor.category === 'project_contract' ? 'कोटेशन मांगें ➔' : 'बुकिंग / कोटेशन ➔')}
+                  ? (contractor.category === 'project_contract' ? 'Request Quote' : 'Quote / Book')
+                  : language === 'hinglish'
+                  ? (contractor.category === 'project_contract' ? 'Quote Maangein' : 'Quote / Book')
+                  : (contractor.category === 'project_contract' ? 'कोटेशन मांगें' : 'बुकिंग / कोटेशन')}
               </Text>
             </TouchableOpacity>
           </View>

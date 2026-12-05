@@ -8,15 +8,47 @@ import {
   TextInput,
   ActivityIndicator,
   Image,
-  Modal,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { ApiService } from '../services/api';
-import { Language } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
+import { SetuIcon } from '../components/SetuIcon';
+import { PortalDialogBackdrop } from '../components/FullPageOverlay';
+
+const renderFormattedHeroMarkdown = (rawText: string, baseStyle: any, boldColor = '#FFFFFF') => {
+  const lines = String(rawText || '').split('\n');
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trim();
+    const isHeading = /^#{1,3}\s+/.test(trimmed);
+    const cleanLine = isHeading ? trimmed.replace(/^#{1,3}\s+/, '') : line;
+    const segments = cleanLine.split(/(\*\*[^*]+\*\*)/g);
+    return (
+      <Text
+        key={lineIdx}
+        style={[
+          baseStyle,
+          isHeading && { fontWeight: '900', fontSize: 13.5, color: '#FDE68A', marginTop: 4, marginBottom: 2 },
+          lineIdx < lines.length - 1 && { marginBottom: 3 },
+        ]}
+      >
+        {segments.map((seg, segIdx) => {
+          if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
+            return (
+              <Text key={segIdx} style={{ fontWeight: '900', color: boldColor }}>
+                {seg.slice(2, -2)}
+              </Text>
+            );
+          }
+          return seg;
+        })}
+      </Text>
+    );
+  });
+};
 
 type AdminTab = 'OVERVIEW' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
 
@@ -32,13 +64,18 @@ interface KycApplication {
   id: string;
   name: string;
   role: 'CONTRACTOR' | 'VENDOR';
+  partnerTier?: string;
+  setuId?: string;
   tradeOrShop: string;
   phone: string;
   rawPhone?: string;
+  docType?: string;
   docNumber: string;
   docFilePath?: string;
+  reviewerNotes?: string;
   appliedDate: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  fullProfileData?: Record<string, any>;
 }
 
 interface DisputeCase {
@@ -51,16 +88,23 @@ interface DisputeCase {
   status: 'OPEN' | 'RESOLVED' | 'REFUNDED';
 }
 
-export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _language = 'hi' }) => {
+export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = 'hi' }) => {
   const [activeTab, setActiveTab] = useState<AdminTab>(() => {
     try {
       if (typeof window !== 'undefined') {
         const hash = window.location?.hash || '';
         if (hash.includes('admin-hero')) return 'HERO_AI';
         if (hash.includes('admin-apis')) return 'SYSTEM_APIS';
+        if (hash.includes('admin-ops')) return 'OPERATIONS';
         if (hash.includes('admin-dir')) return 'DIRECTORY';
         const saved = window.sessionStorage?.getItem('setu_admin_active_tab');
-        if (saved === 'HERO_AI' || saved === 'SYSTEM_APIS' || saved === 'DIRECTORY' || saved === 'OVERVIEW') {
+        if (
+          saved === 'HERO_AI' ||
+          saved === 'SYSTEM_APIS' ||
+          saved === 'OPERATIONS' ||
+          saved === 'DIRECTORY' ||
+          saved === 'OVERVIEW'
+        ) {
           return saved;
         }
       }
@@ -71,8 +115,11 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
   const [disputes, setDisputes] = useState<DisputeCase[]>([]);
   const [liveMetrics, setLiveMetrics] = useState<any>(null);
   const [systemControl, setSystemControl] = useState<any>(null);
+  const [systemControlError, setSystemControlError] = useState<string>('');
   const [smsBalanceData, setSmsBalanceData] = useState<any>(null);
   const [loadingControl, setLoadingControl] = useState(false);
+  const [sampleSeedState, setSampleSeedState] = useState<{ seeded: boolean; counts?: { contractors: number; materials: number } } | null>(null);
+  const [seedToggling, setSeedToggling] = useState(false);
 
   // Admin RAG Sovereign & Teach New Rule state
   const [sovereignPending, setSovereignPending] = useState(false);
@@ -93,6 +140,8 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
           ? 'admin-hero'
           : activeTab === 'SYSTEM_APIS'
           ? 'admin-apis'
+          : activeTab === 'OPERATIONS'
+          ? 'admin-ops'
           : 'admin-dir';
       return pushBackHandler(
         'admin_sub_tab',
@@ -108,13 +157,17 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
   // Admin Notification Broadcast state
   const [broadcastTitle, setBroadcastTitle] = useState('');
   const [broadcastMsg, setBroadcastMsg] = useState('');
-  const [broadcastTarget, setBroadcastTarget] = useState<'ALL' | 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR'>('ALL');
+  const [broadcastTarget, setBroadcastTarget] = useState<'ALL' | 'CUSTOMER' | 'KARIGAR' | 'CONTRACTOR' | 'VENDOR'>('ALL');
   const [sendingBroadcast, setSendingBroadcast] = useState(false);
+  const [broadcastError, setBroadcastError] = useState('');
 
   // P3 Ops: KYC Filter/Notes/DocViewer, Dispute Notes, Moderation, Rate Overrides, Tickets, Reconciliation, Audit Logs
   const [kycFilter, setKycFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
   const [kycNotesMap, setKycNotesMap] = useState<Record<string, string>>({});
   const [kycDocViewer, setKycDocViewer] = useState<{ title: string; url: string } | null>(null);
+  const [inspectedKyc, setInspectedKyc] = useState<KycApplication | null>(null);
+  const [inspectedDocDataUrl, setInspectedDocDataUrl] = useState<string | null>(null);
+  const [inspectedDocLoading, setInspectedDocLoading] = useState(false);
   const [disputeNotesMap, setDisputeNotesMap] = useState<Record<string, string>>({});
   const [opsAuditLogs, setOpsAuditLogs] = useState<any[]>([]);
   const [opsReconcil, setOpsReconcil] = useState<any>(null);
@@ -125,6 +178,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
   const [overrideRate, setOverrideRate] = useState('');
   const [overrideUnit, setOverrideUnit] = useState('sq.ft');
   const [overrideSource, setOverrideSource] = useState('Admin Benchmark Override');
+  const [rateOverrideError, setRateOverrideError] = useState('');
 
   const loadOperationsDesk = useCallback(async () => {
     const [aud, rec, tix, rOv] = await Promise.all([
@@ -157,13 +211,18 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         id: k._id || k.id || k.customId,
         name: k.name,
         role: k.role || 'CONTRACTOR',
+        partnerTier: k.partnerTier || k.fullProfileData?.partnerTier || (k.role === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER'),
+        setuId: k.setuId || k.fullProfileData?.setuId || '',
         tradeOrShop: k.tradeOrShop || 'पंजीकृत भागीदार',
         phone: k.phone ? `+91 ${k.phone}` : 'फोन उपलब्ध नहीं',
         rawPhone: k.phone || '',
+        docType: k.docType || 'AADHAAR',
         docNumber: k.docNumber || 'पहचान पत्र विचाराधीन',
         docFilePath: k.docFilePath || '',
+        reviewerNotes: k.reviewerNotes || '',
         appliedDate: k.createdAt ? new Date(k.createdAt).toLocaleDateString('hi-IN') : (k.appliedDate || 'आज'),
         status: k.status || 'PENDING',
+        fullProfileData: k.fullProfileData || {},
       }));
       setKycList(mapped);
     }
@@ -193,33 +252,79 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
     }
   }, [applyAdminPayload]);
 
-  const loadSystemControl = useCallback(async () => {
+  const loadSystemControl = useCallback(async (showToast = false) => {
     setLoadingControl(true);
+    setSystemControlError('');
     try {
-      const res = await ApiService.getAdminSystemControl();
+      const [res, seedRes] = await Promise.all([
+        ApiService.getAdminSystemControl(),
+        ApiService.getAdminSampleSeedStatus().catch(() => null),
+      ]);
       if (res && res.success) {
         setSystemControl(res);
+        if (showToast) {
+          showAppToast(
+            pickLang(language, 'सिस्टम स्टेटस ताज़ा हो गया', 'System Health Updated', 'System Health Updated'),
+            pickLang(language, 'सभी सेवाओं की स्थिति अपडेट की गई।', 'All services scanned cleanly.', 'Saari services scan ho gayi.'),
+            'success'
+          );
+        }
+      } else {
+        setSystemControlError(res?.error || 'Unable to scan system control APIs.');
       }
-    } catch (err) {
-      console.log('System control load error:', err);
+      if (seedRes && seedRes.success) {
+        setSampleSeedState(seedRes);
+      }
+    } catch (err: any) {
+      setSystemControlError(err?.message || 'Network timeout scanning APIs.');
     } finally {
       setLoadingControl(false);
     }
-  }, []);
+  }, [language]);
+
+  const handleToggleSampleSeed = async () => {
+    const currentlySeeded = Boolean(sampleSeedState?.seeded);
+    setSeedToggling(true);
+    try {
+      const res = await ApiService.toggleAdminSampleSeed(currentlySeeded ? 'CLEAR' : 'SEED');
+      if (res && res.success) {
+        setSampleSeedState(res);
+        showAppToast(
+          currentlySeeded
+            ? pickLang(language, 'सैंपल डेटा हटाया गया', 'Sample Data Cleared', 'Sample Data Hataya Gaya')
+            : pickLang(language, 'सैंपल डेटा लोड हो गया', 'Sample Data Seeded', 'Sample Data Load Ho Gaya'),
+          currentlySeeded
+            ? pickLang(language, 'केवल वास्तविक प्रोडक्शन एंट्री बची हैं।', 'Only real production entries remain.', 'Ab sirf real production data active hai.')
+            : pickLang(language, 'भोपाल के सत्यापित कारीगर, ठेकेदार व सामग्री जोड़ी गई।', 'Verified Bhopal sample Pros, Contractors & Rates loaded.', 'Bhopal ke verified sample Pros & Rates load ho gaye.'),
+          'success'
+        );
+        void loadSystemControl(false);
+        void loadLiveMetrics();
+      } else {
+        showAppAlert('Seed Toggle Error', res?.error || 'Failed to update sample data.');
+      }
+    } finally {
+      setSeedToggling(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
     const poll = async () => {
       try {
-        const [data, ctrl] = await Promise.all([
+        const [data, ctrl, seedRes] = await Promise.all([
           ApiService.getAdminMetrics(),
           ApiService.getAdminSystemControl(),
+          ApiService.getAdminSampleSeedStatus().catch(() => null),
         ]);
         if (!cancelled && data && data.success) {
           applyAdminPayload(data);
         }
         if (!cancelled && ctrl && ctrl.success) {
           setSystemControl(ctrl);
+        }
+        if (!cancelled && seedRes && seedRes.success) {
+          setSampleSeedState(seedRes);
         }
       } catch {
         // non-fatal polling error
@@ -312,9 +417,17 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
 
   const handleSendBroadcast = async () => {
     if (!broadcastTitle.trim() || !broadcastMsg.trim()) {
-      showAppAlert('अधूरी जानकारी', 'कृपया नोटिफिकेशन शीर्षक और संदेश दोनों भरें।');
+      setBroadcastError(
+        pickLang(
+          language,
+          'कृपया नोटिफिकेशन शीर्षक और संदेश दोनों भरें।',
+          'Please enter both a notification title and message.',
+          'Please notification title aur message dono bharein.'
+        )
+      );
       return;
     }
+    setBroadcastError('');
     setSendingBroadcast(true);
     try {
       const res = await ApiService.broadcastAdminNotification({
@@ -325,9 +438,13 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
       if (res?.success) {
         setBroadcastTitle('');
         setBroadcastMsg('');
-        showAppToast('📢 ब्रॉडकास्ट भेजा गया!', `लक्ष्य: ${broadcastTarget} को लाइव नोटिफिकेशन जारी हुआ।`, 'success');
+        showAppToast(
+          pickLang(language, 'ब्रॉडकास्ट भेजा गया', 'Broadcast Sent', 'Broadcast Bheja Gaya'),
+          pickLang(language, `लक्ष्य: ${broadcastTarget} को लाइव नोटिफिकेशन जारी हुआ।`, `Live notification sent to ${broadcastTarget}.`, `${broadcastTarget} ko live alert bhej diya gaya.`),
+          'success'
+        );
       } else {
-        showAppAlert('त्रुटि', res?.error || 'नोटिफिकेशन नहीं भेजा जा सका।');
+        showAppAlert(pickLang(language, 'त्रुटि', 'Error', 'Error'), res?.error || 'Unable to send notification.');
       }
     } finally {
       setSendingBroadcast(false);
@@ -416,6 +533,20 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
     );
   };
 
+  const handleOpenInspector = async (item: KycApplication) => {
+    setInspectedKyc(item);
+    setInspectedDocDataUrl(null);
+    if (item.docFilePath) {
+      setInspectedDocLoading(true);
+      try {
+        const dataUrl = await ApiService.getAdminKycDocumentDataUrl(item.id);
+        setInspectedDocDataUrl(dataUrl);
+      } finally {
+        setInspectedDocLoading(false);
+      }
+    }
+  };
+
   const handleApproveKyc = async (item: KycApplication) => {
     const res = await ApiService.actionKyc(item.id, 'APPROVED', item.rawPhone, kycNotesMap[item.id] || '');
     if (!res || !res.success) {
@@ -423,17 +554,37 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
       return;
     }
     setKycList((prev) => prev.map((k) => (k.id === item.id ? { ...k, status: 'APPROVED' } : k)));
-    showAppAlert('✅ KYC स्वीकृत!', `${item.name} को वेरीफाइड 'ब्लू टिक' और लाइव आईडी कार्ड जारी कर दिया गया है।`);
+    setInspectedKyc((prev) => (prev && prev.id === item.id ? { ...prev, status: 'APPROVED' } : prev));
+    void loadSystemControl();
+    showAppAlert(
+      pickLang(language, 'KYC स्वीकृत', 'KYC Approved', 'KYC Approved'),
+      pickLang(
+        language,
+        `${item.name} को वेरीफाइड 'ब्लू टिक', लाइव आईडी कार्ड और SMS सूचना भेज दी गई है।`,
+        `${item.name} is now verified and SMS confirmation has been dispatched.`,
+        `${item.name} verify ho gaya aur SMS bhej diya gaya hai.`
+      )
+    );
   };
 
   const handleRejectKyc = async (item: KycApplication) => {
     const res = await ApiService.actionKyc(item.id, 'REJECTED', item.rawPhone, kycNotesMap[item.id] || '');
     if (!res || !res.success) {
-      showAppAlert('KYC त्रुटि', res?.error || 'सर्वर से KYC अस्वीकृति नहीं हो सकी।');
+      showAppAlert('KYC Error', res?.error || 'Could not reject KYC application.');
       return;
     }
     setKycList((prev) => prev.map((k) => (k.id === item.id ? { ...k, status: 'REJECTED' } : k)));
-    showAppAlert('KYC अस्वीकृत', `${item.name} का आवेदन अस्वीकृत कर दिया गया है।`);
+    setInspectedKyc((prev) => (prev && prev.id === item.id ? { ...prev, status: 'REJECTED' } : prev));
+    void loadSystemControl();
+    showAppAlert(
+      pickLang(language, 'KYC अस्वीकृत', 'KYC Rejected', 'KYC Rejected'),
+      pickLang(
+        language,
+        `${item.name} का आवेदन अस्वीकृत किया गया और SMS अपडेट भेजा गया।`,
+        `${item.name}'s application has been marked rejected and SMS sent.`,
+        `${item.name} ka KYC reject hua aur SMS bheja gaya.`
+      )
+    );
   };
 
   const handleResolveDispute = async (id: string, outcome: 'RESOLVED' | 'REFUNDED' = 'RESOLVED') => {
@@ -471,12 +622,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         <View style={styles.adminHeaderCard}>
           <View style={styles.adminTopRow}>
             <View style={styles.adminBadge}>
-              <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" />
-              <Text style={styles.adminBadgeText}>SETU केंद्रीय एडमिन नियंत्रण कक्ष (Admin Hub)</Text>
+              <SetuIcon name="shield-check" size={18} color="#FFFFFF" />
+              <Text style={styles.adminBadgeText}>
+                {pickLang(language, 'SETU केंद्रीय एडमिन नियंत्रण कक्ष (Admin Hub)', 'SETU Central Admin Control Hub', 'SETU Admin Control Hub')}
+              </Text>
             </View>
           </View>
           <Text style={styles.adminDesc}>
-            सभी API एक्सेस (MongoDB, Cloudinary, Firebase, Fast2SMS, Python AI), KYC, एस्क्रो व आपका प्राइवेट SETU-HERO AI।
+            {pickLang(
+              language,
+              'सभी API हेल्थ (MongoDB, Cloudinary, Firebase, Fast2SMS, SETU AI), KYC, एस्क्रो व SETU-HERO AI।',
+              'API Health (MongoDB, Cloudinary, Firebase, Fast2SMS, SETU AI), KYC Desk, Escrow & SETU-HERO AI.',
+              'API Health, KYC Desk, Escrow aur SETU-HERO AI.'
+            )}
           </Text>
           {/* Exclusive 4-Tab Control Switcher */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
@@ -540,22 +698,68 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             </View>
 
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>📊 शहर-वार मानक दर ओवरराइड (Rate Sources)</Text>
+              <Text style={styles.sectionTitle}>
+                {pickLang(language, 'शहर-वार मानक दर ओवरराइड (Rate Sources)', 'City Benchmark Rate Sources', 'City-Wise Rate Sources')}
+              </Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                <TextInput style={[styles.adminInput, { flex: 1.3 }]} value={overrideItem} onChangeText={setOverrideItem} placeholder="आइटम (जैसे: टाइल फिटिंग)" />
-                <TextInput style={[styles.adminInput, { flex: 1 }]} value={overrideCity} onChangeText={setOverrideCity} placeholder="शहर" />
-                <TextInput style={[styles.adminInput, { width: 80 }]} keyboardType="numeric" value={overrideRate} onChangeText={setOverrideRate} placeholder="₹ दर" />
-                <TextInput style={[styles.adminInput, { width: 70 }]} value={overrideUnit} onChangeText={setOverrideUnit} placeholder="यूनिट" />
+                <TextInput
+                  style={[styles.adminInput, { flex: 1.3 }, rateOverrideError && !overrideItem.trim() && { borderColor: '#DC2626', borderWidth: 1.5 }]}
+                  value={overrideItem}
+                  onChangeText={(v) => {
+                    setOverrideItem(v);
+                    if (rateOverrideError) setRateOverrideError('');
+                  }}
+                  placeholder={pickLang(language, 'आइटम (जैसे: टाइल फिटिंग)', 'Item (e.g. Tile Fitting)', 'Item (e.g. Tile Fitting)')}
+                />
+                <TextInput
+                  style={[styles.adminInput, { flex: 1 }]}
+                  value={overrideCity}
+                  onChangeText={setOverrideCity}
+                  placeholder={pickLang(language, 'शहर', 'City', 'City')}
+                />
+                <TextInput
+                  style={[styles.adminInput, { width: 88 }, rateOverrideError && (!Number(overrideRate) || Number(overrideRate) <= 0) && { borderColor: '#DC2626', borderWidth: 1.5 }]}
+                  keyboardType="numeric"
+                  value={overrideRate}
+                  onChangeText={(v) => {
+                    setOverrideRate(v.replace(/[^0-9.]/g, ''));
+                    if (rateOverrideError) setRateOverrideError('');
+                  }}
+                  placeholder={pickLang(language, '₹ दर', 'Rate ₹', 'Rate ₹')}
+                />
+                <TextInput style={[styles.adminInput, { width: 72 }]} value={overrideUnit} onChangeText={setOverrideUnit} placeholder="Unit" />
               </View>
-              <TextInput style={styles.adminInput} value={overrideSource} onChangeText={setOverrideSource} placeholder="स्रोत (CPWD / MP SOR / Market Survey)" />
+              <TextInput
+                style={styles.adminInput}
+                value={overrideSource}
+                onChangeText={setOverrideSource}
+                placeholder="CPWD / MP SOR / Market Survey"
+              />
+              {rateOverrideError ? (
+                <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700', marginBottom: 8 }}>
+                  {rateOverrideError}
+                </Text>
+              ) : null}
               <TouchableOpacity
                 style={styles.approveBtn}
                 onPress={async () => {
-                  if (!overrideItem.trim() || !Number(overrideRate)) return;
+                  const numericRate = Number(overrideRate);
+                  if (!overrideItem.trim() || !Number.isFinite(numericRate) || numericRate <= 0) {
+                    setRateOverrideError(
+                      pickLang(
+                        language,
+                        'कृपया आइटम का नाम और सही दर (0 से अधिक) दर्ज करें।',
+                        'Please enter an item name and valid positive rate.',
+                        'Please item ka naam aur sahi rate daalein.'
+                      )
+                    );
+                    return;
+                  }
+                  setRateOverrideError('');
                   const r = await ApiService.saveAdminRateOverride({
                     itemName: overrideItem.trim(),
-                    city: overrideCity.trim() || 'भोपाल',
-                    rate: Number(overrideRate),
+                    city: overrideCity.trim() || 'Bhopal',
+                    rate: numericRate,
                     unit: overrideUnit.trim() || 'sq.ft',
                     source: overrideSource.trim() || 'Admin Survey',
                   });
@@ -563,11 +767,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                     setOverrideItem('');
                     setOverrideRate('');
                     await loadOperationsDesk();
-                    showAppToast('✅ दर ओवरराइड सेव', 'अनुमान व कोटेशन संदर्भ अपडेट हो गया।', 'success');
+                    showAppToast(
+                      pickLang(language, 'दर ओवरराइड सेव', 'Rate Source Saved', 'Rate Source Save Ho Gaya'),
+                      pickLang(language, 'अनुमान व कोटेशन संदर्भ अपडेट हो गया।', 'BOQ benchmark rate updated successfully.', 'Market benchmark update ho gaya.'),
+                      'success'
+                    );
+                  } else {
+                    setRateOverrideError(r?.error || 'Failed to save rate source.');
                   }
                 }}
               >
-                <Text style={styles.approveBtnText}>✓ दर ओवरराइड सहेजें</Text>
+                <Text style={styles.approveBtnText}>
+                  {pickLang(language, 'दर ओवरराइड सहेजें', 'Save Rate Source', 'Save Rate Source')}
+                </Text>
               </TouchableOpacity>
               {opsRateOverrides.map((ov: any, idx: number) => (
                 <Text key={idx} style={[styles.kycDate, { marginTop: 4 }]}>
@@ -639,47 +851,81 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Ionicons name="hardware-chip" size={18} color="#2563EB" />
-                <Text style={styles.sectionTitle}>सभी API व सर्वर एक्सेस कंट्रोल</Text>
+                <SetuIcon name="sliders" size={18} color="#2563EB" />
+                <Text style={styles.sectionTitle}>
+                  {pickLang(language, 'सभी API व सर्वर हेल्थ कंट्रोल', 'API & Infrastructure Health', 'API & Server Health Control')}
+                </Text>
               </View>
-              <TouchableOpacity style={styles.refreshPill} onPress={loadSystemControl}>
-                <Ionicons name="refresh" size={13} color="#FFFFFF" />
-                <Text style={styles.refreshPillText}>{loadingControl ? 'लोडिंग...' : 'स्कैन करें'}</Text>
+              <TouchableOpacity
+                style={[styles.refreshPill, loadingControl && { opacity: 0.7 }]}
+                onPress={() => void loadSystemControl(true)}
+                disabled={loadingControl}
+              >
+                <SetuIcon name="refresh" size={13} color="#FFFFFF" />
+                <Text style={styles.refreshPillText}>
+                  {loadingControl
+                    ? pickLang(language, 'स्कैन जारी...', 'Scanning...', 'Scanning...')
+                    : pickLang(language, 'स्कैन करें', 'Refresh', 'Refresh')}
+                </Text>
               </TouchableOpacity>
             </View>
+
+            {systemControlError ? (
+              <View style={{ backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 }}>
+                <Text style={{ color: '#B91C1C', fontSize: 12, fontWeight: '700' }}>{systemControlError}</Text>
+              </View>
+            ) : null}
 
             {systemControl?.integrations ? (
               <View style={{ gap: 10, marginTop: 6 }}>
                 {[
                   {
-                    name: '🍃 MongoDB Atlas क्लाउड डेटाबेस',
-                    ok: systemControl.integrations.mongodb.connected,
-                    detail: `${systemControl.integrations.mongodb.engine} • Host: ${systemControl.integrations.mongodb.host}`,
+                    name: 'MongoDB Atlas Cloud Database',
+                    ok: Boolean(systemControl.integrations.mongodb?.connected),
+                    statusText:
+                      systemControl.integrations.mongodb?.statusBadge ||
+                      (systemControl.integrations.mongodb?.connected ? 'Healthy' : 'Down'),
+                    detail: `${systemControl.integrations.mongodb?.engine || 'Cloud Atlas'}${
+                      systemControl.integrations.mongodb?.latencyMs !== null &&
+                      systemControl.integrations.mongodb?.latencyMs !== undefined
+                        ? ` • Latency: ${systemControl.integrations.mongodb.latencyMs} ms`
+                        : ''
+                    }`,
                   },
                   {
-                    name: '☁️ Cloudinary Cloud CDN (फ़ोटो/KYC वॉल्ट)',
-                    ok: systemControl.integrations.cloudinary.configured,
-                    detail: `Cloud: ${systemControl.integrations.cloudinary.cloudName} • Key: ${systemControl.integrations.cloudinary.maskedKey || 'Not Set'}`,
+                    name: 'Cloudinary Media CDN',
+                    ok: Boolean(systemControl.integrations.cloudinary?.configured),
+                    statusText: systemControl.integrations.cloudinary?.configured ? 'Healthy' : 'Down',
+                    detail: `Storage Ready • Cloud: ${systemControl.integrations.cloudinary?.cloudName || 'Configured'}`,
                   },
                   {
-                    name: '🔥 Firebase Auth (Google + Email Verification)',
-                    ok: systemControl.integrations.firebase.configured,
-                    detail: `Project ID: ${systemControl.integrations.firebase.projectId}`,
+                    name: 'Firebase Authentication',
+                    ok: Boolean(systemControl.integrations.firebase?.configured),
+                    statusText: systemControl.integrations.firebase?.configured ? 'Healthy' : 'Down',
+                    detail: `Google & Email Auth Active`,
                   },
                   {
-                    name: '📲 Fast2SMS / 2Factor OTP गेटवे',
-                    ok: systemControl.integrations.sms.configured,
-                    detail: `Provider: ${systemControl.integrations.sms.provider} • Route: ${systemControl.integrations.sms.route} • Key: ${systemControl.integrations.sms.maskedKey || 'Not Set'}`,
+                    name: 'Fast2SMS OTP Gateway',
+                    ok: Boolean(systemControl.integrations.sms?.configured),
+                    statusText: systemControl.integrations.sms?.configured ? 'Healthy' : 'Down',
+                    detail: `Provider: ${systemControl.integrations.sms?.provider || 'Fast2SMS'} • Route: ${systemControl.integrations.sms?.route || 'q'}`,
                   },
                   {
-                    name: '🧠 SETU Self-Dependent AI + Python इंजन',
-                    ok: systemControl.integrations.python.ok,
-                    detail: `Runtime: ${systemControl.integrations.python.runtime} • Gemini: ${systemControl.integrations.ai.geminiConfigured ? systemControl.integrations.ai.geminiMasked : 'Offline Ready'} • Cache: ${systemControl.integrations.ai.cacheEntries}`,
+                    name: 'SETU AI & Voice Engine',
+                    ok: Boolean(systemControl.integrations.ai?.geminiConfigured || systemControl.integrations.python?.ok),
+                    statusText:
+                      systemControl.integrations.ai?.geminiConfigured || systemControl.integrations.python?.ok
+                        ? 'Healthy'
+                        : 'Fallback',
+                    detail: `Runtime: ${systemControl.integrations.python?.runtime || 'Node/TS Engine'} • Edge-TTS: Active • Cache: ${systemControl.integrations.ai?.cacheEntries ?? 0}`,
                   },
                   {
-                    name: '🔐 JWT सुरक्षा टोकन शील्ड',
-                    ok: systemControl.integrations.jwt.strong,
-                    detail: systemControl.integrations.jwt.strong ? '256-bit Strong Production Key Active' : 'Weak/Dev Secret Warning',
+                    name: 'JWT Security Shield',
+                    ok: Boolean(systemControl.integrations.jwt?.strong),
+                    statusText: systemControl.integrations.jwt?.strong ? 'Healthy' : 'Check',
+                    detail: systemControl.integrations.jwt?.strong
+                      ? '256-bit Strong Production Key Active'
+                      : 'Configure strong JWT_SECRET env var',
                   },
                 ].map((srv, idx) => (
                   <View key={idx} style={styles.apiStatusCard}>
@@ -687,9 +933,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                       <Text style={styles.apiName}>{srv.name}</Text>
                       <Text style={styles.apiDetail}>{srv.detail}</Text>
                     </View>
-                    <View style={[styles.kycStatusBadge, { backgroundColor: srv.ok ? '#DCFCE7' : '#FEF3C7' }]}>
-                      <Text style={[styles.kycStatusText, { color: srv.ok ? '#15803D' : '#B45309' }]}>
-                        {srv.ok ? '● ACTIVE' : '⚠️ CHECK'}
+                    <View style={[styles.kycStatusBadge, { backgroundColor: srv.ok ? '#ECFDF5' : '#FEF2F2' }]}>
+                      <Text style={[styles.kycStatusText, { color: srv.ok ? '#059669' : '#DC2626' }]}>
+                        {srv.statusText}
                       </Text>
                     </View>
                   </View>
@@ -760,8 +1006,17 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                   )}
                 </View>
               </View>
-            ) : (
+            ) : loadingControl ? (
               <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 20 }} />
+            ) : (
+              <TouchableOpacity
+                style={[styles.approveBtn, { marginTop: 10 }]}
+                onPress={() => void loadSystemControl(true)}
+              >
+                <Text style={styles.approveBtnText}>
+                  {pickLang(language, 'सिस्टम स्टेटस लोड करें', 'Load System Health', 'Load System Health')}
+                </Text>
+              </TouchableOpacity>
             )}
           </View>
         )}
@@ -770,10 +1025,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         {activeTab === 'DIRECTORY' && (
           <View style={{ gap: 14 }}>
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>📢 आधिकारिक ब्रॉडकास्ट नोटिफिकेशन भेजें</Text>
-              <Text style={styles.sectionSub}>सीधे ग्राहकों, कारीगरों या दुकानदारों की ऐप बेल में तुरंत अलर्ट भेजें:</Text>
+              <Text style={styles.sectionTitle}>
+                {pickLang(language, 'आधिकारिक ब्रॉडकास्ट नोटिफिकेशन भेजें', 'Broadcast Platform Notification', 'Broadcast Notification Bhejein')}
+              </Text>
+              <Text style={styles.sectionSub}>
+                {pickLang(
+                  language,
+                  'सीधे ग्राहकों, कारीगरों, ठेकेदारों या दुकानदारों की ऐप बेल में तुरंत अलर्ट भेजें:',
+                  'Send live in-app notifications directly to Customers, Karigars, Contractors, or Stores:',
+                  'Customers, Karigars, Contractors ya Stores ko turant alert bhejein:'
+                )}
+              </Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>
-                {(['ALL', 'CUSTOMER', 'CONTRACTOR', 'VENDOR'] as const).map((r) => (
+                {(['ALL', 'CUSTOMER', 'KARIGAR', 'CONTRACTOR', 'VENDOR'] as const).map((r) => (
                   <TouchableOpacity
                     key={r}
                     style={[styles.targetChip, broadcastTarget === r && styles.targetChipActive]}
@@ -784,25 +1048,36 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                 ))}
               </View>
               <TextInput
-                style={styles.adminInput}
-                placeholder="शीर्षक (जैसे: मानसून वाटरप्रूफिंग स्पेशल ऑफर)"
+                style={[styles.adminInput, broadcastError && !broadcastTitle.trim() && { borderColor: '#DC2626', borderWidth: 1.5 }]}
+                placeholder={pickLang(language, 'शीर्षक (जैसे: मानसून वाटरप्रूफिंग स्पेशल ऑफर)', 'Notification Title', 'Notification Title')}
                 value={broadcastTitle}
-                onChangeText={setBroadcastTitle}
+                onChangeText={(v) => {
+                  setBroadcastTitle(v);
+                  if (broadcastError) setBroadcastError('');
+                }}
               />
               <TextInput
-                style={[styles.adminInput, { minHeight: 68, textAlignVertical: 'top' }]}
-                placeholder="पूरा संदेश लिखें..."
+                style={[styles.adminInput, { minHeight: 68, textAlignVertical: 'top' }, broadcastError && !broadcastMsg.trim() && { borderColor: '#DC2626', borderWidth: 1.5 }]}
+                placeholder={pickLang(language, 'पूरा संदेश लिखें...', 'Write notification message...', 'Message likhein...')}
                 multiline
                 value={broadcastMsg}
-                onChangeText={setBroadcastMsg}
+                onChangeText={(v) => {
+                  setBroadcastMsg(v);
+                  if (broadcastError) setBroadcastError('');
+                }}
               />
+              {broadcastError ? (
+                <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700', marginBottom: 8 }}>{broadcastError}</Text>
+              ) : null}
               <TouchableOpacity
                 style={styles.approveBtn}
                 onPress={handleSendBroadcast}
                 disabled={sendingBroadcast}
               >
                 <Text style={styles.approveBtnText}>
-                  {sendingBroadcast ? 'भेजा जा रहा है...' : '📢 सभी को नोटिफिकेशन भेजें'}
+                  {sendingBroadcast
+                    ? pickLang(language, 'भेजा जा रहा है...', 'Sending...', 'Bheja ja raha hai...')
+                    : pickLang(language, 'सभी को नोटिफिकेशन भेजें', 'Send Broadcast Alert', 'Broadcast Alert Bhejein')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -865,11 +1140,45 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
             <View style={styles.heroHeaderRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
                 <View style={styles.heroAvatar}>
-                  <Ionicons name="shield" size={18} color="#F59E0B" />
+                  <SetuIcon name="shield-check" size={18} color="#F59E0B" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.heroTitle}>SETU-HERO • बॉस का प्राइवेट AI कमांडर (COO)</Text>
-                  <Text style={styles.heroSub}>⛔ केवल आपकी आज्ञा का पालन • वेबसाइट कोड रीड, ऑटो-फिक्स, RAG ज्ञान व बिज़नेस ग्रोथ</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={styles.heroTitle}>
+                      {pickLang(language, 'SETU-HERO • प्राइवेट AI कमांडर (COO)', 'SETU-HERO • Admin AI Commander', 'SETU-HERO • Admin AI Commander')}
+                    </Text>
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: systemControlError ? '#450A0A' : '#064E3B',
+                        paddingHorizontal: 7,
+                        paddingVertical: 2,
+                        borderRadius: 99,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 7,
+                          height: 7,
+                          borderRadius: 4,
+                          backgroundColor: systemControlError ? '#EF4444' : '#10B981',
+                        }}
+                      />
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: systemControlError ? '#FCA5A5' : '#6EE7B7' }}>
+                        {systemControlError ? 'Offline' : 'Online'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.heroSub}>
+                    {pickLang(
+                      language,
+                      'वेबसाइट कोड ऑडिट, डेटाबेस ऑटो-फिक्स, RAG ज्ञान व बिज़नेस ग्रोथ प्लानर',
+                      'Code Audit, Database Auto-Fix, RAG Knowledge & Business Growth Console',
+                      'Code Audit, DB Auto-Fix, RAG Knowledge aur Growth Console'
+                    )}
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -885,7 +1194,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                 }}
               >
                 <Text style={{ color: '#FDE68A', fontSize: 10, fontWeight: '900' }}>
-                  {systemControl?.integrations?.ai?.sovereignOnly ? '🔒 Self-RAG ONLY' : '🌐 RAG + Gemini'}
+                  {systemControl?.integrations?.ai?.sovereignOnly ? 'Self-RAG ONLY' : 'RAG + Gemini'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -925,9 +1234,13 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                       <Text style={styles.scorePillText}>SECURITY SCORE: {msg.score}/100</Text>
                     </View>
                   )}
-                  <Text style={msg.role === 'user' ? styles.heroUserText : styles.heroBotText}>
-                    {msg.text}
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    {msg.role === 'user' ? (
+                      <Text style={styles.heroUserText}>{msg.text}</Text>
+                    ) : (
+                      renderFormattedHeroMarkdown(msg.text, styles.heroBotText, '#FFFFFF')
+                    )}
+                  </View>
                   {Array.isArray(msg.actions) && msg.actions.length > 0 && (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                       {msg.actions.map((act) => (
@@ -1007,10 +1320,47 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
         {/* TAB 1: EXISTING FINANCIAL OVERVIEW, KYC DESK, DISPUTES & AI LEARNING */}
         {activeTab === 'OVERVIEW' && (
           <>
-            <View style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 10, padding: 8, marginBottom: 10 }}>
-              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#065F46' }}>
-                ✓ लाइव प्रोडक्शन आंकड़े सक्रिय — सभी डेमो/टेस्ट सीड डेटा (Demo Excluded) इस गणना से बाहर रखे गए हैं।
-              </Text>
+            <View style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 12, padding: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+              <View style={{ flex: 1, minWidth: 220 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#065F46' }}>
+                  {pickLang(
+                    language,
+                    'लाइव प्रोडक्शन आंकड़े सक्रिय — डेमो डेटा वित्तीय गणना से बाहर रखा गया है।',
+                    'Live Production Metrics Active — Demo data is excluded from financial totals.',
+                    'Live Metrics Active — Sample data totals se alag rakha jata hai.'
+                  )}
+                </Text>
+                {sampleSeedState ? (
+                  <Text style={{ fontSize: 11, color: '#047857', marginTop: 2 }}>
+                    {sampleSeedState.seeded
+                      ? pickLang(
+                          language,
+                          `सैंपल डेटा सक्रिय (${sampleSeedState.counts?.contractors ?? 0} कारीगर, ${sampleSeedState.counts?.materials ?? 0} सामग्री)`,
+                          `Sample Data Active (${sampleSeedState.counts?.contractors ?? 0} pros, ${sampleSeedState.counts?.materials ?? 0} items)`,
+                          `Sample Data Active (${sampleSeedState.counts?.contractors ?? 0} pros)`
+                        )
+                      : pickLang(language, 'कोई सैंपल डेटा लोड नहीं है', 'No sample seed data loaded', 'Sample data loaded nahi hai')}
+                  </Text>
+                ) : null}
+              </View>
+              <TouchableOpacity
+                style={{
+                  backgroundColor: sampleSeedState?.seeded ? '#DC2626' : '#059669',
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 9,
+                }}
+                onPress={handleToggleSampleSeed}
+                disabled={seedToggling}
+              >
+                <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>
+                  {seedToggling
+                    ? pickLang(language, 'अपडेट हो रहा...', 'Updating...', 'Updating...')
+                    : sampleSeedState?.seeded
+                    ? pickLang(language, 'सैंपल डेटा हटाएँ (Clear)', 'Clear Sample Data', 'Clear Sample Data')
+                    : pickLang(language, 'सैंपल डेटा लोड करें (Seed)', 'Seed Sample Data', 'Seed Sample Data')}
+                </Text>
+              </TouchableOpacity>
             </View>
             {/* Financial Metrics Grid (Live DB Values) — 4 columns on desktop, 2x2 on mobile/tablet */}
         <View style={[styles.metricsGridWrap, isSplitDesktop && styles.metricsGridDesktop]}>
@@ -1076,14 +1426,28 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
           ))}
         </View>
 
-        {kycList.filter((item) => kycFilter === 'ALL' || item.status === kycFilter).map((item) => (
+        {kycList.filter((item) => kycFilter === 'ALL' || item.status === kycFilter).map((item) => {
+          const fp = item.fullProfileData || {};
+          const multiServices: string[] = Array.isArray(fp.services) ? fp.services : [];
+          return (
           <View key={item.id} style={styles.kycCard}>
             <View style={styles.kycTopRow}>
-              <View>
-                <Text style={styles.kycName}>{item.name}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.kycName}>{item.name} {item.setuId ? `• ${item.setuId}` : ''}</Text>
                 <Text style={styles.kycTrade}>{item.tradeOrShop}</Text>
-                <Text style={styles.kycDoc}>{item.docNumber}</Text>
-                <Text style={styles.kycDate}>आवेदन: {item.appliedDate}</Text>
+                <Text style={styles.kycDoc}>📞 {item.phone} • {item.docNumber}</Text>
+                <Text style={styles.kycDate}>
+                  📍 {[fp.locality, fp.city, fp.pinCode].filter(Boolean).join(', ') || 'शहर दर्ज'} • आवेदन: {item.appliedDate}
+                </Text>
+                {multiServices.length > 0 && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                    {multiServices.slice(0, 4).map((srv, idx) => (
+                      <View key={idx} style={{ backgroundColor: '#EFF6FF', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>{srv}</Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
               </View>
               <View
                 style={[
@@ -1120,27 +1484,34 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
               </View>
             </View>
 
-            {item.docFilePath ? (
-              <TouchableOpacity
-                style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}
-                onPress={async () => {
-                  const dataUrl = await ApiService.getAdminKycDocumentDataUrl(item.id);
-                  if (dataUrl) {
-                    setKycDocViewer({ title: `${item.name} (${item.docNumber})`, url: dataUrl });
-                  } else {
-                    showAppAlert('🔒 दस्तावेज उपलब्ध नहीं', `फ़ाइल रेफ़रेंस: ${item.docFilePath}`);
-                  }
-                }}
-              >
-                <Ionicons name="document-lock-outline" size={14} color={COLORS.primary} />
-                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary }}>
-                  👁️ सुरक्षित KYC दस्तावेज़ इमेज खोलें ({item.docFilePath.slice(-18)})
-                </Text>
-              </TouchableOpacity>
-            ) : null}
+            <TouchableOpacity
+              style={{
+                marginTop: 8,
+                backgroundColor: '#0F172A',
+                borderRadius: 10,
+                paddingVertical: 9,
+                paddingHorizontal: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 6,
+              }}
+              onPress={() => void handleOpenInspector(item)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="search" size={14} color="#FBBF24" />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#FFFFFF' }}>
+                {pickLang(
+                  language,
+                  'पूरी जानकारी, दस्तावेज़ व फोटो जांचें (Inspect Full Profile)',
+                  'Inspect Full Profile, Docs & Photos',
+                  'Puri Details, Docs & Photo Check Karein'
+                )}
+              </Text>
+            </TouchableOpacity>
 
             {item.status === 'PENDING' && (
-              <View style={{ gap: 6, marginTop: 6 }}>
+              <View style={{ gap: 6, marginTop: 8 }}>
                 <TextInput
                   style={[styles.adminInput, { marginBottom: 2 }]}
                   value={kycNotesMap[item.id] || ''}
@@ -1159,13 +1530,14 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
                     style={styles.approveBtn}
                     onPress={() => handleApproveKyc(item)}
                   >
-                    <Text style={styles.approveBtnText}>सत्यापित करें & ब्लू टिक दें ✓</Text>
+                    <Text style={styles.approveBtnText}>सत्यापित करें & लाइव करें ✓</Text>
                   </TouchableOpacity>
                 </View>
               </View>
             )}
           </View>
-        ))}
+        );
+        })}
       </View>
 
       {/* Dispute Arbitration Desk */}
@@ -1323,22 +1695,157 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language: _l
 
       <View style={{ height: 40 }} />
 
-      {/* Authentic KYC Private Vault Document Viewer Modal */}
-      <Modal visible={Boolean(kycDocViewer)} transparent animationType="fade" onRequestClose={() => setKycDocViewer(null)}>
-        <View style={{ flex: 1, backgroundColor: 'rgba(15,23,42,0.75)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
-          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, width: '100%', maxWidth: 540 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>🔒 {kycDocViewer?.title}</Text>
-              <TouchableOpacity onPress={() => setKycDocViewer(null)}>
-                <MaterialIcons name="close" size={22} color="#0F172A" />
-              </TouchableOpacity>
+      {/* Full Partner KYC & Profile Deep Inspector Modal */}
+      <PortalDialogBackdrop
+        visible={Boolean(inspectedKyc)}
+        onClose={() => setInspectedKyc(null)}
+        maxWidth={680}
+      >
+        {inspectedKyc && (() => {
+          const fp = inspectedKyc.fullProfileData || {};
+          const servicesArr: string[] = Array.isArray(fp.services) ? fp.services : [];
+          const subCatsArr: string[] = Array.isArray(fp.subCategories) ? fp.subCategories : [];
+          const rateCards: any[] = Array.isArray(fp.additionalRateCards) ? fp.additionalRateCards : [];
+          const portfolio: any[] = Array.isArray(fp.portfolioPhotos) ? fp.portfolioPhotos : [];
+          const avatarUri = fp.avatarUrl || '';
+          return (
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, width: '100%', maxHeight: '100%' }}>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+                    {avatarUri ? (
+                      <Image source={{ uri: avatarUri }} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E2E8F0' }} />
+                    ) : (
+                      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>{(inspectedKyc.name || 'S').slice(0, 1).toUpperCase()}</Text>
+                      </View>
+                    )}
+                    <View style={{ flex: 1 }}>
+                      <Text style={{ fontSize: 16, fontWeight: '900', color: '#0F172A' }}>{inspectedKyc.name}</Text>
+                      <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700' }}>
+                        {inspectedKyc.partnerTier || inspectedKyc.role} {inspectedKyc.setuId ? `• ${inspectedKyc.setuId}` : ''}
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: '#059669', fontWeight: '800' }}>Status: {inspectedKyc.status}</Text>
+                    </View>
+                  </View>
+                  <TouchableOpacity onPress={() => setInspectedKyc(null)} style={{ padding: 6 }}>
+                    <MaterialIcons name="close" size={24} color="#0F172A" />
+                  </TouchableOpacity>
+                </View>
+
+                <View style={{ gap: 10 }}>
+                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 4 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#0F172A', marginBottom: 2 }}>1. संपर्क व स्थान (Contact & Location)</Text>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>मोबाइल: {inspectedKyc.phone} {fp.email ? `• ${fp.email}` : ''}</Text>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>शहर / इलाका / PIN: {[fp.locality, fp.city, fp.pinCode].filter(Boolean).join(', ') || 'दर्ज नहीं'}</Text>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>क्विक सर्विस (15m SOS): {fp.quickServiceEnabled ? 'हाँ (Enabled)' : 'नहीं'}</Text>
+                    {fp.experienceYears !== undefined && (
+                      <Text style={{ fontSize: 12, color: '#334155' }}>अनुभव: {fp.experienceYears} वर्ष • टीम: {fp.teamSize || 1}</Text>
+                    )}
+                  </View>
+
+                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 6 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#0F172A' }}>2. चुनी गई सेवाएं व दरें (Services & Rates)</Text>
+                    <Text style={{ fontSize: 12, color: '#334155', fontWeight: '700' }}>{inspectedKyc.tradeOrShop}</Text>
+                    {(servicesArr.length > 0 || subCatsArr.length > 0) && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {[...servicesArr, ...subCatsArr].map((s, idx) => (
+                          <View key={idx} style={{ backgroundColor: '#DBEAFE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: '#1E40AF' }}>{s}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                    <Text style={{ fontSize: 12, color: '#334155' }}>
+                      दिहाड़ी: {fp.dailyWageRate ? `₹${fp.dailyWageRate}` : '—'} • हेल्पर: {fp.helperRate ? `₹${fp.helperRate}` : '—'} • ठेका: {fp.contractUnitRate ? `₹${fp.contractUnitRate} (${fp.unitLabel || ''})` : '—'}
+                    </Text>
+                    {fp.minProjectBudget > 0 && (
+                      <Text style={{ fontSize: 12, color: '#334155' }}>न्यूनतम प्रोजेक्ट बजट: ₹{Number(fp.minProjectBudget).toLocaleString('en-IN')}</Text>
+                    )}
+                    {rateCards.map((rc, idx) => (
+                      <Text key={idx} style={{ fontSize: 11.5, color: '#475569' }}>• {rc.title}: {rc.rate}</Text>
+                    ))}
+                    {Boolean(fp.bio) && <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>बायो: {fp.bio}</Text>}
+                  </View>
+
+                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 4 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#0F172A' }}>3. बैंक, भुगतान व GST (KYC & Payout)</Text>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>दस्तावेज़: {inspectedKyc.docNumber} {fp.panNumber ? `• PAN: ${fp.panNumber}` : ''} {fp.gstin ? `• GST: ${fp.gstin}` : ''}</Text>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>खाताधारक: {fp.accountHolderName || '—'} • बैंक खाता: {fp.bankAccount || '—'}</Text>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>IFSC: {fp.ifscCode || '—'} • UPI: {fp.upiId || '—'}</Text>
+                  </View>
+
+                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 8 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#0F172A' }}>4. अपलोड KYC दस्तावेज़ व काम की तस्वीरें</Text>
+                    {inspectedDocLoading ? (
+                      <ActivityIndicator size="small" color={COLORS.primary} />
+                    ) : inspectedDocDataUrl ? (
+                      <TouchableOpacity onPress={() => setKycDocViewer({ title: `${inspectedKyc.name} KYC`, url: inspectedDocDataUrl })}>
+                        <Image source={{ uri: inspectedDocDataUrl }} style={{ width: '100%', height: 190, borderRadius: 10, backgroundColor: '#E2E8F0' }} resizeMode="contain" />
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={{ fontSize: 11.5, color: '#64748B' }}>
+                        {inspectedKyc.docFilePath ? `फ़ाइल: ${inspectedKyc.docFilePath}` : 'कोई KYC इमेज अपलोड नहीं की गई'}
+                      </Text>
+                    )}
+
+                    {portfolio.length > 0 && (
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                        {portfolio.map((ph, idx) => (
+                          <TouchableOpacity
+                            key={ph.id || idx}
+                            onPress={() => setKycDocViewer({ title: ph.title || 'कार्य फोटो', url: ph.imageUrl })}
+                            style={{ width: 96, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#CBD5E1' }}
+                          >
+                            <Image source={{ uri: ph.imageUrl }} style={{ width: 96, height: 74, backgroundColor: '#E2E8F0' }} resizeMode="cover" />
+                            <Text style={{ fontSize: 10, padding: 3, color: '#0F172A', fontWeight: '700' }} numberOfLines={1}>{ph.title || 'काम फोटो'}</Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+
+                  <View style={{ gap: 8, paddingTop: 4 }}>
+                    <TextInput
+                      style={styles.adminInput}
+                      value={kycNotesMap[inspectedKyc.id] ?? inspectedKyc.reviewerNotes ?? ''}
+                      onChangeText={(txt) => setKycNotesMap((p) => ({ ...p, [inspectedKyc.id]: txt }))}
+                      placeholder="एडमिन टिप्पणी / अस्वीकृति का स्पष्ट कारण लिखें..."
+                    />
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <TouchableOpacity style={[styles.rejectBtn, { flex: 1 }]} onPress={() => handleRejectKyc(inspectedKyc)}>
+                        <Text style={styles.rejectBtnText}>✗ अस्वीकार करें</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.approveBtn, { flex: 1 }]} onPress={() => handleApproveKyc(inspectedKyc)}>
+                        <Text style={styles.approveBtnText}>✓ सत्यापित व लाइव करें</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              </ScrollView>
             </View>
-            {kycDocViewer?.url ? (
-              <Image source={{ uri: kycDocViewer.url }} style={{ width: '100%', height: 320, borderRadius: 10, backgroundColor: '#F1F5F9' }} resizeMode="contain" />
-            ) : null}
+          );
+        })()}
+      </PortalDialogBackdrop>
+
+      {/* Authentic KYC Private Vault Document Viewer Modal */}
+      <PortalDialogBackdrop
+        visible={Boolean(kycDocViewer)}
+        onClose={() => setKycDocViewer(null)}
+        maxWidth={560}
+      >
+        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, width: '100%' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>🔒 {kycDocViewer?.title}</Text>
+            <TouchableOpacity onPress={() => setKycDocViewer(null)}>
+              <MaterialIcons name="close" size={22} color="#0F172A" />
+            </TouchableOpacity>
           </View>
+          {kycDocViewer?.url ? (
+            <Image source={{ uri: kycDocViewer.url }} style={{ width: '100%', height: 340, borderRadius: 10, backgroundColor: '#F1F5F9' }} resizeMode="contain" />
+          ) : null}
         </View>
-      </Modal>
+      </PortalDialogBackdrop>
     </ScrollView>
   );
 };

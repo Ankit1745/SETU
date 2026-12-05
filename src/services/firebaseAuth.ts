@@ -7,6 +7,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signOut,
   updateProfile,
   RecaptchaVerifier,
@@ -181,6 +182,14 @@ export async function resendCurrentFirebaseVerificationEmail(): Promise<void> {
     throw new Error('सत्र समाप्त हो गया है। कृपया ईमेल और पासवर्ड फिर से डालें।');
   }
   await sendEmailVerification(user);
+}
+
+export async function sendFirebasePasswordReset(email: string): Promise<void> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    throw new Error('Please enter a valid registered email address.');
+  }
+  await sendPasswordResetEmail(firebaseAuth, cleanEmail);
 }
 
 export async function signOutFirebaseSession(): Promise<void> {

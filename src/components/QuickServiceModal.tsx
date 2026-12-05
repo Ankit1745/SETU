@@ -1,24 +1,28 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
+  TextInput,
 } from 'react-native';
-import { MaterialCommunityIcons, MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { Contractor, QUICK_SERVICES, QuickServiceItem } from '../data/mockData';
 import { COLORS } from '../theme/colors';
-import { useResponsive } from '../hooks/useResponsive';
 import { findQuickAvailablePros } from '../utils/contractorMatching';
+import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { SetuIcon } from './SetuIcon';
+import { PortalDialogBackdrop } from './FullPageOverlay';
+import { ApiService } from '../services/api';
+import { showAppToast } from '../utils/appAlert';
+import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 
 interface QuickServiceModalProps {
   visible: boolean;
   onClose: () => void;
   contractors?: Contractor[];
   currentLocation?: string;
-  language?: string;
+  language?: Language | string;
   onDispatchConfirmed: (
     service: QuickServiceItem,
     problem: string,
@@ -27,6 +31,12 @@ interface QuickServiceModalProps {
   ) => Promise<boolean> | boolean | void;
   onPostOpenJob?: (service: QuickServiceItem, problem: string) => void;
 }
+
+const VISIT_SLOTS = [
+  { id: 'slot_2h', hi: 'आज (अगले 2 घंटे)', en: 'Today (Next 2 Hrs)' },
+  { id: 'slot_am', hi: 'कल सुबह (9 AM - 12 PM)', en: 'Tomorrow (9 AM - 12 PM)' },
+  { id: 'slot_pm', hi: 'कल दोपहर (2 PM - 5 PM)', en: 'Tomorrow (2 PM - 5 PM)' },
+];
 
 export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
   visible,
@@ -37,10 +47,25 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
   onDispatchConfirmed,
   onPostOpenJob,
 }) => {
-  const isEn = language === 'en';
+  const lang: Language = language === 'en' || language === 'hinglish' ? language : 'hi';
   const [selectedService, setSelectedService] = useState<QuickServiceItem>(QUICK_SERVICES[0]);
   const [selectedProblem, setSelectedProblem] = useState<string>(QUICK_SERVICES[0].commonProblems[0]);
+  const [selectedSlotId, setSelectedSlotId] = useState<string>(VISIT_SLOTS[0].id);
+  const [contactPhone, setContactPhone] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [isMatching, setIsMatching] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    const unreg = pushBackHandler('quick_modal', () => {
+      onClose();
+      return true;
+    }, 'quick');
+    return () => {
+      unreg();
+      removeBackHandler('quick_modal');
+    };
+  }, [visible, onClose]);
 
   const quickMatch = useMemo(
     () =>
@@ -52,11 +77,62 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
     [contractors, selectedService, currentLocation]
   );
 
-  const cleanLoc = (currentLocation || 'भोपाल').split('•')[0].trim();
+  const cleanLoc = pickLang(
+    lang,
+    (currentLocation || 'भोपाल').split('•')[0].trim(),
+    transliterateDevanagariToHinglish((currentLocation || 'Bhopal').split('•')[0].trim()),
+    transliterateDevanagariToHinglish((currentLocation || 'Bhopal').split('•')[0].trim())
+  );
   const topMatchedPro = quickMatch.matchedPros[0] || null;
+  const activeSlotObj = VISIT_SLOTS.find((s) => s.id === selectedSlotId) || VISIT_SLOTS[0];
 
   const handleStartDispatch = async (scheduleSlot?: string) => {
     if (isMatching) return;
+    if (scheduleSlot && !ApiService.getAuthToken()) {
+      const cleanP = contactPhone.replace(/\D/g, '').slice(-10);
+      if (!/^[6-9]\d{9}$/.test(cleanP)) {
+        setPhoneError(
+          pickLang(
+            lang,
+            'विज़िट कन्फर्म करने के लिए मान्य 10-अंकीय मोबाइल नंबर दर्ज करें।',
+            'Enter a valid 10-digit Indian mobile number.',
+            'Valid 10-digit mobile number daalein.'
+          )
+        );
+        return;
+      }
+      setPhoneError('');
+      setIsMatching(true);
+      try {
+        const res = await ApiService.submitQuickVisitRequest({
+          category: selectedService.category,
+          problem: selectedProblem,
+          address: cleanLoc,
+          preferredSlot: scheduleSlot,
+          phone: cleanP,
+          visitFee: quickMatch.visitFee,
+        });
+        if (res?.success) {
+          showAppToast(
+            pickLang(lang, 'विज़िट अनुरोध सेव हुआ', 'Visit Request Scheduled', 'Visit Request Saved'),
+            pickLang(
+              lang,
+              `${activeSlotObj.hi} • टीम शीघ्र संपर्क करेगी।`,
+              `${activeSlotObj.en} • Our dispatch team will call shortly.`,
+              `${activeSlotObj.en} • Team jaldi call karegi.`
+            ),
+            'success'
+          );
+          onClose();
+        } else {
+          setPhoneError(res?.error || 'Could not schedule');
+        }
+      } finally {
+        setIsMatching(false);
+      }
+      return;
+    }
+
     setIsMatching(true);
     try {
       const ok = await onDispatchConfirmed(
@@ -73,35 +149,39 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
     }
   };
 
-  const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 660 });
+  if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
-          {/* Header */}
+    <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={660}>
+      <View style={[styles.container, { width: '100%', maxHeight: '100%' }]}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <View style={styles.boltIcon}>
-                <Ionicons name="flash" size={16} color="#FFFFFF" />
+                <SetuIcon name="zap" size={16} color="#FFFFFF" />
               </View>
-              <View>
-                <Text style={styles.title}>SETU Quick (तत्काल रिपेयर सेवा)</Text>
-                <Text style={styles.subtitle}>15-30 मिनट में नजदीकी सत्यापित कारीगर आपके द्वार</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.title}>
+                  {pickLang(lang, 'SETU Quick (तत्काल रिपेयर सेवा)', 'SETU Quick (15m Express Repair)', 'SETU Quick (Express Repair)')}
+                </Text>
+                <Text style={styles.subtitle}>
+                  {pickLang(lang, '15-30 मिनट में नजदीकी सत्यापित कारीगर या शेड्यूल्ड विजिट', 'Instant 15-30 min dispatch or scheduled home inspection', '15-30 min me verified karigar ya scheduled visit')}
+                </Text>
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={22} color={COLORS.textPrimary} />
+              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
             </TouchableOpacity>
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Service selector tabs */}
-            <Text style={styles.sectionLabel}>समस्या की श्रेणी चुनें:</Text>
+            <Text style={styles.sectionLabel}>
+              {pickLang(lang, 'समस्या की श्रेणी चुनें:', 'Select Issue Category:', 'Problem Category Chunein:')}
+            </Text>
             <View style={styles.servicesGrid}>
               {QUICK_SERVICES.map((s) => {
                 const isSelected = selectedService.id === s.id;
+                const sTitle = pickLang(lang, s.title, transliterateDevanagariToHinglish(s.title), transliterateDevanagariToHinglish(s.title));
+                const sTime = pickLang(lang, s.estimatedTime, transliterateDevanagariToHinglish(s.estimatedTime), transliterateDevanagariToHinglish(s.estimatedTime));
                 return (
                   <TouchableOpacity
                     key={s.id}
@@ -112,96 +192,137 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
                     }}
                     activeOpacity={0.8}
                   >
-                    <MaterialCommunityIcons
-                      name={s.icon as any}
-                      size={24}
-                      color={isSelected ? COLORS.primary : COLORS.textSecondary}
-                    />
-                    <Text style={[styles.serviceTitle, isSelected && styles.serviceTitleActive]}>
-                      {s.title}
-                    </Text>
+                    <SetuIcon name="wrench" size={22} color={isSelected ? COLORS.primary : COLORS.textSecondary} />
+                    <Text style={[styles.serviceTitle, isSelected && styles.serviceTitleActive]}>{sTitle}</Text>
                     <View style={styles.serviceMetaRow}>
-                      <Text style={styles.etaText}>⚡ {s.estimatedTime}</Text>
-                      <Text style={styles.priceText}>₹{s.startingPrice} से</Text>
+                      <Text style={styles.etaText}>{sTime}</Text>
+                      <Text style={styles.priceText}>₹{s.startingPrice}+</Text>
                     </View>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            {/* Problem Specific Chips */}
-            <Text style={styles.sectionLabel}>मुख्य समस्या क्या है?</Text>
+            <Text style={styles.sectionLabel}>
+              {pickLang(lang, 'मुख्य समस्या क्या है?', 'What is the main issue?', 'Main problem kya hai?')}
+            </Text>
             <View style={styles.problemsRow}>
               {selectedService.commonProblems.map((prob, idx) => {
                 const isProbSelected = selectedProblem === prob;
+                const probTxt = pickLang(lang, prob, transliterateDevanagariToHinglish(prob), transliterateDevanagariToHinglish(prob));
                 return (
                   <TouchableOpacity
                     key={idx}
                     style={[styles.problemChip, isProbSelected && styles.problemChipActive]}
                     onPress={() => setSelectedProblem(prob)}
                   >
-                    <Text
-                      style={[styles.problemChipText, isProbSelected && styles.problemChipTextActive]}
-                    >
-                      {prob}
+                    <Text style={[styles.problemChipText, isProbSelected && styles.problemChipTextActive]}>
+                      {probTxt}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            {/* Live Pro Nearby Status Card */}
             {quickMatch.matchedCount > 0 ? (
               <View style={styles.proNearbyCard}>
                 <View style={styles.proNearbyIcon}>
-                  <MaterialCommunityIcons name="map-marker-radius" size={26} color="#059669" />
+                  <SetuIcon name="map-pin" size={22} color="#059669" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={styles.proNearbyTitle}>
-                    {isEn
-                      ? `${quickMatch.matchedCount} nearby pro(s) available now!`
-                      : `${quickMatch.matchedCount} निकटतम कारीगर अभी खाली हैं!`}
+                    {pickLang(
+                      lang,
+                      `${quickMatch.matchedCount} निकटतम कारीगर अभी खाली हैं!`,
+                      `${quickMatch.matchedCount} nearby pro(s) available now!`,
+                      `${quickMatch.matchedCount} nearby karigar abhi available hain!`
+                    )}
                   </Text>
                   <Text style={styles.proNearbySub}>
-                    {topMatchedPro ? `${topMatchedPro.name} (${topMatchedPro.locality || cleanLoc}) • ` : ''}
-                    {isEn ? `ETA: ${quickMatch.etaTextEn}` : `अनुमानित पहुँच: ${quickMatch.etaTextHi}`} • ₹{quickMatch.visitFee} {isEn ? 'visit fee' : 'प्रारंभिक जांच/विज़िट फीस'}
-                  </Text>
-                  <Text style={[styles.proNearbySub, { marginTop: 3 }]}>
-                    {isEn ? quickMatch.inclusionsEn : quickMatch.inclusionsHi}
+                    {topMatchedPro ? `${topMatchedPro.name} • ` : ''}
+                    {pickLang(lang, `अनुमानित पहुँच: ${quickMatch.etaTextHi}`, `ETA: ${quickMatch.etaTextEn}`, `ETA: ${quickMatch.etaTextEn}`)} • ₹{quickMatch.visitFee}
                   </Text>
                 </View>
               </View>
             ) : (
               <View style={[styles.proNearbyCard, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}>
                 <View style={[styles.proNearbyIcon, { backgroundColor: '#FEF3C7' }]}>
-                  <MaterialCommunityIcons name="clock-alert-outline" size={24} color="#D97706" />
+                  <SetuIcon name="clock" size={22} color="#D97706" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 10 }}>
                   <Text style={[styles.proNearbyTitle, { color: '#92400E' }]}>
-                    {isEn
-                      ? `0 instant pros live in ${cleanLoc}`
-                      : `${cleanLoc} में अभी कोई लाइव एक्सप्रेस कारीगर खाली नहीं (0 उपलब्ध)`}
+                    {pickLang(
+                      lang,
+                      `${cleanLoc} में 0 लाइव एक्सप्रेस कारीगर — शेड्यूल विजिट सक्रिय है`,
+                      `0 instant pros live in ${cleanLoc} — Scheduled Visit active`,
+                      `${cleanLoc} me 0 live instant pros — Scheduled Visit active hai`
+                    )}
                   </Text>
                   <Text style={[styles.proNearbySub, { color: '#B45309' }]}>
-                    {isEn
-                      ? `Standard visit fee: ₹${quickMatch.visitFee}. ${quickMatch.inclusionsEn}`
-                      : `मानक विज़िट फीस: ₹${quickMatch.visitFee} • ${quickMatch.inclusionsHi}`}
+                    {pickLang(
+                      lang,
+                      `मानक विज़िट फीस: ₹${quickMatch.visitFee} • काम कराने पर फीस बिल में एडजस्ट होगी`,
+                      `Standard visit fee: ₹${quickMatch.visitFee} • Adjusted in final work bill`,
+                      `Visit fee: ₹${quickMatch.visitFee} • Final bill me adjust hogi`
+                    )}
                   </Text>
                 </View>
               </View>
             )}
 
-            {/* Escrow Guarantee */}
+            {quickMatch.matchedCount === 0 && (
+              <View style={{ marginBottom: 12, gap: 8 }}>
+                <Text style={styles.sectionLabel}>
+                  {pickLang(lang, 'पसंदीदा विज़िट समय चुनें:', 'Select Visit Slot:', 'Visit Slot Chunein:')}
+                </Text>
+                <View style={styles.problemsRow}>
+                  {VISIT_SLOTS.map((sl) => (
+                    <TouchableOpacity
+                      key={sl.id}
+                      style={[styles.problemChip, selectedSlotId === sl.id && styles.problemChipActive]}
+                      onPress={() => setSelectedSlotId(sl.id)}
+                    >
+                      <Text style={[styles.problemChipText, selectedSlotId === sl.id && styles.problemChipTextActive]}>
+                        {pickLang(lang, sl.hi, sl.en, sl.en)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {!ApiService.getAuthToken() && (
+                  <View>
+                    <TextInput
+                      style={[
+                        styles.phoneInput,
+                        Boolean(phoneError) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' },
+                      ]}
+                      placeholder={pickLang(lang, 'आपका 10-अंकीय मोबाइल नंबर (कॉलबैक हेतु)', 'Your 10-digit mobile for callback', 'Aapka 10-digit mobile number')}
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                      value={contactPhone}
+                      onChangeText={(v) => {
+                        setContactPhone(v.replace(/\D/g, '').slice(0, 10));
+                        if (phoneError) setPhoneError('');
+                      }}
+                    />
+                    {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
+                  </View>
+                )}
+              </View>
+            )}
+
             <View style={styles.guaranteeRow}>
-              <Ionicons name="shield-checkmark" size={16} color="#059669" />
+              <SetuIcon name="shield-check" size={16} color="#059669" />
               <Text style={styles.guaranteeText}>
-                {isEn
-                  ? 'Pay only after inspection confirmation & work completion.'
-                  : 'काम पूरा होने और संतुष्टि मिलने पर ही भुगतान करें।'}
+                {pickLang(
+                  lang,
+                  'काम पूरा होने और संतुष्टि मिलने पर ही भुगतान करें।',
+                  'Pay only after inspection confirmation & work completion.',
+                  'Kaam poora hone par hi payment karein.'
+                )}
               </Text>
             </View>
 
-            {/* Dispatch or Fallback Schedule / Open Job Actions */}
             {quickMatch.matchedCount > 0 ? (
               <TouchableOpacity
                 style={[styles.dispatchBtn, isMatching && styles.dispatchBtnMatching]}
@@ -209,42 +330,53 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
                 disabled={isMatching}
                 activeOpacity={0.85}
               >
+                <SetuIcon name="zap" size={16} color="#FFFFFF" />
                 <Text style={styles.dispatchBtnText}>
                   {isMatching
-                    ? isEn ? '🔄 Sending Dispatch Request...' : '🔄 पास के कारीगर को अनुरोध भेजा जा रहा है...'
-                    : isEn
-                    ? `⚡ Request Express Pro (₹${quickMatch.visitFee} visit fee) ➔`
-                    : `⚡ तत्काल कारीगर बुलाएँ (₹${quickMatch.visitFee} विज़िट फीस) ➔`}
+                    ? pickLang(lang, 'अनुरोध भेजा जा रहा है...', 'Sending Dispatch Request...', 'Request bhej raha hai...')
+                    : pickLang(
+                        lang,
+                        `तत्काल कारीगर बुलाएँ (₹${quickMatch.visitFee} विज़िट)`,
+                        `Request Express Pro (₹${quickMatch.visitFee} visit fee)`,
+                        `Turant Karigar Bulayein (₹${quickMatch.visitFee})`
+                      )}
                 </Text>
+                <SetuIcon name="arrow-right" size={16} color="#FFFFFF" />
               </TouchableOpacity>
             ) : (
               <View style={{ gap: 8 }}>
                 <TouchableOpacity
-                  style={[styles.dispatchBtn, { backgroundColor: '#1E293B' }, isMatching && styles.dispatchBtnMatching]}
-                  onPress={() => void handleStartDispatch(isEn ? 'Next Available Slot' : 'अगला उपलब्ध स्लॉट (Scheduled)')}
+                  style={[styles.dispatchBtn, { backgroundColor: '#EA580C' }, isMatching && styles.dispatchBtnMatching]}
+                  onPress={() => void handleStartDispatch(pickLang(lang, activeSlotObj.hi, activeSlotObj.en, activeSlotObj.en))}
                   disabled={isMatching}
                   activeOpacity={0.85}
                 >
+                  <SetuIcon name="calendar" size={16} color="#FFFFFF" />
                   <Text style={styles.dispatchBtnText}>
                     {isMatching
-                      ? isEn ? '🔄 Scheduling Request...' : '🔄 स्लॉट अनुरोध भेजा जा रहा है...'
-                      : isEn
-                      ? `📅 Schedule Visit Request (₹${quickMatch.visitFee} visit fee)`
-                      : `📅 स्लॉट शेड्यूल अनुरोध भेजें (₹${quickMatch.visitFee} विज़िट)`}
+                      ? pickLang(lang, 'शेड्यूल सेव हो रहा है...', 'Scheduling Request...', 'Save ho raha hai...')
+                      : pickLang(
+                          lang,
+                          `विज़िट अनुरोध शेड्यूल करें (₹${quickMatch.visitFee})`,
+                          `Schedule Visit Request (₹${quickMatch.visitFee})`,
+                          `Schedule Visit Request (₹${quickMatch.visitFee})`
+                        )}
                   </Text>
                 </TouchableOpacity>
                 {onPostOpenJob ? (
                   <TouchableOpacity
-                    style={[styles.dispatchBtn, { backgroundColor: '#059669' }]}
+                    style={[styles.dispatchBtn, { backgroundColor: '#0F172A' }]}
                     onPress={() => {
                       onClose();
                       onPostOpenJob(selectedService, selectedProblem);
                     }}
                     activeOpacity={0.85}
                   >
+                    <SetuIcon name="file-text" size={16} color="#FFFFFF" />
                     <Text style={styles.dispatchBtnText}>
-                      {isEn ? '📝 Post Open Job for Quotes ➔' : '📝 ओपन जॉब / कोटेशन पोस्ट करें ➔'}
+                      {pickLang(lang, 'ओपन जॉब / कोटेशन पोस्ट करें', 'Post Open Job for Quotes', 'Open Job Post Karein')}
                     </Text>
+                    <SetuIcon name="arrow-right" size={15} color="#FFFFFF" />
                   </TouchableOpacity>
                 ) : null}
               </View>
@@ -252,9 +384,8 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
 
             <View style={{ height: 20 }} />
           </ScrollView>
-        </View>
       </View>
-    </Modal>
+    </PortalDialogBackdrop>
   );
 };
 
@@ -423,10 +554,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   dispatchBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
     backgroundColor: COLORS.secondary,
     paddingVertical: 14,
+    borderRadius: 12,
+  },
+  phoneInput: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
     borderRadius: 10,
-    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: '#0F172A',
+  },
+  errorText: {
+    fontSize: 11.5,
+    color: '#DC2626',
+    fontWeight: '700',
+    marginTop: 4,
   },
   dispatchBtnMatching: {
     backgroundColor: '#0F172A',

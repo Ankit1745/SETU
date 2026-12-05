@@ -264,19 +264,25 @@ function registerP3Routes(app, deps) {
 
       if (getDbStatus().isMongoConnected) {
         [contractors, suppliers, materials] = await Promise.all([
-          models.Contractor.find({ moderationStatus: { $ne: 'SUSPENDED' } }).select('-phone -walletBalance -bankAccount -ifscCode -upiId -accountHolderName').lean(),
-          models.Supplier.find({ moderationStatus: { $ne: 'SUSPENDED' } }).select('-phone').lean(),
-          models.Material.find({ moderationStatus: { $ne: 'SUSPENDED' } }).lean(),
+          models.Contractor.find({ verified: true, moderationStatus: 'APPROVED' }).select('-phone -walletBalance -bankAccount -ifscCode -upiId -accountHolderName').lean(),
+          models.Supplier.find({ verified: true, moderationStatus: 'APPROVED' }).select('-phone -bankAccount -ifscCode -upiId -accountHolderName').lean(),
+          models.Material.find({ moderationStatus: { $nin: ['PENDING', 'SUSPENDED'] } }).lean(),
         ]);
         if (suppliers.length === 0) {
           const localData = readLocalDb();
-          suppliers = (localData.suppliers || []).map(({ phone: _p, ...pub }) => pub);
+          suppliers = (localData.suppliers || [])
+            .filter((s) => s.verified === true && s.moderationStatus !== 'PENDING' && s.moderationStatus !== 'SUSPENDED')
+            .map(({ phone: _p, ...pub }) => pub);
         }
       } else {
         const localData = readLocalDb();
-        contractors = (localData.contractors || []).filter((c) => c.moderationStatus !== 'SUSPENDED').map(sanitizeContractorPublic);
-        suppliers = (localData.suppliers || []).filter((s) => s.moderationStatus !== 'SUSPENDED').map(({ phone: _p, ...pub }) => pub);
-        materials = (localData.materials || []).filter((m) => m.moderationStatus !== 'SUSPENDED');
+        contractors = (localData.contractors || [])
+          .filter((c) => c.verified === true && c.moderationStatus !== 'PENDING' && c.moderationStatus !== 'SUSPENDED')
+          .map(sanitizeContractorPublic);
+        suppliers = (localData.suppliers || [])
+          .filter((s) => s.verified === true && s.moderationStatus !== 'PENDING' && s.moderationStatus !== 'SUSPENDED')
+          .map(({ phone: _p, ...pub }) => pub);
+        materials = (localData.materials || []).filter((m) => m.moderationStatus !== 'PENDING' && m.moderationStatus !== 'SUSPENDED');
       }
 
       const normQuery = normalizeSearchQuery(qRaw);
@@ -304,7 +310,12 @@ function registerP3Routes(app, deps) {
         }))
         .filter((c) => {
           if (normQuery && c._score <= 0) return false;
-          if (category && category !== 'all' && c.category !== category && c.mainCategory !== category) return false;
+          const servicesMatch =
+            c.category === category ||
+            c.mainCategory === category ||
+            (Array.isArray(c.services) && c.services.includes(category)) ||
+            (Array.isArray(c.subCategories) && c.subCategories.includes(category));
+          if (category && category !== 'all' && !servicesMatch) return false;
           if (!matchLoc(c)) return false;
           if (verifiedOnly && !c.verified) return false;
           if (availableToday && (!c.available && !c.isQuickAvailable)) return false;
@@ -368,6 +379,9 @@ function registerP3Routes(app, deps) {
         (req.user.role === 'ADMIN' ||
           req.user.contractorId === (doc.customId || doc.id) ||
           (doc.userId && req.user.userId === doc.userId));
+      if (!isOwnerOrAdmin && (!doc.verified || doc.moderationStatus === 'PENDING' || doc.moderationStatus === 'SUSPENDED')) {
+        return res.status(404).json({ error: 'यह प्रोफ़ाइल अभी एडमिन सत्यापन की प्रतीक्षा में है।' });
+      }
       return res.json({
         success: true,
         contractor: isOwnerOrAdmin ? doc : sanitizeContractorPublic(doc),
@@ -451,11 +465,15 @@ function registerP3Routes(app, deps) {
       const category = asStr(req.query.category || '', 60).toLowerCase();
       let list = [];
       if (getDbStatus().isMongoConnected && models.Supplier) {
-        list = await models.Supplier.find({ moderationStatus: { $ne: 'SUSPENDED' } }).select('-phone').lean();
+        list = await models.Supplier.find({ verified: true, moderationStatus: 'APPROVED' })
+          .select('-phone -bankAccount -ifscCode -upiId -accountHolderName')
+          .lean();
       }
       if (list.length === 0) {
         const localData = readLocalDb();
-        list = (localData.suppliers || []).filter((s) => s.moderationStatus !== 'SUSPENDED').map(({ phone: _p, ...pub }) => pub);
+        list = (localData.suppliers || [])
+          .filter((s) => s.verified === true && s.moderationStatus !== 'PENDING' && s.moderationStatus !== 'SUSPENDED')
+          .map(({ phone: _p, ...pub }) => pub);
       }
       const norm = normalizeSearchQuery(qRaw);
       const filtered = list.filter((s) => {

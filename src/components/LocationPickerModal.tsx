@@ -8,20 +8,25 @@ import {
   ScrollView,
   ActivityIndicator,
   TextInput,
+  Platform,
+  Pressable,
 } from 'react-native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../hooks/useResponsive';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { showAppAlert } from '../utils/appAlert';
 import { SavedAddress } from '../data/mockData';
 import { ApiService } from '../services/api';
+import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { SetuIcon } from './SetuIcon';
+import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 
 interface LocationPickerModalProps {
   visible: boolean;
   currentLocation: string;
   onClose: () => void;
   onSelectLocation: (loc: string) => void;
+  language?: Language;
 }
 
 const CITY_LOCALITIES_BY_NAME: Record<string, Array<{ name: string; pincode: string; eta: string }>> = {
@@ -81,7 +86,19 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   currentLocation,
   onClose,
   onSelectLocation,
+  language = 'hi',
 }) => {
+  useEffect(() => {
+    if (!visible) return;
+    const unreg = pushBackHandler('location_picker', () => {
+      onClose();
+      return true;
+    }, 'location');
+    return () => {
+      unreg();
+      removeBackHandler('location_picker');
+    };
+  }, [visible, onClose]);
   const [isLocating, setIsLocating] = useState(false);
   const [customCityQuery, setCustomCityQuery] = useState('');
   const [manualPincode, setManualPincode] = useState('');
@@ -184,32 +201,49 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   };
 
   const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 580 });
+  const { overlayStyle, containerStyle } = getModalStyles({
+    maxWidth: 580,
+    fixedHeight: true,
+    mobileHeight: '88%',
+    desktopHeight: '84%',
+  });
+
+  if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
-          {/* Header */}
+    <Modal
+      visible={visible}
+      animationType={Platform.OS === 'web' ? 'none' : 'slide'}
+      transparent={true}
+      onRequestClose={onClose}
+    >
+      <Pressable style={overlayStyle} onPress={onClose}>
+        <Pressable style={[styles.container, containerStyle]} onPress={(e) => e.stopPropagation?.()}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Ionicons name="location" size={22} color={COLORS.secondary} />
-              <Text style={styles.title}>अपनी कार्य स्थल लोकेशन चुनें</Text>
+              <SetuIcon name="map-pin" size={20} color={COLORS.primary} />
+              <Text style={styles.title}>
+                {pickLang(language, 'अपनी कार्य स्थल लोकेशन चुनें', 'Select Your Work Location', 'Apni Work Location Chunein')}
+              </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={22} color={COLORS.textPrimary} />
+              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
             </TouchableOpacity>
           </View>
 
           <Text style={styles.subtext}>
-            आपके शहर के असली लेबर रेट व नजदीकी सप्लायर दिखाने के लिए लोकेशन चुनें या लिखें:
+            {pickLang(
+              language,
+              'आपके शहर के असली लेबर रेट व नजदीकी सप्लायर दिखाने के लिए लोकेशन चुनें या लिखें:',
+              'Select or enter city/area to view verified local rates and suppliers:',
+              'Apne city ke sahi labor rates aur stores dekhne ke liye location chunein:'
+            )}
           </Text>
 
-          {/* Custom City / Area Search + 6-digit Pincode fallback */}
           <View style={styles.searchRow}>
             <TextInput
               style={[styles.searchInput, { flex: 1.5 }]}
-              placeholder="शहर / कॉलोनी लिखें (उदा. इंदौर)..."
+              placeholder={pickLang(language, 'शहर / कॉलोनी लिखें (उदा. भोपाल)...', 'Enter city / locality (e.g. Bhopal)...', 'City / locality likhein...')}
               placeholderTextColor={COLORS.textMuted}
               value={customCityQuery}
               onChangeText={setCustomCityQuery}
@@ -218,7 +252,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             />
             <TextInput
               style={[styles.searchInput, { flex: 0.7 }]}
-              placeholder="पिनकोड"
+              placeholder={pickLang(language, 'पिनकोड', 'Pincode', 'Pincode')}
               placeholderTextColor={COLORS.textMuted}
               value={manualPincode}
               onChangeText={(t) => setManualPincode(t.replace(/\D/g, '').slice(0, 6))}
@@ -227,12 +261,11 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             />
             {(customCityQuery.trim() || manualPincode.length === 6) ? (
               <TouchableOpacity style={styles.applyBtn} onPress={handleApplyCustomLocation}>
-                <Text style={styles.applyBtnText}>सेट करें</Text>
+                <Text style={styles.applyBtnText}>{pickLang(language, 'सेट करें', 'Apply', 'Set')}</Text>
               </TouchableOpacity>
             ) : null}
           </View>
 
-          {/* Save Address Label Book Bar */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
             {(['Home', 'Site', 'Office'] as const).map((lbl) => (
               <TouchableOpacity
@@ -240,17 +273,16 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                 style={[styles.cityChip, savedLabel === lbl && { backgroundColor: COLORS.primary }]}
                 onPress={() => setSavedLabel(lbl)}
               >
-                <Text style={[styles.cityChipText, savedLabel === lbl && { color: '#FFFFFF' }]}>
-                  {lbl === 'Home' ? '🏠 Home' : lbl === 'Site' ? '🏗️ Site' : '🏢 Office'}
-                </Text>
+                <Text style={[styles.cityChipText, savedLabel === lbl && { color: '#FFFFFF' }]}>{lbl}</Text>
               </TouchableOpacity>
             ))}
             <TouchableOpacity style={[styles.applyBtn, { backgroundColor: '#0F766E' }]} onPress={handleSaveCurrentAddress}>
-              <Text style={styles.applyBtnText}>+ पता सहेजें</Text>
+              <Text style={styles.applyBtnText}>
+                {pickLang(language, '+ पता सहेजें', '+ Save Address', '+ Save Address')}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          {/* Pan-India City Quick Chips */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {PAN_INDIA_CITIES.map((c, idx) => (
@@ -262,13 +294,19 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                     onClose();
                   }}
                 >
-                  <Text style={styles.cityChipText}>{c.name.split('(')[0].trim()}</Text>
+                  <Text style={styles.cityChipText}>
+                    {pickLang(
+                      language,
+                      c.name.split('(')[0].trim(),
+                      transliterateDevanagariToHinglish(c.name.split('(')[0].trim()),
+                      transliterateDevanagariToHinglish(c.name.split('(')[0].trim())
+                    )}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
           </ScrollView>
 
-          {/* GPS Auto Detect Button */}
           <TouchableOpacity
             style={styles.gpsButton}
             onPress={handleDetectGps}
@@ -278,20 +316,26 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             {isLocating ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
-              <MaterialIcons name="my-location" size={20} color="#FFFFFF" />
+              <SetuIcon name="compass" size={20} color="#FFFFFF" />
             )}
             <View style={{ flex: 1, marginLeft: 10 }}>
-              <Text style={styles.gpsTitle}>लाइव GPS लोकेशन ऑन करें (Live Detect)</Text>
+              <Text style={styles.gpsTitle}>
+                {pickLang(language, 'लाइव GPS लोकेशन ऑन करें', 'Detect Live GPS Location', 'Live GPS Location On Karein')}
+              </Text>
               <Text style={styles.gpsSub}>
-                {isLocating ? 'सैटेलाइट GPS से आपका शहर खोजा जा रहा है...' : 'आपके वर्तमान पते और पिनकोड का स्वतः पता लगाएं'}
+                {isLocating
+                  ? pickLang(language, 'GPS से आपका शहर खोजा जा रहा है...', 'Detecting via GPS...', 'GPS se location search ho rahi hai...')
+                  : pickLang(language, 'आपके वर्तमान पते और पिनकोड का स्वतः पता लगाएं', 'Auto-fill your current city and pincode', 'Apna current area aur pincode auto-fill karein')}
               </Text>
             </View>
-            <MaterialIcons name="chevron-right" size={20} color="#FFFFFF" />
+            <SetuIcon name="chevron-right" size={18} color="#FFFFFF" />
           </TouchableOpacity>
 
           {savedAddresses.length > 0 && (
             <View style={{ marginBottom: 10 }}>
-              <Text style={styles.popularHeader}>सहेजे गए पते (Saved Address Book):</Text>
+              <Text style={styles.popularHeader}>
+                {pickLang(language, 'सहेजे गए पते:', 'Saved Address Book:', 'Saved Addresses:')}
+              </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   {savedAddresses.map((addr) => (
@@ -304,7 +348,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                       }}
                     >
                       <Text style={[styles.cityChipText, { color: '#15803D' }]}>
-                        {addr.label}: {addr.locality}
+                        {addr.label}: {pickLang(language, addr.locality, transliterateDevanagariToHinglish(addr.locality), transliterateDevanagariToHinglish(addr.locality))}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -314,7 +358,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
           )}
 
           <Text style={styles.popularHeader}>
-            {activeCityKey ? `${activeCityKey} के प्रमुख क्षेत्र:` : 'भोपाल व चयनित शहर के प्रमुख क्षेत्र:'}
+            {pickLang(language, 'प्रमुख क्षेत्र (Localities):', 'Popular Localities:', 'Popular Localities:')}
           </Text>
 
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
@@ -331,28 +375,27 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                   activeOpacity={0.7}
                 >
                   <View style={styles.locIcon}>
-                    <MaterialIcons
-                      name="location-on"
-                      size={18}
-                      color={isSelected ? COLORS.primary : COLORS.textSecondary}
-                    />
+                    <SetuIcon name="map-pin" size={17} color={isSelected ? COLORS.primary : COLORS.textSecondary} />
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={[styles.locName, isSelected && styles.locNameActive]}>
-                      {loc.name}
+                      {pickLang(language, loc.name, transliterateDevanagariToHinglish(loc.name), transliterateDevanagariToHinglish(loc.name))}
                     </Text>
-                    <Text style={styles.locSub}>पिनकोड: {loc.pincode}</Text>
+                    <Text style={styles.locSub}>{pickLang(language, 'पिनकोड', 'Pincode', 'Pincode')}: {loc.pincode}</Text>
                   </View>
                   <View style={styles.etaBadge}>
-                    <Text style={styles.etaText}>⚡ {loc.eta}</Text>
+                    <SetuIcon name="zap" size={11} color="#EA580C" />
+                    <Text style={styles.etaText}>
+                      {pickLang(language, loc.eta, transliterateDevanagariToHinglish(loc.eta), transliterateDevanagariToHinglish(loc.eta))}
+                    </Text>
                   </View>
                 </TouchableOpacity>
               );
             })}
             <View style={{ height: 20 }} />
           </ScrollView>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };

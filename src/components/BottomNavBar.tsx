@@ -1,13 +1,16 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
-import { Language, TRANSLATIONS } from '../i18n/translations';
+import { Language, TRANSLATIONS, pickLang } from '../i18n/translations';
 import { useResponsive } from '../hooks/useResponsive';
+import { useTheme } from '../theme/ThemeContext';
+import { SetuIcon } from './SetuIcon';
+import { NavTabType } from './Header';
+export type { NavTabType };
 
 interface BottomNavBarProps {
   language: Language;
-  activeTab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile';
-  onTabPress: (tab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile') => void;
+  activeTab: NavTabType;
+  onTabPress: (tab: NavTabType) => void;
 }
 
 export const BottomNavBar: React.FC<BottomNavBarProps> = ({
@@ -16,7 +19,8 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   onTabPress,
 }) => {
   const t = TRANSLATIONS[language];
-  const { isDesktop, isTabletOrDesktop, isCompactPhone } = useResponsive();
+  const { isDesktop, isTabletOrDesktop } = useResponsive();
+  const { colors } = useTheme();
 
   // Desktop (>= 1024px) displays navigation directly in the top Header bar
   if (isDesktop) {
@@ -24,143 +28,108 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   }
 
   return (
-    <View style={[styles.outerWrap, isTabletOrDesktop && styles.outerWrapTablet]}>
+    <View
+      style={[
+        styles.outerWrap,
+        {
+          backgroundColor: colors.bottomBarBg,
+          borderTopColor: colors.headerBorder,
+        },
+        isTabletOrDesktop && styles.outerWrapTablet,
+      ]}
+    >
       <View style={[styles.container, isTabletOrDesktop && styles.containerTablet]}>
-      {/* 1. Explore / Home */}
-      <TouchableOpacity
-        style={styles.tabItem}
-        activeOpacity={0.8}
-        onPress={() => onTabPress('home')}
-      >
-        <View style={[styles.iconWrap, activeTab === 'home' && styles.iconWrapActive]}>
-          <Ionicons
-            name={activeTab === 'home' ? 'compass' : 'compass-outline'}
-            size={20}
-            color={activeTab === 'home' ? '#FFFFFF' : '#94A3B8'}
-          />
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            activeTab === 'home' && styles.tabLabelActive,
-          ]}
+        {/* 1. Home */}
+        <TouchableOpacity
+          style={styles.tabItem}
+          activeOpacity={0.8}
+          onPress={() => onTabPress('home')}
         >
-          {t.navExplore}
-        </Text>
-      </TouchableOpacity>
+          <View style={[styles.iconWrap, activeTab === 'home' && styles.iconWrapActive]}>
+            <SetuIcon
+              name="home"
+              size={19}
+              color={activeTab === 'home' ? '#FFFFFF' : '#94A3B8'}
+            />
+          </View>
+          <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]} numberOfLines={1}>
+            {t.navExplore}
+          </Text>
+        </TouchableOpacity>
 
-      {/* 2. Quick SOS */}
-      <TouchableOpacity
-        style={styles.tabItem}
-        activeOpacity={0.8}
-        onPress={() => onTabPress('quick')}
-      >
-        <View style={styles.quickIconWrapper}>
-          <Ionicons name="flash" size={16} color="#FFFFFF" />
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            activeTab === 'quick' ? { color: '#EF4444', fontWeight: '900' } : { color: '#F87171' },
-          ]}
+        {/* 2. SETU AI */}
+        <TouchableOpacity
+          style={styles.tabItem}
+          activeOpacity={0.8}
+          onPress={() => onTabPress('estimator')}
         >
-          {t.navQuick}
-        </Text>
-      </TouchableOpacity>
+          <View style={[styles.iconWrap, activeTab === 'estimator' && styles.iconWrapActive]}>
+            <SetuIcon
+              name="sparkles"
+              size={19}
+              color={activeTab === 'estimator' ? '#FFFFFF' : '#F59E0B'}
+            />
+          </View>
+          <Text style={[styles.tabLabel, activeTab === 'estimator' && styles.tabLabelActive]} numberOfLines={1}>
+            {t.navEstimator}
+          </Text>
+        </TouchableOpacity>
 
-      {/* 3. SETU AI Master Artisan */}
-      <TouchableOpacity
-        style={styles.tabItem}
-        activeOpacity={0.8}
-        onPress={() => onTabPress('estimator')}
-      >
-        <View style={[styles.iconWrap, activeTab === 'estimator' && styles.iconWrapActive]}>
-          <Ionicons
-            name={activeTab === 'estimator' ? 'sparkles' : 'sparkles-outline'}
-            size={20}
-            color={activeTab === 'estimator' ? '#FFFFFF' : '#F59E0B'}
-          />
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            activeTab === 'estimator' && styles.tabLabelActive,
-          ]}
+        {/* 3. Post Job (Primary Construction Orange Action) */}
+        <TouchableOpacity
+          style={styles.tabItem}
+          activeOpacity={0.85}
+          onPress={() => onTabPress('post_job')}
         >
-          {t.navEstimator}
-        </Text>
-      </TouchableOpacity>
+          <View style={[styles.postJobCircle, activeTab === 'post_job' && styles.postJobCircleActive]}>
+            <SetuIcon name="plus" size={18} color="#FFFFFF" strokeWidth={2.6} />
+          </View>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: activeTab === 'post_job' ? '#FB923C' : '#FDBA74', fontWeight: '800' },
+            ]}
+            numberOfLines={1}
+          >
+            {pickLang(language, 'काम पोस्ट', 'Post Job', 'Post Job')}
+          </Text>
+        </TouchableOpacity>
 
-      {/* 4. My Bookings */}
-      <TouchableOpacity
-        style={styles.tabItem}
-        activeOpacity={0.8}
-        onPress={() => onTabPress('bookings')}
-      >
-        <View style={[styles.iconWrap, activeTab === 'bookings' && styles.iconWrapActive]}>
-          <Ionicons
-            name={activeTab === 'bookings' ? 'receipt' : 'receipt-outline'}
-            size={19}
-            color={activeTab === 'bookings' ? '#FFFFFF' : '#94A3B8'}
-          />
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            activeTab === 'bookings' && styles.tabLabelActive,
-          ]}
-          numberOfLines={1}
+        {/* 4. Bookings */}
+        <TouchableOpacity
+          style={styles.tabItem}
+          activeOpacity={0.8}
+          onPress={() => onTabPress('bookings')}
         >
-          {isCompactPhone ? (language === 'en' ? 'Bookings' : language === 'hinglish' ? 'Bookings' : 'बुकिंग्स') : t.navBookings}
-        </Text>
-      </TouchableOpacity>
+          <View style={[styles.iconWrap, activeTab === 'bookings' && styles.iconWrapActive]}>
+            <SetuIcon
+              name="receipt"
+              size={19}
+              color={activeTab === 'bookings' ? '#FFFFFF' : '#94A3B8'}
+            />
+          </View>
+          <Text style={[styles.tabLabel, activeTab === 'bookings' && styles.tabLabelActive]} numberOfLines={1}>
+            {pickLang(language, 'बुकिंग्स', 'Bookings', 'Bookings')}
+          </Text>
+        </TouchableOpacity>
 
-      {/* 5. Partner Hub */}
-      <TouchableOpacity
-        style={styles.tabItem}
-        activeOpacity={0.8}
-        onPress={() => onTabPress('partner')}
-      >
-        <View style={[styles.iconWrap, activeTab === 'partner' && styles.iconWrapPartnerActive]}>
-          <MaterialIcons
-            name="business-center"
-            size={20}
-            color={activeTab === 'partner' ? '#FFFFFF' : '#94A3B8'}
-          />
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            activeTab === 'partner' && { color: '#FB923C', fontWeight: '900' },
-          ]}
-          numberOfLines={1}
+        {/* 5. Account */}
+        <TouchableOpacity
+          style={styles.tabItem}
+          activeOpacity={0.8}
+          onPress={() => onTabPress('profile')}
         >
-          {t.navPartner}
-        </Text>
-      </TouchableOpacity>
-
-      {/* 6. Account / Profile */}
-      <TouchableOpacity
-        style={styles.tabItem}
-        activeOpacity={0.8}
-        onPress={() => onTabPress('profile')}
-      >
-        <View style={[styles.iconWrap, activeTab === 'profile' && styles.iconWrapActive]}>
-          <Ionicons
-            name={activeTab === 'profile' ? 'person' : 'person-outline'}
-            size={20}
-            color={activeTab === 'profile' ? '#FFFFFF' : '#94A3B8'}
-          />
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            activeTab === 'profile' && styles.tabLabelActive,
-          ]}
-        >
-          {t.navProfile || (language === 'en' ? 'Account' : language === 'hinglish' ? 'Khata' : 'खाता')}
-        </Text>
-      </TouchableOpacity>
+          <View style={[styles.iconWrap, activeTab === 'profile' && styles.iconWrapActive]}>
+            <SetuIcon
+              name="user"
+              size={19}
+              color={activeTab === 'profile' ? '#FFFFFF' : '#94A3B8'}
+            />
+          </View>
+          <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]} numberOfLines={1}>
+            {t.navProfile}
+          </Text>
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -225,24 +194,35 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   iconWrap: {
-    padding: 3,
+    padding: 4,
     borderRadius: 8,
   },
   iconWrapActive: {
-    backgroundColor: '#2563EB',
-    ...Platform.select({
-      web: {
-        boxShadow: '0 2px 8px rgba(37, 99, 235, 0.5)',
-      },
-    }),
-  },
-  iconWrapPartnerActive: {
     backgroundColor: '#EA580C',
     ...Platform.select({
       web: {
-        boxShadow: '0 2px 8px rgba(234, 88, 12, 0.5)',
+        boxShadow: '0 2px 8px rgba(234, 88, 12, 0.45)',
       },
     }),
+  },
+  postJobCircle: {
+    backgroundColor: '#EA580C',
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      web: {
+        boxShadow: '0 2px 10px rgba(234, 88, 12, 0.5)',
+      },
+      default: {
+        elevation: 4,
+      },
+    }),
+  },
+  postJobCircleActive: {
+    backgroundColor: '#C2410C',
   },
   tabLabel: {
     fontSize: 10.5,
@@ -252,24 +232,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   tabLabelActive: {
-    color: '#60A5FA',
-    fontWeight: '900',
-  },
-  quickIconWrapper: {
-    backgroundColor: '#DC2626',
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Platform.select({
-      web: {
-        boxShadow: '0 0 10px rgba(220, 38, 38, 0.6)',
-      },
-      default: {
-        elevation: 4,
-      },
-    }),
+    color: '#FB923C',
+    fontWeight: '800',
   },
 });
-

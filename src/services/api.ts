@@ -486,7 +486,7 @@ export const ApiService = {
   uploadFile: async (
     base64Data: string,
     filename = 'site_media.jpg',
-    type: 'portfolio' | 'kyc' | 'avatar' | 'room' | 'booking' | 'progress' | 'dispute' | 'chat' = 'portfolio',
+    type: 'portfolio' | 'kyc' | 'avatar' | 'shop' | 'room' | 'booking' | 'progress' | 'dispute' | 'chat' = 'portfolio',
     isPrivate = false,
     scopeId = ''
   ) => {
@@ -2271,5 +2271,78 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     } catch {
       return null;
     }
+  },
+
+  parseVoiceForm: async (payload: {
+    transcript: string;
+    formType: 'onboarding' | 'post_job';
+    language: string;
+    partnerTier?: string;
+  }) => {
+    return ApiService.requestJson('/ai/parse-form', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    }, 12000);
+  },
+
+  generateStudioBlueprint: async (payload: any) => {
+    return ApiService.requestJson('/ai/studio-blueprint', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    }, 15000);
+  },
+
+  synthesizeTtsAudio: async (text: string, language = 'hi', voiceGender: 'male' | 'female' = 'male') => {
+    return ApiService.requestJson('/ai/tts', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ text, language, voiceGender }),
+    }, 12000);
+  },
+
+  submitQuickVisitRequest: async (payload: {
+    category: string;
+    problem: string;
+    address: string;
+    preferredSlot: string;
+    preferredDate?: string;
+    phone?: string;
+    customerName?: string;
+    visitFee?: number;
+    contractorId?: string;
+    contractorName?: string;
+  }) => {
+    return ApiService.requestJson('/quick-requests', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify(payload),
+    }, 12000);
+  },
+
+  getAdminSampleSeedStatus: async () => {
+    return ApiService.requestJson('/admin/seed-sample', { headers: ApiService.getHeaders() });
+  },
+
+  toggleAdminSampleSeed: async (action: 'SEED' | 'CLEAR') => {
+    return ApiService.requestJson('/admin/seed-sample', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ action }),
+    }, 15000);
+  },
+
+  getPartnerNearbyLeads: async (city = '') => {
+    const q = city ? `?city=${encodeURIComponent(city)}` : '';
+    return ApiService.requestJson(`/partner/nearby-leads${q}`, { headers: ApiService.getHeaders() });
+  },
+
+  acceptQuickBooking: async (bookingId: string) => {
+    return ApiService.requestJson(`/bookings/${encodeURIComponent(bookingId)}/accept`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({}),
+    });
   },
 };

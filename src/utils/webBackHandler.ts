@@ -61,6 +61,28 @@ function formatHash(tag?: string): string {
   return `#/${clean}`;
 }
 
+export function hashMatchesTag(currentHash: string, tag: string): boolean {
+  const cur = formatHash(currentHash || '#/home').toLowerCase().split('?')[0];
+  const target = formatHash(tag).toLowerCase().split('?')[0];
+  return cur === target || cur.startsWith(`${target}/`);
+}
+
+export function syncHashRoute(tag: string): void {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  try {
+    const targetHash = formatHash(tag);
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(
+        { setuAppRoot: true, hash: targetHash },
+        '',
+        getCurrentCleanHref(targetHash)
+      );
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function getCurrentCleanHref(hashStr: string): string {
   if (typeof window === 'undefined') return '';
   return `${window.location.pathname}${window.location.search || ''}${hashStr}`;
@@ -140,8 +162,7 @@ export function removeBackHandler(id: string): void {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && item.hashTag) {
       try {
         const curHash = window.location.hash || '';
-        const targetFragment = item.hashTag.replace(/^#\/?/, '');
-        if (curHash.includes(targetFragment)) {
+        if (item.hashTag && hashMatchesTag(curHash, item.hashTag)) {
           // Determine the top remaining stack hash or default to #/home
           const prevItem = _stack[_stack.length - 1];
           const fallbackHash = prevItem?.hashTag ? formatHash(prevItem.hashTag) : '#/home';
@@ -251,7 +272,7 @@ export function initWebBackHandler(): () => void {
         curHash !== '#/root'
       );
       const matchesTopStack = _stack.some(
-        (item) => item.hashTag && curHash.includes(item.hashTag.replace(/^#\/?/, '').toLowerCase())
+        (item) => item.hashTag && hashMatchesTag(curHash, item.hashTag)
       );
       if (!st.setuSentinel && !st.setuAppRoot && !st.setuModal && isRouteHash && !matchesTopStack) {
         return;
@@ -291,12 +312,12 @@ export function initWebBackHandler(): () => void {
 
 export interface ScreenState {
   currentRole: 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
-  bottomTab: 'home' | 'quick' | 'estimator' | 'partner' | 'bookings' | 'profile';
+  bottomTab: 'home' | 'quick' | 'estimator' | 'post_job' | 'partner' | 'bookings' | 'profile';
   isGuestBrowsing: boolean;
-  activeModal?: '' | 'quick' | 'estimator' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'post_job' | 'rates' | 'bookings' | 'category';
+  activeModal?: '' | 'quick' | 'estimator' | 'ai-video' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'post_job' | 'rates' | 'bookings' | 'category';
   partnerRegistrationType?: 'CONTRACTOR' | 'VENDOR';
   partnerTier?: 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER';
-  adminTab?: 'OVERVIEW' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
+  adminTab?: 'OVERVIEW' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
   selectedMainCategory?: string;
   activeHash?: string;
 }

@@ -111,6 +111,11 @@ export interface Contractor {
   category: string;
   mainCategory?: string;
   subCategory?: string;
+  services?: string[];
+  subCategories?: string[];
+  pinCode?: string;
+  quickServiceEnabled?: boolean;
+  moderationStatus?: 'APPROVED' | 'PENDING' | 'SUSPENDED';
   partnerTier?: 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR';
   includesMaterialSupply?: boolean;
   minProjectBudget?: number;
@@ -317,104 +322,140 @@ export interface SupplyCartItem {
 export interface MarketRateItem {
   id: string;
   title: string;
+  titleEn?: string;
   category: 'material' | 'labor';
   price: string;
   unit: string;
+  unitEn?: string;
   trend: 'up' | 'down' | 'stable';
   changeText: string;
+  changeTextEn?: string;
   verifiedWholesaleMarket: string;
+  verifiedWholesaleMarketEn?: string;
 }
 
 export const BHOPAL_MARKET_INDEX: MarketRateItem[] = [
   {
     id: 'm1',
     title: 'ISI 53 ग्रेड OPC / PPC सीमेंट',
+    titleEn: 'ISI 53 Grade OPC / PPC Cement',
     category: 'material',
     price: '₹365',
     unit: 'प्रति 50kg बोरी',
+    unitEn: 'per 50kg bag',
     trend: 'stable',
     changeText: 'स्थिर (पिछले हफ्ते समान)',
+    changeTextEn: 'Stable (Same as last week)',
     verifiedWholesaleMarket: 'मुख्य निर्माण सामग्री मंडी',
+    verifiedWholesaleMarketEn: 'Main Building Material Mandi',
   },
   {
     id: 'm2',
     title: 'नर्मदा छनी निर्माण रेत',
+    titleEn: 'Narmada Washed River Sand',
     category: 'material',
     price: '₹40',
     unit: 'प्रति घन फुट (cft)',
+    unitEn: 'per cu.ft (cft)',
     trend: 'up',
     changeText: '+₹2 इस सप्ताह',
+    changeTextEn: '+₹2 this week',
     verifiedWholesaleMarket: 'क्षेत्रीय रेत एवं गिट्टी डिपो',
+    verifiedWholesaleMarketEn: 'Regional Sand & Aggregate Depot',
   },
   {
     id: 'm3',
     title: 'ISI Fe-550D डक्टाइल TMT सरिया',
+    titleEn: 'ISI Fe-550D Ductile TMT Bar',
     category: 'material',
     price: '₹59',
     unit: 'प्रति किलोग्राम (Kg)',
+    unitEn: 'per Kilogram (Kg)',
     trend: 'down',
     changeText: '-₹1.5 थोक छूट',
+    changeTextEn: '-₹1.5 bulk discount',
     verifiedWholesaleMarket: 'इंडस्ट्रियल स्टील मंडी',
+    verifiedWholesaleMarketEn: 'Industrial Steel Mandi',
   },
   {
     id: 'm4',
     title: 'मास्टर राजमिस्त्री दिहाड़ी',
+    titleEn: 'Master Mason Daily Wage',
     category: 'labor',
     price: '₹850 - ₹950',
     unit: '8 घंटे शिफ्ट',
+    unitEn: '8 hr shift',
     trend: 'stable',
     changeText: 'मानक शहरी दर',
+    changeTextEn: 'Standard city rate',
     verifiedWholesaleMarket: 'सिविल लेबर हब',
+    verifiedWholesaleMarketEn: 'Civil Labor Hub',
   },
   {
     id: 'm5',
     title: 'मास्टर प्लंबर दिहाड़ी',
+    titleEn: 'Master Plumber Daily Wage',
     category: 'labor',
     price: '₹850',
     unit: '8 घंटे शिफ्ट',
+    unitEn: '8 hr shift',
     trend: 'stable',
     changeText: 'मानक शहरी दर',
+    changeTextEn: 'Standard city rate',
     verifiedWholesaleMarket: 'सैनिटरी व प्लंबिंग हब',
+    verifiedWholesaleMarketEn: 'Sanitary & Plumbing Hub',
   },
   {
     id: 'm6',
     title: 'मास्टर कारपेंटर (बढ़ई) दिहाड़ी',
+    titleEn: 'Master Carpenter Daily Wage',
     category: 'labor',
     price: '₹950',
     unit: '8 घंटे शिफ्ट',
+    unitEn: '8 hr shift',
     trend: 'stable',
     changeText: 'मानक शहरी दर',
+    changeTextEn: 'Standard city rate',
     verifiedWholesaleMarket: 'टिम्बर एवं प्लाईवुड मार्केट',
+    verifiedWholesaleMarketEn: 'Timber & Plywood Market',
   },
   {
     id: 'm7',
     title: 'विट्रीफाइड टाइल फिटिंग ठेका',
+    titleEn: 'Vitrified Tile Fitting Contract',
     category: 'labor',
     price: '₹24',
     unit: 'प्रति वर्ग फुट (Sq.Ft)',
+    unitEn: 'per Sq.Ft',
     trend: 'stable',
     changeText: 'रासायनिक एडहेसिव फिटिंग',
+    changeTextEn: 'Chemical adhesive fitting',
     verifiedWholesaleMarket: 'फ्लोरिंग एवं स्टोन मार्केट',
+    verifiedWholesaleMarketEn: 'Flooring & Stone Market',
   },
   {
     id: 'm8',
     title: '2-कोट पुट्टी + इमल्शन पेंटिंग',
+    titleEn: '2-Coat Putty + Emulsion Painting',
     category: 'labor',
     price: '₹16',
     unit: 'प्रति वर्ग फुट (Sq.Ft)',
+    unitEn: 'per Sq.Ft',
     trend: 'stable',
     changeText: 'मशीन सैंडिंग सहित',
+    changeTextEn: 'Includes machine sanding',
     verifiedWholesaleMarket: 'पेंट एवं हार्डवेयर मार्केट',
+    verifiedWholesaleMarketEn: 'Paint & Hardware Market',
   },
 ];
 
 export const RATE_TYPE_FILTERS = [
-  { id: 'ALL', label: 'सभी दरें (All Rates)' },
-  { id: 'दिहाड़ी', label: '🟢 केवल दिहाड़ी (Daily Shift)' },
-  { id: 'स्क्वायर फुट', label: '📐 प्रति वर्ग फुट (Sq.Ft)' },
-  { id: 'प्रति पॉइंट', label: '⚡ प्रति पॉइंट / फिटिंग' },
-  { id: 'शीट/रनिंग फुट', label: '🪚 रनिंग फुट / शीट' },
-  { id: 'पैकेज ठेका', label: '📦 पूरा ठेका / पैकेज' },
+  { id: 'ALL', label: 'सभी दरें (All Rates)', labelEn: 'All Rates' },
+  { id: 'दिहाड़ी', label: 'केवल दिहाड़ी (Daily Shift)', labelEn: 'Daily Shift Only' },
+  { id: 'स्क्वायर फुट', label: 'प्रति वर्ग फुट (Sq.Ft)', labelEn: 'Per Sq.Ft' },
+  { id: 'प्रति पॉइंट', label: 'प्रति पॉइंट / फिटिंग', labelEn: 'Per Point / Fitting' },
+  { id: 'शीट/रनिंग फुट', label: 'रनिंग फुट / शीट', labelEn: 'Running Ft / Sheet' },
+  { id: 'पैकेज ठेका', label: 'पूरा ठेका / पैकेज', labelEn: 'Package Contract' },
 ];
 
 // 1. CORE SPECIALIST & SERVICE CATEGORIES
@@ -444,7 +485,7 @@ export const CATEGORIES: Category[] = [
   { id: 'band', nameHindi: 'शादी बैंड & घोड़ी बग्गी', nameEng: 'Wedding Band', group: 'WEDDING_EVENT', icon: 'trumpet', color: '#C026D3', applicableRateTypes: ['पैकेज ठेका'] },
 ];
 
-// 2. QUICK REPAIR SERVICES (SETU Express 15-30 min response)
+// 2. QUICK REPAIR & INSPECTION SERVICES (Synced with 22 Main Service Categories)
 export const QUICK_SERVICES: QuickServiceItem[] = [
   {
     id: 'qs1',
@@ -467,7 +508,7 @@ export const QUICK_SERVICES: QuickServiceItem[] = [
   {
     id: 'qs3',
     title: 'AC कूलिंग बंद / गैस लीकेज',
-    category: 'acrepair',
+    category: 'ac_repair',
     icon: 'snowflake-alert',
     estimatedTime: '20-30 मिनट',
     startingPrice: 349,
@@ -475,12 +516,48 @@ export const QUICK_SERVICES: QuickServiceItem[] = [
   },
   {
     id: 'qs4',
-    title: 'दरवाजे का ताला जाम / चाबी गुम',
-    category: 'locksmith',
-    icon: 'lock-open-alert',
-    estimatedTime: '15 मिनट',
+    title: 'दरवाजा लॉक / कारपेंटर रिपेयर',
+    category: 'carpenter',
+    icon: 'door-closed-lock',
+    estimatedTime: '15-25 मिनट',
     startingPrice: 249,
-    commonProblems: ['ताला नहीं खुल रहा', 'चाबी अंदर छूट गई', 'नया लॉक लगाना है'],
+    commonProblems: ['ताला / कुंडी जाम है', 'दरवाजा / कब्जा ढीला है', 'अलमारी हैंडल टूट गया'],
+  },
+  {
+    id: 'qs5',
+    title: 'पेंटिंग / पुट्टी टच-अप',
+    category: 'painter',
+    icon: 'format-paint',
+    estimatedTime: '30 मिनट विज़िट',
+    startingPrice: 199,
+    commonProblems: ['दीवार पेंट व पुट्टी जांच', 'कमरे का कोटेशन नाप', 'पॉलिश टच-अप'],
+  },
+  {
+    id: 'qs6',
+    title: 'राजमिस्त्री / टाइल रिपेयर',
+    category: 'mason',
+    icon: 'wall',
+    estimatedTime: '30 मिनट विज़िट',
+    startingPrice: 199,
+    commonProblems: ['टाइल उखड़ गई है', 'प्लास्टर झड़ रहा है', 'दीवार क्रैक / मरम्मत'],
+  },
+  {
+    id: 'qs7',
+    title: 'सीलन / छत वॉटरप्रूफिंग',
+    category: 'waterproofing',
+    icon: 'water-check',
+    estimatedTime: '30 मिनट विज़िट',
+    startingPrice: 199,
+    commonProblems: ['बाथरूम या छत से सीलन', 'पानी टंकी लीकेज', 'डॉ. फिक्सिट कोटिंग जांच'],
+  },
+  {
+    id: 'qs8',
+    title: 'वेल्डिंग / गेट व ग्रिल रिपेयर',
+    category: 'welder',
+    icon: 'tools',
+    estimatedTime: '25-30 मिनट',
+    startingPrice: 249,
+    commonProblems: ['लोहे का गेट टूट गया', 'खिड़की ग्रिल वेल्डिंग', 'शटर रिपेयर'],
   },
 ];
 

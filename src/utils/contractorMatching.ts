@@ -54,6 +54,8 @@ export function isContractorQuickEligible(
   currentLocation?: string | null
 ): boolean {
   if (!contractor) return false;
+  const mod = String((contractor as any).moderationStatus || 'APPROVED').toUpperCase();
+  if (!contractor.verified || mod === 'PENDING' || mod === 'SUSPENDED') return false;
   if (contractor.available === false) return false;
   if (!contractor.isQuickAvailable) return false;
   return doesContractorServeLocation(contractor, currentLocation);
@@ -83,8 +85,14 @@ export function findQuickAvailablePros(params: {
   const matchedPros = contractors
     .filter((c) => {
       if (!isContractorQuickEligible(c, currentLocation)) return false;
-      const proTrade = normalizeTradeCategory(c.category || 'general');
-      return proTrade === targetTrade;
+      const proTrades = [
+        c.category,
+        ...(Array.isArray((c as any).services) ? (c as any).services : []),
+        ...(Array.isArray((c as any).subCategories) ? (c as any).subCategories : []),
+      ]
+        .filter(Boolean)
+        .map((t) => normalizeTradeCategory(String(t)));
+      return proTrades.includes(targetTrade);
     })
     .sort((a, b) => (Number(a.etaMinutes) || 999) - (Number(b.etaMinutes) || 999));
 

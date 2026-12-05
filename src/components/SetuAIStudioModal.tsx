@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -16,7 +15,9 @@ import {
 import { showAppAlert } from '../utils/appAlert';
 import { Ionicons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
-import { Language } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
+import { FullPageOverlay } from './FullPageOverlay';
+import { SetuIcon } from './SetuIcon';
 import { getSetuLogo } from '../constants/logos';
 import { Contractor, MaterialItem } from '../data/mockData';
 import { ApiService } from '../services/api';
@@ -26,8 +27,6 @@ import {
   speakSetuVoice,
   stopSetuVoicePlayback,
   setSetuVoiceMuted,
-  setSetuVoiceSpeed,
-  getSetuVoiceSpeed,
 } from '../utils/setuVoice';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { SpaceDesignCanvas, SetuVisualPlan } from './SpaceDesignCanvas';
@@ -162,6 +161,8 @@ interface SetuAIStudioModalProps {
   onBookContractor: (contractor: Contractor, prefill?: SetuBookingPrefill) => void;
   onFilterCategory: (category: string) => void;
   onOpenBudgetJobPost?: (prefill?: { title?: string; category?: string; budget?: number }) => void;
+  onOpen3DVideoStudio?: (photoBase64?: string, prompt?: string) => void;
+  onOpenPartnerRegistration?: () => void;
   onOpenLocationPicker?: () => void;
   currentUser?: any;
   onRequestLogin?: () => void;
@@ -186,7 +187,44 @@ const BUDGET_PRESETS = [
   { labelHi: '₹2 लाख+', labelEn: '₹2L+', value: 250000 },
 ];
 
-// Clean raw LLM text artifacts (stray HTML tags, excessive asterisks) safely for mobile React Native Text
+// Render clean formatted headings, bold segments, and bullet lists without raw ** tokens
+function renderAiMarkdownText(raw: string | undefined | null, baseStyle: any) {
+  const lines = String(raw || '')
+    .replace(/<[^>]*>/g, '')
+    .split('\n');
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trim();
+    const isHeading = /^#{1,3}\s+/.test(trimmed);
+    const cleanLine = isHeading ? trimmed.replace(/^#{1,3}\s+/, '') : line;
+    const parts = cleanLine.split(/(\*\*[^*]+\*\*|__[^_]+__)/g);
+    return (
+      <Text
+        key={lineIdx}
+        style={[
+          baseStyle,
+          isHeading && { fontWeight: '900', fontSize: 14.5, color: '#38BDF8', marginTop: 4, marginBottom: 2 },
+          lineIdx < lines.length - 1 && { marginBottom: 3 },
+        ]}
+      >
+        {parts.map((seg, segIdx) => {
+          if (
+            ((seg.startsWith('**') && seg.endsWith('**')) || (seg.startsWith('__') && seg.endsWith('__'))) &&
+            seg.length > 4
+          ) {
+            return (
+              <Text key={segIdx} style={{ fontWeight: '800', color: '#FFFFFF' }}>
+                {seg.slice(2, -2)}
+              </Text>
+            );
+          }
+          return seg;
+        })}
+      </Text>
+    );
+  });
+}
+
+// Clean raw LLM text artifacts (stray HTML tags, excessive asterisks) safely for TTS & plain fields
 function sanitizeAiDisplayText(raw?: string | null): string {
   return String(raw || '')
     .replace(/<[^>]*>/g, '')
@@ -241,11 +279,13 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   onBookContractor,
   onFilterCategory,
   onOpenBudgetJobPost,
+  onOpen3DVideoStudio,
+  onOpenPartnerRegistration,
   onOpenLocationPicker,
   currentUser,
   onRequestLogin,
 }) => {
-  const isEn = language === 'en';
+  const isEn = language === 'en' || language === 'hinglish';
   const cityLabel = (currentLocation || 'भोपाल').split('•')[0].trim();
 
   // Universal Back Handler registration for Setu AI Studio
@@ -321,9 +361,8 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     initialBootProject.selectedProducts || []
   );
   const [manualPickerMsgId, setManualPickerMsgId] = useState<string | null>(null);
-  // P4 Feature-Flagged States: Voice Speed/Mute/Transcript, Guided Capture & 2D/3D Room Planner
-  const [voiceSpeed, setVoiceSpeedState] = useState<number>(() => getSetuVoiceSpeed());
-  const [showVoiceTranscript, setShowVoiceTranscript] = useState<boolean>(false);
+  // P4 Feature-Flagged States: Guided Capture & 2D/3D Room Planner
+  const [showVoiceTranscript] = useState<boolean>(false);
   const [showGuidedCapture, setShowGuidedCapture] = useState<boolean>(false);
   const [showSpacePlanner, setShowSpacePlanner] = useState<boolean>(false);
 
@@ -553,12 +592,6 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       }
       return next;
     });
-  };
-
-  const handleCycleVoiceSpeed = () => {
-    const next = voiceSpeed >= 1.2 ? 0.85 : voiceSpeed < 0.95 ? 1.0 : 1.25;
-    setVoiceSpeedState(next);
-    setSetuVoiceSpeed(next);
   };
 
   const loadProjectStateIntoModal = (projRaw: SetuAiProject) => {
@@ -1494,19 +1527,11 @@ ${itemsText || '• साइट विज़िट पर तय किया �
   };
 
   const logoSource = getSetuLogo(language);
-  const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({
-    maxWidth: 960,
-    fixedHeight: true,
-    desktopHeight: '90%',
-    fullScreenOnMobile: true,
-  });
+  useResponsive();
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={isDialog} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        {isDialog ? <Pressable style={StyleSheet.absoluteFill} onPress={onClose} /> : null}
-        <View style={[styles.container, containerStyle]}>
+    <FullPageOverlay visible={visible} onRequestClose={onClose} backgroundColor="#020617" zIndex={1300}>
+      <View style={[styles.container, { maxWidth: 1020, width: '100%', alignSelf: 'center', flex: 1 }]}>
           <KeyboardAvoidingView
             style={{ flex: 1 }}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -1595,12 +1620,12 @@ ${itemsText || '• साइट विज़िट पर तय किया �
               onPress={onOpenLocationPicker}
               activeOpacity={0.8}
             >
-              <Ionicons name="location" size={11} color="#F59E0B" />
+              <Ionicons name="location" size={12} color="#F59E0B" />
               <Text style={styles.headerLocText} numberOfLines={1}>
                 {cityLabel}
               </Text>
               {onOpenLocationPicker ? (
-                <Ionicons name="chevron-down" size={11} color="#94A3B8" />
+                <Ionicons name="chevron-down" size={12} color="#94A3B8" />
               ) : null}
             </TouchableOpacity>
 
@@ -1609,94 +1634,29 @@ ${itemsText || '• साइट विज़िट पर तय किया �
               onPress={() => setShowBudgetDrawer((v) => !v)}
               activeOpacity={0.8}
             >
-              <Ionicons name="wallet-outline" size={11} color={customerBudget > 0 ? '#34D399' : '#CBD5E1'} />
+              <Ionicons name="wallet-outline" size={12} color={customerBudget > 0 ? '#34D399' : '#CBD5E1'} />
               <Text style={[styles.headerBudgetText, customerBudget > 0 && styles.headerBudgetTextActive]} numberOfLines={1}>
                 {customerBudget > 0
                   ? `₹${customerBudget.toLocaleString('en-IN')}`
-                  : isEn
-                  ? 'Set Budget'
-                  : 'बजट सेट'}
+                  : pickLang(language, 'बजट सेट', 'Set Budget', 'Budget Set')}
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 3,
-                paddingHorizontal: 7,
-                paddingVertical: 3,
-                borderRadius: 999,
-                backgroundColor: currentUser ? 'rgba(16, 185, 129, 0.16)' : 'rgba(245, 158, 11, 0.18)',
-                borderWidth: 1,
-                borderColor: currentUser ? '#34D399' : '#F59E0B',
-              }}
-              onPress={() => {
-                if (!currentUser && onRequestLogin) onRequestLogin();
-              }}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={currentUser ? 'checkmark-circle' : 'lock-open-outline'}
-                size={11}
-                color={currentUser ? '#34D399' : '#FBBF24'}
-              />
-              <Text
-                style={{
-                  fontSize: 10,
-                  fontWeight: '800',
-                  color: currentUser ? '#A7F3D0' : '#FDE68A',
+            {onOpen3DVideoStudio && (
+              <TouchableOpacity
+                style={[styles.headerBudgetChip, { backgroundColor: '#EA580C', borderColor: '#FB923C' }]}
+                onPress={() => {
+                  const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                  const promptHint = inputText.trim() || sceneContextPrompt || undefined;
+                  onClose();
+                  onOpen3DVideoStudio(photo, promptHint);
                 }}
-                numberOfLines={1}
+                activeOpacity={0.85}
               >
-                {currentUser
-                  ? isEn
-                    ? 'Logged In ✓'
-                    : 'लॉगिन ✓'
-                  : isEn
-                  ? `Demo ${Math.max(0, 2 - guestMsgCount)}/2`
-                  : `डेमो: ${Math.max(0, 2 - guestMsgCount)}/2 बचे`}
-              </Text>
-            </TouchableOpacity>
-
-            {FEATURE_FLAGS.ENABLE_VOICE_CONTROLS && (
-              <>
-                <TouchableOpacity
-                  style={styles.headerBudgetChip}
-                  onPress={handleCycleVoiceSpeed}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.headerBudgetText}>{voiceSpeed}x 🔊</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.headerBudgetChip, showVoiceTranscript && styles.headerBudgetChipActive]}
-                  onPress={() => setShowVoiceTranscript((v) => !v)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.headerBudgetText, showVoiceTranscript && styles.headerBudgetTextActive]}>
-                    📝 {isEn ? 'Transcript' : 'ट्रांसक्रिप्ट'}
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
-
-            {FEATURE_FLAGS.ENABLE_GUIDED_VIDEO_CAPTURE && (
-              <TouchableOpacity
-                style={styles.headerBudgetChip}
-                onPress={() => setShowGuidedCapture(true)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.headerBudgetText}>🎥 {isEn ? 'Guided Photo' : 'गाइडेड फोटो'}</Text>
-              </TouchableOpacity>
-            )}
-
-            {FEATURE_FLAGS.ENABLE_INTERACTIVE_2D_3D_PLANNER && (
-              <TouchableOpacity
-                style={styles.headerBudgetChip}
-                onPress={() => setShowSpacePlanner(true)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.headerBudgetText}>📐 {isEn ? '2D/3D Plan' : '2D/3D प्लानर'}</Text>
+                <SetuIcon name="video" size={12} color="#FFFFFF" />
+                <Text style={[styles.headerBudgetText, { color: '#FFFFFF', fontWeight: '800' }]}>
+                  {pickLang(language, 'फोटो / कॉल 3D स्टूडियो', 'Photo / Call 3D', 'Photo / Call 3D')}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -1930,6 +1890,27 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     <Ionicons name="arrow-forward" size={14} color="#94A3B8" />
                   </TouchableOpacity>
                 ))}
+                {onOpenPartnerRegistration && (
+                  <TouchableOpacity
+                    style={[styles.starterChip, { borderColor: '#EA580C', backgroundColor: 'rgba(234, 88, 12, 0.14)' }]}
+                    onPress={() => {
+                      onClose();
+                      onOpenPartnerRegistration();
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.starterIcon}>👷</Text>
+                    <Text style={[styles.starterText, { color: '#FDBA74', fontWeight: '800' }]}>
+                      {pickLang(
+                        language,
+                        'कारीगर / ठेकेदार / सप्लायर ID बनवाएं (बोलकर AI से भरें)',
+                        'Register as Karigar / Contractor / Supplier (AI Voice Autofill)',
+                        'Karigar / Contractor / Supplier ID Banwayein (AI Voice Se)'
+                      )}
+                    </Text>
+                    <Ionicons name="arrow-forward" size={14} color="#FB923C" />
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           ) : (
@@ -2019,13 +2000,13 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       </View>
                     ) : null}
 
-                    <Text style={styles.assistantText}>{msg.text}</Text>
+                    <View style={{ marginBottom: 4 }}>{renderAiMarkdownText(msg.text, styles.assistantText)}</View>
 
-                    {/* Guest Demo Login Gate Button */}
+                    {/* Guest Login Gate Button */}
                     {msg.id.startsWith('lock_') && onRequestLogin && (
                       <TouchableOpacity
                         style={{
-                          backgroundColor: '#2563EB',
+                          backgroundColor: '#EA580C',
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -2034,10 +2015,6 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                           paddingHorizontal: 16,
                           borderRadius: 10,
                           marginTop: 10,
-                          shadowColor: '#2563EB',
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: 0.3,
-                          shadowRadius: 4,
                         }}
                         onPress={() => {
                           onClose();
@@ -2045,10 +2022,16 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                         }}
                         activeOpacity={0.88}
                       >
-                        <Ionicons name="log-in" size={18} color="#FFFFFF" />
+                        <SetuIcon name="log-in" size={17} color="#FFFFFF" />
                         <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
-                          {isEn ? '📲 Login with Mobile Number Now' : '📲 मोबाइल नंबर से 1 मिनट में लॉगिन करें ➔'}
+                          {pickLang(
+                            language,
+                            'मोबाइल नंबर से लॉगिन करें',
+                            'Sign In for Unlimited AI Access',
+                            'Mobile Number se Login Karein'
+                          )}
                         </Text>
+                        <SetuIcon name="arrow-right" size={15} color="#FFFFFF" />
                       </TouchableOpacity>
                     )}
 
@@ -2214,6 +2197,41 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                           )
                         }
                       />
+                    ) : null}
+
+                    {/* Direct Bridge: Open This Photo/Design Inside Interactive Step-by-Step 3D Studio */}
+                    {onOpen3DVideoStudio && (p?.sitePhotoUri || activeSitePhotoBase64 || p?.visualPreviewReady) ? (
+                      <TouchableOpacity
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 8,
+                          backgroundColor: '#EA580C',
+                          borderRadius: 12,
+                          paddingVertical: 11,
+                          paddingHorizontal: 14,
+                          marginTop: 8,
+                          marginBottom: 4,
+                        }}
+                        onPress={() => {
+                          const targetPhoto = p?.sitePhotoUri || activeSitePhotoBase64 || undefined;
+                          const promptHint = p?.visualPlan?.title || p?.photorealisticPrompt || msg.text?.slice(0, 140) || undefined;
+                          onClose();
+                          onOpen3DVideoStudio(targetPhoto, promptHint);
+                        }}
+                        activeOpacity={0.85}
+                      >
+                        <SetuIcon name="video" size={16} color="#FFFFFF" />
+                        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
+                          {pickLang(
+                            language,
+                            'इस फोटो का स्टेप-बाय-स्टेप 3D मॉडल देखें',
+                            'View Step-by-Step 3D Model of This Photo',
+                            'Is Photo Ka Step-by-Step 3D Model Dekhein'
+                          )}
+                        </Text>
+                      </TouchableOpacity>
                     ) : null}
 
                     {/* Raw Materials Showroom Playground ("कच्चा माल चुनकर नया मॉडल बनाएं") */}
@@ -2918,7 +2936,6 @@ ${itemsText || '• साइट विज़िट पर तय किया �
         </View>
           </KeyboardAvoidingView>
         </View>
-      </View>
 
       {FEATURE_FLAGS.ENABLE_GUIDED_VIDEO_CAPTURE && (
         <GuidedVideoCaptureModal
@@ -2952,7 +2969,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
           }}
         />
       )}
-    </Modal>
+    </FullPageOverlay>
   );
 };
 

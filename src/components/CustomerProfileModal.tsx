@@ -13,17 +13,20 @@ import {
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
-import { Language } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
+import { SetuIcon } from './SetuIcon';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
-import { showAppAlert } from '../utils/appAlert';
+import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { useTheme } from '../theme/ThemeContext';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import {
   signInWithFirebaseGoogle,
   signInOrRegisterWithFirebaseEmail,
   checkCurrentFirebaseEmailVerified,
   resendCurrentFirebaseVerificationEmail,
+  sendFirebasePasswordReset,
   sendFirebasePhoneOtp,
   confirmFirebasePhoneOtp,
   mapFirebaseErrorMessage,
@@ -42,6 +45,7 @@ interface CustomerProfileModalProps {
   currentLocation?: string;
   onLocationUpdate?: (location: string) => void;
   language?: Language;
+  onSelectLanguage?: (lang: Language) => void;
 }
 
 const LOCALITY_PRESETS = [
@@ -101,8 +105,10 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   currentLocation = 'एमपी नगर, भोपाल • 462011',
   onLocationUpdate,
   language = 'hi',
+  onSelectLanguage,
 }) => {
-  const isHindi = language !== 'en';
+  const isHindi = language === 'hi';
+  const { isDark, toggleTheme } = useTheme();
 
   // Login steps: 'PHONE' -> 'OTP' | 'COMPLETE_PHONE' | 'VERIFY_EMAIL' -> 'LOCATION_PERMISSION'
   const [authRole, setAuthRole] = useState<'CUSTOMER' | 'CONTRACTOR' | 'VENDOR'>('CUSTOMER');
@@ -111,6 +117,8 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [isEmailSignup, setIsEmailSignup] = useState(false);
 
   // Account Edit State (Logged-in users can update name, photo, and location anytime)
@@ -318,7 +326,27 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
   const handleEmailAuth = async () => {
     const cleanEmail = email.trim();
     if (!cleanEmail.includes('@') || password.length < 6) {
-      showAppAlert('अमान्य जानकारी', 'कृपया वैध ईमेल और कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।');
+      showAppAlert(
+        pickLang(language, 'अमान्य जानकारी', 'Invalid Credentials', 'Galat Jankari'),
+        pickLang(
+          language,
+          'कृपया वैध ईमेल और कम से कम 6 अक्षरों का पासवर्ड दर्ज करें।',
+          'Please enter a valid email and a password of at least 6 characters.',
+          'Please sahi email aur kam se kam 6 character ka password daalein.'
+        )
+      );
+      return;
+    }
+    if (isEmailSignup && password !== confirmPassword) {
+      showAppAlert(
+        pickLang(language, 'पासवर्ड मेल नहीं खाता', 'Password Mismatch', 'Password Match Nahi Hua'),
+        pickLang(
+          language,
+          'दोनों पासवर्ड एक जैसे होने चाहिए।',
+          'Password and Confirm Password must match.',
+          'Dono password same hone chahiye.'
+        )
+      );
       return;
     }
     setIsFirebaseBusy(true);
@@ -326,13 +354,56 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
     try {
       const fbOut = await signInOrRegisterWithFirebaseEmail(cleanEmail, password, isEmailSignup, name);
       if (fbOut.needsEmailVerification) {
-        setSmsNotification(`📩 ${cleanEmail} पर सत्यापन लिंक भेजा गया है! लिंक पर क्लिक किए बिना लॉगिन नहीं होगा।`);
+        setSmsNotification(
+          pickLang(
+            language,
+            `${cleanEmail} पर सत्यापन लिंक भेजा गया है! लिंक पर क्लिक किए बिना लॉगिन नहीं होगा।`,
+            `Verification link sent to ${cleanEmail}! Click it before logging in.`,
+            `${cleanEmail} par verification link bheja gaya hai.`
+          )
+        );
         setLoginStep('VERIFY_EMAIL');
         return;
       }
       await completeBackendFirebaseExchange(fbOut, phone);
     } catch (err: any) {
-      showAppAlert('ईमेल लॉगिन विफल', mapFirebaseErrorMessage(err, isHindi ? 'hi' : 'en'));
+      showAppAlert(
+        pickLang(language, 'ईमेल लॉगिन विफल', 'Email Auth Error', 'Email Login Failed'),
+        mapFirebaseErrorMessage(err, isHindi ? 'hi' : 'en')
+      );
+    } finally {
+      setIsFirebaseBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail.includes('@')) {
+      showAppAlert(
+        pickLang(language, 'ईमेल आवश्यक', 'Email Required', 'Email Zaroori Hai'),
+        pickLang(
+          language,
+          'पासवर्ड रीसेट लिंक के लिए पहले ईमेल दर्ज करें।',
+          'Enter your email address first to receive a password reset link.',
+          'Reset link ke liye pehle email daalein.'
+        )
+      );
+      return;
+    }
+    setIsFirebaseBusy(true);
+    try {
+      await sendFirebasePasswordReset(cleanEmail);
+      showAppToast(
+        pickLang(
+          language,
+          `${cleanEmail} पर पासवर्ड रीसेट लिंक भेजा गया।`,
+          `Password reset link sent to ${cleanEmail}.`,
+          `${cleanEmail} par reset link bheja gaya.`
+        ),
+        'success'
+      );
+    } catch (err: any) {
+      showAppAlert('Reset Error', mapFirebaseErrorMessage(err, isHindi ? 'hi' : 'en'));
     } finally {
       setIsFirebaseBusy(false);
     }
@@ -742,7 +813,9 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                 </Text>
               </View>
               <View style={styles.smsAutoFillBtn}>
-                <Text style={styles.smsAutoFillBtnText}>भरें ➔</Text>
+                <Text style={styles.smsAutoFillBtnText}>
+                  {pickLang(language, 'भरें', 'Fill', 'Bharein')}
+                </Text>
               </View>
             </TouchableOpacity>
           )}
@@ -966,6 +1039,51 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
                   </TouchableOpacity>
 
+                  {onSelectLanguage && (
+                    <View style={[styles.menuItem, { flexDirection: 'column', alignItems: 'flex-start', gap: 8 }]}>
+                      <Text style={styles.menuItemTextBold}>
+                        {pickLang(language, '🌐 ऐप की भाषा (Language)', '🌐 App Language', '🌐 App Language')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
+                        {(
+                          [
+                            { id: 'hi' as const, label: 'हिन्दी' },
+                            { id: 'en' as const, label: 'English' },
+                            { id: 'hinglish' as const, label: 'Hinglish' },
+                          ]
+                        ).map((lOpt) => (
+                          <TouchableOpacity
+                            key={lOpt.id}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              alignItems: 'center',
+                              backgroundColor: language === lOpt.id ? '#2563EB' : '#F1F5F9',
+                            }}
+                            onPress={() => onSelectLanguage(lOpt.id)}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: language === lOpt.id ? '#FFFFFF' : '#334155' }}>
+                              {lOpt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+
+                  <TouchableOpacity style={styles.menuItem} onPress={toggleTheme}>
+                    <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} size={20} color="#EA580C" />
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={styles.menuItemTextBold}>
+                        {isDark
+                          ? pickLang(language, '☀️ लाइट मोड चालू करें', '☀️ Switch to Light Mode', '☀️ Light Mode Lagayein')
+                          : pickLang(language, '🌙 डार्क मोड चालू करें', '🌙 Switch to Dark Mode', '🌙 Dark Mode Lagayein')}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+
                   <TouchableOpacity
                     style={styles.menuItem}
                     onPress={() => {
@@ -1092,7 +1210,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                   >
                     <MaterialIcons name="handyman" size={14} color="#EA580C" />
                     <Text style={[styles.authRoleTabText, { color: '#EA580C' }]}>
-                      {isHindi ? '👷 कारीगर / पार्टनर ➔' : '👷 Partner Onboarding ➔'}
+                      {pickLang(language, 'कारीगर / पार्टनर', 'Partner Onboarding', 'Karigar / Partner')}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1208,14 +1326,44 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                             value={email}
                             onChangeText={setEmail}
                           />
-                          <Text style={styles.inputLabel}>{isHindi ? 'पासवर्ड (कम से कम 6 अक्षर):' : 'Password:'}</Text>
-                          <TextInput
-                            style={styles.textInput}
-                            placeholder="••••••••"
-                            secureTextEntry
-                            value={password}
-                            onChangeText={setPassword}
-                          />
+                          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                            <Text style={styles.inputLabel}>
+                              {pickLang(language, 'पासवर्ड (कम से कम 6 अक्षर):', 'Password (min 6 chars):', 'Password (min 6 chars):')}
+                            </Text>
+                            {!isEmailSignup && (
+                              <TouchableOpacity onPress={handleForgotPassword}>
+                                <Text style={{ color: '#EA580C', fontSize: 11.5, fontWeight: '700' }}>
+                                  {pickLang(language, 'पासवर्ड भूल गए?', 'Forgot Password?', 'Forgot Password?')}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                          <View style={[styles.phoneRow, { paddingRight: 10 }]}>
+                            <TextInput
+                              style={[styles.textInput, { flex: 1, marginBottom: 0, borderWidth: 0 }]}
+                              placeholder="••••••••"
+                              secureTextEntry={!showPassword}
+                              value={password}
+                              onChangeText={setPassword}
+                            />
+                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                              <SetuIcon name={showPassword ? 'eye-off' : 'eye'} size={16} color="#64748B" />
+                            </TouchableOpacity>
+                          </View>
+                          {isEmailSignup && (
+                            <>
+                              <Text style={styles.inputLabel}>
+                                {pickLang(language, 'पासवर्ड दोबारा लिखें:', 'Confirm Password:', 'Confirm Password:')}
+                              </Text>
+                              <TextInput
+                                style={styles.textInput}
+                                placeholder="••••••••"
+                                secureTextEntry={!showPassword}
+                                value={confirmPassword}
+                                onChangeText={setConfirmPassword}
+                              />
+                            </>
+                          )}
                           <Text style={styles.inputLabel}>{isHindi ? 'मोबाइल नंबर (संपर्क हेतु):' : 'Mobile Number:'}</Text>
                           <View style={styles.phoneRow}>
                             <Text style={styles.countryCode}>🇮🇳 +91</Text>
@@ -1292,7 +1440,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                             <ActivityIndicator size="small" color="#FFFFFF" />
                           ) : (
                             <Text style={styles.submitBtnText}>
-                              {isHindi ? 'OTP भेजें ➔' : 'Send OTP ➔'}
+                              {pickLang(language, 'OTP भेजें', 'Send OTP', 'OTP Bhejein')}
                             </Text>
                           )}
                         </TouchableOpacity>
@@ -1309,12 +1457,8 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                             ) : (
                               <Text style={styles.submitBtnText}>
                                 {isEmailSignup
-                                  ? isHindi
-                                    ? 'ईमेल से नया खाता बनाएं ➔'
-                                    : 'Sign Up with Email ➔'
-                                  : isHindi
-                                  ? 'ईमेल से लॉगिन करें ➔'
-                                  : 'Sign In with Email ➔'}
+                                  ? pickLang(language, 'ईमेल से नया खाता बनाएं', 'Sign Up with Email', 'Email se Naya Account Banayein')
+                                  : pickLang(language, 'ईमेल से लॉगिन करें', 'Sign In with Email', 'Email se Login Karein')}
                               </Text>
                             )}
                           </TouchableOpacity>
@@ -1365,7 +1509,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                           <ActivityIndicator size="small" color="#FFFFFF" />
                         ) : (
                           <Text style={styles.submitBtnText}>
-                            {isHindi ? '✅ ईमेल सत्यापित हो गया — आगे बढ़ें ➔' : '✅ I Verified My Email — Continue ➔'}
+                            {pickLang(language, 'ईमेल सत्यापित हो गया — आगे बढ़ें', 'I Verified My Email — Continue', 'Email Verify Ho Gaya — Aage Badhein')}
                           </Text>
                         )}
                       </TouchableOpacity>
@@ -1422,7 +1566,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                           <ActivityIndicator size="small" color="#FFFFFF" />
                         ) : (
                           <Text style={styles.submitBtnText}>
-                            {isHindi ? 'नंबर सेव करें & लोकेशन चुनें ➔' : 'Save & Continue ➔'}
+                            {pickLang(language, 'नंबर सेव करें & लोकेशन चुनें', 'Save & Continue', 'Save Karein & Aage Badhein')}
                           </Text>
                         )}
                       </TouchableOpacity>
@@ -1477,7 +1621,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                           <ActivityIndicator size="small" color="#FFFFFF" />
                         ) : (
                           <Text style={styles.submitBtnText}>
-                            {isHindi ? 'सत्यापित करें & लोकेशन अनुमति ➔' : 'Verify & Set Location ➔'}
+                            {pickLang(language, 'सत्यापित करें & लोकेशन अनुमति', 'Verify & Set Location', 'Verify & Set Location')}
                           </Text>
                         )}
                       </TouchableOpacity>
@@ -1581,7 +1725,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                       ? 'क्या आप कारीगर या दुकानदार हैं? '
                       : 'Are you a contractor or store owner? '}
                     <Text style={{ color: COLORS.secondary, fontWeight: '800' }}>
-                      {isHindi ? 'पार्टनर बनें ➔' : 'Become a Partner ➔'}
+                      {pickLang(language, 'पार्टनर बनें', 'Become a Partner', 'Partner Banein')}
                     </Text>
                   </Text>
                 </TouchableOpacity>

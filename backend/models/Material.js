@@ -35,7 +35,7 @@ const MaterialSchema = new mongoose.Schema({
   storeName: { type: String, required: true },
   storeDistance: { type: String, default: '1.0 km दूर' },
   inStock: { type: Boolean, default: true },
-  moderationStatus: { type: String, enum: ['APPROVED', 'PENDING', 'SUSPENDED'], default: 'APPROVED' },
+  moderationStatus: { type: String, enum: ['APPROVED', 'PENDING', 'SUSPENDED'], default: 'PENDING' },
   image: { type: String, default: '' },
   demo: { type: Boolean, default: false },
   seedVersion: { type: String, default: '' },

@@ -84,7 +84,14 @@ const {
   seedLocalDemoAccounts,
 } = require('./localDemoAccounts');
 const { registerP3Routes, isDemoRecord } = require('./p3Routes');
+const { sendTransactionalSms, registerAdminExtraRoutes } = require('./adminExtraRoutes');
 const { scoreSearchMatch, normalizeSearchQuery } = require('../shared/searchNormalizer');
+let MsEdgeTTSPkg = null;
+try {
+  MsEdgeTTSPkg = require('msedge-tts');
+} catch {
+  MsEdgeTTSPkg = null;
+}
 
 const app = express();
 app.set('trust proxy', 1);
@@ -519,14 +526,18 @@ async function syncRagIndexFromDb() {
     let taughtRules = [];
     if (getDbStatus().isMongoConnected) {
       [contractors, materials, taughtRules] = await Promise.all([
-        models.Contractor.find().limit(250).lean(),
-        models.Material.find().limit(350).lean(),
+        models.Contractor.find({ verified: true, moderationStatus: 'APPROVED' }).limit(250).lean(),
+        models.Material.find({ moderationStatus: { $nin: ['PENDING', 'SUSPENDED'] } }).limit(350).lean(),
         models.AiKnowledge ? models.AiKnowledge.find({ active: true }).limit(200).lean() : [],
       ]);
     } else {
       const localData = readLocalDb();
-      contractors = Array.isArray(localData.contractors) ? localData.contractors : [];
-      materials = Array.isArray(localData.materials) ? localData.materials : [];
+      contractors = (Array.isArray(localData.contractors) ? localData.contractors : []).filter(
+        (c) => c.verified === true && c.moderationStatus !== 'PENDING' && c.moderationStatus !== 'SUSPENDED'
+      );
+      materials = (Array.isArray(localData.materials) ? localData.materials : []).filter(
+        (m) => m.moderationStatus !== 'PENDING' && m.moderationStatus !== 'SUSPENDED'
+      );
       taughtRules = Array.isArray(localData.aiKnowledge) ? localData.aiKnowledge : [];
     }
     return globalRagIndex.rebuild({ contractors, materials, taughtRules });
@@ -1799,7 +1810,7 @@ app.post(['/api/admin/login', '/api/admin/verify-passcode'], aiRateLimiter('admi
 
   const isLocalDevFallback = process.env.ALLOW_LOCAL_FALLBACK === 'true' && process.env.NODE_ENV !== 'production';
   const configuredSecret = cleanSecret(process.env.ADMIN_SECRET_KEY);
-  const ownerLoginId = cleanSecret(process.env.ADMIN_LOGIN_ID || (isLocalDevFallback ? 'setu' : '')).toLowerCase();
+  const ownerLoginId = cleanSecret(process.env.ADMIN_USERNAME || process.env.ADMIN_LOGIN_ID || (isLocalDevFallback ? 'setu' : '')).toLowerCase();
   const ownerPassword = cleanSecret(process.env.ADMIN_PASSWORD || (isLocalDevFallback ? 'ankit78' : ''));
   const localTestSecret =
     !configuredSecret && isLocalDevFallback
@@ -1871,7 +1882,7 @@ app.post('/api/upload', optionalAuth, aiRateLimiter('upload', 20), async (req, r
     const { imageBase64, type = 'portfolio', isPrivate = false, scopeId = '' } = req.body || {};
     const safeType = String(type || 'portfolio').toLowerCase().trim();
     const isOnboardingType =
-      ['kyc', 'aadhaar', 'avatar'].includes(safeType) &&
+      ['kyc', 'aadhaar', 'avatar', 'portfolio', 'shop'].includes(safeType) &&
       (!isPrivate || safeType === 'kyc' || safeType === 'aadhaar');
     if (!req.user && !isOnboardingType) {
       return res.status(401).json({ error: '🔒 फाइल अपलोड करने के लिए लॉगिन आवश्यक है।' });
@@ -2181,8 +2192,51 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       }
     }
 
+    const extraServicesRaw = Array.isArray(partnerData.services)
+      ? partnerData.services
+      : Array.isArray(partnerData.selectedServices)
+      ? partnerData.selectedServices
+      : [];
+    const normalizedServices = Array.from(
+      new Set(
+        [category, ...extraServicesRaw.map((s) => mapTradeToCategory(String(s || '')))]
+          .map((x) => String(x || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+    const normalizedSubCategories = Array.from(
+      new Set(
+        [safeSubCategory, ...(Array.isArray(partnerData.subCategories) ? partnerData.subCategories : [])]
+          .map((x) => asStr(String(x || ''), 120).trim())
+          .filter(Boolean)
+      )
+    );
+    const cleanPinCode = String(partnerData.pinCode || partnerData.pincode || '').replace(/\D/g, '').slice(0, 6);
+    const cleanAadhaarRaw = String(partnerData.aadhaarNumber || '').replace(/\D/g, '').slice(0, 12);
+    const cleanPanRaw = asStr(partnerData.panNumber || '', 16).trim().toUpperCase();
+    const cleanGstRaw = asStr(partnerData.gstNumber || partnerData.gstin || '', 24).trim().toUpperCase();
+    const quickServiceEnabled = partnerData.quickServiceEnabled !== false && partnerData.isQuickAvailable !== false;
+
+    const cleanPortfolioInput = Array.isArray(partnerData.portfolioPhotos)
+      ? partnerData.portfolioPhotos
+          .slice(0, 8)
+          .filter((ph) => ph && typeof (ph.imageUrl || ph.url || ph) === 'string')
+          .map((ph, idx) => {
+            const url = typeof ph === 'string' ? ph : ph.imageUrl || ph.url;
+            return {
+              id: (ph && ph.id) || `p_${Date.now()}_${idx}`,
+              title: asStr((ph && ph.title) || partnerData.workPhotoTitle || 'कार्य फोटो', 120),
+              imageUrl: url,
+              date: (ph && ph.date) || 'हाल ही में',
+              description: asStr((ph && ph.description) || 'ऑनबोर्डिंग पोर्टफोलियो फोटो', 200),
+            };
+          })
+          .filter((ph) => ph.imageUrl.startsWith('/uploads/public/') || isSafeExternalUrl(ph.imageUrl))
+      : [];
+
     let savedUser = null;
     let savedContractor = null;
+    let savedSupplier = null;
     let savedMaterial = null;
     let savedKyc = null;
     const dbStatus = getDbStatus();
@@ -2197,14 +2251,72 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       (partnerData.workPhotoUrl.startsWith('/uploads/public/') || isSafeExternalUrl(partnerData.workPhotoUrl))
         ? partnerData.workPhotoUrl
         : '';
+    const finalPortfolioPhotos =
+      cleanPortfolioInput.length > 0
+        ? cleanPortfolioInput
+        : safeWorkPhotoUrl
+        ? [{
+            id: `p_${Date.now()}`,
+            title: asStr(partnerData.workPhotoTitle || 'हालिया कार्य', 120),
+            imageUrl: safeWorkPhotoUrl,
+            date: 'हाल ही में',
+            description: 'ऑनबोर्डिंग में जोड़ा गया कार्य।',
+          }]
+        : [];
 
-    const docNumberFormatted = partnerData.aadhaarNumber
-      ? `आधार: XXXX-XXXX-${String(partnerData.aadhaarNumber).slice(-4)}`
-      : partnerData.gstNumber
-      ? `GST: ${asStr(partnerData.gstNumber, 30)}`
-      : partnerData.panNumber
-      ? `PAN: XXXXXX${String(partnerData.panNumber).slice(-4)}`
+    const docNumberFormatted = cleanAadhaarRaw
+      ? `आधार: XXXX-XXXX-${cleanAadhaarRaw.slice(-4)}`
+      : cleanGstRaw
+      ? `GST: ${cleanGstRaw}`
+      : cleanPanRaw
+      ? `PAN: XXXXXX${cleanPanRaw.slice(-4)}`
       : 'पहचान पत्र विचाराधीन';
+
+    const fullProfileSnapshot = {
+      name: safeName,
+      phone: cleanPhone,
+      email: asStr(partnerData.email || '', 120).trim(),
+      role: targetRole,
+      partnerTier,
+      tradeOrShop: safeTradeOrShop,
+      category,
+      mainCategory: safeMainCategory,
+      subCategory: safeSubCategory,
+      services: normalizedServices,
+      subCategories: normalizedSubCategories,
+      city: asStr(partnerData.city || '', 60).trim(),
+      locality: asStr(partnerData.locality || '', 80).trim(),
+      pinCode: cleanPinCode,
+      experienceYears: expYears,
+      bio: typeof partnerData.bio === 'string' ? asStr(partnerData.bio, 400).trim() : '',
+      workScope: typeof partnerData.workScope === 'string' ? asStr(partnerData.workScope, 240).trim() : '',
+      dailyWageRate,
+      helperRate,
+      contractUnitRate,
+      unitLabel: asStr(partnerData.unitLabel || 'प्रति काम', 60),
+      primaryRateType: asStr(partnerData.primaryRateType || partnerData.unitLabel || 'दिहाड़ी', 60),
+      additionalRateCards: cleanAdditionalRateCards,
+      tradeRateSpec: cleanTradeRateSpec,
+      includesMaterialSupply,
+      minProjectBudget,
+      teamSize: Math.max(1, Number(partnerData.teamSize) || 1),
+      hasOwnTools: Boolean(partnerData.hasOwnTools),
+      quickServiceEnabled,
+      businessType: asStr(partnerData.businessType || 'RETAILER', 30),
+      supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
+      aadhaarMasked: cleanAadhaarRaw ? `XXXX-XXXX-${cleanAadhaarRaw.slice(-4)}` : '',
+      aadhaarLast4: cleanAadhaarRaw ? cleanAadhaarRaw.slice(-4) : '',
+      panNumber: cleanPanRaw,
+      gstin: cleanGstRaw,
+      docFilePath: asStr(partnerData.aadhaarDocRef || partnerData.aadhaarPhotoUrl || '', 250),
+      avatarUrl: safeAvatarUrl,
+      portfolioPhotos: finalPortfolioPhotos,
+      accountHolderName: asStr(partnerData.accountHolderName || '', 100).trim(),
+      bankAccount: asStr(partnerData.bankAccount || '', 30).trim(),
+      ifscCode: asStr(partnerData.ifscCode || '', 20).trim(),
+      upiId: asStr(partnerData.upiId || '', 80).trim(),
+      noCriminalRecord: partnerData.noCriminalRecord !== false,
+    };
 
     if (dbStatus.isMongoConnected) {
       savedUser = await models.User.findOne({ phone: cleanPhone });
@@ -2235,6 +2347,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         savedUser.partnerTier = partnerTier;
         savedUser.tradeOrShop = safeTradeOrShop || savedUser.tradeOrShop;
         savedUser.category = category;
+        savedUser.kycVerified = false;
         if (targetRole === 'VENDOR' && !savedUser.vendorId) savedUser.vendorId = savedUser.setuId;
         await savedUser.save();
       }
@@ -2251,11 +2364,18 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           category,
           mainCategory: safeMainCategory,
           subCategory: safeSubCategory,
+          services: normalizedServices,
+          subCategories: normalizedSubCategories,
+          pinCode: cleanPinCode,
+          aadhaarNumber: docNumberFormatted,
+          panNumber: cleanPanRaw,
+          gstin: cleanGstRaw,
+          quickServiceEnabled,
           partnerTier: partnerTier === 'TURNKEY_CONTRACTOR' ? 'TURNKEY_CONTRACTOR' : 'SKILLED_WORKER',
           includesMaterialSupply,
           minProjectBudget,
           specialtyHindi: safeTradeOrShop || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर' : 'कुशल कारीगर व विशेषज्ञ'),
-          workScope: customWorkScope || undefined,
+          workScope: customWorkScope ? [customWorkScope] : undefined,
           bio:
             customBio ||
             `${safeName} - SETU पंजीकृत ${proRoleBadge} (${expYears} वर्ष का अनुभव)${partnerTier === 'TURNKEY_CONTRACTOR' ? ' • योजना से अंतिम हैंडओवर तक टर्नकी दायरा' : ''}${partnerData.hasOwnTools ? ' • स्वयं के उपकरण उपलब्ध' : ''}`,
@@ -2265,11 +2385,12 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           experienceYears: expYears,
           jobsCompleted: 0,
           verified: false,
+          moderationStatus: 'PENDING',
           distance: '1.0 km दूर',
           city: asStr(partnerData.city || '', 60).trim(),
           locality: asStr(partnerData.locality || '', 80).trim(),
           etaMinutes: 20,
-          isQuickAvailable: true,
+          isQuickAvailable: false,
           primaryRateType: asStr(partnerData.primaryRateType || partnerData.unitLabel || 'दिहाड़ी', 60),
           dailyWageRate,
           helperRate,
@@ -2285,26 +2406,61 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           available: true,
           phone: cleanPhone,
           phoneMasked: `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}`,
-          skills: [safeTradeOrShop || 'कारीगरी', 'SETU पंजीकृत'],
-          portfolioPhotos: safeWorkPhotoUrl ? [{
-            id: `p_${Date.now()}`,
-            title: asStr(partnerData.workPhotoTitle || 'हालिया कार्य', 120),
-            imageUrl: safeWorkPhotoUrl,
-            date: 'हाल ही में',
-            description: 'ऑनबोर्डिंग में जोड़ा गया कार्य।',
-          }] : [],
+          skills: Array.from(new Set([safeTradeOrShop || 'कारीगरी', ...normalizedSubCategories, 'SETU पंजीकृत'])).filter(Boolean),
+          portfolioPhotos: finalPortfolioPhotos,
         });
         savedUser.contractorId = contractorCustomId;
         await savedUser.save();
       }
 
       if (targetRole === 'VENDOR') {
+        const supId = `sup_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
+        const bizType = ['RETAILER', 'WHOLESALER', 'MANUFACTURER', 'DISTRIBUTOR', 'RENTAL'].includes(partnerData.businessType)
+          ? partnerData.businessType
+          : 'RETAILER';
+        if (models.Supplier) {
+          savedSupplier = await models.Supplier.create({
+            customId: supId,
+            userId: savedUser._id.toString(),
+            ownerName: safeName,
+            shopName: safeTradeOrShop || `${safeName} ट्रेडर्स`,
+            businessType: bizType,
+            category: safeMainCategory || category || 'General Building Materials',
+            supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
+            services: normalizedServices,
+            subCategories: normalizedSubCategories,
+            city: asStr(partnerData.city || 'भोपाल', 60).trim(),
+            locality: asStr(partnerData.locality || '', 80).trim(),
+            pinCode: cleanPinCode,
+            coverageRadiusKm: Number(partnerData.deliveryRadiusKm || partnerData.coverageRadiusKm) || 25,
+            workingHours: asStr(partnerData.workingHours || '09:00 AM - 08:30 PM', 80),
+            gstin: cleanGstRaw,
+            aadhaarNumber: docNumberFormatted,
+            panNumber: cleanPanRaw,
+            accountHolderName: asStr(partnerData.accountHolderName || '', 100).trim(),
+            bankAccount: asStr(partnerData.bankAccount || '', 30).trim(),
+            ifscCode: asStr(partnerData.ifscCode || '', 20).trim(),
+            upiId: asStr(partnerData.upiId || '', 80).trim(),
+            avatar: safeAvatarUrl,
+            portfolioPhotos: finalPortfolioPhotos,
+            verified: false,
+            moderationStatus: 'PENDING',
+            phone: cleanPhone,
+            phoneMasked: `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}`,
+            sampleItemNames: [safeTradeOrShop || `${safeName} - निर्माण सामग्री`],
+          });
+          savedUser.supplierId = supId;
+          await savedUser.save();
+        }
         const basePrice = Math.max(10, contractUnitRate || dailyWageRate || 350);
         const suppliedMrp = Number(partnerData.mrp);
         const mrp = Number.isFinite(suppliedMrp) && suppliedMrp >= basePrice ? Math.round(suppliedMrp) : 0;
         savedMaterial = await models.Material.create({
           customId: `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
           vendorId: savedUser.vendorId || savedUser.setuId,
+          ownerUserId: savedUser._id.toString(),
+          supplierId: supId,
+          supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
           name: safeTradeOrShop || `${safeName} - निर्माण सामग्री`,
           brand: asStr(partnerData.brand || safeName, 80),
           category: category || 'general',
@@ -2314,8 +2470,11 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           bulkOffer: partnerData.deliveryRadiusKm ? `डिलीवरी: ${Number(partnerData.deliveryRadiusKm) || 10} km` : '',
           storeName: safeTradeOrShop || `${safeName} ट्रेडर्स`,
           storeDistance: '1.0 km दूर',
+          city: asStr(partnerData.city || 'भोपाल', 60).trim(),
+          locality: asStr(partnerData.locality || '', 80).trim(),
           inStock: true,
-          image: safeWorkPhotoUrl,
+          moderationStatus: 'PENDING',
+          image: finalPortfolioPhotos[0]?.imageUrl || safeWorkPhotoUrl,
         });
       }
 
@@ -2326,11 +2485,12 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         role: targetRole,
         tradeOrShop: `${safeTradeOrShop} (${asStr(partnerData.city || 'भोपाल', 60)})`,
         phone: cleanPhone,
-        docType: partnerData.aadhaarNumber ? 'AADHAAR' : partnerData.gstNumber ? 'GST' : 'PAN',
+        docType: cleanAadhaarRaw ? 'AADHAAR' : cleanGstRaw ? 'GST' : 'PAN',
         docNumber: docNumberFormatted,
         docFilePath: asStr(partnerData.aadhaarDocRef || partnerData.aadhaarPhotoUrl || '', 250),
         reviewerNotes: partnerData.noCriminalRecord ? 'Self-declared clean background' : '',
         status: 'PENDING',
+        fullProfileData: fullProfileSnapshot,
       });
     } else {
       // Local DB handling
@@ -2355,6 +2515,8 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           category,
           kycVerified: false,
           location: `${asStr(partnerData.locality || 'एमपी नगर', 80)}, ${asStr(partnerData.city || 'भोपाल', 60)}`,
+          avatarUrl: safeAvatarUrl,
+          idProofUrl: asStr(partnerData.aadhaarDocRef || partnerData.aadhaarPhotoUrl || '', 250),
           vendorId: targetRole === 'VENDOR' ? setuId : '',
         };
         localData.users.push(savedUser);
@@ -2365,6 +2527,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         savedUser.partnerTier = partnerTier;
         savedUser.tradeOrShop = safeTradeOrShop || savedUser.tradeOrShop;
         savedUser.category = category;
+        savedUser.kycVerified = false;
         if (targetRole === 'VENDOR' && !savedUser.vendorId) savedUser.vendorId = savedUser.setuId;
       }
 
@@ -2381,16 +2544,25 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           category,
           mainCategory: safeMainCategory,
           subCategory: safeSubCategory,
+          services: normalizedServices,
+          subCategories: normalizedSubCategories,
+          pinCode: cleanPinCode,
+          aadhaarNumber: docNumberFormatted,
+          panNumber: cleanPanRaw,
+          gstin: cleanGstRaw,
+          quickServiceEnabled,
+          isQuickAvailable: false,
           partnerTier: partnerTier === 'TURNKEY_CONTRACTOR' ? 'TURNKEY_CONTRACTOR' : 'SKILLED_WORKER',
           includesMaterialSupply,
           minProjectBudget,
           specialtyHindi: safeTradeOrShop || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर' : 'कुशल कारीगर व विशेषज्ञ'),
-          workScope: customWorkScope || undefined,
+          workScope: customWorkScope ? [customWorkScope] : undefined,
           rating: 0,
           reviewsCount: 0,
           experienceYears: expYears,
           jobsCompleted: 0,
           verified: false,
+          moderationStatus: 'PENDING',
           avatar: safeAvatarUrl,
           city: asStr(partnerData.city || '', 60).trim(),
           locality: asStr(partnerData.locality || '', 80).trim(),
@@ -2411,14 +2583,8 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           available: true,
           phone: cleanPhone,
           phoneMasked: `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}`,
-          skills: [safeTradeOrShop || 'कारीगरी', 'SETU पंजीकृत'],
-          portfolioPhotos: safeWorkPhotoUrl ? [{
-            id: `p_${Date.now()}`,
-            title: asStr(partnerData.workPhotoTitle || 'हालिया कार्य', 120),
-            imageUrl: safeWorkPhotoUrl,
-            date: 'हाल ही में',
-            description: 'ऑनबोर्डिंग में जोड़ा गया कार्य।',
-          }] : [],
+          skills: Array.from(new Set([safeTradeOrShop || 'कारीगरी', ...normalizedSubCategories, 'SETU पंजीकृत'])).filter(Boolean),
+          portfolioPhotos: finalPortfolioPhotos,
         };
         savedUser.contractorId = contractorCustomId;
         if (!localData.contractors) localData.contractors = [];
@@ -2441,13 +2607,26 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           shopName: safeTradeOrShop || `${safeName} ट्रेडर्स`,
           businessType: bizType,
           category: safeMainCategory || category || 'General Building Materials',
+          supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
+          services: normalizedServices,
+          subCategories: normalizedSubCategories,
           city: asStr(partnerData.city || 'भोपाल', 60).trim(),
           locality: asStr(partnerData.locality || '', 80).trim(),
-          coverageRadiusKm: Number(partnerData.coverageRadiusKm) || 25,
+          pinCode: cleanPinCode,
+          coverageRadiusKm: Number(partnerData.coverageRadiusKm || partnerData.deliveryRadiusKm) || 25,
           workingHours: asStr(partnerData.workingHours || '09:00 AM - 08:30 PM', 80),
-          gstin: asStr(partnerData.gstNumber || partnerData.gstin || '', 20).trim(),
+          gstin: cleanGstRaw,
+          aadhaarNumber: docNumberFormatted,
+          panNumber: cleanPanRaw,
+          accountHolderName: asStr(partnerData.accountHolderName || '', 100).trim(),
+          bankAccount: asStr(partnerData.bankAccount || '', 30).trim(),
+          ifscCode: asStr(partnerData.ifscCode || '', 20).trim(),
+          upiId: asStr(partnerData.upiId || '', 80).trim(),
+          avatar: safeAvatarUrl,
+          portfolioPhotos: finalPortfolioPhotos,
           deliveryRules: { baseFee: 0, freeAboveAmount: 10000, sameDayCutoffHour: 16, notes: 'लोकल साइट डिलीवरी उपलब्ध' },
           verified: false,
+          moderationStatus: 'PENDING',
           phone: cleanPhone,
           phoneMasked: `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}`,
           sampleItemNames: [safeTradeOrShop || `${safeName} - निर्माण सामग्री`],
@@ -2455,6 +2634,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         };
         if (!Array.isArray(localData.suppliers)) localData.suppliers = [];
         localData.suppliers.unshift(supplierDoc);
+        savedSupplier = supplierDoc;
         savedUser.supplierId = supId;
 
         savedMaterial = {
@@ -2462,6 +2642,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           vendorId: savedUser.vendorId || savedUser.setuId,
           ownerUserId: savedUser.id,
           supplierId: supId,
+          supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
           sku: asStr(partnerData.sku || `SKU-${Date.now().toString().slice(-5)}`, 40),
           listingMode: bizType === 'RENTAL' ? 'RENTAL' : bizType === 'WHOLESALER' ? 'WHOLESALE' : 'RETAIL',
           name: safeTradeOrShop || `${safeName} - निर्माण सामग्री`,
@@ -2479,23 +2660,29 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           city: asStr(partnerData.city || 'भोपाल', 60).trim(),
           locality: asStr(partnerData.locality || '', 80).trim(),
           inStock: true,
-          image: safeWorkPhotoUrl,
+          moderationStatus: 'PENDING',
+          image: finalPortfolioPhotos[0]?.imageUrl || safeWorkPhotoUrl,
         };
         if (!localData.materials) localData.materials = [];
         localData.materials.unshift(savedMaterial);
       }
 
+      const unifiedKycId = `kyc_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
       savedKyc = {
-        id: `kyc_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
-        customId: `kyc_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        id: unifiedKycId,
+        customId: unifiedKycId,
         userId: savedUser.id,
         name: safeName,
         role: targetRole,
         tradeOrShop: `${safeTradeOrShop} (${asStr(partnerData.city || 'भोपाल', 60)})`,
         phone: cleanPhone,
+        docType: cleanAadhaarRaw ? 'AADHAAR' : cleanGstRaw ? 'GST' : 'PAN',
         docNumber: docNumberFormatted,
         docFilePath: asStr(partnerData.aadhaarDocRef || partnerData.aadhaarPhotoUrl || '', 250),
+        reviewerNotes: partnerData.noCriminalRecord ? 'Self-declared clean background' : '',
         status: 'PENDING',
+        appliedDate: new Date().toLocaleDateString('hi-IN'),
+        fullProfileData: fullProfileSnapshot,
       };
       if (!localData.kycApplications) localData.kycApplications = [];
       localData.kycApplications.unshift(savedKyc);
@@ -2521,17 +2708,15 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         type: targetRole === 'VENDOR' ? 'NEW_MATERIAL' : 'NEW_CONTRACTOR',
         title:
           targetRole === 'VENDOR'
-            ? `🏪 नया सप्लायर स्टोर जुड़ा: ${safeName}`
+            ? `🏪 नया सप्लायर आवेदन (सत्यापन प्रतीक्षित): ${safeName}`
             : partnerTier === 'TURNKEY_CONTRACTOR'
-            ? `🏢 नए टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर जुड़े: ${safeName}`
-            : `👷 नए विशेषज्ञ / कारीगर प्रोफ़ाइल जुड़े: ${safeName}`,
-        message: `${safeTradeOrShop || targetRole} • ${asStr(partnerData.city || 'भोपाल', 40)} — अब SETU AI व होम खोज में उपलब्ध!`,
+            ? `🏢 नया टर्नकी कॉन्ट्रैक्टर आवेदन (सत्यापन प्रतीक्षित): ${safeName}`
+            : `👷 नया कारीगर आवेदन (सत्यापन प्रतीक्षित): ${safeName}`,
+        message: `${safeTradeOrShop || targetRole} • ${asStr(partnerData.city || 'भोपाल', 40)} — एडमिन सत्यापन के बाद ही लाइव होगा।`,
         targetRole: 'ADMIN',
-        meta: { setuId: savedUser.setuId, category, partnerTier },
+        meta: { setuId: savedUser.setuId, category, services: normalizedServices, partnerTier },
       }
     );
-
-    void syncRagIndexFromDb();
 
     const cleanUserObj = savedUser && typeof savedUser.toObject === 'function' ? savedUser.toObject() : { ...(savedUser || {}) };
     delete cleanUserObj.passwordHash;
@@ -2549,10 +2734,12 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
 
     res.json({
       success: true,
-      message: 'पार्टनर सफलतापूर्वक पंजीकृत हुआ। दस्तावेज सत्यापन के लिए भेज दिए गए हैं।',
+      pendingAdminApproval: true,
+      message: 'पंजीकरण सफलतापूर्वक प्राप्त हुआ! एडमिन सत्यापन (Admin Approval) के बाद आपकी प्रोफाइल ग्राहकों को दिखेगी।',
       setuId: savedUser.setuId,
       user: cleanUserObj,
       contractor: cleanContractorObj,
+      supplier: savedSupplier,
       material: savedMaterial,
       kycApplication: savedKyc ? { id: savedKyc.customId || savedKyc.id, status: savedKyc.status, docNumber: savedKyc.docNumber } : null,
       token,
@@ -2563,7 +2750,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
   }
 });
 
-// 8. Contractors List (Sanitized public projection + escaped regex + local search/theka filter)
+// 8. Contractors List (Strictly ONLY Admin-approved & verified profiles visible publicly!)
 app.get('/api/contractors', async (req, res) => {
   if (!isDbAvailable()) {
     return res.status(503).json({ error: 'डेटाबेस अनुपलब्ध है। कृपया थोड़ी देर बाद पुनः प्रयास करें।' });
@@ -2576,21 +2763,30 @@ app.get('/api/contractors', async (req, res) => {
     let contractors = [];
 
     if (getDbStatus().isMongoConnected) {
-      const query = { moderationStatus: { $ne: 'SUSPENDED' } };
-      if (category && category !== 'all') query.category = category;
+      const query = { verified: true, moderationStatus: 'APPROVED' };
+      if (category && category !== 'all') {
+        query.$or = [{ category }, { services: category }, { subCategories: category }];
+      }
       if (rateType && rateType !== 'ALL') {
         if (rateType === 'दिहाड़ी') query.dailyWageRate = { $gt: 0 };
         else if (rateType === 'ठेका') query.contractUnitRate = { $gt: 0 };
       }
       contractors = await models.Contractor.find(query)
-        .select('-phone -walletBalance -bankAccount -ifscCode -upiId -accountHolderName')
+        .select('-phone -walletBalance -bankAccount -ifscCode -upiId -accountHolderName -aadhaarNumber -panNumber')
         .lean();
     } else {
       const localData = readLocalDb();
       contractors = (localData.contractors || [])
-        .filter((c) => c.moderationStatus !== 'SUSPENDED')
-        .map(({ phone: _p, walletBalance: _w, bankAccount: _b, ifscCode: _i, upiId: _u, accountHolderName: _a, ...pub }) => pub);
-      if (category && category !== 'all') contractors = contractors.filter((c) => c.category === category);
+        .filter((c) => c.verified === true && c.moderationStatus !== 'PENDING' && c.moderationStatus !== 'SUSPENDED')
+        .map(({ phone: _p, walletBalance: _w, bankAccount: _b, ifscCode: _i, upiId: _u, accountHolderName: _a, aadhaarNumber: _an, panNumber: _pn, ...pub }) => pub);
+      if (category && category !== 'all') {
+        contractors = contractors.filter(
+          (c) =>
+            c.category === category ||
+            (Array.isArray(c.services) && c.services.includes(category)) ||
+            (Array.isArray(c.subCategories) && c.subCategories.includes(category))
+        );
+      }
       if (rateType && rateType !== 'ALL') {
         if (rateType === 'दिहाड़ी') contractors = contractors.filter((c) => c.dailyWageRate > 0);
         else if (rateType === 'ठेका') contractors = contractors.filter((c) => c.contractUnitRate > 0);
@@ -5689,14 +5885,18 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
 });
 
 // 17. Materials catalog (Read + Vendor CRUD)
-app.get('/api/materials', async (req, res) => {
+app.get('/api/materials', optionalAuth, async (req, res) => {
   try {
+    const includePendingMine = Boolean(req.user && (req.user.role === 'ADMIN' || (req.query.mine === 'true' && req.user.role === 'VENDOR')));
     let materials = [];
     if (getDbStatus().isMongoConnected) {
-      materials = await models.Material.find().lean();
+      const query = includePendingMine ? {} : { moderationStatus: { $nin: ['PENDING', 'SUSPENDED'] } };
+      materials = await models.Material.find(query).lean();
     } else {
       const localData = readLocalDb();
-      materials = localData.materials || [];
+      materials = (localData.materials || []).filter((m) =>
+        includePendingMine ? true : m.moderationStatus !== 'PENDING' && m.moderationStatus !== 'SUSPENDED'
+      );
     }
     res.json({ success: true, count: materials.length, data: materials });
   } catch (err) {
@@ -5759,6 +5959,7 @@ app.post('/api/materials', requireAuth, requireRole('VENDOR', 'ADMIN'), async (r
       storeName: asStr(body.storeName || req.user.tradeOrShop || 'SETU वेरिफाइड स्टोर', 120).trim(),
       storeDistance: asStr(body.storeDistance || '1.0 km दूर', 40).trim(),
       inStock: body.inStock !== false && (body.stockQty === undefined || Number(body.stockQty) > 0),
+      moderationStatus: req.user.role === 'ADMIN' || req.user.kycVerified ? 'APPROVED' : 'PENDING',
       isDemo: Boolean(req.user?.isDemo),
       image: typeof body.image === 'string' && (body.image.startsWith('/uploads/public/') || isSafeExternalUrl(body.image)) ? body.image : '',
     };
@@ -5893,12 +6094,14 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
     let platformCommissionEarned = 0;
 
     if (getDbStatus().isMongoConnected) {
-      const [allUsers, allBookings, allSupplyOrders, rawKyc, rawDisputes] = await Promise.all([
-        models.User.find().select('setuId name role tradeOrShop phone idProofUrl kycVerified demo isDemo createdAt').lean(),
+      const [allUsers, allBookings, allSupplyOrders, rawKyc, rawDisputes, allContractors, allSuppliers] = await Promise.all([
+        models.User.find().select('setuId name role tradeOrShop phone email avatarUrl location partnerTier contractorId vendorId supplierId idProofUrl kycVerified demo isDemo createdAt').lean(),
         models.Booking.find().select('customId grandTotal escrowAdvanceToken contractorPlatformFee isFeeDeducted status demo isDemo customerId contractorId').lean(),
         models.SupplyOrder ? models.SupplyOrder.find().select('customId grandTotal status isDemo').lean() : [],
         models.KycApplication.find().sort({ createdAt: -1 }).limit(100).lean(),
         models.Dispute.find().sort({ createdAt: -1 }).limit(50).lean(),
+        models.Contractor.find().lean(),
+        models.Supplier ? models.Supplier.find().lean() : [],
       ]);
 
       const liveUsers = allUsers.filter((u) => !isDemoRecord(u));
@@ -5909,8 +6112,12 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
 
       totalUsers = liveUsers.length;
       totalBookings = liveBookings.length;
-      kycApplications = rawKyc.filter((k) => !isDemoRecord(k));
+      const baseKycList = rawKyc.filter((k) => !isDemoRecord(k));
       disputes = rawDisputes.filter((d) => !isDemoRecord(d));
+
+      const userByPhone = new Map(liveUsers.map((u) => [String(u.phone || ''), u]));
+      const contractorByPhone = new Map(allContractors.filter((c) => !isDemoRecord(c)).map((c) => [String(c.phone || ''), c]));
+      const supplierByPhone = new Map((allSuppliers || []).filter((s) => !isDemoRecord(s)).map((s) => [String(s.phone || ''), s]));
 
       for (const b of liveBookings) {
         const gt = Number(b.grandTotal) || 0;
@@ -5931,10 +6138,10 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
       }
 
       const registeredPartners = liveUsers.filter((u) => u.role === 'CONTRACTOR' || u.role === 'VENDOR');
-      const existingPhones = new Set(kycApplications.map((k) => k.phone));
+      const existingPhones = new Set(baseKycList.map((k) => k.phone));
       for (const p of registeredPartners) {
         if (!existingPhones.has(p.phone)) {
-          kycApplications.push({
+          baseKycList.push({
             _id: p._id.toString(),
             customId: 'kyc_' + p.setuId,
             userId: p._id.toString(),
@@ -5950,6 +6157,50 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
           });
         }
       }
+
+      kycApplications = baseKycList.map((k) => {
+        const u = userByPhone.get(String(k.phone || '')) || null;
+        const c = contractorByPhone.get(String(k.phone || '')) || null;
+        const s = supplierByPhone.get(String(k.phone || '')) || null;
+        const snap = k.fullProfileData && typeof k.fullProfileData === 'object' ? k.fullProfileData : {};
+        return {
+          ...k,
+          setuId: u?.setuId || snap.setuId || '',
+          partnerTier: u?.partnerTier || c?.partnerTier || snap.partnerTier || (k.role === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER'),
+          fullProfileData: {
+            ...snap,
+            name: snap.name || k.name,
+            phone: snap.phone || k.phone,
+            email: snap.email || u?.email || '',
+            setuId: u?.setuId || '',
+            city: snap.city || c?.city || s?.city || '',
+            locality: snap.locality || c?.locality || s?.locality || '',
+            pinCode: snap.pinCode || c?.pinCode || s?.pinCode || '',
+            services: snap.services || c?.services || s?.services || (c?.category ? [c.category] : []),
+            subCategories: snap.subCategories || c?.subCategories || s?.subCategories || [],
+            experienceYears: snap.experienceYears ?? c?.experienceYears ?? 0,
+            bio: snap.bio || c?.bio || '',
+            dailyWageRate: snap.dailyWageRate ?? c?.dailyWageRate ?? null,
+            helperRate: snap.helperRate ?? c?.helperRate ?? null,
+            contractUnitRate: snap.contractUnitRate ?? c?.contractUnitRate ?? null,
+            additionalRateCards: snap.additionalRateCards || c?.additionalRateCards || [],
+            tradeRateSpec: snap.tradeRateSpec || c?.tradeRateSpec || {},
+            quickServiceEnabled: snap.quickServiceEnabled ?? c?.quickServiceEnabled ?? c?.isQuickAvailable ?? false,
+            aadhaarNumber: c?.aadhaarNumber || snap.aadhaarMasked || k.docNumber || '',
+            panNumber: snap.panNumber || c?.panNumber || s?.panNumber || '',
+            gstin: snap.gstin || c?.gstin || s?.gstin || '',
+            accountHolderName: snap.accountHolderName || c?.accountHolderName || s?.accountHolderName || '',
+            bankAccount: snap.bankAccount || c?.bankAccount || s?.bankAccount || '',
+            ifscCode: snap.ifscCode || c?.ifscCode || s?.ifscCode || '',
+            upiId: snap.upiId || c?.upiId || s?.upiId || '',
+            avatarUrl: snap.avatarUrl || u?.avatarUrl || c?.avatar || s?.avatar || '',
+            portfolioPhotos: (Array.isArray(c?.portfolioPhotos) && c.portfolioPhotos.length > 0) ? c.portfolioPhotos : (snap.portfolioPhotos || []),
+            shopName: snap.tradeOrShop || s?.shopName || k.tradeOrShop,
+            businessType: snap.businessType || s?.businessType || '',
+            moderationStatus: c?.moderationStatus || s?.moderationStatus || (k.status === 'APPROVED' ? 'APPROVED' : 'PENDING'),
+          },
+        };
+      });
     } else {
       const localData = readLocalDb();
       const allUsers = localData.users || [];
@@ -5963,8 +6214,12 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
 
       totalBookings = liveBookings.length;
       totalUsers = liveUsers.length;
-      kycApplications = (localData.kycApplications || []).filter((k) => !isDemoRecord(k));
+      const baseKycList = (localData.kycApplications || []).filter((k) => !isDemoRecord(k));
       disputes = (localData.disputes || []).filter((d) => !isDemoRecord(d));
+
+      const userByPhone = new Map(liveUsers.map((u) => [String(u.phone || ''), u]));
+      const contractorByPhone = new Map((localData.contractors || []).filter((c) => !isDemoRecord(c)).map((c) => [String(c.phone || ''), c]));
+      const supplierByPhone = new Map((localData.suppliers || []).filter((s) => !isDemoRecord(s)).map((s) => [String(s.phone || ''), s]));
 
       for (const b of liveBookings) {
         if (['CANCELLED', 'REJECTED'].includes(b.status)) {
@@ -5986,10 +6241,10 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
       const registeredPartners = liveUsers.filter(
         (u) => u.role === 'CONTRACTOR' || u.role === 'VENDOR'
       );
-      const existingPhones = new Set(kycApplications.map((k) => k.phone));
+      const existingPhones = new Set(baseKycList.map((k) => k.phone));
       for (const p of registeredPartners) {
         if (!existingPhones.has(p.phone)) {
-          kycApplications.push({
+          baseKycList.push({
             id: 'kyc_' + p.setuId,
             customId: 'kyc_' + p.setuId,
             name: p.name,
@@ -6003,6 +6258,50 @@ app.get('/api/admin/metrics', requireAuth, requireRole('ADMIN'), async (req, res
           });
         }
       }
+
+      kycApplications = baseKycList.map((k) => {
+        const u = userByPhone.get(String(k.phone || '')) || null;
+        const c = contractorByPhone.get(String(k.phone || '')) || null;
+        const s = supplierByPhone.get(String(k.phone || '')) || null;
+        const snap = k.fullProfileData && typeof k.fullProfileData === 'object' ? k.fullProfileData : {};
+        return {
+          ...k,
+          setuId: u?.setuId || snap.setuId || '',
+          partnerTier: u?.partnerTier || c?.partnerTier || snap.partnerTier || (k.role === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER'),
+          fullProfileData: {
+            ...snap,
+            name: snap.name || k.name,
+            phone: snap.phone || k.phone,
+            email: snap.email || u?.email || '',
+            setuId: u?.setuId || '',
+            city: snap.city || c?.city || s?.city || '',
+            locality: snap.locality || c?.locality || s?.locality || '',
+            pinCode: snap.pinCode || c?.pinCode || s?.pinCode || '',
+            services: snap.services || c?.services || s?.services || (c?.category ? [c.category] : []),
+            subCategories: snap.subCategories || c?.subCategories || s?.subCategories || [],
+            experienceYears: snap.experienceYears ?? c?.experienceYears ?? 0,
+            bio: snap.bio || c?.bio || '',
+            dailyWageRate: snap.dailyWageRate ?? c?.dailyWageRate ?? null,
+            helperRate: snap.helperRate ?? c?.helperRate ?? null,
+            contractUnitRate: snap.contractUnitRate ?? c?.contractUnitRate ?? null,
+            additionalRateCards: snap.additionalRateCards || c?.additionalRateCards || [],
+            tradeRateSpec: snap.tradeRateSpec || c?.tradeRateSpec || {},
+            quickServiceEnabled: snap.quickServiceEnabled ?? c?.quickServiceEnabled ?? c?.isQuickAvailable ?? false,
+            aadhaarNumber: c?.aadhaarNumber || snap.aadhaarMasked || k.docNumber || '',
+            panNumber: snap.panNumber || c?.panNumber || s?.panNumber || '',
+            gstin: snap.gstin || c?.gstin || s?.gstin || '',
+            accountHolderName: snap.accountHolderName || c?.accountHolderName || s?.accountHolderName || '',
+            bankAccount: snap.bankAccount || c?.bankAccount || s?.bankAccount || '',
+            ifscCode: snap.ifscCode || c?.ifscCode || s?.ifscCode || '',
+            upiId: snap.upiId || c?.upiId || s?.upiId || '',
+            avatarUrl: snap.avatarUrl || u?.avatarUrl || c?.avatar || s?.avatar || '',
+            portfolioPhotos: (Array.isArray(c?.portfolioPhotos) && c.portfolioPhotos.length > 0) ? c.portfolioPhotos : (snap.portfolioPhotos || []),
+            shopName: snap.tradeOrShop || s?.shopName || k.tradeOrShop,
+            businessType: snap.businessType || s?.businessType || '',
+            moderationStatus: c?.moderationStatus || s?.moderationStatus || (k.status === 'APPROVED' ? 'APPROVED' : 'PENDING'),
+          },
+        };
+      });
     }
 
     res.json({
@@ -6101,12 +6400,44 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       if (!kyc) return res.status(404).json({ error: 'केवाईसी आवेदन नहीं मिला।' });
 
       const isVerified = action === 'APPROVED';
+      const nextModStatus = isVerified ? 'APPROVED' : 'SUSPENDED';
       await models.User.updateOne({ phone: kyc.phone }, { $set: { kycVerified: isVerified } });
-      await models.Contractor.updateOne({ phone: kyc.phone }, { $set: { verified: isVerified } });
-      if (models.Supplier) {
-        await models.Supplier.updateOne({ phone: kyc.phone }, { $set: { verified: isVerified } });
+      const targetC = await models.Contractor.findOne({ phone: kyc.phone });
+      if (targetC) {
+        targetC.verified = isVerified;
+        targetC.moderationStatus = nextModStatus;
+        targetC.isQuickAvailable = isVerified && Boolean(targetC.quickServiceEnabled !== false);
+        await targetC.save();
       }
-      await recordAdminAuditFn(req.user, `KYC_${action}`, 'KYC', kyc.customId || id, { phone: kyc.phone, notes: safeNotes });
+      if (models.Supplier) {
+        await models.Supplier.updateOne(
+          { phone: kyc.phone },
+          { $set: { verified: isVerified, moderationStatus: nextModStatus } }
+        );
+      }
+      if (models.Material) {
+        const partnerUser = await models.User.findOne({ phone: kyc.phone }).select('setuId vendorId _id').lean();
+        if (partnerUser) {
+          await models.Material.updateMany(
+            {
+              $or: [
+                { vendorId: partnerUser.vendorId || partnerUser.setuId },
+                { ownerUserId: partnerUser._id.toString() },
+              ],
+            },
+            { $set: { moderationStatus: nextModStatus } }
+          );
+        }
+      }
+      void syncRagIndexFromDb();
+      const smsOutcome = await sendTransactionalSms(
+        cleanSecret,
+        kyc.phone,
+        isVerified
+          ? `SETU: Congratulations! Your Partner KYC (${kyc.docNumber || kyc.customId}) is APPROVED and active.`
+          : `SETU: Your KYC application needs review${safeNotes ? ` (${safeNotes})` : ''}. Please re-submit on SETU.`
+      );
+      await recordAdminAuditFn(req.user, `KYC_${action}`, 'KYC', kyc.customId || id, { phone: kyc.phone, notes: safeNotes, smsDispatched: smsOutcome.smsDispatched });
 
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
@@ -6121,7 +6452,7 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
         }
       );
 
-      return res.json({ success: true, message: `केवाईसी ${isVerified ? 'स्वीकृत' : 'अस्वीकृत'} किया गया।`, kyc });
+      return res.json({ success: true, message: `केवाईसी ${isVerified ? 'स्वीकृत' : 'अस्वीकृत'} किया गया।`, kyc, sms: smsOutcome });
     } else {
       const localData = readLocalDb();
       if (!localData.kycApplications) localData.kycApplications = [];
@@ -6149,15 +6480,36 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       kyc.reviewerNotes = safeNotes;
       kyc.reviewedAt = new Date().toISOString();
       const isVerified = action === 'APPROVED';
+      const nextModStatus = isVerified ? 'APPROVED' : 'SUSPENDED';
       const u = (localData.users || []).find((item) => item.phone === kyc.phone);
       if (u) u.kycVerified = isVerified;
       const c = (localData.contractors || []).find((item) => item.phone === kyc.phone);
-      if (c) c.verified = isVerified;
+      if (c) {
+        c.verified = isVerified;
+        c.moderationStatus = nextModStatus;
+        c.isQuickAvailable = isVerified && Boolean(c.quickServiceEnabled !== false);
+      }
       const s = (localData.suppliers || []).find((item) => item.phone === kyc.phone || (u && item.userId === u.id));
-      if (s) s.verified = isVerified;
+      if (s) {
+        s.verified = isVerified;
+        s.moderationStatus = nextModStatus;
+      }
+      for (const m of localData.materials || []) {
+        if (u && (m.vendorId === u.vendorId || m.vendorId === u.setuId || m.ownerUserId === u.id)) {
+          m.moderationStatus = nextModStatus;
+        }
+      }
 
       writeLocalDb(localData);
-      await recordAdminAuditFn(req.user, `KYC_${action}`, 'KYC', kyc.customId || id, { phone: kyc.phone, notes: safeNotes });
+      void syncRagIndexFromDb();
+      const smsOutcome = await sendTransactionalSms(
+        cleanSecret,
+        kyc.phone,
+        isVerified
+          ? `SETU: Congratulations! Your Partner KYC (${kyc.docNumber || kyc.customId}) is APPROVED.`
+          : `SETU: Your KYC application requires update${safeNotes ? ` (${safeNotes})` : ''}.`
+      );
+      await recordAdminAuditFn(req.user, `KYC_${action}`, 'KYC', kyc.customId || id, { phone: kyc.phone, notes: safeNotes, smsDispatched: smsOutcome.smsDispatched });
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
         {
@@ -6170,7 +6522,7 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
           targetPhone: kyc.phone || '',
         }
       );
-      return res.json({ success: true, message: `केवाईसी ${isVerified ? 'स्वीकृत' : 'अस्वीकृत'} किया गया।`, kyc });
+      return res.json({ success: true, message: `केवाईसी ${isVerified ? 'स्वीकृत' : 'अस्वीकृत'} किया गया।`, kyc, sms: smsOutcome });
     }
   } catch (err) {
     res.status(500).json({ error: 'केवाईसी कार्रवाई में त्रुटि: ' + err.message });
@@ -6456,13 +6808,59 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
       return res.status(400).json({ success: false, error: 'आवाज़ के लिए टेक्स्ट आवश्यक है।' });
     }
 
-    const cacheKey = `${asStr(body.language || 'hi', 12)}:${rawText}`;
+    const langCode = asStr(body.language || 'hi', 16);
+    const voicePref = body.voiceGender === 'female' ? 'hi-IN-SwaraNeural' : langCode === 'en' ? 'en-IN-PrabhatNeural' : 'hi-IN-MadhurNeural';
+    const cacheKey = `${langCode}:${voicePref}:${rawText}`;
     if (aiTtsCache.has(cacheKey)) {
       return res.json({
         success: true,
-        engine: 'SETU Mascot Voice (Cached)',
+        engine: 'SETU Neural Voice (Cached)',
         audioDataUri: aiTtsCache.get(cacheKey),
       });
+    }
+
+    // 1. Lifetime-Free Edge Neural TTS (₹0 cost, no API key required)
+    if (MsEdgeTTSPkg && MsEdgeTTSPkg.MsEdgeTTS && process.env.SETU_SELF_AI_ONLY !== 'true') {
+      try {
+        const ttsClient = new MsEdgeTTSPkg.MsEdgeTTS();
+        const fmt = MsEdgeTTSPkg.OUTPUT_FORMAT?.AUDIO_24KHZ_48KBITRATE_MONO_MP3 || 'audio-24khz-48kbitrate-mono-mp3';
+        await ttsClient.setMetadata(voicePref, fmt);
+        const edgeRes = ttsClient.toStream(rawText);
+        const audioStream = edgeRes?.audioStream || edgeRes;
+        const mp3Buf = await new Promise((resolve, reject) => {
+          const chunks = [];
+          const timer = setTimeout(() => {
+            try { ttsClient.close(); } catch {}
+            reject(new Error('Edge TTS timeout'));
+          }, 8000);
+          audioStream.on('data', (c) => chunks.push(c));
+          audioStream.on('end', () => {
+            clearTimeout(timer);
+            try { ttsClient.close(); } catch {}
+            resolve(Buffer.concat(chunks));
+          });
+          audioStream.on('error', (err) => {
+            clearTimeout(timer);
+            try { ttsClient.close(); } catch {}
+            reject(err);
+          });
+        });
+        if (mp3Buf && mp3Buf.length > 200) {
+          const dataUri = `data:audio/mpeg;base64,${mp3Buf.toString('base64')}`;
+          if (aiTtsCache.size >= 40) {
+            const oldest = aiTtsCache.keys().next().value;
+            if (oldest) aiTtsCache.delete(oldest);
+          }
+          aiTtsCache.set(cacheKey, dataUri);
+          return res.json({
+            success: true,
+            engine: `SETU Edge Neural Voice (${voicePref})`,
+            audioDataUri: dataUri,
+          });
+        }
+      } catch {
+        // Fall through cleanly to Gemini or browser speechSynthesis
+      }
     }
 
     const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
@@ -6470,7 +6868,7 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
       return res.json({
         success: true,
         fallbackToClientSpeech: true,
-        voiceProfile: { pitch: 1.55, rate: 1.18, lang: body.language === 'en' ? 'en-IN' : 'hi-IN' },
+        voiceProfile: { pitch: 1.12, rate: 1.04, lang: langCode === 'en' ? 'en-IN' : 'hi-IN' },
       });
     }
 
@@ -6577,10 +6975,12 @@ async function gatherAdminControlState() {
   let kycApplications = [];
   let disputes = [];
 
+  let suppliers = [];
   if (dbStatus.isMongoConnected) {
-    const [rawUsers, rawContractors, rawMaterials, rawBookings, rawKyc, rawDisputes] = await Promise.all([
+    const [rawUsers, rawContractors, rawSuppliers, rawMaterials, rawBookings, rawKyc, rawDisputes] = await Promise.all([
       models.User.find().select('-passwordHash').sort({ createdAt: -1 }).limit(120).lean(),
-      models.Contractor.find().select('-bankAccount -ifscCode -upiId -accountHolderName').sort({ createdAt: -1 }).limit(120).lean(),
+      models.Contractor.find().sort({ createdAt: -1 }).limit(120).lean(),
+      models.Supplier ? models.Supplier.find().sort({ createdAt: -1 }).limit(120).lean() : [],
       models.Material.find().sort({ createdAt: -1 }).limit(120).lean(),
       models.Booking.find().select('-completionOtp').sort({ createdAt: -1 }).limit(120).lean(),
       models.KycApplication.find().sort({ createdAt: -1 }).limit(100).lean(),
@@ -6588,14 +6988,16 @@ async function gatherAdminControlState() {
     ]);
     users = rawUsers.filter((u) => !isDemoRecord(u));
     contractors = rawContractors.filter((c) => !isDemoRecord(c));
+    suppliers = (rawSuppliers || []).filter((s) => !isDemoRecord(s));
     materials = rawMaterials.filter((m) => !isDemoRecord(m));
     bookings = rawBookings.filter((b) => !isDemoRecord(b));
     kycApplications = rawKyc.filter((k) => !isDemoRecord(k));
     disputes = rawDisputes.filter((d) => !isDemoRecord(d));
   } else {
     const localData = readLocalDb();
-    users = (localData.users || []).filter((u) => !isDemoRecord(u)).map(({ passwordHash: _p, idProofUrl: _id, ...u }) => u);
-    contractors = (localData.contractors || []).filter((c) => !isDemoRecord(c)).map(({ bankAccount: _b, ifscCode: _i, upiId: _u, accountHolderName: _a, ...c }) => c);
+    users = (localData.users || []).filter((u) => !isDemoRecord(u)).map(({ passwordHash: _p, ...u }) => u);
+    contractors = (localData.contractors || []).filter((c) => !isDemoRecord(c));
+    suppliers = (localData.suppliers || []).filter((s) => !isDemoRecord(s));
     materials = (localData.materials || []).filter((m) => !isDemoRecord(m));
     bookings = (localData.bookings || []).filter((b) => !isDemoRecord(b)).map(({ completionOtp: _o, ...b }) => b);
     kycApplications = (localData.kycApplications || []).filter((k) => !isDemoRecord(k));
@@ -6617,13 +7019,24 @@ async function gatherAdminControlState() {
     }
   }
 
+  let mongoLatencyMs = 0;
+  if (dbStatus.isMongoConnected && mongoose.connection?.db) {
+    try {
+      const t0 = Date.now();
+      await mongoose.connection.db.admin().ping();
+      mongoLatencyMs = Math.max(1, Date.now() - t0);
+    } catch {
+      mongoLatencyMs = 0;
+    }
+  }
   const pyProbe = await invokePythonEngine('boq_audit', { projectType: 'house', areaSqFt: 100 });
   const integrations = {
     mongodb: {
       configured: Boolean(cleanSecret(process.env.MONGODB_URI)),
       connected: dbStatus.isMongoConnected,
-      host: dbStatus.host,
-      engine: dbStatus.activeEngine,
+      statusBadge: dbStatus.isMongoConnected ? 'Healthy' : 'Down',
+      latencyMs: mongoLatencyMs,
+      engine: dbStatus.isMongoConnected ? 'MongoDB Cloud Atlas' : 'Local Fallback Store',
     },
     cloudinary: {
       configured: Boolean(cloudinaryCfg),
@@ -6676,6 +7089,7 @@ async function gatherAdminControlState() {
     aiLearning: getLearningInsightsSnapshot(),
     users,
     contractors,
+    suppliers,
     materials,
     bookings,
     kycApplications,
@@ -6753,7 +7167,7 @@ app.post('/api/admin/notifications/broadcast', requireAuth, requireRole('ADMIN')
   if (!title || !String(title).trim() || !message || !String(message).trim()) {
     return res.status(400).json({ error: 'नोटिफिकेशन शीर्षक और संदेश दोनों अनिवार्य हैं।' });
   }
-  const safeTarget = ['ALL', 'CUSTOMER', 'CONTRACTOR', 'VENDOR'].includes(String(targetRole).toUpperCase())
+  const safeTarget = ['ALL', 'CUSTOMER', 'KARIGAR', 'CONTRACTOR', 'VENDOR'].includes(String(targetRole).toUpperCase())
     ? String(targetRole).toUpperCase()
     : 'ALL';
   const created = await emitNotification(
@@ -7022,6 +7436,23 @@ const p3Hooks = registerP3Routes(app, {
 if (p3Hooks && typeof p3Hooks.recordAdminAudit === 'function') {
   recordAdminAuditFn = p3Hooks.recordAdminAudit;
 }
+
+registerAdminExtraRoutes(app, {
+  getDbStatus,
+  models,
+  readLocalDb,
+  writeLocalDb,
+  requireAuth,
+  optionalAuth,
+  requireRole,
+  emitNotification,
+  aiRateLimiter,
+  cleanSecret,
+  fetchGeminiJsonWithCascade,
+  recordAdminAuditFn,
+  asStr,
+  syncRagIndexFromDb,
+});
 
 // Serve frontend dist if available (NEVER hijack /api or missing /uploads paths!)
 const DIST_DIR = path.join(__dirname, '../dist');

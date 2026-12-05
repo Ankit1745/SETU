@@ -14,6 +14,7 @@ const KycApplicationSchema = new mongoose.Schema({
   appliedDate: { type: String, default: () => new Date().toLocaleDateString('hi-IN') },
   reviewerNotes: { type: String, default: '' },
   reviewedAt: { type: Date, default: null },
+  fullProfileData: { type: mongoose.Schema.Types.Mixed, default: {} },
   createdAt: { type: Date, default: Date.now },
 });
 

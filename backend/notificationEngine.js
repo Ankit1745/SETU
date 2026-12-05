@@ -14,7 +14,11 @@ function canActorSeeNotification(n, user) {
   const role = String(n.targetRole || 'ADMIN').toUpperCase();
   const actorRole = String(user.role || 'CUSTOMER').toUpperCase();
   const actorPhone = user?.phone ? String(user.phone).replace(/\D/g, '').slice(-10) : '';
-  const actorId = String(user.userId || user.id || user.setuId || '');
+  const actorIds = new Set(
+    [user.userId, user.id, user.setuId, user.contractorId, user.vendorId, user.supplierId]
+      .filter(Boolean)
+      .map((v) => String(v))
+  );
 
   if (actorRole === 'ADMIN') return true;
   if (role === 'ADMIN') return false; // Never leak Admin-only alerts to normal users
@@ -23,9 +27,12 @@ function canActorSeeNotification(n, user) {
     return Boolean(actorPhone && String(n.targetPhone).replace(/\D/g, '').slice(-10) === actorPhone);
   }
   if (n.targetUserId) {
-    return Boolean(actorId && String(n.targetUserId) === actorId);
+    return actorIds.has(String(n.targetUserId));
   }
   if (role === 'ALL') return true;
+  if (role === 'KARIGAR') {
+    return actorRole === 'CONTRACTOR';
+  }
   return role === actorRole;
 }
 

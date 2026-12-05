@@ -93,8 +93,7 @@ async function playWithMascotPitchShift(
         if (seq !== activePlaySeq) return true;
         const src = sharedAudioCtx.createBufferSource();
         src.buffer = decoded;
-        // 1.38x creates mascot frequency shift adjusted by P4 user playback speed
-        src.playbackRate.value = 1.38 * globalVoiceSpeed;
+        src.playbackRate.value = dataUri.startsWith('data:audio/mpeg') ? globalVoiceSpeed : 1.18 * globalVoiceSpeed;
         src.connect(sharedAudioCtx.destination);
         activeAudioSource = src;
         src.onended = () => {
@@ -116,7 +115,7 @@ async function playWithMascotPitchShift(
     audio.preservesPitch = false;
     audio.mozPreservesPitch = false;
     audio.webkitPreservesPitch = false;
-    audio.playbackRate = 1.38;
+    audio.playbackRate = dataUri.startsWith('data:audio/mpeg') ? globalVoiceSpeed : 1.18 * globalVoiceSpeed;
     audio.onended = () => {
       if (activeHtmlAudio === audio) activeHtmlAudio = null;
       if (seq === activePlaySeq) onEnd?.();

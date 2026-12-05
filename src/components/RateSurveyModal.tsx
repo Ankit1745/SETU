@@ -1,155 +1,181 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { INDIAN_RATES_SURVEY } from '../data/indianRatesSurvey';
 import { COLORS } from '../theme/colors';
-import { useResponsive } from '../hooks/useResponsive';
+import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { SetuIcon } from './SetuIcon';
+import { FullPageOverlay } from './FullPageOverlay';
+import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 
 interface RateSurveyModalProps {
   visible: boolean;
   onClose: () => void;
   selectedTradeId?: string;
+  language?: Language;
 }
 
 export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
   visible,
   onClose,
   selectedTradeId = 'mason',
+  language = 'hi',
 }) => {
   const [userPickedTrade, setUserPickedTrade] = useState<string | null>(null);
   const activeTrade = userPickedTrade || selectedTradeId || 'mason';
-
   const tradeData = INDIAN_RATES_SURVEY.find((t) => t.tradeId === activeTrade) || INDIAN_RATES_SURVEY[0];
-  const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({
-    maxWidth: 780,
-    fixedHeight: true,
-    mobileHeight: '90%',
-    desktopHeight: '88%',
-  });
+
+  useEffect(() => {
+    if (!visible) return;
+    const unreg = pushBackHandler('rate_survey', () => {
+      onClose();
+      return true;
+    }, 'rates');
+    return () => {
+      unreg();
+      removeBackHandler('rate_survey');
+    };
+  }, [visible, onClose]);
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, paddingRight: 8 }}>
-              <View style={styles.iconCircle}>
-                <Ionicons name="stats-chart" size={18} color="#FFFFFF" />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.headerTitle} numberOfLines={1}>ऑल-इंडिया फेयर रेट सर्वे (Rate Index)</Text>
-                <Text style={styles.headerSub} numberOfLines={1}>भारतीय राज्यों के अनुसार आधिकारिक ठेका व दिहाड़ी दरें</Text>
-              </View>
+    <FullPageOverlay visible={visible} onRequestClose={onClose} zIndex={9050} backgroundColor="#F8FAFC">
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
+            <View style={styles.iconCircle}>
+              <SetuIcon name="trending-up" size={18} color="#FFFFFF" />
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
-            </TouchableOpacity>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerTitle} numberOfLines={1}>
+                {pickLang(language, 'ऑल-इंडिया फेयर रेट सर्वे (Rate Index)', 'All-India Fair Rate Index', 'All-India Fair Rate Index')}
+              </Text>
+              <Text style={styles.headerSub} numberOfLines={1}>
+                {pickLang(language, 'भारतीय राज्यों के अनुसार मानक ठेका व दिहाड़ी दरें', 'Verified city & regional labor and turnkey benchmarks', 'City ke hisaab se verified dihadi aur theka rates')}
+              </Text>
+            </View>
           </View>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <SetuIcon name="x" size={20} color="#0F172A" />
+          </TouchableOpacity>
+        </View>
 
-          {/* Trade Selector Tabs */}
-          <View style={styles.tradeTabsWrapper}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tradeTabs}>
-              {INDIAN_RATES_SURVEY.map((item) => (
-                <TouchableOpacity
-                  key={item.tradeId}
-                  style={[
-                    styles.tradeTab,
-                    activeTrade === item.tradeId && styles.tradeTabActive,
-                  ]}
-                  onPress={() => setUserPickedTrade(item.tradeId)}
-                  activeOpacity={0.8}
-                >
-                  <Text
-                    style={[
-                      styles.tradeTabText,
-                      activeTrade === item.tradeId && styles.tradeTabTextActive,
-                    ]}
-                  >
-                    {item.tradeNameHindi.split(' ')[0]}
+        <View style={styles.tradeTabsWrapper}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tradeTabs}>
+            {INDIAN_RATES_SURVEY.map((item) => (
+              <TouchableOpacity
+                key={item.tradeId}
+                style={[styles.tradeTab, activeTrade === item.tradeId && styles.tradeTabActive]}
+                onPress={() => setUserPickedTrade(item.tradeId)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.tradeTabText, activeTrade === item.tradeId && styles.tradeTabTextActive]}>
+                  {pickLang(language, item.tradeNameHindi.split(' ')[0], item.tradeNameEng, item.tradeNameEng)}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        <ScrollView style={styles.body} contentContainerStyle={{ maxWidth: 880, width: '100%', alignSelf: 'center', paddingBottom: 32 }} showsVerticalScrollIndicator={false}>
+          <View style={styles.tradeTitleCard}>
+            <Text style={styles.tradeName}>
+              {pickLang(language, tradeData.tradeNameHindi, tradeData.tradeNameEng, tradeData.tradeNameEng)}
+            </Text>
+            <Text style={styles.tradeSub}>
+              {tradeData.tradeNameEng} • {pickLang(language, 'मानक माप इकाइयाँ:', 'Standard Units:', 'Standard Units:')}
+            </Text>
+            <View style={styles.unitsRow}>
+              {tradeData.commonUnits.map((u, i) => (
+                <View key={i} style={styles.unitChip}>
+                  <SetuIcon name="sliders" size={12} color="#C2410C" />
+                  <Text style={styles.unitChipText}>
+                    {pickLang(language, u, transliterateDevanagariToHinglish(u), transliterateDevanagariToHinglish(u))}
                   </Text>
-                </TouchableOpacity>
+                </View>
               ))}
-            </ScrollView>
+            </View>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Trade Title Card */}
-            <View style={styles.tradeTitleCard}>
-              <Text style={styles.tradeName}>{tradeData.tradeNameHindi}</Text>
-              <Text style={styles.tradeSub}>{tradeData.tradeNameEng} • मानक माप इकाइयां:</Text>
-              <View style={styles.unitsRow}>
-                {tradeData.commonUnits.map((u, i) => (
-                  <View key={i} style={styles.unitChip}>
-                    <Text style={styles.unitChipText}>📐 {u}</Text>
+          <Text style={styles.sectionHeader}>
+            {pickLang(language, 'राज्यवार दर विश्लेषण (Regional Benchmarks):', 'Regional Rate Benchmarks:', 'Regional Rate Benchmarks:')}
+          </Text>
+          {tradeData.benchmarksByRegion.map((region, idx) => (
+            <View key={idx} style={styles.regionCard}>
+              <View style={styles.regionHeader}>
+                <SetuIcon name="map-pin" size={14} color="#EA580C" />
+                <Text style={styles.regionTitle}>
+                  {pickLang(language, region.region, transliterateDevanagariToHinglish(region.region), transliterateDevanagariToHinglish(region.region))}
+                </Text>
+              </View>
+
+              <View style={styles.shiftRateRow}>
+                <View style={styles.shiftCol}>
+                  <Text style={styles.shiftLabel}>
+                    {pickLang(language, 'मास्टर कारीगर दिहाड़ी (8 घंटे):', 'Master Artisan Shift (8 hr):', 'Master Karigar Shift (8 hr):')}
+                  </Text>
+                  <Text style={styles.shiftVal}>
+                    {pickLang(language, region.dailyWageMaster, transliterateDevanagariToHinglish(region.dailyWageMaster), transliterateDevanagariToHinglish(region.dailyWageMaster))}
+                  </Text>
+                </View>
+                <View style={styles.shiftDivider} />
+                <View style={styles.shiftCol}>
+                  <Text style={styles.shiftLabel}>
+                    {pickLang(language, 'सहायक / हेल्पर दिहाड़ी:', 'Helper Daily Shift:', 'Helper Dihadi:')}
+                  </Text>
+                  <Text style={styles.shiftVal}>
+                    {pickLang(language, region.dailyWageHelper, transliterateDevanagariToHinglish(region.dailyWageHelper), transliterateDevanagariToHinglish(region.dailyWageHelper))}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.unitTable}>
+                <Text style={styles.tableHead}>
+                  {pickLang(language, 'ठेका व यूनिट दरें:', 'Turnkey & Unit Rates:', 'Theka aur Unit Rates:')}
+                </Text>
+                {region.contractUnitRates.map((c, cIdx) => (
+                  <View key={cIdx} style={styles.tableRow}>
+                    <View style={{ flex: 1.2 }}>
+                      <Text style={styles.tableUnitName}>
+                        {pickLang(language, c.unit, transliterateDevanagariToHinglish(c.unit), transliterateDevanagariToHinglish(c.unit))}
+                      </Text>
+                      <Text style={styles.tableUnitNote}>
+                        {pickLang(language, c.note, transliterateDevanagariToHinglish(c.note), transliterateDevanagariToHinglish(c.note))}
+                      </Text>
+                    </View>
+                    <View style={styles.tableRatePill}>
+                      <Text style={styles.tableRateText}>
+                        {pickLang(language, c.range, transliterateDevanagariToHinglish(c.range), transliterateDevanagariToHinglish(c.range))}
+                      </Text>
+                    </View>
                   </View>
                 ))}
               </View>
             </View>
+          ))}
 
-            {/* Regional Rates Breakdown */}
-            <Text style={styles.sectionHeader}>🇮🇳 राज्यवार दर विश्लेषण (Regional Benchmarks):</Text>
-            {tradeData.benchmarksByRegion.map((region, idx) => (
-              <View key={idx} style={styles.regionCard}>
-                <View style={styles.regionHeader}>
-                  <Text style={styles.regionTitle}>{region.region}</Text>
-                </View>
-
-                {/* Shift Rates */}
-                <View style={styles.shiftRateRow}>
-                  <View style={styles.shiftCol}>
-                    <Text style={styles.shiftLabel}>मास्टर कारीगर दिहाड़ी (8 घंटे):</Text>
-                    <Text style={styles.shiftVal}>{region.dailyWageMaster}</Text>
-                  </View>
-                  <View style={styles.shiftDivider} />
-                  <View style={styles.shiftCol}>
-                    <Text style={styles.shiftLabel}>सहायक / हेल्पर दिहाड़ी:</Text>
-                    <Text style={styles.shiftVal}>{region.dailyWageHelper}</Text>
-                  </View>
-                </View>
-
-                {/* Theka Unit Rates Table */}
-                <View style={styles.unitTable}>
-                  <Text style={styles.tableHead}>ठेका व यूनिट दरें:</Text>
-                  {region.contractUnitRates.map((c, cIdx) => (
-                    <View key={cIdx} style={styles.tableRow}>
-                      <View style={{ flex: 1.2 }}>
-                        <Text style={styles.tableUnitName}>{c.unit}</Text>
-                        <Text style={styles.tableUnitNote}>{c.note}</Text>
-                      </View>
-                      <View style={styles.tableRatePill}>
-                        <Text style={styles.tableRateText}>{c.range}</Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ))}
-
-            {/* Fair Pricing & Quality Tips */}
-            <View style={styles.tipsBox}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
-                <Ionicons name="shield-checkmark" size={18} color="#059669" />
-                <Text style={styles.tipsTitle}>SETU गुणवत्ता & सही मूल्य सलाह</Text>
-              </View>
-              {tradeData.fairPricingTips.map((tip, idx) => (
-                <Text key={idx} style={styles.tipItem}>• {tip}</Text>
-              ))}
+          <View style={styles.tipsBox}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+              <SetuIcon name="shield-check" size={18} color="#059669" />
+              <Text style={styles.tipsTitle}>
+                {pickLang(language, 'SETU गुणवत्ता व सही मूल्य सलाह', 'SETU Fair Pricing & Quality Guide', 'SETU Fair Pricing & Quality Guide')}
+              </Text>
             </View>
+            {tradeData.fairPricingTips.map((tip, idx) => (
+              <Text key={idx} style={styles.tipItem}>
+                • {pickLang(language, tip, transliterateDevanagariToHinglish(tip), transliterateDevanagariToHinglish(tip))}
+              </Text>
+            ))}
+          </View>
 
-            <View style={{ height: 30 }} />
-          </ScrollView>
-        </View>
+          <View style={{ height: 30 }} />
+        </ScrollView>
       </View>
-    </Modal>
+    </FullPageOverlay>
   );
 };
 
@@ -160,10 +186,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   container: {
-    backgroundColor: '#FFFFFF',
-    height: '88%',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    flex: 1,
+    backgroundColor: '#F8FAFC',
   },
   header: {
     flexDirection: 'row',

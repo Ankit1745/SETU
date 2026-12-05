@@ -14,11 +14,12 @@ import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { Contractor, JobPostItem, JobRequest, PortfolioPhoto } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { ApiService } from '../services/api';
-import { Language } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { useTheme } from '../theme/ThemeContext';
 import { getTradeRateProfile } from '../data/tradeRateConfig';
-import { pickImageFromGallery } from '../utils/mediaPicker';
+import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { RATE_UNIT_CATALOG, computeLocalUnitConversions } from '../../shared/rateUnits';
 import { PartnerChatModal } from '../components/PartnerChatModal';
@@ -44,8 +45,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   onUpdateJobRequestStatus,
   onRefreshBookings,
   currentUser,
-  language: _language = 'hi',
+  language = 'hi',
 }) => {
+  const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
+  const { colors: themeColors } = useTheme();
   const tradeProfile = getTradeRateProfile(contractor.category);
   const initialModeObj =
     tradeProfile.rateModes.find((m) => m.primaryRateTypeLabel === contractor.primaryRateType) ||
@@ -97,6 +100,9 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   const [newPhotoTitle, setNewPhotoTitle] = useState('');
   const [newPhotoDesc, setNewPhotoDesc] = useState('');
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
+  const [isUploadingWorkPhoto, setIsUploadingWorkPhoto] = useState(false);
+  const [nearbyQuickLeads, setNearbyQuickLeads] = useState<any[]>([]);
+  const [loadingNearbyLeads, setLoadingNearbyLeads] = useState(false);
 
   // Editable Profile & Optional Bank Info state
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -393,28 +399,69 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
     onUpdateContractorProfile(updates);
   };
 
+  const loadNearbyQuickLeads = async () => {
+    if (!ApiService.getAuthToken()) return;
+    setLoadingNearbyLeads(true);
+    try {
+      const res = await ApiService.getPartnerNearbyLeads((contractor as any).city || '');
+      if (res?.success && Array.isArray(res.quickLeads)) {
+        setNearbyQuickLeads(res.quickLeads);
+      }
+    } finally {
+      setLoadingNearbyLeads(false);
+    }
+  };
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void loadNearbyQuickLeads();
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractor.id]);
+
+  const handleUploadWorkImage = async (fromCamera: boolean) => {
+    setIsUploadingWorkPhoto(true);
+    try {
+      const picked = fromCamera ? await capturePhotoFromCamera() : await pickImageFromGallery();
+      if (!picked || !picked.base64) {
+        setIsUploadingWorkPhoto(false);
+        return;
+      }
+      const res = await ApiService.uploadFile(picked.base64, picked.name || 'work-photo.jpg', 'portfolio', false);
+      setIsUploadingWorkPhoto(false);
+      if (res?.success) {
+        setNewPhotoUrl(res.fullUrl || res.url);
+        showAppToast(
+          tr('✅ फोटो अपलोड हुई', '✅ Photo Uploaded', '✅ Photo Upload Hui'),
+          tr('अब शीर्षक लिखें और पब्लिश करें।', 'Now enter title and publish.', 'Ab title likhein aur publish karein.'),
+          'success'
+        );
+      } else {
+        showAppAlert(tr('अपलोड त्रुटि', 'Upload Error', 'Upload Error'), res?.error || tr('फोटो अपलोड नहीं हो सकी।', 'Could not upload photo.', 'Photo upload nahi ho saki.'));
+      }
+    } catch (e: any) {
+      setIsUploadingWorkPhoto(false);
+      showAppAlert(tr('त्रुटि', 'Error', 'Error'), e?.message || 'Upload failed');
+    }
+  };
+
   const handleAddWorkPhoto = async () => {
     if (!newPhotoTitle.trim()) {
-      showAppAlert('अधूरी जानकारी', 'कृपया फोटो का शीर्षक (Title) अवश्य लिखें।');
+      showAppAlert(tr('अधूरी जानकारी', 'Missing Title', 'Title Zaroori Hai'), tr('कृपया फोटो का शीर्षक (Title) अवश्य लिखें।', 'Please enter a project title for this photo.', 'Please project ka title likhein.'));
       return;
     }
 
     const candidateUrl = newPhotoUrl.trim();
-    if (
-      candidateUrl &&
-      !candidateUrl.startsWith('/uploads/') &&
-      !/^https:\/\//i.test(candidateUrl)
-    ) {
-      showAppAlert('अमान्य फोटो लिंक', 'कृपया वैध HTTPS इमेज URL या सर्वर द्वारा अपलोड किया लिंक डालें।');
+    if (!candidateUrl) {
+      showAppAlert(tr('फोटो आवश्यक', 'Photo Required', 'Photo Chahiye'), tr('कृपया गैलरी या कैमरा से अपने काम की असली फोटो अपलोड करें।', 'Please pick or snap a real work photo first.', 'Please gallery ya camera se real photo upload karein.'));
       return;
     }
 
     const newPhoto: PortfolioPhoto = {
       id: 'photo_' + Date.now(),
       title: newPhotoTitle.trim(),
-      imageUrl:
-        candidateUrl ||
-        'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=600',
+      imageUrl: candidateUrl,
       date: new Date().toLocaleDateString('hi-IN'),
       description: newPhotoDesc.trim() || 'साइट पर किया गया कार्य।',
     };
@@ -433,8 +480,8 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
     setNewPhotoUrl('');
 
     showAppAlert(
-      '🎉 फोटो लाइव हो गई!',
-      'यह फोटो अब ग्राहकों को आपकी प्रोफाइल और सर्च में तुरंत दिखेगी।'
+      tr('🎉 फोटो लाइव हो गई!', '🎉 Photo Published!', '🎉 Photo Live Ho Gayi!'),
+      tr('यह फोटो अब ग्राहकों को आपकी प्रोफाइल और सर्च में दिखेगी।', 'This photo is now visible on your profile.', 'Ye photo ab aapki profile me dikhegi.')
     );
   };
 
@@ -443,14 +490,111 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
     .reduce((sum, j) => sum + (Number(j.budgetOffer) || 0), 0);
   const walletBalance = (contractor as any).walletBalance ?? 0;
   const { dashboardTwoCol, horizontalPadding, shellStyle } = useResponsive();
+  const modStatus = String((contractor as any).moderationStatus || (contractor.verified ? 'APPROVED' : 'PENDING')).toUpperCase();
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
     >
       <View style={shellStyle}>
+      {/* Strict Admin Approval Status Banner */}
+      {(!contractor.verified || modStatus !== 'APPROVED') && (
+        <View
+          style={{
+            backgroundColor: modStatus === 'SUSPENDED' ? '#FEF2F2' : '#FFFBEB',
+            borderWidth: 1.5,
+            borderColor: modStatus === 'SUSPENDED' ? '#FCA5A5' : '#FCD34D',
+            borderRadius: 14,
+            padding: 13,
+            marginBottom: 12,
+            gap: 4,
+          }}
+        >
+          <Text style={{ fontSize: 13.5, fontWeight: '900', color: modStatus === 'SUSPENDED' ? '#991B1B' : '#92400E' }}>
+            {modStatus === 'SUSPENDED'
+              ? tr('⚠️ आपकी प्रोफाइल एडमिन समीक्षा में रोकी गई है', '⚠️ Profile Suspended / Needs Correction', '⚠️ Profile Review Me Roki Gayi Hai')
+              : tr('⏳ एडमिन अनुमोदन प्रतीक्षित (Pending Admin Approval)', '⏳ Pending Admin Approval', '⏳ Admin Approval Pending Hai')}
+          </Text>
+          <Text style={{ fontSize: 12, color: modStatus === 'SUSPENDED' ? '#7F1D1D' : '#78350F', lineHeight: 17 }}>
+            {tr(
+              'जब तक एडमिन आपके KYC दस्तावेज़ व प्रोफाइल को सत्यापित (Approve) नहीं करते, आपकी प्रोफाइल ग्राहकों की खोज में लाइव नहीं दिखेगी। तब तक आप अपनी फोटो और दरें तैयार कर सकते हैं।',
+              'Your profile stays hidden from customers until Super Admin verifies your KYC & approves your account. Meanwhile you can update your rates and work photos.',
+              'Jab tak Admin aapka KYC verify karke Approve nahi karte, profile customers ko nahi dikhegi. Tab tak aap rates aur work photos set kar sakte hain.'
+            )}
+          </Text>
+        </View>
+      )}
+
+      {/* Dedicated Karigar Live Nearby Quick Service Alerts */}
+      <View style={[styles.sectionContainer, { marginBottom: 12, borderWidth: 1.5, borderColor: '#EA580C' }]}>
+        <View style={styles.sectionHeaderRow}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+            <Ionicons name="flash" size={18} color="#EA580C" />
+            <Text style={styles.sectionTitle}>
+              {tr(
+                `⚡ पास की क्विक सर्विस अलर्ट (${nearbyQuickLeads.length})`,
+                `⚡ Nearby Quick Service Alerts (${nearbyQuickLeads.length})`,
+                `⚡ Aas-Pass Quick Service Alerts (${nearbyQuickLeads.length})`
+              )}
+            </Text>
+          </View>
+          <TouchableOpacity onPress={() => void loadNearbyQuickLeads()} style={styles.addPhotoBtn}>
+            <Text style={styles.addPhotoBtnText}>
+              {loadingNearbyLeads ? '...' : tr('रिफ्रेश', 'Refresh', 'Refresh')}
+            </Text>
+          </TouchableOpacity>
+        </View>
+        {nearbyQuickLeads.length === 0 ? (
+          <Text style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>
+            {tr(
+              'आपके क्षेत्र में अभी कोई नई 15-मिनट क्विक सर्विस रिक्वेस्ट प्रतीक्षित नहीं है। उपलब्धता चालू रखें ताकि नया ग्राहक मिलते ही अलर्ट आए।',
+              'No pending 15-min Quick Service requests nearby right now. Keep Quick Mode ON to receive instant pings.',
+              'Abhi aas-pass koi Quick Service request nahi hai. Alert paane ke liye Quick Mode ON rakhein.'
+            )}
+          </Text>
+        ) : (
+          <View style={{ gap: 8, marginTop: 6 }}>
+            {nearbyQuickLeads.map((lead: any) => {
+              const lid = lead.customId || lead.id;
+              return (
+                <View key={lid} style={{ backgroundColor: '#FFF7ED', borderRadius: 12, padding: 11, borderWidth: 1, borderColor: '#FED7AA', gap: 4 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A' }}>{lead.workType || lead.category}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '900', color: '#EA580C' }}>₹{lead.grandTotal || 199}</Text>
+                  </View>
+                  <Text style={{ fontSize: 12, color: '#334155' }}>📍 {lead.workAddress} • 👤 {lead.customerName || 'ग्राहक'}</Text>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#059669', borderRadius: 10, paddingVertical: 9, alignItems: 'center', marginTop: 4 }}
+                    onPress={async () => {
+                      if (!contractor.verified) {
+                        showAppAlert(
+                          tr('सत्यापन आवश्यक', 'Approval Required', 'Approval Zaroori'),
+                          tr('क्विक सर्विस स्वीकार करने के लिए पहले एडमिन KYC अनुमोदन आवश्यक है।', 'Admin KYC approval is required before accepting live customer leads.', 'Lead accept karne ke liye pehle Admin approval zaroori hai.')
+                        );
+                        return;
+                      }
+                      const r = await ApiService.acceptQuickBooking(lid);
+                      if (r?.success) {
+                        showAppToast('✅ काम स्वीकार किया गया!', 'ग्राहक को आपकी सूचना भेज दी गई है।', 'success');
+                        void loadNearbyQuickLeads();
+                        onRefreshBookings?.();
+                      } else {
+                        showAppAlert('त्रुटि', r?.error || 'रिक्वेस्ट स्वीकार नहीं हो सकी।');
+                      }
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+                      ✓ {tr('तुरंत स्वीकार करें (Accept Visit)', 'Accept Quick Visit Now', 'Turant Accept Karein')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
       {/* Contractor Profile Summary & Live Editor Card */}
       <View style={styles.profileCard}>
         <View style={styles.profileHeader}>
@@ -688,37 +832,64 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           जितनी अच्छी तस्वीरें होंगी, ग्राहक उतने ही ज्यादा आर्डर और बड़े ठेके देंगे।
         </Text>
 
-        {/* Add photo form */}
+        {/* Add photo form (Real Cloudinary Upload — NO raw URL input!) */}
         {showAddPhotoModal && (
           <View style={styles.addPhotoFormBox}>
-            <Text style={styles.formHeader}>📸 नए काम की फोटो अपलोड करें</Text>
+            <Text style={styles.formHeader}>
+              📸 {tr('नए काम की असली फोटो अपलोड करें', 'Upload Real Work Photo', 'Kaam Ki Asli Photo Upload Karein')}
+            </Text>
 
-            <Text style={styles.inputLabel}>प्रोजेक्ट का नाम (शीर्षक):</Text>
+            <Text style={styles.inputLabel}>{tr('प्रोजेक्ट का नाम (शीर्षक):', 'Project Title:', 'Project Ka Naam:')}</Text>
             <TextInput
               style={styles.textInput}
-              placeholder="उदा. लक्ज़री मॉड्यूलर किचन - सिविल लाइन्स"
+              placeholder={tr('उदा. लक्ज़री मॉड्यूलर किचन - सिविल लाइन्स', 'e.g. Modular Kitchen - Arera Colony', 'e.g. Modular Kitchen Work')}
               value={newPhotoTitle}
               onChangeText={setNewPhotoTitle}
             />
 
-            <Text style={styles.inputLabel}>काम का विवरण (छोटा नोट):</Text>
+            <Text style={styles.inputLabel}>{tr('काम का विवरण (छोटा नोट):', 'Short Work Note:', 'Kaam Ka Vivran:')}</Text>
             <TextInput
               style={styles.textInput}
-              placeholder="उदा. 10x8 ft का किचन, 5 दिन में पूरा किया।"
+              placeholder={tr('उदा. 10x8 ft का किचन, 5 दिन में पूरा किया।', 'e.g. Completed 10x8 ft kitchen in 5 days', 'e.g. 5 din me complete kiya')}
               value={newPhotoDesc}
               onChangeText={setNewPhotoDesc}
             />
 
-            <Text style={styles.inputLabel}>फोटो लिंक (URL या डिफ़ॉल्ट):</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="https://... (खाली छोड़ने पर डिफ़ॉल्ट हाई-रेज़ फोटो लगेगी)"
-              value={newPhotoUrl}
-              onChangeText={setNewPhotoUrl}
-            />
+            <Text style={styles.inputLabel}>{tr('अपने मोबाइल से फोटो चुनें / खींचें:', 'Pick or Snap Work Photo:', 'Gallery ya Camera se Photo Upload Karein:')}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 4, marginBottom: 8 }}>
+              <TouchableOpacity
+                style={[styles.addPhotoBtn, { flex: 1, alignItems: 'center', paddingVertical: 10 }]}
+                onPress={() => void handleUploadWorkImage(false)}
+                disabled={isUploadingWorkPhoto}
+              >
+                <Text style={styles.addPhotoBtnText}>
+                  {isUploadingWorkPhoto ? '...' : tr('📷 गैलरी से चुनें', '📷 Pick Gallery', '📷 Gallery')}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.addPhotoBtn, { flex: 1, alignItems: 'center', paddingVertical: 10, backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}
+                onPress={() => void handleUploadWorkImage(true)}
+                disabled={isUploadingWorkPhoto}
+              >
+                <Text style={[styles.addPhotoBtnText, { color: '#166534' }]}>
+                  {tr('📸 कैमरा से लें', '📸 Camera', '📸 Camera')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {Boolean(newPhotoUrl) && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#ECFDF5', padding: 8, borderRadius: 10, marginBottom: 8 }}>
+                <Image source={{ uri: newPhotoUrl }} style={{ width: 56, height: 48, borderRadius: 8, backgroundColor: '#E2E8F0' }} resizeMode="cover" />
+                <Text style={{ flex: 1, fontSize: 12, fontWeight: '800', color: '#065F46' }}>
+                  ✓ {tr('फोटो अपलोड हो गई — अब पब्लिश करें', 'Photo uploaded — ready to publish', 'Photo upload ho gayi!')}
+                </Text>
+              </View>
+            )}
 
             <TouchableOpacity style={styles.publishPhotoBtn} onPress={handleAddWorkPhoto}>
-              <Text style={styles.publishPhotoBtnText}>प्रोफ़ाइल पर पब्लिश करें ✓</Text>
+              <Text style={styles.publishPhotoBtnText}>
+                {tr('प्रोफ़ाइल पर पब्लिश करें ✓', 'Publish to Profile ✓', 'Profile Par Publish Karein ✓')}
+              </Text>
             </TouchableOpacity>
           </View>
         )}

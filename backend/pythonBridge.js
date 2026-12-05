@@ -106,29 +106,39 @@ function jsParityCodeAudit() {
   };
 }
 
+let cachedPythonCmd = undefined; // undefined = unknown, null = unavailable in runtime
+
 function invokePythonEngine(mode = 'code_audit', payload = {}) {
   return new Promise((resolve) => {
-    if (!fs.existsSync(PYTHON_SCRIPT_PATH)) {
+    if (!fs.existsSync(PYTHON_SCRIPT_PATH) || cachedPythonCmd === null) {
       return resolve(mode === 'boq_audit' ? jsParityBoqAudit(payload) : jsParityCodeAudit());
     }
 
-    const candidates = process.platform === 'win32' ? ['python', 'py'] : ['python3', 'python'];
+    const candidates = cachedPythonCmd
+      ? [cachedPythonCmd]
+      : process.platform === 'win32'
+      ? ['python', 'py']
+      : ['python3', 'python'];
     let idx = 0;
 
     const tryNext = () => {
       if (idx >= candidates.length) {
+        if (!cachedPythonCmd) cachedPythonCmd = null;
         return resolve(mode === 'boq_audit' ? jsParityBoqAudit(payload) : jsParityCodeAudit());
       }
       const cmd = candidates[idx++];
       const child = execFile(
         cmd,
         [PYTHON_SCRIPT_PATH, '--mode', mode, '--stdin'],
-        { timeout: 3500, cwd: ROOT_DIR, maxBuffer: 1024 * 1024 },
+        { timeout: 2200, cwd: ROOT_DIR, maxBuffer: 1024 * 1024 },
         (err, stdout) => {
           if (!err && stdout && stdout.trim()) {
             try {
               const parsed = JSON.parse(stdout.trim());
-              if (parsed && parsed.ok) return resolve(parsed);
+              if (parsed && parsed.ok) {
+                cachedPythonCmd = cmd;
+                return resolve(parsed);
+              }
             } catch {
               // fall through to next candidate/parity fallback
             }

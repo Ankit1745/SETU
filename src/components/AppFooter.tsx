@@ -4,14 +4,13 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Modal,
   ScrollView,
-  Pressable,
 } from 'react-native';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Language } from '../i18n/translations';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
+import { PortalDialogBackdrop } from './FullPageOverlay';
+import { SetuIcon } from './SetuIcon';
 
 type PolicyTopicKey = 'about' | 'support' | 'terms' | 'privacy' | 'refunds' | 'grievance';
 
@@ -107,9 +106,8 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   onOpenWorkWithUs,
   onOpenRates,
 }) => {
-  const { isTabletOrDesktop, getModalStyles } = useResponsive();
+  const { isTabletOrDesktop, isMobile } = useResponsive();
   const [activeDoc, setActiveDoc] = useState<PolicyTopicKey | null>(null);
-  const modalResp = getModalStyles({ maxWidth: 520 });
 
   useEffect(() => {
     if (activeDoc) {
@@ -124,7 +122,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
     language === 'en' ? en : language === 'hinglish' ? hg : hi;
 
   return (
-    <View style={styles.footerWrap}>
+    <View style={[styles.footerWrap, isMobile && styles.footerWrapMobile]}>
       <View style={[styles.footerInner, isTabletOrDesktop && styles.footerGrid]}>
         <View style={[styles.col, isTabletOrDesktop && { flex: 1.4 }]}>
           <Text style={styles.brandHead}>SETU • सेतु नेटवर्क</Text>
@@ -137,7 +135,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           </Text>
         </View>
 
-        <View style={styles.col}>
+        <View style={[styles.col, isTabletOrDesktop && { flex: 1 }]}>
           <Text style={styles.colHead}>{tr('प्लेटफॉर्म', 'Platform', 'Platform')}</Text>
           <TouchableOpacity onPress={() => setActiveDoc('about')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('हमारे बारे में', 'About SETU', 'About SETU')}</Text>
@@ -155,7 +153,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           </TouchableOpacity>
         </View>
 
-        <View style={styles.col}>
+        <View style={[styles.col, isTabletOrDesktop && { flex: 1 }]}>
           <Text style={styles.colHead}>{tr('नीतियाँ व शिकायत', 'Policies & Legal', 'Policies & Legal')}</Text>
           <TouchableOpacity onPress={() => setActiveDoc('terms')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('नियम व शर्तें', 'Terms of Use', 'Terms of Use')}</Text>
@@ -178,33 +176,34 @@ export const AppFooter: React.FC<AppFooterProps> = ({
         </Text>
       </View>
 
-      <Modal visible={Boolean(activeDoc)} transparent animationType="fade" onRequestClose={() => setActiveDoc(null)}>
-        <View style={modalResp.overlayStyle}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setActiveDoc(null)} />
-          <View style={[styles.policyModalCard, modalResp.containerStyle]}>
-            <View style={styles.policyHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <Ionicons name="document-text-outline" size={20} color="#2563EB" />
-                <Text style={styles.policyTitle}>
-                  {activeDoc ? POLICY_DOCS[activeDoc].title[language] : ''}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setActiveDoc(null)}
-                style={styles.policyCloseBtn}
-                accessibilityLabel="Close dialog"
-              >
-                <MaterialIcons name="close" size={22} color="#0F172A" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ padding: 16 }}>
-              <Text style={styles.policyBody}>
-                {activeDoc ? POLICY_DOCS[activeDoc].body[language] : ''}
+      <PortalDialogBackdrop
+        visible={Boolean(activeDoc)}
+        onClose={() => setActiveDoc(null)}
+        maxWidth={520}
+      >
+        <View style={styles.policyModalCard}>
+          <View style={styles.policyHeader}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+              <SetuIcon name="file-text" size={18} color="#2563EB" />
+              <Text style={styles.policyTitle}>
+                {activeDoc ? POLICY_DOCS[activeDoc].title[language] : ''}
               </Text>
-            </ScrollView>
+            </View>
+            <TouchableOpacity
+              onPress={() => setActiveDoc(null)}
+              style={styles.policyCloseBtn}
+              accessibilityLabel="Close dialog"
+            >
+              <SetuIcon name="x" size={18} color="#0F172A" />
+            </TouchableOpacity>
           </View>
+          <ScrollView style={{ padding: 16, maxHeight: 420 }}>
+            <Text style={styles.policyBody}>
+              {activeDoc ? POLICY_DOCS[activeDoc].body[language] : ''}
+            </Text>
+          </ScrollView>
         </View>
-      </Modal>
+      </PortalDialogBackdrop>
     </View>
   );
 };
@@ -218,8 +217,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#1E293B',
   },
+  footerWrapMobile: {
+    marginBottom: 88,
+    paddingBottom: 22,
+  },
   footerInner: {
-    gap: 18,
+    gap: 20,
   },
   footerGrid: {
     flexDirection: 'row',
@@ -227,8 +230,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   col: {
-    flex: 1,
-    gap: 6,
+    width: '100%',
+    gap: 8,
   },
   brandHead: {
     color: '#FBBF24',

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -8,23 +7,28 @@ import {
   TextInput,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { ApiService } from '../services/api';
+import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
+import { FullPageOverlay } from './FullPageOverlay';
+import { SetuIcon } from './SetuIcon';
 
 interface AdminSecurityModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: (token: string) => void;
+  language?: Language;
 }
 
 export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
   visible,
   onClose,
   onSuccess,
+  language = 'hi',
 }) => {
   const [loginId, setLoginId] = useState('');
   const [passcode, setPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -37,11 +41,25 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
 
   const handleVerify = async () => {
     if (!loginId.trim()) {
-      setErrorMessage('कृपया एडमिन लॉगिन आईडी दर्ज करें।');
+      setErrorMessage(
+        pickLang(
+          language,
+          'कृपया एडमिन लॉगिन आईडी दर्ज करें।',
+          'Please enter Admin Login ID.',
+          'Please Admin Login ID daalein.'
+        )
+      );
       return;
     }
     if (!passcode.trim()) {
-      setErrorMessage('कृपया मास्टर एडमिन सुरक्षा पासवर्ड दर्ज करें।');
+      setErrorMessage(
+        pickLang(
+          language,
+          'कृपया मास्टर एडमिन सुरक्षा पासवर्ड दर्ज करें।',
+          'Please enter the master Admin Password.',
+          'Please master Admin Password daalein.'
+        )
+      );
       return;
     }
 
@@ -56,44 +74,91 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
         setPasscode('');
         onSuccess(issuedToken);
         onClose();
-        showAppAlert('✅ एडमिन प्रमाणीकरण सफल', 'SETU केंद्रीय नियंत्रण कक्ष में आपका स्वागत है।');
+        showAppAlert(
+          pickLang(language, 'एडमिन प्रमाणीकरण सफल', 'Admin Authenticated', 'Admin Login Successful'),
+          pickLang(
+            language,
+            'SETU केंद्रीय नियंत्रण कक्ष में आपका स्वागत है।',
+            'Welcome to the SETU Central Control Hub.',
+            'SETU Central Control Hub me aapka swagat hai.'
+          )
+        );
       } else {
-        setErrorMessage(data?.error || 'अमान्य लॉगिन आईडी या पासवर्ड! प्रवेश अस्वीकृत।');
+        setErrorMessage(
+          data?.error ||
+            pickLang(
+              language,
+              'अमान्य लॉगिन आईडी या पासवर्ड! प्रवेश अस्वीकृत।',
+              'Invalid Admin ID or Password. Access denied.',
+              'Galat Admin ID ya Password. Access denied.'
+            )
+        );
       }
     } catch {
-      setErrorMessage('सर्वर से संपर्क नहीं हो सका। केवल अधिकृत सुपर एडमिन ही प्रवेश कर सकते हैं।');
+      setErrorMessage(
+        pickLang(
+          language,
+          'सर्वर से संपर्क नहीं हो सका। केवल अधिकृत सुपर एडमिन ही प्रवेश कर सकते हैं।',
+          'Unable to reach server. Only authorized Super Admins may enter.',
+          'Server se sampark nahi ho saka. Sirf authorized Super Admin login kar sakte hain.'
+        )
+      );
     } finally {
       setIsVerifying(false);
     }
   };
 
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={handleDismiss}>
+    <FullPageOverlay
+      visible={visible}
+      onRequestClose={handleDismiss}
+      backgroundColor="#F8FAFC"
+      zIndex={1500}
+    >
       <View style={styles.modalOverlay}>
         <View style={styles.card}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.shieldIconBox}>
-              <Ionicons name="shield-checkmark" size={26} color="#DC2626" />
+              <SetuIcon name="shield-check" size={24} color="#DC2626" />
             </View>
-            <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color="#64748B" />
+            <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn} accessibilityLabel="Close admin sign in">
+              <SetuIcon name="x" size={20} color="#475569" />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.title}>SETU सुपर एडमिन नियंत्रण कक्ष</Text>
+          <Text style={styles.title}>
+            {pickLang(
+              language,
+              'SETU सुपर एडमिन नियंत्रण कक्ष',
+              'SETU Super Admin Control Hub',
+              'SETU Super Admin Control Hub'
+            )}
+          </Text>
           <Text style={styles.subtitle}>
-            ⛔ उच्च सुरक्षा क्षेत्र (Restricted Area) — केवल अधिकृत सुपरवाइजर व एडमिन के लिए आरक्षित है।
+            {pickLang(
+              language,
+              'उच्च सुरक्षा क्षेत्र (Restricted Area) — केवल अधिकृत सुपरवाइजर व एडमिन के लिए आरक्षित है।',
+              'Restricted Area — Reserved strictly for authorized SETU Supervisors & Administrators.',
+              'Restricted Area — Sirf authorized SETU Admin aur Supervisors ke liye.'
+            )}
           </Text>
 
           {/* Login ID Input */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>एडमिन लॉगिन आईडी (Admin ID / Username):</Text>
+            <Text style={styles.label}>
+              {pickLang(
+                language,
+                'एडमिन लॉगिन आईडी (Admin ID / Username):',
+                'Admin Login ID / Username:',
+                'Admin Login ID / Username:'
+              )}
+            </Text>
             <View style={styles.pinRow}>
-              <MaterialIcons name="person" size={20} color="#64748B" style={styles.lockIcon} />
+              <SetuIcon name="user" size={18} color="#64748B" />
               <TextInput
                 style={styles.pinInput}
-                placeholder="प्रशासकीय आईडी दर्ज करें"
+                placeholder={pickLang(language, 'प्रशासकीय आईडी दर्ज करें', 'Enter Admin ID', 'Admin ID daalein')}
                 placeholderTextColor="#94A3B8"
                 autoCapitalize="none"
                 value={loginId}
@@ -107,33 +172,40 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
 
           {/* Password Input */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>मास्टर सिक्योरिटी पासवर्ड (Admin Password):</Text>
+            <Text style={styles.label}>
+              {pickLang(
+                language,
+                'मास्टर सिक्योरिटी पासवर्ड (Admin Password):',
+                'Master Security Password:',
+                'Master Security Password:'
+              )}
+            </Text>
             <View style={styles.pinRow}>
-              <MaterialIcons name="lock" size={20} color="#64748B" style={styles.lockIcon} />
+              <SetuIcon name="lock" size={18} color="#64748B" />
               <TextInput
                 style={styles.pinInput}
-                placeholder="प्रशासकीय पासवर्ड दर्ज करें"
+                placeholder={pickLang(language, 'प्रशासकीय पासवर्ड दर्ज करें', 'Enter Admin Password', 'Admin Password daalein')}
                 placeholderTextColor="#94A3B8"
-                secureTextEntry
+                secureTextEntry={!showPasscode}
                 value={passcode}
                 onChangeText={(val) => {
                   setPasscode(val);
                   setErrorMessage('');
                 }}
+                onSubmitEditing={handleVerify}
               />
-            </View>
-
-            {/* Security notice */}
-            <View style={styles.credentialsHint}>
-              <Ionicons name="key" size={13} color="#D97706" />
-              <Text style={styles.credentialsHintText}>
-                केवल अधिकृत प्रशासकीय आईडी व पासवर्ड से प्रवेश मान्य है।
-              </Text>
+              <TouchableOpacity
+                onPress={() => setShowPasscode(!showPasscode)}
+                style={{ padding: 6 }}
+                accessibilityLabel={showPasscode ? 'Hide password' : 'Show password'}
+              >
+                <SetuIcon name={showPasscode ? 'eye-off' : 'eye'} size={17} color="#64748B" />
+              </TouchableOpacity>
             </View>
 
             {errorMessage ? (
               <View style={styles.errorBox}>
-                <Ionicons name="alert-circle" size={14} color="#DC2626" />
+                <SetuIcon name="alert" size={14} color="#DC2626" />
                 <Text style={styles.errorText}>{errorMessage}</Text>
               </View>
             ) : null}
@@ -142,7 +214,9 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
           {/* Action Buttons */}
           <View style={styles.actionsRow}>
             <TouchableOpacity style={styles.cancelBtn} onPress={handleDismiss} activeOpacity={0.8}>
-              <Text style={styles.cancelBtnText}>रद्द करें</Text>
+              <Text style={styles.cancelBtnText}>
+                {pickLang(language, 'रद्द करें', 'Cancel', 'Cancel')}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -154,28 +228,37 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
               {isVerifying ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.verifyBtnText}>सत्यापित करें & खोलें ➔</Text>
+                <View style={styles.btnInnerRow}>
+                  <Text style={styles.verifyBtnText}>
+                    {pickLang(language, 'सत्यापित करें & खोलें', 'Verify & Open Hub', 'Verify & Open Hub')}
+                  </Text>
+                  <SetuIcon name="arrow-right" size={15} color="#FFFFFF" />
+                </View>
               )}
             </TouchableOpacity>
           </View>
 
-          {/* Security notice — NO client-side Admin demo bypass! */}
           <View style={styles.credentialsHint}>
-            <Ionicons name="lock-closed" size={14} color="#DC2626" />
+            <SetuIcon name="shield-check" size={14} color="#059669" />
             <Text style={styles.credentialsHintText}>
-              सुरक्षा नियम: बिना सर्वर JWT प्रमाणित पासवर्ड के एडमिन पैनल एक्सेस संभव नहीं है।
+              {pickLang(
+                language,
+                'JWT सर्वर-प्रमाणित सत्र • क्रेडेंशियल सुरक्षित env vars द्वारा सत्यापित होते हैं।',
+                'JWT server-signed session • Credentials verified securely against server env vars.',
+                'JWT server-signed session • Credentials server env vars se verify hote hain.'
+              )}
             </Text>
           </View>
         </View>
       </View>
-    </Modal>
+    </FullPageOverlay>
   );
 };
 
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    backgroundColor: '#F8FAFC',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -183,22 +266,22 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     borderRadius: 20,
-    padding: 22,
+    padding: 24,
     width: '100%',
-    maxWidth: 420,
-    borderWidth: 1.5,
-    borderColor: '#EF4444',
+    maxWidth: 440,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   shieldIconBox: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: 14,
     backgroundColor: '#FEE2E2',
     justifyContent: 'center',
     alignItems: 'center',
@@ -206,21 +289,21 @@ const styles = StyleSheet.create({
     borderColor: '#FECACA',
   },
   closeBtn: {
-    padding: 6,
-    borderRadius: 16,
+    padding: 8,
+    borderRadius: 12,
     backgroundColor: '#F1F5F9',
   },
   title: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '900',
     color: '#0F172A',
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 11.5,
-    color: '#64748B',
-    lineHeight: 16,
-    marginBottom: 16,
+    fontSize: 12.5,
+    color: '#475569',
+    lineHeight: 18,
+    marginBottom: 18,
     fontWeight: '600',
   },
   inputContainer: {
@@ -229,10 +312,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   label: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
     marginBottom: 6,
@@ -241,53 +324,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 8,
+    borderRadius: 9,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     paddingHorizontal: 10,
-  },
-  lockIcon: {
-    marginRight: 6,
+    gap: 8,
   },
   pinInput: {
     flex: 1,
     paddingVertical: 10,
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 15,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: 2,
   },
   credentialsHint: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    marginTop: 8,
-    backgroundColor: '#FEF3C7',
+    gap: 7,
+    marginTop: 14,
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
-    borderColor: '#FDE68A',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
   },
   credentialsHintText: {
-    fontSize: 10.5,
-    color: '#92400E',
-  },
-  hintPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    backgroundColor: '#FEE2E2',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  hintText: {
-    fontSize: 10.5,
-    color: '#DC2626',
-    fontWeight: '700',
+    flex: 1,
+    fontSize: 11,
+    color: '#065F46',
+    fontWeight: '600',
   },
   errorBox: {
     flexDirection: 'row',
@@ -296,53 +362,45 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   errorText: {
-    fontSize: 11,
+    fontSize: 11.5,
     color: '#DC2626',
     fontWeight: '700',
+    flex: 1,
   },
   actionsRow: {
     flexDirection: 'row',
     gap: 10,
+    marginTop: 4,
   },
   cancelBtn: {
-    flex: 1,
+    flex: 0.9,
+    paddingVertical: 12,
+    borderRadius: 10,
     backgroundColor: '#F1F5F9',
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#475569',
-  },
-  verifyBtn: {
-    flex: 2,
-    backgroundColor: '#DC2626',
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  verifyBtnText: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
-  demoReadonlyBtn: {
-    marginTop: 12,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#EEF2FF',
-    borderWidth: 1.5,
-    borderColor: '#C7D2FE',
-    borderRadius: 10,
-    paddingVertical: 10,
   },
-  demoReadonlyBtnText: {
-    fontSize: 12,
+  cancelBtnText: {
+    color: '#334155',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  verifyBtn: {
+    flex: 1.5,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#0F172A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnInnerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  verifyBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13.5,
     fontWeight: '800',
-    color: '#3730A3',
   },
 });

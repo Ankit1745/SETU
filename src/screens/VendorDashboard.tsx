@@ -9,14 +9,17 @@ import {
   Switch,
   ActivityIndicator,
   Platform,
+  Image,
 } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
 import { SUPPLIER_STORE_CATEGORIES } from '../data/serviceCatalog';
 import { COLORS } from '../theme/colors';
-import { Language } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { useTheme } from '../theme/ThemeContext';
+import { pickImageFromGallery } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
 import { PartnerChatModal } from '../components/PartnerChatModal';
 
@@ -46,9 +49,11 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
   onDeleteMaterial,
   vendorId = 'v1',
   vendorName,
-  language: _language = 'hi',
+  language = 'hi',
   currentUser,
 }) => {
+  const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
+  const { colors: themeColors } = useTheme();
   const currentVendorId = vendorId || 'v1';
   const storeMaterials = materials.filter(
     (m) => (m.vendorId || 'v1') === currentVendorId || (currentUser?.supplierId && (m as any).supplierId === currentUser.supplierId)
@@ -79,6 +84,8 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
   const [newGstPercent, setNewGstPercent] = useState('18');
   const [newDeliveryFee, setNewDeliveryFee] = useState('0');
   const [newBulk, setNewBulk] = useState('');
+  const [newProductImageUrl, setNewProductImageUrl] = useState('');
+  const [isUploadingMatPhoto, setIsUploadingMatPhoto] = useState(false);
 
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
@@ -213,7 +220,7 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
       storeName: displayStoreName,
       storeDistance: '0.5 km दूर',
       inStock: stockVal > 0,
-      image: 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?w=150',
+      image: newProductImageUrl || '',
     };
 
     onAddNewMaterial(newItem);
@@ -225,7 +232,33 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
     setNewMrp('');
     setNewSellingPrice('');
     setNewBulk('');
-    showAppAlert('🎉 नया सामान लिस्ट हुआ!', `"${newItem.name}" (SKU: ${newItem.sku}) अब ग्राहकों और ठेकेदारों को लाइव दिखेगा।`);
+    setNewProductImageUrl('');
+    showAppAlert(
+      tr('🎉 नया सामान लिस्ट हुआ!', '🎉 Product Listed!', '🎉 Product List Hua!'),
+      `"${newItem.name}" (SKU: ${newItem.sku})`
+    );
+  };
+
+  const handleUploadMaterialPhoto = async () => {
+    setIsUploadingMatPhoto(true);
+    try {
+      const picked = await pickImageFromGallery();
+      if (!picked || !picked.base64) {
+        setIsUploadingMatPhoto(false);
+        return;
+      }
+      const res = await ApiService.uploadFile(picked.base64, picked.name || 'material.jpg', 'shop', false);
+      setIsUploadingMatPhoto(false);
+      if (res?.success) {
+        setNewProductImageUrl(res.fullUrl || res.url);
+        showAppToast(tr('✅ फोटो अपलोड हुई', '✅ Photo Uploaded', '✅ Photo Upload Hui'), tr('अब सामान पब्लिश करें।', 'Ready to publish.', 'Ab publish karein.'), 'success');
+      } else {
+        showAppAlert('Error', res?.error || 'Photo upload failed');
+      }
+    } catch (e: any) {
+      setIsUploadingMatPhoto(false);
+      showAppAlert('Error', e?.message || 'Upload error');
+    }
   };
 
   const downloadInvoice = (ord: any, slice: any) => {
@@ -258,11 +291,34 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
     >
       <View style={shellStyle}>
+      {currentUser && currentUser.kycVerified !== true && (
+        <View
+          style={{
+            backgroundColor: '#FFFBEB',
+            borderWidth: 1.5,
+            borderColor: '#FCD34D',
+            borderRadius: 14,
+            padding: 13,
+            marginBottom: 12,
+          }}
+        >
+          <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#92400E' }}>
+            ⏳ {tr('दुकान एडमिन सत्यापन प्रतीक्षित (Pending Admin Approval)', 'Store Pending Admin Approval', 'Dukaan Admin Approval Pending Hai')}
+          </Text>
+          <Text style={{ fontSize: 12, color: '#78350F', marginTop: 3 }}>
+            {tr(
+              'एडमिन अनुमोदन के बाद ही आपकी दुकान व सामान ग्राहकों को लाइव दिखेंगे। तब तक आप अपना स्टॉक जोड़ सकते हैं।',
+              'Your store and items stay hidden until Super Admin approves KYC. You can still add inventory now.',
+              'Admin approve karne ke baad hi aapka store live dikhega. Tab tak aap stock add kar sakte hain.'
+            )}
+          </Text>
+        </View>
+      )}
       {/* Shop Profile Banner */}
       <View style={styles.shopCard}>
         <View style={styles.shopTopRow}>
@@ -664,8 +720,24 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
             </View>
           </View>
 
+          <Text style={styles.inputLabel}>{tr('सामान की असली फोटो (गैलरी से चुनें):', 'Real Product Photo (Pick from Gallery):', 'Product Ki Photo Upload Karein:')}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+            <TouchableOpacity
+              style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 }}
+              onPress={() => void handleUploadMaterialPhoto()}
+              disabled={isUploadingMatPhoto}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#1D4ED8' }}>
+                {isUploadingMatPhoto ? '...' : tr('📷 गैलरी से फोटो चुनें', '📷 Pick Product Photo', '📷 Photo Chunein')}
+              </Text>
+            </TouchableOpacity>
+            {Boolean(newProductImageUrl) && (
+              <Image source={{ uri: newProductImageUrl }} style={{ width: 44, height: 44, borderRadius: 8, backgroundColor: '#E2E8F0' }} />
+            )}
+          </View>
+
           <TouchableOpacity style={styles.saveNewBtn} onPress={handleCreateNewProduct}>
-            <Text style={styles.saveNewBtnText}>लाइव स्टोर पर पब्लिश करें ➔</Text>
+            <Text style={styles.saveNewBtnText}>{tr('लाइव स्टोर पर पब्लिश करें ➔', 'Publish to Store ➔', 'Store Par Publish Karein ➔')}</Text>
           </TouchableOpacity>
         </View>
       )}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,12 +6,15 @@ import {
   Modal,
   TouchableOpacity,
   ScrollView,
+  Platform,
+  Pressable,
 } from 'react-native';
-import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
-import { Language } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { SetuIcon } from './SetuIcon';
+import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 import {
   PartnerTierType,
   SERVICE_CATEGORIES,
@@ -85,45 +88,68 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
     }
   };
   const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
+  const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
   const totalSkillSubs = SERVICE_CATEGORIES.reduce((sum, g) => sum + g.subcategories.length, 0);
   const totalTurnkeyCount = PROJECT_SERVICE_CATEGORIES.reduce((sum, g) => sum + g.subcategories.length, 0);
   const totalSupplyCount = SUPPLIER_STORE_CATEGORIES.length;
 
+  useEffect(() => {
+    if (!visible) return;
+    const unreg = pushBackHandler('work_with_us', () => {
+      onClose();
+      return true;
+    }, 'partner');
+    return () => {
+      unreg();
+      removeBackHandler('work_with_us');
+    };
+  }, [visible, onClose]);
+
+  if (!visible) return null;
+
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
-          {/* Header */}
+    <Modal visible={visible} animationType={Platform.OS === 'web' ? 'none' : 'slide'} transparent={true} onRequestClose={onClose}>
+      <Pressable style={overlayStyle} onPress={onClose}>
+        <Pressable style={[styles.container, containerStyle]} onPress={(e) => e.stopPropagation?.()}>
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={styles.headerTitle}>
-                {isEn ? 'SETU Partner Network — Work With Us' : 'SETU पार्टनर नेटवर्क — हमारे साथ जुड़ें'}
+                {pickLang(language, 'SETU पार्टनर नेटवर्क — हमारे साथ जुड़ें', 'SETU Partner Network — Work With Us', 'SETU Partner Network — Work With Us')}
               </Text>
               <Text style={styles.headerSub}>
-                {isEn
-                  ? 'Select your business or specialist role — adaptive quoting & sample profiles tailored to your trade'
-                  : 'अपने व्यवसाय व कार्य-प्रणाली के अनुसार सही वर्ग चुनें — हर श्रेणी के अनुरूप कोटेशन फॉर्म व सैंपल प्रोफाइल उपलब्ध'}
+                {pickLang(
+                  language,
+                  'अपने व्यवसाय व कार्य-प्रणाली के अनुसार सही वर्ग चुनें — तुरंत ऑनलाइन कोटेशन सिस्टम',
+                  'Select your business role — adaptive quoting tailored to your trade',
+                  'Apne kaam aur business ke hisaab se sahi option chunein'
+                )}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
+              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
             </TouchableOpacity>
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Promo Banner */}
             <View style={styles.promoCard}>
               <View style={styles.promoBadge}>
-                <Text style={styles.promoBadgeText}>शुरुआती 30 दिन शून्य (₹0) प्लेटफॉर्म शुल्क • पैन-इंडिया नेटवर्क</Text>
+                <Text style={styles.promoBadgeText}>
+                  {pickLang(language, 'शुरुआती 30 दिन शून्य (₹0) शुल्क • पैन-इंडिया नेटवर्क', 'First 30 Days ₹0 Platform Fee • Pan-India Network', 'First 30 Days ₹0 Platform Fee • Pan-India Network')}
+                </Text>
               </View>
-              <Text style={styles.promoTitle}>अपने कौशल, एजेंसी और व्यापार को दें सीधा डिजिटल मंच</Text>
+              <Text style={styles.promoTitle}>
+                {pickLang(language, 'अपने कौशल, एजेंसी और व्यापार को दें सीधा डिजिटल मंच', 'Grow Your Trade, Agency & Store Digitally with SETU', 'Apne Skill, Agency aur Shop ko Online Badhayein')}
+              </Text>
               <Text style={styles.promoDesc}>
-                चाहे आप व्यक्तिगत विशेषज्ञ/फ्रीलांस असेसर हों, टर्नकी कॉन्ट्रैक्टिंग कंपनी हों या सामग्री सप्लायर — हर कार्य के अनुसार कोटेशन लेने व देने का सटीक प्रारूप तैयार है।
+                {pickLang(
+                  language,
+                  'चाहे आप कारीगर हों, टर्नकी कॉन्ट्रैक्टर हों या मटेरियल सप्लायर — 2 मिनट में प्रोफ़ाइल बनाएँ।',
+                  'Whether you are a skilled artisan, turnkey contractor, or material supplier — launch in 2 minutes.',
+                  'Chahe aap karigar hon, turnkey contractor ya supplier — 2 min me profile banayein.'
+                )}
               </Text>
             </View>
 
-            {/* 1. PILLAR 1: INDIVIDUAL SPECIALIST, SKILLED TECHNICIAN & ASSESSOR */}
             <TouchableOpacity
               style={[styles.optionCard, { borderColor: '#BFDBFE' }]}
               activeOpacity={0.88}
@@ -133,27 +159,31 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               }}
             >
               <View style={[styles.iconCircle, { backgroundColor: '#EFF6FF' }]}>
-                <MaterialCommunityIcons name="hammer-wrench" size={28} color={COLORS.primary} />
+                <SetuIcon name="hammer" size={24} color="#1E40AF" />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitle}>1. विशेषज्ञ, कारीगर एवं स्वतंत्र सलाहकार</Text>
-                  <Text style={styles.badgePro}>{SERVICE_CATEGORIES.length} क्षेत्र • {totalSkillSubs} कार्य</Text>
+                  <Text style={styles.cardTitle}>
+                    {pickLang(language, '1. कुशल कारीगर एवं स्वतंत्र विशेषज्ञ', '1. Skilled Karigar & Specialist', '1. Skilled Karigar & Specialist')}
+                  </Text>
+                  <Text style={styles.badgePro}>
+                    {SERVICE_CATEGORIES.length} {pickLang(language, 'क्षेत्र', 'domains', 'domains')} • {totalSkillSubs} {pickLang(language, 'कार्य', 'skills', 'skills')}
+                  </Text>
                 </View>
                 <Text style={styles.cardDesc}>
-                  सिविल कारीगर, इलेक्ट्रीशियन/प्लंबर, IT/डिजिटल, होम केयर, कृषि/ड्रोन, प्रॉपर्टी/वास्तु व थर्ड-पार्टी फ्रीलांस असेसर एवं फील्ड सर्वेयर।
+                  {pickLang(language, 'प्लंबर, बढ़ई, इलेक्ट्रीशियन, पेंटर, राजमिस्त्री, AC मैकेनिक व फील्ड सर्वेयर।', 'Plumber, carpenter, electrician, painter, mason, AC tech & field consultants.', 'Plumber, carpenter, electrician, painter, mistri, AC tech.')}
                 </Text>
-                <View style={styles.perksRow}>
-                  <Text style={styles.perkItem}>✓ अपने ट्रेड अनुसार कोटेशन मोड चुनें (दिहाड़ी / Sq.Ft / विजिट / बैच + TA/DA)</Text>
-                  <Text style={styles.perkItem}>✓ पहले से भरे हुए उदाहरण फॉर्म (Sample Profile) देखकर 2 मिनट में प्रोफाइल बनाएं</Text>
-                </View>
                 <View style={styles.actionRow}>
-                  <Text style={styles.actionText}>👷 विशेषज्ञ / कारीगर पंजीकरण खोलें ➔</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={styles.actionText}>
+                      {pickLang(language, 'कारीगर पंजीकरण खोलें', 'Open Karigar Onboarding', 'Karigar Registration Kholein')}
+                    </Text>
+                    <SetuIcon name="arrow-right" size={14} color={COLORS.primary} />
+                  </View>
                 </View>
               </View>
             </TouchableOpacity>
 
-            {/* 2. PILLAR 2: TURNKEY PROJECT CONTRACTOR & EXECUTION AGENCY */}
             <TouchableOpacity
               style={[styles.optionCard, { borderColor: '#A78BFA', backgroundColor: '#F5F3FF' }]}
               activeOpacity={0.88}
@@ -163,31 +193,31 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               }}
             >
               <View style={[styles.iconCircle, { backgroundColor: '#EDE9FE' }]}>
-                <MaterialCommunityIcons name="office-building-cog" size={28} color="#6D28D9" />
+                <SetuIcon name="building" size={24} color="#6D28D9" />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.cardHeaderRow}>
                   <Text style={[styles.cardTitle, { color: '#4C1D95' }]}>
-                    2. संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी
+                    {pickLang(language, '2. संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर', '2. Turnkey A-to-Z Project Contractor', '2. Turnkey A-to-Z Contractor')}
                   </Text>
-                  <Text style={styles.badgeTurnkey}>{PROJECT_SERVICE_CATEGORIES.length} समूह • {totalTurnkeyCount} प्रोजेक्ट</Text>
+                  <Text style={styles.badgeTurnkey}>
+                    {PROJECT_SERVICE_CATEGORIES.length} {pickLang(language, 'समूह', 'groups', 'groups')} • {totalTurnkeyCount} {pickLang(language, 'प्रोजेक्ट', 'projects', 'projects')}
+                  </Text>
                 </View>
                 <Text style={[styles.cardDesc, { color: '#5B21B6' }]}>
-                  भवन निर्माण, इंटीरियर, इवेंट्स, सोलर/MEP, इंडस्ट्रियल PEB, मैनेज्ड स्टाफिंग तथा थर्ड-पार्टी क्वालिटी ऑडिट, TPI व रिसर्च कंपनियाँ।
+                  {pickLang(language, 'भवन निर्माण, इंटीरियर, सोलर/MEP, इवेंट्स व माइलस्टोन आधारित टर्नकी ठेका।', 'Complete house construction, interiors, solar/MEP, events & milestone execution.', 'House construction, interior, solar/MEP, events & milestone theka.')}
                 </Text>
-                <View style={styles.perksRow}>
-                  <Text style={[styles.perkItem, { color: '#6D28D9' }]}>✓ कंपनी/फर्म विवरण, BOQ, माइलस्टोन (%), या प्रति सैंपल/ऑडिट कोटेशन मॉडल</Text>
-                  <Text style={[styles.perkItem, { color: '#6D28D9' }]}>✓ SLA गारंटी, टीम क्षमता व एस्क्रो-सुरक्षित चरणबद्ध भुगतान</Text>
-                </View>
                 <View style={[styles.actionRow, { borderTopColor: '#DDD6FE' }]}>
-                  <Text style={[styles.actionText, { color: '#6D28D9' }]}>
-                    🏢 टर्नकी कॉन्ट्रैक्टर / एजेंसी पंजीकरण ➔
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={[styles.actionText, { color: '#6D28D9' }]}>
+                      {pickLang(language, 'टर्नकी एजेंसी पंजीकरण', 'Open Turnkey Onboarding', 'Turnkey Agency Onboarding')}
+                    </Text>
+                    <SetuIcon name="arrow-right" size={14} color="#6D28D9" />
+                  </View>
                 </View>
               </View>
             </TouchableOpacity>
 
-            {/* 3. PILLAR 3: MATERIAL, EQUIPMENT & TESTING SUPPLY PARTNER */}
             <TouchableOpacity
               style={[styles.optionCard, { borderColor: '#FED7AA' }]}
               activeOpacity={0.88}
@@ -197,52 +227,58 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               }}
             >
               <View style={[styles.iconCircle, { backgroundColor: '#FFF7ED' }]}>
-                <MaterialCommunityIcons name="storefront-outline" size={28} color={COLORS.secondary} />
+                <SetuIcon name="store" size={24} color={COLORS.primary} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <View style={styles.cardHeaderRow}>
-                  <Text style={styles.cardTitle}>3. सामग्री, मशीनरी रेंटल व सप्लाई स्टोर</Text>
-                  <Text style={styles.badgeVendor}>{totalSupplyCount} सप्लाई श्रेणियाँ</Text>
+                  <Text style={styles.cardTitle}>
+                    {pickLang(language, '3. सामग्री, मशीनरी व सप्लाई स्टोर', '3. Material, Tools & Rental Supplier', '3. Material & Supply Store')}
+                  </Text>
+                  <Text style={styles.badgeVendor}>
+                    {totalSupplyCount} {pickLang(language, 'श्रेणियाँ', 'categories', 'categories')}
+                  </Text>
                 </View>
                 <Text style={styles.cardDesc}>
-                  सीमेंट-सरिया, प्लाई-हार्डवेयर, बिजली-सोलर, नल-टाइल्स, कृषि उपकरण, ऑडिट/NDT टेस्टिंग किट, लैब मेडिकल पैक व मंडी स्टोर्स।
+                  {pickLang(language, 'सीमेंट-सरिया, प्लाई-हार्डवेयर, बिजली-सोलर, नल-टाइल्स व रेंटल स्टोर।', 'Cement, steel, plywood, hardware, electrical, tiles & rental equipment.', 'Cement, sariya, ply-hardware, electrical, tiles & rental shop.')}
                 </Text>
-                <View style={styles.perksRow}>
-                  <Text style={styles.perkItem}>✓ खुदरा मूल्य, थोक MOQ स्लैब, उपकरण रेंटल या &ldquo;भाव पूछें&rdquo; कोटेशन मॉडल</Text>
-                  <Text style={styles.perkItem}>✓ GST बिलिंग, डिलीवरी दायरा व काम से जुड़े सप्लायर लिंक्स में सीधी दृश्यता</Text>
-                </View>
                 <View style={styles.actionRow}>
-                  <Text style={[styles.actionText, { color: COLORS.secondary }]}>
-                    🏪 सप्लायर / मंडी पार्टनर पंजीकरण ➔
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={[styles.actionText, { color: COLORS.primary }]}>
+                      {pickLang(language, 'सप्लायर स्टोर पंजीकरण', 'Open Supplier Onboarding', 'Supplier Store Registration')}
+                    </Text>
+                    <SetuIcon name="arrow-right" size={14} color={COLORS.primary} />
+                  </View>
                 </View>
               </View>
             </TouchableOpacity>
 
-            {/* Direct Switch to existing partner dashboards */}
+            {(currentUser?.role === 'CONTRACTOR' || currentUser?.role === 'VENDOR' || currentUser?.role === 'ADMIN') && (
             <View style={styles.directSwitchBox}>
-              <Text style={styles.directSwitchTitle}>पहले से जुड़े पार्टनर? अपना डैशबोर्ड खोलें:</Text>
+              <Text style={styles.directSwitchTitle}>
+                {pickLang(language, 'पहले से जुड़े पार्टनर? अपना डैशबोर्ड खोलें:', 'Already registered? Open your partner portal:', 'Already registered? Apna portal kholein:')}
+              </Text>
               <View style={styles.directButtonsRow}>
-                <TouchableOpacity
-                  style={styles.directBtn}
-                  onPress={handleOpenContractorDashboard}
-                >
-                  <Text style={styles.directBtnText}>👷 सेवा प्रदाता / एजेंसी पोर्टल</Text>
+                <TouchableOpacity style={styles.directBtn} onPress={handleOpenContractorDashboard}>
+                  <SetuIcon name="hammer" size={14} color="#0F172A" />
+                  <Text style={styles.directBtnText}>
+                    {pickLang(language, 'कारीगर / एजेंसी पोर्टल', 'Karigar / Pro Portal', 'Karigar / Pro Portal')}
+                  </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.directBtn}
-                  onPress={handleOpenVendorDashboard}
-                >
-                  <Text style={styles.directBtnText}>🏪 सप्लायर / मंडी पोर्टल</Text>
+                <TouchableOpacity style={styles.directBtn} onPress={handleOpenVendorDashboard}>
+                  <SetuIcon name="store" size={14} color="#0F172A" />
+                  <Text style={styles.directBtnText}>
+                    {pickLang(language, 'सप्लायर / स्टोर पोर्टल', 'Supplier / Store Portal', 'Supplier / Store Portal')}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
+            )}
 
             <View style={{ height: 20 }} />
           </ScrollView>
-        </View>
-      </View>
+        </Pressable>
+      </Pressable>
     </Modal>
   );
 };

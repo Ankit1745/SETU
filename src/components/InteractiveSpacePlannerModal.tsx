@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
+import { pickLang } from '../i18n/translations';
+import { SetuIcon } from './SetuIcon';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { FEATURE_FLAGS } from '../config/featureFlags';
@@ -99,7 +101,7 @@ export const InteractiveSpacePlannerModal: React.FC<InteractiveSpacePlannerModal
 }) => {
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 780 });
-  const isEn = language === 'en';
+  const isEn = language === 'en' || language === 'hinglish';
 
   const [roomWStr, setRoomWStr] = useState('12');
   const [roomDStr, setRoomDStr] = useState('10');
@@ -337,14 +339,25 @@ export const InteractiveSpacePlannerModal: React.FC<InteractiveSpacePlannerModal
 
             {onApplyLayout && (
               <TouchableOpacity
-                style={styles.applyBtn}
+                style={[styles.applyBtn, { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }]}
                 onPress={() => {
-                  const summary = `${roomW}×${roomD} ft कमरा लेआउट: ${items.map((x) => `${x.labelHi} @(${x.xFt},${x.yFt})`).join(', ')}`;
+                  const summary = isEn
+                    ? `${roomW}x${roomD} ft room layout: ${items.map((x) => `${x.labelEn} @(${x.xFt},${x.yFt})`).join(', ')}`
+                    : `${roomW}×${roomD} ft कमरा लेआउट: ${items.map((x) => `${x.labelHi} @(${x.xFt},${x.yFt})`).join(', ')}`;
                   onApplyLayout(summary);
                   onClose();
                 }}
               >
-                <Text style={styles.applyBtnText}>✨ {isEn ? 'Apply Room Layout to AI Studio' : 'यह रूम लेआउट AI कोटेशन में जोड़ें ➔'}</Text>
+                <SetuIcon name="sparkles" size={16} color="#FFFFFF" />
+                <Text style={styles.applyBtnText}>
+                  {pickLang(
+                    language,
+                    'यह रूम लेआउट AI कोटेशन में जोड़ें',
+                    'Apply Room Layout to AI Studio',
+                    'Ye Room Layout AI Studio me Jodein'
+                  )}
+                </Text>
+                <SetuIcon name="arrow-right" size={15} color="#FFFFFF" />
               </TouchableOpacity>
             )}
           </ScrollView>

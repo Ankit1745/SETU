@@ -23,17 +23,20 @@ import { WorkWithUsModal } from './src/components/WorkWithUsModal';
 import { CustomerProfileModal } from './src/components/CustomerProfileModal';
 import { PartnerRegistrationModal } from './src/components/PartnerRegistrationModal';
 import { AdminSecurityModal } from './src/components/AdminSecurityModal';
-import { BottomNavBar } from './src/components/BottomNavBar';
+import { BottomNavBar, NavTabType } from './src/components/BottomNavBar';
 import { AuthLandingScreen } from './src/components/AuthLandingScreen';
+import { Setu3DVideoStudioModal } from './src/components/Setu3DVideoStudioModal';
+import { SetuIcon } from './src/components/SetuIcon';
 import { ApiService } from './src/services/api';
 import {
   initWebBackHandler,
   pushBackHandler,
+  hashMatchesTag,
   saveScreenState,
   restoreScreenState,
   clearScreenState,
 } from './src/utils/webBackHandler';
-import { Language, TRANSLATIONS } from './src/i18n/translations';
+import { Language, TRANSLATIONS, pickLang } from './src/i18n/translations';
 import {
   INITIAL_CONTRACTORS,
   INITIAL_MATERIALS,
@@ -44,6 +47,7 @@ import {
   SupplierProfile,
 } from './src/data/mockData';
 import { COLORS } from './src/theme/colors';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { useResponsive } from './src/hooks/useResponsive';
 
 export type UserRole = 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
@@ -125,8 +129,9 @@ function decodeJwtPayload(token: string | null): any | null {
   }
 }
 
-export default function App() {
+function AppContent() {
   const { isCompactPhone, isTabletOrDesktop, shellStyle } = useResponsive();
+  const { isDark, toggleTheme, colors: themeColors } = useTheme();
   const [currentUser, setCurrentUser] = useState<any>(() => {
     try {
       const savedToken = safeWebGet('setu_session_token');
@@ -169,9 +174,29 @@ export default function App() {
     return savedScreenState?.activeModal === 'quick';
   });
   const [showEstimatorDirectly, setShowEstimatorDirectly] = useState<boolean>(() => {
-    if (hasExplicitRouteHash) return initialHash.includes('/ai') || initialHash.includes('estimator');
+    if (hasExplicitRouteHash) {
+      return hashMatchesTag(initialHash, 'ai') || initialHash.includes('estimator');
+    }
     return savedScreenState?.activeModal === 'estimator';
   });
+  const [show3DVideoStudio, setShow3DVideoStudio] = useState<boolean>(() => {
+    if (hasExplicitRouteHash) {
+      return hashMatchesTag(initialHash, 'ai-video');
+    }
+    return savedScreenState?.activeModal === 'ai-video';
+  });
+  const [studio3DPrefill, setStudio3DPrefill] = useState<{ photoBase64?: string; prompt?: string } | null>(null);
+  const handleOpen3DVideoStudio = (photoBase64?: string, prompt?: string) => {
+    setStudio3DPrefill(photoBase64 || prompt ? { photoBase64, prompt } : null);
+    setShow3DVideoStudio(true);
+  };
+  const [openPostJobSignal, setOpenPostJobSignal] = useState<{
+    nonce: number;
+    title?: string;
+    description?: string;
+    budget?: number;
+    categoryId?: string;
+  } | null>(null);
   const [showWorkWithUsModal, setShowWorkWithUsModal] = useState<boolean>(() => {
     if (hasExplicitRouteHash) return initialHash.includes('partner');
     return savedScreenState?.activeModal === 'partner';
@@ -211,30 +236,40 @@ export default function App() {
     setLanguage(lang);
     safeWebSet('setu_lang', lang);
   };
-  const [bottomTab, setBottomTab] = useState<'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile'>(() => {
+  const [bottomTab, setBottomTab] = useState<NavTabType>(() => {
     if (initialHash.includes('quick')) return 'quick';
-    if (initialHash.includes('ai') || initialHash.includes('estimator')) return 'estimator';
+    if (hashMatchesTag(initialHash, 'ai') || hashMatchesTag(initialHash, 'ai-video') || initialHash.includes('estimator')) return 'estimator';
+    if (initialHash.includes('post_job')) return 'post_job';
     if (initialHash.includes('bookings')) return 'bookings';
     if (initialHash.includes('partner')) return 'partner';
     if (initialHash.includes('profile')) return 'profile';
-    return savedScreenState?.bottomTab || 'home';
+    return (savedScreenState?.bottomTab as NavTabType) || 'home';
   });
 
-  // Security & Role-Based Access Control State (also supports #admin or ?admin=1 login gate)
+  // Security & Role-Based Access Control State (only opens login prompt when NOT already signed in as Admin)
   const [showAdminSecurityModal, setShowAdminSecurityModal] = useState<boolean>(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const hash = window.location?.hash || '';
       const search = window.location?.search || '';
-      return hash.includes('admin') || search.includes('admin=1');
+      const wantsAdmin = hash.includes('admin') || search.includes('admin=1');
+      if (!wantsAdmin) return false;
+      const savedToken = safeWebGet('setu_session_token');
+      const payload = decodeJwtPayload(savedToken);
+      return !(payload && payload.role === 'ADMIN');
     }
     return false;
   });
+  const isAdminAuthRef = React.useRef<boolean>(isAdminAuthenticated);
+  React.useEffect(() => {
+    isAdminAuthRef.current = isAdminAuthenticated;
+  }, [isAdminAuthenticated]);
   const [isGuestBrowsing, setIsGuestBrowsing] = useState<boolean>(() => {
     if (initialHash.includes('login')) return false;
     return savedScreenState?.isGuestBrowsing !== false;
   });
 
   const [contractors, setContractors] = useState<Contractor[]>(INITIAL_CONTRACTORS);
+  const [ownContractorProfile, setOwnContractorProfile] = useState<Contractor | null>(null);
   const [materials, setMaterials] = useState<MaterialItem[]>(INITIAL_MATERIALS);
   const [supplierProfiles, setSupplierProfiles] = useState<SupplierProfile[]>([]);
   const [jobRequests, setJobRequests] = useState<JobRequest[]>(INITIAL_JOB_REQUESTS);
@@ -248,12 +283,8 @@ export default function App() {
     if (hasExplicitRouteHash) return initialHash.includes('bookings');
     return savedScreenState?.activeModal === 'bookings';
   });
-  const [isOffline, setIsOffline] = useState<boolean>(() => {
-    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
-      return !navigator.onLine;
-    }
-    return false;
-  });
+  // Offline state starts false and is ONLY set true if backend health check actively fails
+  const [isOffline, setIsOffline] = useState<boolean>(false);
 
   const materialSaveLockRef = React.useRef<Set<string>>(new Set());
   const bookingSubmitLockRef = React.useRef<boolean>(false);
@@ -344,18 +375,28 @@ export default function App() {
     }
 
     (async () => {
-      const [liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
+      const [healthOk, liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
+        ApiService.checkHealth().catch(() => ({ ok: false })),
         ApiService.getContractors(),
         ApiService.getMaterials(),
         ApiService.getSupplierProfiles(),
       ]);
       if (cancelled) return;
-      if (Array.isArray(liveContractors) && liveContractors.length > 0) {
-        setContractors((prev) => {
-          const seen = new Set(liveContractors.map((c: any) => c.customId || c.id));
+      if (healthOk?.ok || healthOk?.status === 'ONLINE' || (Array.isArray(liveContractors) && liveContractors.length > 0)) {
+        setIsOffline(false);
+      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setIsOffline(true);
+        showAppToast(
+          pickLang(language, 'नेटवर्क संपर्क टूटा', 'Connection Interrupted', 'Network Issue'),
+          pickLang(language, 'सर्वर से संपर्क जाँच रहे हैं — ड्राफ्ट सुरक्षित हैं।', 'Checking backend reachability — local drafts stay safe.', 'Server connection check ho raha hai.'),
+          'info'
+        );
+      }
+      if (Array.isArray(liveContractors)) {
+        if (healthOk?.ok || healthOk?.status === 'ONLINE' || liveContractors.length > 0) {
           const normalized = liveContractors.map((c: any) => ({ ...c, id: c.id || c.customId }));
-          return [...normalized, ...prev.filter((p) => !seen.has(p.id))];
-        });
+          setContractors(normalized);
+        }
       }
       if (Array.isArray(liveMaterials) && liveMaterials.length > 0) {
         setMaterials((prev) => {
@@ -388,25 +429,47 @@ export default function App() {
       return cleanupBack;
     }
 
-    const onOnline = () => setIsOffline(false);
-    const onOffline = () => setIsOffline(true);
+    const onOnline = async () => {
+      const res = await ApiService.checkHealth().catch(() => ({ ok: true }));
+      if (!res || res.ok !== false || res.status === 'ONLINE') setIsOffline(false);
+    };
+    const onOffline = async () => {
+      // Double-check real backend reachability before ever showing offline status
+      const res = await ApiService.checkHealth().catch(() => null);
+      if (!res || (!res.ok && res.status !== 'ONLINE')) {
+        setIsOffline(true);
+        showAppToast(
+          pickLang(language, 'ऑफ़लाइन मोड', 'Network Unavailable', 'Network Offline'),
+          pickLang(language, 'इंटरनेट आते ही डेटा सिंक हो जाएगा।', 'Saved drafts will sync once reconnected.', 'Reconnect hone par sync hoga.'),
+          'info'
+        );
+      } else {
+        setIsOffline(false);
+      }
+    };
     const onHashChange = () => {
       const h = (window.location?.hash || '').toLowerCase();
       const isRoot = !h || h === '#' || h === '#/' || h === '#/home' || h === '#/root';
-      setShowLocationPicker(!isRoot && h.includes('location'));
-      setShowQuickModalDirectly(!isRoot && h.includes('quick'));
-      setShowEstimatorDirectly(!isRoot && (h.includes('/ai') || h.includes('estimator')));
-      setShowWorkWithUsModal(!isRoot && h.includes('partner'));
-      setShowPartnerRegistrationModal(!isRoot && (h.includes('onboarding') || h.includes('register')));
-      setShowProfileModal(!isRoot && h.includes('profile'));
-      setShowNotificationsModal(!isRoot && h.includes('notifications'));
-      setShowBookingsModal(!isRoot && h.includes('bookings'));
+      setShowLocationPicker(!isRoot && hashMatchesTag(h, 'location'));
+      setShowQuickModalDirectly(!isRoot && hashMatchesTag(h, 'quick'));
+      setShowEstimatorDirectly(!isRoot && (hashMatchesTag(h, 'ai') || h.includes('estimator')));
+      setShow3DVideoStudio(!isRoot && hashMatchesTag(h, 'ai-video'));
+      setShowWorkWithUsModal(!isRoot && hashMatchesTag(h, 'partner'));
+      setShowPartnerRegistrationModal(!isRoot && (hashMatchesTag(h, 'onboarding') || h.includes('register')));
+      setShowProfileModal(!isRoot && hashMatchesTag(h, 'profile'));
+      setShowNotificationsModal(!isRoot && hashMatchesTag(h, 'notifications'));
+      setShowBookingsModal(!isRoot && hashMatchesTag(h, 'bookings'));
       if (h.includes('admin')) {
-        setShowAdminSecurityModal(true);
+        if (isAdminAuthRef.current) {
+          setShowAdminSecurityModal(false);
+          setCurrentRole('ADMIN');
+        } else {
+          setShowAdminSecurityModal(true);
+        }
       } else if (isRoot) {
         setShowAdminSecurityModal(false);
       }
-      if (h.includes('login')) {
+      if (hashMatchesTag(h, 'login')) {
         setIsGuestBrowsing(false);
       } else if (isRoot) {
         setIsGuestBrowsing(true);
@@ -415,7 +478,9 @@ export default function App() {
         setBottomTab('bookings');
       } else if (h.includes('quick')) {
         setBottomTab('quick');
-      } else if (h.includes('/ai') || h.includes('estimator')) {
+      } else if (h.includes('post_job')) {
+        setBottomTab('post_job');
+      } else if (hashMatchesTag(h, 'ai') || hashMatchesTag(h, 'ai-video') || h.includes('estimator')) {
         setBottomTab('estimator');
       } else if (h.includes('partner')) {
         setBottomTab('partner');
@@ -447,6 +512,8 @@ export default function App() {
   React.useEffect(() => {
     const activeModal: any = showPartnerRegistrationModal
       ? 'onboarding'
+      : show3DVideoStudio
+      ? 'ai-video'
       : showWorkWithUsModal
       ? 'partner'
       : showEstimatorDirectly
@@ -475,6 +542,7 @@ export default function App() {
     bottomTab,
     isGuestBrowsing,
     showPartnerRegistrationModal,
+    show3DVideoStudio,
     showWorkWithUsModal,
     showEstimatorDirectly,
     showQuickModalDirectly,
@@ -496,17 +564,24 @@ export default function App() {
     }
   }, [currentUser, isGuestBrowsing]);
 
-  // 4. Back Handler: If in a partner portal (Contractor/Vendor/Admin), Back returns to Customer Home
+  // 3B. Load Logged-In Karigar / Contractor Own Profile (works even while PENDING Admin approval!)
   React.useEffect(() => {
-    if (currentRole !== 'CUSTOMER') {
-      return pushBackHandler('role_portal', () => {
-        setCurrentRole('CUSTOMER');
-        safeWebSet('setu_current_role', 'CUSTOMER');
-        saveScreenState({ currentRole: 'CUSTOMER' });
-        return true;
-      }, currentRole.toLowerCase());
+    const cid = currentUser?.contractorId;
+    if (!cid || !ApiService.getAuthToken()) {
+      setOwnContractorProfile(null);
+      return;
     }
-  }, [currentRole]);
+    let cancelled = false;
+    void ApiService.getContractorById(cid).then((res) => {
+      if (!cancelled && res?.success && res.contractor) {
+        const doc = res.contractor;
+        setOwnContractorProfile({ ...doc, id: doc.id || doc.customId });
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [currentUser?.contractorId]);
+
+  // 4. Back Handler strictly keeps Partner / Admin workspaces isolated from Customer view
 
   // 5. Single-owner Modal Back Handlers (SetuAIStudioModal manages its own single handler internally)
   React.useEffect(() => {
@@ -527,6 +602,16 @@ export default function App() {
       }, 'quick');
     }
   }, [showQuickModalDirectly]);
+
+  React.useEffect(() => {
+    if (show3DVideoStudio) {
+      return pushBackHandler('ai_video_studio', () => {
+        setShow3DVideoStudio(false);
+        setBottomTab('home');
+        return true;
+      }, 'ai-video');
+    }
+  }, [show3DVideoStudio]);
 
   React.useEffect(() => {
     if (showWorkWithUsModal) {
@@ -566,8 +651,9 @@ export default function App() {
     }
   }, [showAdminSecurityModal]);
 
-  // Contractor updates (updates contractor card + syncs logged-in user identity)
+  // Contractor updates (updates contractor card + own profile + syncs logged-in user identity)
   const handleUpdateContractorProfile = (updatedFields: Partial<Contractor>) => {
+    setOwnContractorProfile((prev) => (prev ? { ...prev, ...updatedFields } : prev));
     setContractors((prev) =>
       prev.map((c) => (c.id === activeContractorId || (c as any).customId === activeContractorId ? { ...c, ...updatedFields } : c))
     );
@@ -770,9 +856,10 @@ export default function App() {
         experienceYears: partnerData.experienceYears || 0,
         jobsCompleted: 0,
         verified: false,
+        moderationStatus: 'PENDING',
         distance: '1.0 km दूर',
         etaMinutes: 20,
-        isQuickAvailable: true,
+        isQuickAvailable: false,
         available: true,
         phoneMasked: partnerData.phone
           ? `+91 ${partnerData.phone.slice(0, 2)}XXX-XX${partnerData.phone.slice(-3)}`
@@ -793,7 +880,8 @@ export default function App() {
         recommendedMaterials: contractors[0]?.recommendedMaterials || [],
       };
 
-      setContractors((prev) => [newContractor, ...prev]);
+      // Strict Admin Approval Gate: Keep PENDING profile only in Partner's own workspace, NOT public customer feed!
+      setOwnContractorProfile(newContractor);
       setActiveContractorId(createdId);
       setCurrentRole('CONTRACTOR');
       safeWebSet('setu_current_role', 'CONTRACTOR');
@@ -1099,11 +1187,12 @@ export default function App() {
     safeWebSet('setu_current_role', 'CUSTOMER');
   };
 
-  const handleBottomTabPress = (tab: 'home' | 'quick' | 'estimator' | 'bookings' | 'partner' | 'profile') => {
+  const handleBottomTabPress = (tab: NavTabType) => {
     setBottomTab(tab);
     if (tab === 'home') {
       setShowQuickModalDirectly(false);
       setShowEstimatorDirectly(false);
+      setShow3DVideoStudio(false);
       setShowBookingsModal(false);
       setShowWorkWithUsModal(false);
       setShowProfileModal(false);
@@ -1111,6 +1200,15 @@ export default function App() {
       setShowQuickModalDirectly(true);
     } else if (tab === 'estimator') {
       setShowEstimatorDirectly(true);
+    } else if (tab === 'post_job') {
+      setShowQuickModalDirectly(false);
+      setShowEstimatorDirectly(false);
+      setShow3DVideoStudio(false);
+      setShowBookingsModal(false);
+      setShowWorkWithUsModal(false);
+      setShowProfileModal(false);
+      setCurrentRole('CUSTOMER');
+      setOpenPostJobSignal({ nonce: Date.now() });
     } else if (tab === 'bookings') {
       setShowBookingsModal(true);
     } else if (tab === 'partner') {
@@ -1123,8 +1221,8 @@ export default function App() {
   // 🚪 0. APP OPENS WITH LOGIN SCREEN FIRST (If not logged in & not guest)
   if (!currentUser && !isGuestBrowsing) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#0F172A', paddingTop: 0 }}>
-        <StatusBar barStyle="light-content" />
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC', paddingTop: 0 }}>
+        <StatusBar barStyle="dark-content" />
         <AuthLandingScreen
           language={language}
           onToggleLanguage={handleSetLanguage}
@@ -1134,9 +1232,10 @@ export default function App() {
         />
         <AdminSecurityModal
           visible={showAdminSecurityModal}
+          language={language}
           onClose={() => setShowAdminSecurityModal(false)}
           onSuccess={(token) => {
-            const adminUser = { id: 'admin1', name: 'मुख्य व्यवस्थापक (Super Admin)', role: 'ADMIN', setuId: 'SETU-ADMIN-MASTER' };
+            const adminUser = { id: 'admin1', name: 'Super Admin', role: 'ADMIN', setuId: 'SETU-ADMIN-MASTER' };
             setIsAdminAuthenticated(true);
             ApiService.setAdminToken(token);
             setCurrentRole('ADMIN');
@@ -1153,68 +1252,93 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="dark-content" />
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: themeColors.headerBg }]}>
+      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-      {/* When in Partner Portals (Contractor, Vendor, Admin), show an easy Back to Customer Home banner */}
+      {/* Dedicated Isolated Workspace Top Bar for Partner (Karigar/Vendor) or Super Admin */}
       {currentRole !== 'CUSTOMER' ? (
-        <View style={styles.partnerTopBanner}>
+        <View style={[styles.partnerTopBanner, { backgroundColor: themeColors.headerBg, borderBottomWidth: 1, borderBottomColor: themeColors.headerBorder }]}>
           <View style={[styles.partnerTopBannerInner, shellStyle]}>
-            <TouchableOpacity
-              style={styles.backToCustomerBtn}
-              onPress={() => {
-                setCurrentRole('CUSTOMER');
-                safeWebSet('setu_current_role', 'CUSTOMER');
-              }}
-              activeOpacity={0.8}
-            >
-              <MaterialIcons name="arrow-back" size={18} color="#FFFFFF" />
-              <Text style={[styles.backToCustomerText, isCompactPhone && { fontSize: 11 }]}>
-                {isCompactPhone
-                  ? (language === 'hi' ? 'ग्राहक होम' : 'Customer Home')
-                  : (language === 'hi'
-                    ? 'ग्राहक ऐप पर वापस जाएँ (Customer Home)'
-                    : 'Switch to Customer Shopping App')}
-              </Text>
-            </TouchableOpacity>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <View style={[styles.partnerRoleTag, currentRole === 'ADMIN' && { backgroundColor: '#DC2626' }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View style={[styles.partnerRoleTag, currentRole === 'ADMIN' ? { backgroundColor: '#DC2626' } : currentRole === 'VENDOR' ? { backgroundColor: '#0F766E' } : { backgroundColor: '#EA580C' }]}>
                 <Text style={styles.partnerRoleTagText}>
                   {currentRole === 'CONTRACTOR'
-                    ? (language === 'hi' ? '👷 कारीगर पोर्टल' : 'Contractor Portal')
+                    ? pickLang(language, '👷 कारीगर कार्यक्षेत्र', '👷 Karigar Workspace', '👷 Karigar Workspace')
                     : currentRole === 'VENDOR'
-                    ? (language === 'hi' ? '🏪 दुकानदार पोर्टल' : 'Vendor Portal')
-                    : (language === 'hi' ? '🛡️ एडमिन हब' : 'Admin Hub')}
+                    ? pickLang(language, '🏪 सप्लायर स्टोर', '🏪 Supplier Store', '🏪 Supplier Store')
+                    : pickLang(language, '🛡️ सुपर एडमिन कक्ष', '🛡️ Super Admin Hub', '🛡️ Super Admin Hub')}
                 </Text>
               </View>
-              {currentRole === 'ADMIN' && (
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: '#7F1D1D',
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderRadius: 4,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 4,
-                  }}
-                  onPress={() => {
-                    ApiService.clearAuthToken();
-                    setIsAdminAuthenticated(false);
-                    if (currentUser?.role === 'ADMIN') {
-                      setCurrentUser(null);
-                      safeWebRemove('setu_current_user');
-                    }
-                    safeWebRemove('setu_session_token');
-                    setCurrentRole('CUSTOMER');
-                    safeWebSet('setu_current_role', 'CUSTOMER');
-                    showAppAlert('🔒 एडमिन सत्र समाप्त', 'केंद्रीय नियंत्रण कक्ष को सुरक्षित लॉक कर दिया गया है।');
-                  }}
-                >
-                  <MaterialIcons name="lock" size={12} color="#FFFFFF" />
-                  <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '800' }}>लॉक करें</Text>
-                </TouchableOpacity>
+              {currentUser?.name && !isCompactPhone && (
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
+                  {currentUser.name}
+                </Text>
               )}
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+              <TouchableOpacity
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: themeColors.cardBorder,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                onPress={toggleTheme}
+                activeOpacity={0.82}
+              >
+                <SetuIcon name={isDark ? 'sun' : 'moon'} size={15} color={isDark ? '#FBBF24' : '#334155'} />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{
+                  position: 'relative',
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: themeColors.cardBorder,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                onPress={() => {
+                  void refreshNotifications();
+                  setShowNotificationsModal(true);
+                }}
+                activeOpacity={0.82}
+              >
+                <SetuIcon name="bell" size={15} color={unreadNotifications > 0 ? '#EA580C' : themeColors.textSecondary} />
+                {unreadNotifications > 0 && (
+                  <View style={{ position: 'absolute', top: -4, right: -4, backgroundColor: '#EF4444', minWidth: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '900' }}>
+                      {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={{
+                  backgroundColor: '#EF4444',
+                  paddingHorizontal: 10,
+                  paddingVertical: 7,
+                  borderRadius: 9,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+                onPress={handleLogout}
+              >
+                <MaterialIcons name="logout" size={13} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                  {pickLang(language, 'लॉगआउट', 'Logout', 'Logout')}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>
@@ -1247,22 +1371,35 @@ export default function App() {
         />
       )}
 
-      {/* Main Dynamic View */}
+      {/* Non-intrusive connectivity pill only when backend health check actually fails */}
       {isOffline && (
-        <View style={{ backgroundColor: '#FEF3C7', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#FDE68A' }}>
-          <Text style={{ color: '#92400E', fontSize: 12, fontWeight: '800', textAlign: 'center' }}>
-            {language === 'en'
-              ? 'Offline Mode — Drafts stay local on this device; live rates & bookings sync once back online.'
-              : language === 'hinglish'
-              ? 'Offline Mode — Aapke drafts device me safe hain; live rates aur bookings online hone par sync honge.'
-              : 'ऑफ़लाइन मोड — ड्राफ्ट आपके डिवाइस पर सुरक्षित हैं; ताजा दरें व बुकिंग इंटरनेट आने पर सिंक होंगी।'}
+        <View style={{ backgroundColor: '#FFF7ED', paddingHorizontal: 14, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#FED7AA', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <SetuIcon name="alert" size={14} color="#C2410C" />
+          <Text style={{ color: '#9A3412', fontSize: 12, fontWeight: '700' }}>
+            {pickLang(
+              language,
+              'नेटवर्क धीमा है — पुनः प्रयास जारी है।',
+              'Connection slow — retrying sync...',
+              'Network slow hai — retry kar rahe hain...'
+            )}
           </Text>
+          <TouchableOpacity
+            onPress={async () => {
+              const res = await ApiService.checkHealth().catch(() => null);
+              if (res && (res.ok || res.status === 'ONLINE')) setIsOffline(false);
+            }}
+            style={{ backgroundColor: '#EA580C', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+              {pickLang(language, 'जाँचें', 'Retry', 'Retry')}
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
       <View
         style={[
           styles.screenContainer,
-          isTabletOrDesktop && { backgroundColor: '#EFF3F8' },
+          { backgroundColor: themeColors.bg },
         ]}
       >
         {/* 1. DEFAULT: CUSTOMER SHOPPING & BOOKING EXPERIENCE */}
@@ -1278,26 +1415,36 @@ export default function App() {
             onNewBookingCreated={handleNewBookingCreated}
             onRefreshBookings={refreshBookings}
             showQuickModalDirectly={showQuickModalDirectly}
-            onCloseQuickModalDirectly={() => setShowQuickModalDirectly(false)}
+            onCloseQuickModalDirectly={() => {
+              setShowQuickModalDirectly(false);
+              setBottomTab('home');
+            }}
             showEstimatorDirectly={showEstimatorDirectly}
-            onCloseEstimatorDirectly={() => setShowEstimatorDirectly(false)}
+            onCloseEstimatorDirectly={() => {
+              setShowEstimatorDirectly(false);
+              setBottomTab('home');
+            }}
             showCartDirectly={showCartDirectly}
             onCloseCartDirectly={() => setShowCartDirectly(false)}
             language={language}
             currentUser={currentUser}
             onRequestLogin={() => setIsGuestBrowsing(false)}
             onOpenWorkWithUs={() => setShowWorkWithUsModal(true)}
+            onOpen3DVideoStudio={handleOpen3DVideoStudio}
+            openPostJobSignal={openPostJobSignal}
           />
         )}
 
-        {/* 2. CONTRACTOR / WORKER DASHBOARD */}
+        {/* 2. CONTRACTOR / WORKER WORKSPACE (Own Profile always loads even when PENDING Admin approval) */}
         {currentRole === 'CONTRACTOR' && (() => {
-          const matchedPro = contractors.find(
-            (c) =>
-              (activeContractorId && (c.id === activeContractorId || (c as any).customId === activeContractorId)) ||
-              (currentUser?.contractorId && (c.id === currentUser.contractorId || (c as any).customId === currentUser.contractorId)) ||
-              (c.phone && currentUser?.phone && c.phone === currentUser.phone)
-          );
+          const matchedPro =
+            ownContractorProfile ||
+            contractors.find(
+              (c) =>
+                (activeContractorId && (c.id === activeContractorId || (c as any).customId === activeContractorId)) ||
+                (currentUser?.contractorId && (c.id === currentUser.contractorId || (c as any).customId === currentUser.contractorId)) ||
+                (c.phone && currentUser?.phone && c.phone === currentUser.phone)
+            );
           if (!matchedPro) {
             return (
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -1417,14 +1564,16 @@ export default function App() {
           safeWebSet('setu_current_location', loc);
         }}
         language={language}
+        onSelectLanguage={handleSetLanguage}
       />
 
       {/* Super Admin Master Security Gate Modal */}
       <AdminSecurityModal
         visible={showAdminSecurityModal}
+        language={language}
         onClose={() => setShowAdminSecurityModal(false)}
         onSuccess={(token) => {
-          const adminUser = { id: 'admin1', name: 'मुख्य व्यवस्थापक (Super Admin)', role: 'ADMIN', setuId: 'SETU-ADMIN-MASTER' };
+          const adminUser = { id: 'admin1', name: 'Super Admin', role: 'ADMIN', setuId: 'SETU-ADMIN-MASTER' };
           setIsAdminAuthenticated(true);
           ApiService.setAdminToken(token);
           setCurrentRole('ADMIN');
@@ -1440,11 +1589,47 @@ export default function App() {
       <LocationPickerModal
         visible={showLocationPicker}
         currentLocation={currentLocation}
+        language={language}
         onClose={() => setShowLocationPicker(false)}
         onSelectLocation={(loc) => {
           setCurrentLocation(loc);
           safeWebSet('setu_current_location', loc);
-          showAppToast('📍 लोकेशन अपडेट हुई', `अब आपको ${loc} के पास के कारीगर और दुकानें दिखेंगी।`, 'success');
+          showAppToast(
+            pickLang(language, 'लोकेशन अपडेट हुई', 'Location Updated', 'Location Updated'),
+            pickLang(
+              language,
+              `अब आपको ${loc} के पास के कारीगर और दुकानें दिखेंगी।`,
+              `Showing verified pros & suppliers near ${loc}.`,
+              `Ab aapko ${loc} ke nearby pros aur stores dikhenge.`
+            ),
+            'success'
+          );
+        }}
+      />
+
+      {/* Lifetime-Free Flagship 3D Video Studio (#/ai-video) */}
+      <Setu3DVideoStudioModal
+        visible={show3DVideoStudio}
+        onClose={() => {
+          setShow3DVideoStudio(false);
+          setStudio3DPrefill(null);
+          setBottomTab('home');
+        }}
+        language={language}
+        currentLocation={currentLocation}
+        initialPhotoBase64={studio3DPrefill?.photoBase64}
+        initialPrompt={studio3DPrefill?.prompt}
+        onPostDesignAsJob={(prefill) => {
+          setShow3DVideoStudio(false);
+          setBottomTab('post_job');
+          setCurrentRole('CUSTOMER');
+          setOpenPostJobSignal({
+            nonce: Date.now(),
+            title: prefill.title,
+            description: prefill.description,
+            budget: prefill.budget,
+            categoryId: prefill.categoryId,
+          });
         }}
       />
 
@@ -1482,6 +1667,14 @@ export default function App() {
       {/* Global SETU Branded Dialog & Toast Host */}
       <AppAlertHost />
     </SafeAreaView>
+  );
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
   );
 }
 
