@@ -47,11 +47,25 @@ async function emitNotification(deps, params) {
       ? 'ADMIN'
       : requestedRole;
 
+  const docType = String(params.type || 'INFO').slice(0, 50);
+  const docTitle = String(params.title || 'SETU अपडेट').slice(0, 140);
+  const docMessage = String(params.message || '').slice(0, 420);
+  const explicitKey = String(params.idempotencyKey || '').trim().slice(0, 140);
+  // BE-03: Idempotency key + time-window deduplication so repeated retries/events NEVER create 8x duplicate bells/push alerts
+  const dedupeWindowBucket = Math.floor(Date.now() / (10 * 60 * 1000));
+  const autoHash = crypto
+    .createHash('sha1')
+    .update(`${docType}|${cleanPhone}|${cleanTargetUserId}|${safeTargetRole}|${docTitle}|${docMessage}`)
+    .digest('hex')
+    .slice(0, 16);
+  const idempotencyKey = explicitKey || `auto_${dedupeWindowBucket}_${autoHash}`;
+
   const doc = {
     customId: `notif_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
-    type: String(params.type || 'INFO').slice(0, 50),
-    title: String(params.title || 'SETU अपडेट').slice(0, 140),
-    message: String(params.message || '').slice(0, 420),
+    idempotencyKey,
+    type: docType,
+    title: docTitle,
+    message: docMessage,
     targetRole: safeTargetRole,
     targetUserId: cleanTargetUserId,
     targetPhone: cleanPhone,
@@ -62,10 +76,14 @@ async function emitNotification(deps, params) {
 
   try {
     if (getDbStatus().isMongoConnected && models.Notification) {
+      const existing = await models.Notification.findOne({ idempotencyKey }).lean();
+      if (existing) return existing;
       await models.Notification.create(doc);
     } else {
       const localData = readLocalDb();
       if (!Array.isArray(localData.notifications)) localData.notifications = [];
+      const existing = localData.notifications.find((n) => n.idempotencyKey && n.idempotencyKey === idempotencyKey);
+      if (existing) return existing;
       localData.notifications.unshift(doc);
       localData.notifications = localData.notifications.slice(0, 100);
       writeLocalDb(localData);
@@ -91,8 +109,15 @@ async function listNotificationsForActor(deps, user, limit = 30) {
     rows = Array.isArray(localData.notifications) ? localData.notifications : [];
   }
 
+  const seenContent = new Set();
   const visible = rows
-    .filter((n) => canActorSeeNotification(n, user))
+    .filter((n) => {
+      if (!canActorSeeNotification(n, user)) return false;
+      const bucket = `${String(n.type || '')}|${String(n.targetPhone || '')}|${String(n.title || '')}|${String(n.message || '')}`;
+      if (seenContent.has(bucket)) return false;
+      seenContent.add(bucket);
+      return true;
+    })
     .slice(0, limit)
     .map((n) => {
       const readBy = Array.isArray(n.readByKeys) ? n.readByKeys : [];

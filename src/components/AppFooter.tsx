@@ -232,6 +232,7 @@ const styles = StyleSheet.create({
   col: {
     width: '100%',
     gap: 8,
+    marginBottom: 12,
   },
   brandHead: {
     color: '#FBBF24',

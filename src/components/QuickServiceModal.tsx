@@ -153,7 +153,7 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
 
   return (
     <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={660}>
-      <View style={[styles.container, { width: '100%', maxHeight: '100%' }]}>
+      <View style={[styles.container, { width: '100%', maxHeight: '100%', flexShrink: 1 }]}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <View style={styles.boltIcon}>
@@ -323,6 +323,11 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
               </Text>
             </View>
 
+            <View style={{ height: 12 }} />
+          </ScrollView>
+
+          {/* FE-23: Sticky bottom CTA footer so Schedule / Request Pro button is NEVER clipped on small mobile viewports */}
+          <View style={{ paddingTop: 10, paddingBottom: 4, borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: COLORS.cardBg, gap: 8 }}>
             {quickMatch.matchedCount > 0 ? (
               <TouchableOpacity
                 style={[styles.dispatchBtn, isMatching && styles.dispatchBtnMatching]}
@@ -381,9 +386,7 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
                 ) : null}
               </View>
             )}
-
-            <View style={{ height: 20 }} />
-          </ScrollView>
+          </View>
       </View>
     </PortalDialogBackdrop>
   );
@@ -400,7 +403,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 16,
-    maxHeight: '85%',
+    maxHeight: '92%',
+    flexDirection: 'column',
   },
   header: {
     flexDirection: 'row',

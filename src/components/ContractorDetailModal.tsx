@@ -19,6 +19,7 @@ import { RateSurveyModal } from './RateSurveyModal';
 import { ApiService } from '../services/api';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { PortalDialogBackdrop } from './FullPageOverlay';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 
 interface ContractorDetailModalProps {
@@ -68,8 +69,9 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   const { isDialog, overlayStyle, containerStyle } = getModalStyles({
     maxWidth: 820,
     fixedHeight: true,
-    mobileHeight: '92%',
+    mobileHeight: '100%',
     desktopHeight: '90%',
+    fullScreenOnMobile: true,
   });
 
   if (!contractor) return null;
@@ -173,8 +175,8 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
 
   return (
     <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
+      <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={820}>
+        <View style={[styles.container, containerStyle, { backgroundColor: '#FFFFFF', width: '100%' }]}>
           {/* Top Modal Navigation Header */}
           <View style={styles.header}>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -200,7 +202,9 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
               </TouchableOpacity>
             )}
             <View style={styles.etaBadge}>
-              <Text style={styles.etaText}>⚡ {contractor.distance} ({contractor.etaMinutes}m)</Text>
+              <Text style={styles.etaText}>
+                ⚡ {contractor.distance || '1.0 km'} {contractor.etaMinutes ? `(${contractor.etaMinutes}m)` : ''}
+              </Text>
             </View>
           </View>
 
@@ -232,7 +236,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                 color={activeTab === 'videos' ? '#DC2626' : COLORS.textSecondary}
               />
               <Text style={[styles.tabButtonText, activeTab === 'videos' && { color: '#DC2626', fontWeight: '800' }]}>
-                वीडियो ({contractor.videos?.length || 2})
+                वीडियो ({Array.isArray(contractor.videos) ? contractor.videos.length : 0})
               </Text>
             </TouchableOpacity>
 
@@ -293,7 +297,15 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             {/* 1. Profile Overview Card */}
             <View style={styles.profileSection}>
               <View style={styles.topRow}>
-                <Image source={{ uri: contractor.avatar }} style={styles.avatar} />
+                {contractor.avatar ? (
+                  <Image source={{ uri: contractor.avatar }} style={styles.avatar} />
+                ) : (
+                  <View style={[styles.avatar, { backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }]}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '900' }}>
+                      {(contractor.name || 'S').trim().charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                )}
                 <View style={styles.topInfo}>
                   <View style={styles.nameRow}>
                     <Text style={styles.nameText}>{contractor.name}</Text>
@@ -305,7 +317,11 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                   <View style={styles.statsRow}>
                     <View style={styles.ratingBadge}>
                       <Text style={styles.ratingText}>
-                        {(contractor.reviewsCount || 0) > 0 ? Number(contractor.rating || 0).toFixed(1) : 'नया'}
+                        {(contractor.reviewsCount || 0) > 0
+                          ? Number(contractor.rating || 0).toFixed(1)
+                          : contractor.partnerTier === 'TURNKEY_CONTRACTOR'
+                          ? 'नई एजेंसी'
+                          : 'नया कारीगर'}
                       </Text>
                       <FontAwesome name="star" size={10} color="#FFFFFF" style={{ marginLeft: 2 }} />
                     </View>
@@ -454,7 +470,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.sectionTitle}>
-                    🎥 काम के वीडियो & ग्राहक समीक्षा ({contractor.videos?.length || 2} वीडियो)
+                    🎥 काम के वीडियो & ग्राहक समीक्षा ({Array.isArray(contractor.videos) ? contractor.videos.length : 0} वीडियो)
                   </Text>
                   <Text style={styles.sectionSub}>
                     साइट वॉकथ्रू व 100% वेरिफाइड ग्राहकों के वीडियो टेस्टिमोनियल
@@ -873,7 +889,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             </View>
           )}
         </View>
-      </View>
+      </PortalDialogBackdrop>
     </Modal>
   );
 };

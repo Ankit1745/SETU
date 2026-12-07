@@ -19,9 +19,15 @@ import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
-import { pickImageFromGallery } from '../utils/mediaPicker';
+import { pickImageFromGallery, pickVideoFromGallery } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
 import { PartnerChatModal } from '../components/PartnerChatModal';
+import {
+  validateGstin,
+  validateIfsc,
+  validateUpi,
+  validateBankAccount,
+} from '../../shared/kycValidators';
 
 interface VendorDashboardProps {
   materials: MaterialItem[];
@@ -59,7 +65,7 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
     (m) => (m.vendorId || 'v1') === currentVendorId || (currentUser?.supplierId && (m as any).supplierId === currentUser.supplierId)
   );
 
-  const [vendorTab, setVendorTab] = useState<'INVENTORY' | 'ORDERS' | 'SETTINGS'>('INVENTORY');
+  const [vendorTab, setVendorTab] = useState<'INVENTORY' | 'ORDERS' | 'LEADS' | 'PROFILE' | 'SETTINGS'>('INVENTORY');
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editPrice, setEditPrice] = useState<string>('');
   const [editMrp, setEditMrp] = useState<string>('');
@@ -97,6 +103,88 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
   const [storeRadius, setStoreRadius] = useState('15');
   const [storeGstin, setStoreGstin] = useState(currentUser?.gstin || '');
   const [storeFreeAbove, setStoreFreeAbove] = useState('3000');
+
+  // Table C Supplier parity: real DB hydration, Phone, Profile Edit, Media Photos+Video, Bank/UPI & Leads
+  const [supplierProfile, setSupplierProfile] = useState<any>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [profShopName, setProfShopName] = useState(vendorName || '');
+  const [profOwnerName, setProfOwnerName] = useState(currentUser?.name || '');
+  const [profCity, setProfCity] = useState('');
+  const [profLocality, setProfLocality] = useState('');
+  const [profPinCode, setProfPinCode] = useState('');
+  const [profBio, setProfBio] = useState('');
+  const [profCategoryId, setProfCategoryId] = useState<string>('all');
+  const [profPhone, setProfPhone] = useState(currentUser?.phone || '');
+  const [profAvatarUrl, setProfAvatarUrl] = useState('');
+  const [profBannerUrl, setProfBannerUrl] = useState('');
+  const [profPortfolioPhotos, setProfPortfolioPhotos] = useState<any[]>([]);
+  const [profVideos, setProfVideos] = useState<any[]>([]);
+  const [bankHolderName, setBankHolderName] = useState('');
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+  const [bankIfsc, setBankIfsc] = useState('');
+  const [bankUpi, setBankUpi] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [nearbyLeads, setNearbyLeads] = useState<any[]>([]);
+  const [loadingLeads, setLoadingLeads] = useState(false);
+
+  const hydrateSupplierProfile = async () => {
+    if (!ApiService.getAuthToken()) return;
+    setLoadingProfile(true);
+    try {
+      const res = await ApiService.getMySupplierProfile();
+      if (res?.success && res.supplier) {
+        const s = res.supplier;
+        setSupplierProfile(s);
+        if (s.workingHours) setStoreHours(String(s.workingHours));
+        if (s.coverageRadiusKm !== undefined && s.coverageRadiusKm !== null) setStoreRadius(String(s.coverageRadiusKm));
+        if (s.gstin !== undefined) setStoreGstin(String(s.gstin || ''));
+        if (s.deliveryRules?.freeAboveAmount !== undefined) setStoreFreeAbove(String(s.deliveryRules.freeAboveAmount));
+        setProfShopName(s.shopName || vendorName || '');
+        setProfOwnerName(s.ownerName || currentUser?.name || '');
+        setProfCity(s.city || '');
+        setProfLocality(s.locality || '');
+        setProfPinCode(s.pinCode || '');
+        setProfBio(s.bio || '');
+        setProfCategoryId(s.supplyCategoryId || 'all');
+        setProfPhone(s.phone || s.phoneMasked || currentUser?.phone || '');
+        setProfAvatarUrl(s.avatar || '');
+        setProfBannerUrl(s.bannerUrl || '');
+        setProfPortfolioPhotos(Array.isArray(s.portfolioPhotos) ? s.portfolioPhotos : []);
+        setProfVideos(Array.isArray(s.videos) ? s.videos : []);
+        setBankHolderName(s.accountHolderName || '');
+        setBankAccountNumber(s.bankAccount || '');
+        setBankIfsc(s.ifscCode || '');
+        setBankUpi(s.upiId || '');
+      }
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  const loadSupplierLeads = async () => {
+    if (!ApiService.getAuthToken()) return;
+    setLoadingLeads(true);
+    try {
+      const r = await ApiService.getPartnerNearbyLeads(profCity || '');
+      if (r?.success && Array.isArray(r.quickLeads)) {
+        setNearbyLeads(r.quickLeads);
+      } else if (r?.success && Array.isArray(r.data)) {
+        setNearbyLeads(r.data);
+      }
+    } finally {
+      setLoadingLeads(false);
+    }
+  };
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void hydrateSupplierProfile();
+      void loadSupplierLeads();
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentVendorId, currentUser?.supplierId]);
 
   const loadVendorOrders = async () => {
     if (!ApiService.getAuthToken()) return;
@@ -164,7 +252,19 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
       gstPercent: Math.max(0, Math.min(28, Number(editGstPercent) || 0)),
     });
     setEditingItemId(null);
-    showAppAlert('✅ प्रोडक्ट अपडेट हुआ', `"${item.name}" का नया स्टॉक, MOQ व रेट ग्राहकों को लाइव दिख रहा है।`);
+    const liveApproved =
+      currentUser?.kycVerified === true ||
+      supplierProfile?.verified === true ||
+      String(supplierProfile?.moderationStatus || '').toUpperCase() === 'APPROVED';
+    showAppToast(
+      liveApproved
+        ? tr('✅ प्रोडक्ट लाइव अपडेट हुआ', '✅ Product Updated Live', '✅ Product Live Update Hua')
+        : tr('💾 सेव हुआ (अप्रूवल प्रतीक्षित)', '💾 Saved (Pending Approval)', '💾 Save Hua (Approval Pending)'),
+      liveApproved
+        ? tr(`"${item.name}" का नया स्टॉक, MOQ व रेट ग्राहकों को दिख रहा है।`, `"${item.name}" is now updated live for customers.`, `"${item.name}" ab customers ko dikh raha hai.`)
+        : tr(`"${item.name}" सेव हुआ — एडमिन अप्रूवल के बाद ग्राहकों को लाइव दिखेगा।`, `"${item.name}" saved — will appear live once Super Admin approves your store.`, `"${item.name}" save hua — Admin approval ke baad live dikhega.`),
+      'success'
+    );
   };
 
   const handleToggleStock = (item: MaterialItem) => {
@@ -233,9 +333,21 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
     setNewSellingPrice('');
     setNewBulk('');
     setNewProductImageUrl('');
+    const liveApproved =
+      currentUser?.kycVerified === true ||
+      supplierProfile?.verified === true ||
+      String(supplierProfile?.moderationStatus || '').toUpperCase() === 'APPROVED';
     showAppAlert(
-      tr('🎉 नया सामान लिस्ट हुआ!', '🎉 Product Listed!', '🎉 Product List Hua!'),
-      `"${newItem.name}" (SKU: ${newItem.sku})`
+      liveApproved
+        ? tr('🎉 नया सामान लाइव लिस्ट हुआ!', '🎉 Product Listed Live!', '🎉 Product Live List Hua!')
+        : tr('💾 सामान सेव हुआ (अप्रूवल बाकी)', '💾 Saved (Pending Approval)', '💾 Save Hua (Approval Baki)'),
+      liveApproved
+        ? `"${newItem.name}" (SKU: ${newItem.sku})`
+        : tr(
+            `"${newItem.name}" (SKU: ${newItem.sku}) सेव हो गया है। एडमिन अप्रूवल के बाद ग्राहकों को लाइव दिखेगा।`,
+            `"${newItem.name}" (SKU: ${newItem.sku}) is saved. It will go live to customers after Super Admin approval.`,
+            `"${newItem.name}" save ho gaya hai — Admin approval ke baad live dikhega.`
+          )
     );
   };
 
@@ -284,8 +396,66 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
     setTimeout(() => URL.revokeObjectURL(u), 1000);
   };
 
+  const handleUploadStoreAsset = async (assetType: 'avatar' | 'banner' | 'portfolio' | 'video') => {
+    setIsUploadingMedia(true);
+    try {
+      const sid = currentUser?.supplierId || supplierProfile?.id || currentVendorId;
+      if (assetType === 'video') {
+        const pickedVid = await pickVideoFromGallery();
+        if (!pickedVid || !pickedVid.base64) {
+          setIsUploadingMedia(false);
+          return;
+        }
+        const up = await ApiService.uploadFile(pickedVid.base64, pickedVid.name || 'store-video.mp4', 'video', false);
+        if (!up?.success) {
+          showAppAlert('Error', up?.error || tr('वीडियो अपलोड विफल रहा', 'Video upload failed', 'Video upload fail hua'));
+          return;
+        }
+        const nextVideos = [{ id: `vid_${Date.now()}`, title: profShopName || 'Store Walkthrough', url: up.fullUrl || up.url, createdAt: new Date().toISOString() }, ...profVideos];
+        const saveRes = await ApiService.updateSupplierProfile(sid, { videos: nextVideos });
+        if (saveRes?.success) {
+          setProfVideos(nextVideos);
+          showAppToast(tr('✅ स्टोर वीडियो जुड़ा', '✅ Store Video Saved', '✅ Store Video Save Hua'), tr('प्रोफाइल में वीडियो जोड़ा गया।', 'Video added to store profile.', 'Video profile me jud gaya.'), 'success');
+        } else {
+          showAppAlert('Error', saveRes?.error || 'Could not save video');
+        }
+        return;
+      }
+
+      const picked = await pickImageFromGallery();
+      if (!picked || !picked.base64) return;
+      const folderType = assetType === 'banner' ? 'banner' : assetType === 'avatar' ? 'avatar' : 'shop';
+      const up = await ApiService.uploadFile(picked.base64, picked.name || `store-${assetType}.jpg`, folderType, false);
+      if (!up?.success) {
+        showAppAlert('Error', up?.error || tr('फोटो अपलोड विफल रही', 'Photo upload failed', 'Photo upload fail hui'));
+        return;
+      }
+      const imgUrl = up.fullUrl || up.url;
+      if (assetType === 'avatar') {
+        await ApiService.updateSupplierProfile(sid, { avatar: imgUrl });
+        setProfAvatarUrl(imgUrl);
+      } else if (assetType === 'banner') {
+        await ApiService.updateSupplierProfile(sid, { bannerUrl: imgUrl });
+        setProfBannerUrl(imgUrl);
+      } else {
+        const nextPhotos = [{ id: `sp_${Date.now()}`, title: `${profShopName || 'Store'} Photo`, imageUrl: imgUrl, date: new Date().toLocaleDateString('hi-IN') }, ...profPortfolioPhotos];
+        await ApiService.updateSupplierProfile(sid, { portfolioPhotos: nextPhotos });
+        setProfPortfolioPhotos(nextPhotos);
+      }
+      showAppToast(tr('✅ फोटो सहेजी गई', '✅ Photo Saved', '✅ Photo Save Hui'), tr('स्टोर मीडिया अपडेट हो गया।', 'Store media updated.', 'Store media update ho gaya.'), 'success');
+    } catch (err: any) {
+      showAppAlert('Error', err?.message || 'Upload error');
+    } finally {
+      setIsUploadingMedia(false);
+    }
+  };
+
   const inStockCount = storeMaterials.filter((m) => m.inStock).length;
-  const shopDisplayTitle = vendorName || storeMaterials[0]?.storeName || 'SETU वेरिफाइड हार्डवेयर स्टोर';
+  const shopDisplayTitle = profShopName || supplierProfile?.shopName || vendorName || storeMaterials[0]?.storeName || 'SETU वेरिफाइड हार्डवेयर स्टोर';
+  const isStoreVerified =
+    currentUser?.kycVerified === true ||
+    supplierProfile?.verified === true ||
+    String(supplierProfile?.moderationStatus || '').toUpperCase() === 'APPROVED';
   const { isTabletOrDesktop, isDesktop, horizontalPadding, shellStyle, getGridItemWidth } = useResponsive();
   const itemColWidth = getGridItemWidth(isDesktop ? 2 : 2, 2);
 
@@ -296,7 +466,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
       showsVerticalScrollIndicator={false}
     >
       <View style={shellStyle}>
-      {currentUser && currentUser.kycVerified !== true && (
+      {currentUser && !isStoreVerified && (
         <View
           style={{
             backgroundColor: '#FFFBEB',
@@ -320,14 +490,28 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
         </View>
       )}
       {/* Shop Profile Banner */}
-      <View style={styles.shopCard}>
+      <View style={[styles.shopCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
         <View style={styles.shopTopRow}>
-          <View style={styles.shopIcon}>
-            <MaterialCommunityIcons name="storefront" size={26} color={COLORS.secondary} />
-          </View>
+          {profAvatarUrl ? (
+            <Image source={{ uri: profAvatarUrl }} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E2E8F0' }} />
+          ) : (
+            <View style={styles.shopIcon}>
+              <MaterialCommunityIcons name="storefront" size={26} color={COLORS.secondary} />
+            </View>
+          )}
           <View style={styles.shopInfo}>
-            <Text style={styles.shopName}>{shopDisplayTitle}</Text>
-            <Text style={styles.shopLocation}>📍 विक्रेता ID: {currentVendorId} • भोपाल मंडी रेट्स</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Text style={[styles.shopName, { color: themeColors.text }]}>{shopDisplayTitle}</Text>
+              <View style={{ backgroundColor: isStoreVerified ? '#DCFCE7' : '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                <Text style={{ fontSize: 10, fontWeight: '800', color: isStoreVerified ? '#166534' : '#92400E' }}>
+                  {isStoreVerified ? tr('✓ सत्यापित', '✓ Verified', '✓ Verified') : tr('⏳ समीक्षा में', '⏳ Pending', '⏳ Pending')}
+                </Text>
+              </View>
+            </View>
+            <Text style={[styles.shopLocation, { color: themeColors.textMuted }]}>
+              📍 {profLocality || profCity ? `${[profLocality, profCity].filter(Boolean).join(', ')} • ` : ''}ID: {supplierProfile?.id || currentVendorId}
+              {profPhone ? ` • 📞 ${profPhone}` : ''}
+            </Text>
             <View style={styles.shopStatsRow}>
               <Text style={styles.statPill}>📦 {storeMaterials.length} सूचीबद्ध आइटम</Text>
               <Text style={styles.statPill}>✅ {inStockCount} स्टॉक में उपलब्ध</Text>
@@ -336,14 +520,14 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
         </View>
 
         {/* Live inventory summary */}
-        <View style={styles.revenueRow}>
+        <View style={[styles.revenueRow, { backgroundColor: themeColors.surface }]}>
           <View style={styles.revCol}>
-            <Text style={styles.revLabel}>स्टॉक में उपलब्ध</Text>
-            <Text style={styles.revVal}>{inStockCount} / {storeMaterials.length}</Text>
+            <Text style={[styles.revLabel, { color: themeColors.textSecondary }]}>स्टॉक में उपलब्ध</Text>
+            <Text style={[styles.revVal, { color: themeColors.text }]}>{inStockCount} / {storeMaterials.length}</Text>
           </View>
           <View style={styles.revDivider} />
           <View style={styles.revCol}>
-            <Text style={styles.revLabel}>औसत लिस्टिंग मूल्य</Text>
+            <Text style={[styles.revLabel, { color: themeColors.textSecondary }]}>औसत लिस्टिंग मूल्य</Text>
             <Text style={[styles.revVal, { color: COLORS.accent }]}>
               ₹{storeMaterials.length > 0 ? Math.round(storeMaterials.reduce((s, m) => s + (m.sellingPrice || 0), 0) / storeMaterials.length).toLocaleString('en-IN') : 0}
             </Text>
@@ -351,33 +535,34 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
         </View>
       </View>
 
-      {/* Vendor P3 Portal Navigation Tabs */}
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+      {/* Vendor P3 Portal Navigation Tabs (Complete Parity: Inventory, Orders, Leads, Profile & Media, Settings & Bank) */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, marginBottom: 14 }}>
         {([
-          { id: 'INVENTORY', label: `📦 कैटलॉग व स्टॉक (${storeMaterials.length})` },
-          { id: 'ORDERS', label: `🧾 ऑर्डर व कोटेशन (${orders.length})` },
-          { id: 'SETTINGS', label: '⚙️ दुकान प्रोफाइल & डिलीवरी' },
+          { id: 'INVENTORY', label: `📦 ${tr('कैटलॉग', 'Catalog', 'Catalog')} (${storeMaterials.length})` },
+          { id: 'ORDERS', label: `🧾 ${tr('ऑर्डर', 'Orders', 'Orders')} (${orders.length})` },
+          { id: 'LEADS', label: `⚡ ${tr('ग्राहक लीड्स', 'Leads', 'Leads')} (${nearbyLeads.length})` },
+          { id: 'PROFILE', label: `🏪 ${tr('प्रोफाइल & वीडियो', 'Profile & Media', 'Profile & Video')}` },
+          { id: 'SETTINGS', label: `⚙️ ${tr('डिलीवरी & बैंक', 'Settings & Bank', 'Settings & Bank')}` },
         ] as const).map((t) => (
           <TouchableOpacity
             key={t.id}
             style={{
-              flex: 1,
               paddingVertical: 10,
-              paddingHorizontal: 8,
+              paddingHorizontal: 14,
               borderRadius: 10,
-              backgroundColor: vendorTab === t.id ? '#0F172A' : '#FFFFFF',
+              backgroundColor: vendorTab === t.id ? '#0F172A' : themeColors.surface,
               borderWidth: 1,
-              borderColor: vendorTab === t.id ? '#0F172A' : '#CBD5E1',
+              borderColor: vendorTab === t.id ? '#0F172A' : themeColors.cardBorder,
               alignItems: 'center',
             }}
             onPress={() => setVendorTab(t.id)}
           >
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: vendorTab === t.id ? '#FFFFFF' : '#334155', textAlign: 'center' }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: vendorTab === t.id ? '#FFFFFF' : themeColors.text, textAlign: 'center' }}>
               {t.label}
             </Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </ScrollView>
 
       {vendorTab === 'ORDERS' && (
         <View style={[styles.inventorySection, { marginBottom: 14 }]}>
@@ -528,32 +713,235 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
         </View>
       )}
 
-      {vendorTab === 'SETTINGS' && (
+      {vendorTab === 'LEADS' && (
         <View style={[styles.inventorySection, { marginBottom: 14 }]}>
-          <Text style={styles.inventoryTitle}>⚙️ स्टोर प्रोफाइल, डिलीवरी व GST सेटिंग्स</Text>
-          <Text style={styles.inputLabel}>दुकान खुलने का समय:</Text>
-          <TextInput style={styles.textInput} value={storeHours} onChangeText={setStoreHours} />
-          <Text style={styles.inputLabel}>डिलीवरी दायरा (km):</Text>
-          <TextInput style={styles.textInput} keyboardType="numeric" value={storeRadius} onChangeText={setStoreRadius} />
-          <Text style={styles.inputLabel}>फ्री डिलीवरी न्यूनतम आर्डर (₹):</Text>
-          <TextInput style={styles.textInput} keyboardType="numeric" value={storeFreeAbove} onChangeText={setStoreFreeAbove} />
-          <Text style={styles.inputLabel}>GSTIN:</Text>
-          <TextInput style={styles.textInput} autoCapitalize="characters" value={storeGstin} onChangeText={setStoreGstin} placeholder="23AAACG1234F1Z5" />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+            <Text style={[styles.inventoryTitle, { color: themeColors.text }]}>
+              ⚡ {tr('ग्राहकों की नज़दीकी सामग्री / काम मांग (Leads)', 'Customer Nearby Leads', 'Nearby Customer Leads')}
+            </Text>
+            <TouchableOpacity onPress={loadSupplierLeads}>
+              <Text style={{ color: COLORS.primary, fontWeight: '800', fontSize: 12 }}>
+                {loadingLeads ? '...' : '↻ रिफ्रेश'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+          {loadingLeads ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : nearbyLeads.length === 0 ? (
+            <View style={{ backgroundColor: themeColors.surface, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: themeColors.cardBorder }}>
+              <Text style={{ fontSize: 12.5, color: themeColors.textMuted, textAlign: 'center' }}>
+                {tr(
+                  'आपके क्षेत्र में अभी कोई नई कस्टमर रिक्वेस्ट नहीं है। स्टॉक व दरें अपडेट रखें ताकि ऑर्डर सीधे आपके पास आएं।',
+                  'No open local leads right now. Keep your store inventory and prices updated to capture incoming customer orders.',
+                  'Abhi aas-pass koi new lead nahi hai. Stock & rate updated rakhein.'
+                )}
+              </Text>
+            </View>
+          ) : (
+            nearbyLeads.map((lead: any, idx: number) => (
+              <View key={lead.customId || lead.id || idx} style={[styles.itemCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginBottom: 10 }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <Text style={[styles.itemName, { color: themeColors.text }]}>{lead.workType || lead.category || 'Material Requirement'}</Text>
+                  <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#EA580C' }}>₹{lead.grandTotal || lead.budgetOffer || 199}</Text>
+                </View>
+                <Text style={{ fontSize: 11.5, color: themeColors.textSecondary, marginTop: 3 }}>
+                  📍 {lead.address || lead.city || 'भोपाल'} • {lead.customerName || 'ग्राहक'}
+                </Text>
+                {Boolean(lead.workDescription) && (
+                  <Text style={{ fontSize: 11.5, color: themeColors.textMuted, marginTop: 3 }}>{lead.workDescription}</Text>
+                )}
+              </View>
+            ))
+          )}
+        </View>
+      )}
+
+      {vendorTab === 'PROFILE' && (
+        <View style={[styles.inventorySection, { marginBottom: 14, backgroundColor: themeColors.surface, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: themeColors.cardBorder }]}>
+          <Text style={[styles.inventoryTitle, { color: themeColors.text }]}>
+            🏪 {tr('दुकान प्रोफाइल, फोन, फोटो व वीडियो', 'Store Profile, Phone, Photos & Video', 'Store Profile, Phone & Media')}
+          </Text>
+          {loadingProfile && <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 8 }} />}
+
+          <View style={{ backgroundColor: '#F0FDF4', borderWidth: 1, borderColor: '#BBF7D0', borderRadius: 10, padding: 10, marginVertical: 8 }}>
+            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#166534' }}>
+              📞 {tr('पंजीकृत मोबाइल:', 'Registered Phone:', 'Registered Phone:')} {profPhone || tr('प्रोफाइल से सिंक होगा', 'Synced on save', 'Syncing...')} {profPhone ? '✅' : ''}
+            </Text>
+          </View>
+
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('दुकान / कंपनी का नाम:', 'Shop / Store Name:', 'Store Name:')}</Text>
+          <TextInput style={styles.textInput} value={profShopName} onChangeText={setProfShopName} placeholder={tr('उदा. श्रीराम हार्डवेयर एंड सीमेंट', 'e.g. Shriram Hardware Store', 'Store Name')} />
+
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('मालिक / संपर्क व्यक्ति:', 'Owner / Contact Name:', 'Owner Name:')}</Text>
+          <TextInput style={styles.textInput} value={profOwnerName} onChangeText={setProfOwnerName} placeholder={tr('उदा. राजेश गुप्ता', 'e.g. Rajesh Gupta', 'Owner Name')} />
+
+          <View style={styles.formRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('शहर (City):', 'City:', 'City:')}</Text>
+              <TextInput style={styles.textInput} value={profCity} onChangeText={setProfCity} placeholder={tr('उदा. भोपाल', 'e.g. Bhopal', 'City')} />
+            </View>
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('इलाका / मोहल्ला:', 'Locality:', 'Locality:')}</Text>
+              <TextInput style={styles.textInput} value={profLocality} onChangeText={setProfLocality} placeholder={tr('उदा. कोलार रोड', 'e.g. Kolar Road', 'Locality')} />
+            </View>
+          </View>
+
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('स्टोर परिचय (Bio):', 'Store Description:', 'Store Bio:')}</Text>
+          <TextInput
+            style={[styles.textInput, { height: 70, paddingTop: 8, textAlignVertical: 'top' }]}
+            multiline
+            value={profBio}
+            onChangeText={setProfBio}
+            placeholder={tr('ग्राहकों को अपनी दुकान की खासियत, ब्रांड्स व होलसेल सुविधा बताएं...', 'Describe your top brands, delivery speed, and bulk support...', 'Apni store details likhein...')}
+          />
+
+          <TouchableOpacity
+            style={[styles.saveNewBtn, isSavingProfile && { opacity: 0.65 }]}
+            disabled={isSavingProfile}
+            onPress={async () => {
+              const sid = currentUser?.supplierId || supplierProfile?.id || currentVendorId;
+              setIsSavingProfile(true);
+              try {
+                const r = await ApiService.updateSupplierProfile(sid, {
+                  shopName: profShopName.trim(),
+                  ownerName: profOwnerName.trim(),
+                  city: profCity.trim(),
+                  locality: profLocality.trim(),
+                  pinCode: profPinCode.trim(),
+                  bio: profBio.trim(),
+                  supplyCategoryId: profCategoryId,
+                });
+                if (r?.success) {
+                  if (r.supplier) setSupplierProfile(r.supplier);
+                  showAppToast(
+                    isStoreVerified ? tr('✅ प्रोफाइल लाइव अपडेट हुई', '✅ Profile Updated Live', '✅ Profile Updated') : tr('💾 प्रोफाइल सहेजी गई', '💾 Profile Saved', '💾 Profile Save Hui'),
+                    isStoreVerified ? tr('दुकान की जानकारी ग्राहकों को दिख रही है।', 'Visible to customers.', 'Customers ko dikh rahi hai.') : tr('एडमिन अप्रूवल के बाद लाइव दिखेगी।', 'Will show live once Admin approves.', 'Approval ke baad live dikhegi.'),
+                    'success'
+                  );
+                } else {
+                  showAppAlert('Error', r?.error || 'Could not update profile');
+                }
+              } finally {
+                setIsSavingProfile(false);
+              }
+            }}
+          >
+            <Text style={styles.saveNewBtnText}>{isSavingProfile ? '...' : `✓ ${tr('दुकान प्रोफाइल सेव करें', 'Save Store Profile', 'Store Profile Save Karein')}`}</Text>
+          </TouchableOpacity>
+
+          <Text style={[styles.inputLabel, { marginTop: 14, color: themeColors.text }]}>
+            📸 {tr('दुकान लोगो, बैनर, गैलरी फोटो व वीडियो (Media):', 'Store Logo, Banner, Photos & Walkthrough Video:', 'Store Photos & Video:')}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+            <TouchableOpacity style={[styles.editPriceBtn, { paddingVertical: 8 }]} disabled={isUploadingMedia} onPress={() => void handleUploadStoreAsset('avatar')}>
+              <Text style={styles.editPriceBtnText}>{isUploadingMedia ? '...' : `🪪 ${tr('लोगो बदलें', 'Store Logo', 'Logo')}`}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.editPriceBtn, { paddingVertical: 8 }]} disabled={isUploadingMedia} onPress={() => void handleUploadStoreAsset('banner')}>
+              <Text style={styles.editPriceBtnText}>{isUploadingMedia ? '...' : `🖼️ ${tr('बैनर फोटो', 'Store Banner', 'Banner')}`}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.editPriceBtn, { paddingVertical: 8 }]} disabled={isUploadingMedia} onPress={() => void handleUploadStoreAsset('portfolio')}>
+              <Text style={styles.editPriceBtnText}>{isUploadingMedia ? '...' : `📷 ${tr('स्टॉक फोटो जोड़ें', 'Add Photo', '+ Photo')}`}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.editPriceBtn, { backgroundColor: '#DCFCE7', paddingVertical: 8 }]} disabled={isUploadingMedia} onPress={() => void handleUploadStoreAsset('video')}>
+              <Text style={[styles.editPriceBtnText, { color: '#166534' }]}>{isUploadingMedia ? '...' : `🎬 ${tr('वीडियो अपलोड करें', 'Upload Video', '+ Video')}`}</Text>
+            </TouchableOpacity>
+          </View>
+          {(profBannerUrl || profPortfolioPhotos.length > 0 || profVideos.length > 0) && (
+            <View style={{ marginTop: 10, gap: 6 }}>
+              {Boolean(profBannerUrl) && (
+                <Image source={{ uri: profBannerUrl }} style={{ width: '100%', height: 110, borderRadius: 10, backgroundColor: '#E2E8F0' }} resizeMode="cover" />
+              )}
+              <Text style={{ fontSize: 11.5, color: themeColors.textSecondary, fontWeight: '700' }}>
+                📷 {profPortfolioPhotos.length} {tr('फोटो', 'Photos', 'Photos')} • 🎬 {profVideos.length} {tr('वीडियो सहेजे गए', 'Videos saved', 'Videos')}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+
+      {vendorTab === 'SETTINGS' && (
+        <View style={[styles.inventorySection, { marginBottom: 14, backgroundColor: themeColors.surface, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: themeColors.cardBorder }]}>
+          <Text style={[styles.inventoryTitle, { color: themeColors.text }]}>⚙️ {tr('डिलीवरी, GST व बैंक / UPI सेटिंग्स', 'Delivery, GST & Bank / UPI Settings', 'Settings & Bank / UPI')}</Text>
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('दुकान खुलने का समय:', 'Store Opening Hours:', 'Store Hours:')}</Text>
+          <TextInput style={styles.textInput} value={storeHours} onChangeText={setStoreHours} placeholder="09:00 AM - 08:00 PM" />
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('डिलीवरी दायरा (km):', 'Delivery Radius (km):', 'Delivery Radius (km):')}</Text>
+          <TextInput style={styles.textInput} keyboardType="numeric" value={storeRadius} onChangeText={setStoreRadius} placeholder="15" />
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('फ्री डिलीवरी न्यूनतम आर्डर (₹):', 'Free Delivery Minimum Order (₹):', 'Free Delivery Above (₹):')}</Text>
+          <TextInput style={styles.textInput} keyboardType="numeric" value={storeFreeAbove} onChangeText={setStoreFreeAbove} placeholder="3000" />
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>GSTIN:</Text>
+          <TextInput
+            style={styles.textInput}
+            autoCapitalize="characters"
+            value={storeGstin}
+            onChangeText={setStoreGstin}
+            placeholder={tr('GSTIN (वैकल्पिक, उदा. 23AAB...)', 'GSTIN (optional, e.g. 23AAB...)', 'GSTIN (optional)')}
+          />
+
+          <Text style={[styles.inventoryTitle, { marginTop: 14, fontSize: 13.5, color: themeColors.text }]}>
+            🏦 {tr('बैंक खाता / UPI (पेमेंट प्राप्त करने हेतु)', 'Bank Account / UPI Payout Details', 'Bank / UPI Payout Details')}
+          </Text>
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('खाताधारक का नाम:', 'Account Holder Name:', 'Account Holder:')}</Text>
+          <TextInput style={styles.textInput} value={bankHolderName} onChangeText={setBankHolderName} placeholder={tr('उदा. राजेश गुप्ता / स्टोर नाम', 'e.g. Rajesh Gupta', 'Account Holder Name')} />
+          <View style={styles.formRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('बैंक अकाउंट नंबर:', 'Bank Account No.:', 'Account No.:')}</Text>
+              <TextInput style={styles.textInput} keyboardType="numeric" value={bankAccountNumber} onChangeText={setBankAccountNumber} placeholder="9–18 digits" />
+            </View>
+            <View style={{ flex: 1, marginLeft: 8 }}>
+              <Text style={[styles.inputLabel, { color: themeColors.text }]}>IFSC कोड:</Text>
+              <TextInput style={styles.textInput} autoCapitalize="characters" value={bankIfsc} onChangeText={setBankIfsc} placeholder="e.g. SBIN0001234" />
+            </View>
+          </View>
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>UPI ID:</Text>
+          <TextInput style={styles.textInput} autoCapitalize="none" value={bankUpi} onChangeText={setBankUpi} placeholder="e.g. storename@upi" />
+
           <TouchableOpacity
             style={styles.saveNewBtn}
             onPress={async () => {
-              const sid = currentUser?.supplierId || currentVendorId;
+              const gstClean = storeGstin.trim().toUpperCase();
+              const ifscClean = bankIfsc.trim().toUpperCase();
+              const acctClean = bankAccountNumber.replace(/\D/g, '');
+              const upiClean = bankUpi.trim();
+              if (gstClean && !validateGstin(gstClean)) {
+                showAppAlert(tr('अमान्य GSTIN', 'Invalid GSTIN', 'Invalid GSTIN'), tr('कृपया वैध 15-अंकीय GSTIN दर्ज करें (उदा. 23AAACA1234A1Z5)।', 'Enter valid 15-character GSTIN.', 'Valid GSTIN daalein.'));
+                return;
+              }
+              if (acctClean && !validateBankAccount(acctClean)) {
+                showAppAlert(tr('अमान्य खाता संख्या', 'Invalid Account No.', 'Invalid Account No.'), tr('बैंक अकाउंट नंबर 9 से 18 अंकों का होना चाहिए।', 'Bank account must be 9-18 digits.', 'Account 9-18 digits hona chahiye.'));
+                return;
+              }
+              if (ifscClean && !validateIfsc(ifscClean)) {
+                showAppAlert(tr('अमान्य IFSC', 'Invalid IFSC', 'Invalid IFSC'), tr('वैध 11-अंकीय IFSC दर्ज करें (उदा. SBIN0001234)।', 'Enter valid 11-char IFSC (e.g. SBIN0001234).', 'Valid IFSC daalein.'));
+                return;
+              }
+              if (upiClean && !validateUpi(upiClean)) {
+                showAppAlert(tr('अमान्य UPI ID', 'Invalid UPI ID', 'Invalid UPI ID'), tr('वैध UPI ID दर्ज करें (उदा. name@bank)।', 'Enter valid UPI ID (e.g. name@bank).', 'Valid UPI ID daalein.'));
+                return;
+              }
+              const sid = currentUser?.supplierId || supplierProfile?.id || currentVendorId;
               const r = await ApiService.updateSupplierProfile(sid, {
-                workingHours: storeHours,
+                workingHours: storeHours.trim(),
                 coverageRadiusKm: Number(storeRadius) || 10,
-                gstin: storeGstin.trim().toUpperCase(),
+                gstin: gstClean,
                 deliveryRules: { freeAboveAmount: Number(storeFreeAbove) || 3000 },
+                accountHolderName: bankHolderName.trim(),
+                bankAccount: acctClean,
+                ifscCode: ifscClean,
+                upiId: upiClean,
               });
-              if (r?.success) showAppToast('✅ स्टोर प्रोफाइल सेव हुई', 'डिलीवरी नियम अपडेट हो गए।', 'success');
-              else showAppAlert('त्रुटि', r?.error || 'स्टोर प्रोफाइल अपडेट नहीं हो सकी।');
+              if (r?.success) {
+                if (r.supplier) setSupplierProfile(r.supplier);
+                showAppToast(
+                  tr('✅ स्टोर सेटिंग्स व बैंक विवरण सेव हुए', '✅ Settings & Bank Saved', '✅ Settings Save Hui'),
+                  tr('डेटाबेस में स्थायी रूप से सहेजा गया।', 'Persisted across page reloads.', 'Database me save ho gaya.'),
+                  'success'
+                );
+              } else {
+                showAppAlert('त्रुटि', r?.error || 'स्टोर प्रोफाइल अपडेट नहीं हो सकी।');
+              }
             }}
           >
-            <Text style={styles.saveNewBtnText}>✓ सेटिंग्स सहेजें</Text>
+            <Text style={styles.saveNewBtnText}>✓ {tr('सेटिंग्स व बैंक सहेजें', 'Save Settings & Bank', 'Settings Save Karein')}</Text>
           </TouchableOpacity>
         </View>
       )}
@@ -831,11 +1219,20 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
                     />
                   </View>
                   <View style={styles.editPriceRow}>
-                    <Text style={styles.editPriceLabel}>स्टॉक व MOQ:</Text>
-                    <View style={{ flexDirection: 'row', gap: 6 }}>
-                      <TextInput style={[styles.editPriceInput, { width: 64 }]} value={editStockQty} onChangeText={setEditStockQty} keyboardType="numeric" placeholder="Qty" />
-                      <TextInput style={[styles.editPriceInput, { width: 54 }]} value={editMoq} onChangeText={setEditMoq} keyboardType="numeric" placeholder="MOQ" />
-                      <TextInput style={[styles.editPriceInput, { width: 50 }]} value={editGstPercent} onChangeText={setEditGstPercent} keyboardType="numeric" placeholder="GST%" />
+                    <Text style={styles.editPriceLabel}>स्टॉक, MOQ व GST %:</Text>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-end' }}>
+                      <View>
+                        <Text style={{ fontSize: 9.5, color: '#475569', fontWeight: '700', marginBottom: 2 }}>स्टॉक Qty</Text>
+                        <TextInput style={[styles.editPriceInput, { width: 68 }]} value={editStockQty} onChangeText={setEditStockQty} keyboardType="numeric" placeholder="Qty" />
+                      </View>
+                      <View>
+                        <Text style={{ fontSize: 9.5, color: '#475569', fontWeight: '700', marginBottom: 2 }}>MOQ</Text>
+                        <TextInput style={[styles.editPriceInput, { width: 58 }]} value={editMoq} onChangeText={setEditMoq} keyboardType="numeric" placeholder="MOQ" />
+                      </View>
+                      <View>
+                        <Text style={{ fontSize: 9.5, color: '#475569', fontWeight: '700', marginBottom: 2 }}>GST %</Text>
+                        <TextInput style={[styles.editPriceInput, { width: 62 }]} value={editGstPercent} onChangeText={setEditGstPercent} keyboardType="numeric" placeholder="GST%" />
+                      </View>
                     </View>
                   </View>
                   <View style={styles.editPriceRow}>
@@ -1184,11 +1581,11 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   editPriceInput: {
-    width: 90,
-    height: 32,
+    width: 112,
+    height: 34,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 4,
+    borderRadius: 6,
     paddingHorizontal: 8,
     fontSize: 13,
     fontWeight: '700',

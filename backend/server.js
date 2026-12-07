@@ -8,7 +8,29 @@ const path = require('path');
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const { connectDB, getDbStatus, models } = require('./db');
-const { createToken, verifyToken, requireAuth, optionalAuth, requireRole, JWT_SECRET } = require('./auth');
+const {
+  createToken,
+  createRefreshToken,
+  verifyRefreshToken,
+  verifyToken,
+  hashPassword,
+  verifyPassword,
+  requireAuth,
+  optionalAuth,
+  requireRole,
+  JWT_SECRET,
+} = require('./auth');
+const {
+  validatePartnerKycFields,
+  INDIAN_MOBILE_REGEX,
+  CONTRACTOR_ROLE_MODES,
+  LEGAL_ENTITY_TYPES,
+  COMPANY_INDUSTRIES,
+  SELLER_SCALES,
+} = require('../shared/kycValidators');
+const SKILL_CATALOG_JSON = require('../shared/indiaSkillCatalog.json');
+const SUPPLY_CATALOG_JSON = require('../shared/indiaSupplyCatalog.json');
+const PROJECT_CATALOG_JSON = require('../shared/indiaProjectCatalog.json');
 const {
   RAW_PROJECT_CONFIGS,
   sanitizePromptText,
@@ -219,8 +241,11 @@ app.use(
     origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : true,
   })
 );
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  // BE-14: Transparent /api/v1/ API versioning for Android/iOS apps + Web without route duplication
+  if (req.url === '/api/v1') req.url = '/api';
+  else if (req.url.startsWith('/api/v1/')) req.url = '/api/' + req.url.slice(8);
   next();
 });
 app.use(express.json({ limit: '28mb' }));
@@ -1117,30 +1142,44 @@ async function upsertAuthenticatedUserAndIssueToken({
     };
   }
 
-  const token = createToken({
+  const tokenPayload = {
     userId: user._id ? user._id.toString() : user.id,
     phone: user.phone,
+    email: user.email || '',
     name: user.name,
     role: user.role,
+    partnerTier: user.partnerTier || '',
+    roleMode: user.roleMode || '',
     setuId: user.setuId,
     tradeOrShop: user.tradeOrShop || '',
     contractorId: user.contractorId || '',
     vendorId: user.vendorId || '',
     supplierId: user.supplierId || '',
-  });
+  };
+  const token = createToken(tokenPayload);
+  const refreshToken = createRefreshToken({ userId: tokenPayload.userId, role: user.role, setuId: user.setuId, phone: user.phone });
 
   return {
     needsPhone: false,
     token,
+    refreshToken,
     user: {
       id: user._id ? user._id.toString() : user.id,
       phone: user.phone,
       email: user.email || '',
       name: user.name,
       role: user.role,
+      partnerTier: user.partnerTier || '',
+      roleMode: user.roleMode || '',
+      legalEntityType: user.legalEntityType || '',
+      sellerScale: user.sellerScale || '',
+      industry: user.industry || '',
+      subCategory: user.subCategory || '',
+      applicationRefId: user.applicationRefId || '',
+      gstin: user.gstin || '',
       setuId: user.setuId,
       tradeOrShop: user.tradeOrShop,
-      kycVerified: user.kycVerified,
+      kycVerified: Boolean(user.kycVerified),
       rewardPoints: user.rewardPoints,
       location: user.location,
       avatarUrl: user.avatarUrl || '',
@@ -1376,20 +1415,24 @@ app.post('/api/auth/send-otp', aiRateLimiter('send_otp_ip', 15), async (req, res
     type: 'OTP_CHALLENGE',
   }, 300);
 
-  const allowDemoOtp = process.env.ALLOW_DEMO_OTP === 'true';
+  const allowDemoOtp =
+    process.env.ALLOW_DEMO_OTP === 'true' ||
+    (process.env.ALLOW_LOCAL_FALLBACK === 'true' && process.env.NODE_ENV !== 'production');
   const maskedPhone = `+91 ${cleanPhone.slice(0, 2)}XXXXXX${cleanPhone.slice(-2)}`;
   const payload = {
     success: true,
     message: smsSentSuccessfully
       ? `${maskedPhone} पर SMS द्वारा 4-अंकीय OTP भेजा गया है।`
       : allowDemoOtp
-      ? `${maskedPhone} के लिए टेस्ट OTP तैयार है।`
+      ? `${maskedPhone} के लिए टेस्ट OTP तैयार है (नीचे दिया गया कोड दर्ज करें)।`
       : hasSmsKey
-      ? `Fast2SMS से OTP नहीं जा सका (${smsGatewayError || 'Gateway Error'})। कृपया Fast2SMS पैनल में OTP Website Verification / DLT जांचें।`
-      : `SMS गेटवे कॉन्फ़िगर न होने के कारण ${maskedPhone} पर SMS नहीं जा सका। कृपया सर्वर SMS_API_KEY जांचें।`,
+      ? `Fast2SMS से OTP नहीं जा सका (${smsGatewayError || 'DLT/Website Verification Pending'})। कृपया ईमेल/पासवर्ड या Google लॉगिन का उपयोग करें।`
+      : `SMS गेटवे कॉन्फ़िगर न होने के कारण ${maskedPhone} पर SMS नहीं जा सका। कृपया ईमेल/पासवर्ड लॉगिन चुनें।`,
     expiresInSec: 300,
     resendCooldownSec: 60,
     smsDispatched: smsSentSuccessfully,
+    smsGatewayError: smsSentSuccessfully ? '' : smsGatewayError,
+    fallbackAuthSuggestion: !smsSentSuccessfully ? 'EMAIL_PASSWORD' : '',
     verificationToken,
   };
   if (allowDemoOtp) {
@@ -1476,8 +1519,10 @@ app.post('/api/auth/verify-otp', aiRateLimiter('verify_otp_ip', 20), async (req,
     }
   }
 
-  // 3. Explicit opt-in demo OTP ONLY when ALLOW_DEMO_OTP=true (NEVER enabled in production!)
-  if (!isOtpValid && process.env.ALLOW_DEMO_OTP === 'true' && cleanOtp === '1234') {
+  const allowDemoOtpVerify =
+    process.env.ALLOW_DEMO_OTP === 'true' ||
+    (process.env.ALLOW_LOCAL_FALLBACK === 'true' && process.env.NODE_ENV !== 'production');
+  if (!isOtpValid && allowDemoOtpVerify && cleanOtp === '1234') {
     isOtpValid = true;
   }
 
@@ -1524,11 +1569,253 @@ app.post('/api/auth/verify-otp', aiRateLimiter('verify_otp_ip', 20), async (req,
       message: 'सफलतापूर्वक सत्यापित और लॉगिन हुआ!',
       user: authResult.user,
       token: authResult.token,
+      refreshToken: authResult.refreshToken,
     });
   } catch (err) {
     console.error('Verify OTP DB Error:', err);
     res.status(500).json({ error: 'लॉगिन प्रक्रिया में त्रुटि: ' + err.message });
   }
+});
+
+// 3a-1. Authentication: Email / Phone + Password Login & Signup (BE-01)
+app.post('/api/auth/register-email', aiRateLimiter('email_reg_ip', 15), async (req, res) => {
+  if (!isDbAvailable()) return res.status(503).json({ error: 'डेटाबेस अनुपलब्ध है।' });
+  try {
+    const body = req.body || {};
+    const cleanEmail = asStr(body.email || '', 120).trim().toLowerCase();
+    const cleanPhone = String(body.phone || '').replace(/\D/g, '').slice(-10);
+    const password = String(body.password || '');
+    const safeName = asStr(body.fullName || body.name || '', 120).trim();
+    const normalizedRole = String(body.role || 'CUSTOMER').toUpperCase();
+    if (normalizedRole === 'ADMIN') return res.status(403).json({ error: '⛔ एडमिन खाता इस मार्ग से नहीं बन सकता।' });
+    if (!['CUSTOMER', 'CONTRACTOR', 'VENDOR'].includes(normalizedRole)) {
+      return res.status(400).json({ error: 'अमान्य भूमिका।' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'कृपया वैध ईमेल पता दर्ज करें।' });
+    }
+    if (!cleanPhone || !INDIAN_MOBILE_REGEX.test(cleanPhone)) {
+      return res.status(400).json({ error: 'कृपया 10 अंकों का वैध भारतीय मोबाइल नंबर दर्ज करें।' });
+    }
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।' });
+    }
+    const pwHash = hashPassword(password);
+    if (getDbStatus().isMongoConnected) {
+      let u = await models.User.findOne({ $or: [{ email: cleanEmail }, { phone: cleanPhone }] });
+      if (u && u.passwordHash) {
+        return res.status(409).json({ error: 'यह ईमेल या मोबाइल पहले से पंजीकृत है। कृपया साइन-इन करें।' });
+      }
+      if (!u) {
+        const prefix = normalizedRole === 'CONTRACTOR' ? 'PRO' : normalizedRole === 'VENDOR' ? 'VEN' : 'CUS';
+        const setuId = `SETU-${prefix}-${crypto.randomInt(100000, 1000000)}`;
+        u = await models.User.create({
+          phone: cleanPhone,
+          email: cleanEmail,
+          passwordHash: pwHash,
+          name: safeName || 'नया उपयोगकर्ता',
+          role: normalizedRole,
+          setuId,
+          vendorId: normalizedRole === 'VENDOR' ? setuId : '',
+        });
+      } else {
+        u.email = cleanEmail;
+        u.passwordHash = pwHash;
+        if (safeName) u.name = safeName;
+        await u.save();
+      }
+    } else {
+      const localData = readLocalDb();
+      if (!localData.users) localData.users = [];
+      let u = localData.users.find((x) => x.email === cleanEmail || x.phone === cleanPhone);
+      if (u && u.passwordHash) {
+        return res.status(409).json({ error: 'यह ईमेल या मोबाइल पहले से पंजीकृत है। कृपया साइन-इन करें।' });
+      }
+      if (!u) {
+        const prefix = normalizedRole === 'CONTRACTOR' ? 'PRO' : normalizedRole === 'VENDOR' ? 'VEN' : 'CUS';
+        const setuId = `SETU-${prefix}-${crypto.randomInt(100000, 1000000)}`;
+        u = {
+          id: `u_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+          phone: cleanPhone,
+          email: cleanEmail,
+          passwordHash: pwHash,
+          name: safeName || 'नया उपयोगकर्ता',
+          role: normalizedRole,
+          setuId,
+          kycVerified: false,
+          vendorId: normalizedRole === 'VENDOR' ? setuId : '',
+        };
+        localData.users.push(u);
+      } else {
+        u.email = cleanEmail;
+        u.passwordHash = pwHash;
+        if (safeName) u.name = safeName;
+      }
+      writeLocalDb(localData);
+    }
+
+    const authResult = await upsertAuthenticatedUserAndIssueToken({
+      cleanPhone,
+      email: cleanEmail,
+      safeName,
+      normalizedRole,
+      allowNameOverride: Boolean(safeName),
+    });
+    return res.json({
+      success: true,
+      message: 'खाता सफलतापूर्वक बन गया और लॉगिन हुआ!',
+      user: authResult.user,
+      token: authResult.token,
+      refreshToken: authResult.refreshToken,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'पंजीकरण त्रुटि: ' + err.message });
+  }
+});
+
+app.post('/api/auth/login-password', aiRateLimiter('pw_login_ip', 20), async (req, res) => {
+  if (!isDbAvailable()) return res.status(503).json({ error: 'डेटाबेस अनुपलब्ध है।' });
+  try {
+    const rawId = asStr(req.body?.email || req.body?.identifier || req.body?.phone || '', 120).trim();
+    const password = String(req.body?.password || '');
+    if (!rawId || !password) {
+      return res.status(400).json({ error: 'ईमेल/मोबाइल और पासवर्ड दोनों आवश्यक हैं।' });
+    }
+    const cleanEmail = rawId.includes('@') ? rawId.toLowerCase() : '';
+    const cleanPhone = rawId.replace(/\D/g, '').slice(-10);
+    let user = null;
+    if (getDbStatus().isMongoConnected) {
+      const or = [];
+      if (cleanEmail) or.push({ email: cleanEmail });
+      if (cleanPhone.length === 10) or.push({ phone: cleanPhone });
+      if (or.length > 0) user = await models.User.findOne({ $or: or });
+    } else {
+      const localData = readLocalDb();
+      user = (localData.users || []).find(
+        (u) => (cleanEmail && String(u.email || '').toLowerCase() === cleanEmail) || (cleanPhone.length === 10 && u.phone === cleanPhone)
+      );
+    }
+    if (!user) return res.status(401).json({ error: 'इस ईमेल या मोबाइल से कोई खाता नहीं मिला।' });
+    if (user.role === 'ADMIN') {
+      return res.status(403).json({ error: '⛔ एडमिन खातों के लिए केवल एडमिन लॉगिन द्वार का उपयोग करें।' });
+    }
+    if (!user.passwordHash || !verifyPassword(password, user.passwordHash)) {
+      return res.status(401).json({ error: 'गलत पासवर्ड दर्ज किया गया है। यदि आपने पासवर्ड सेट नहीं किया तो OTP से लॉगिन करें।' });
+    }
+    const authResult = await upsertAuthenticatedUserAndIssueToken({
+      cleanPhone: user.phone,
+      email: user.email || cleanEmail,
+      safeName: user.name,
+      normalizedRole: user.role,
+    });
+    return res.json({
+      success: true,
+      message: 'सफलतापूर्वक लॉगिन हुआ!',
+      user: authResult.user,
+      token: authResult.token,
+      refreshToken: authResult.refreshToken,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: 'लॉगिन त्रुटि: ' + err.message });
+  }
+});
+
+// BE-14: Mobile & Web Stateless JWT Refresh Token Endpoint
+app.post('/api/auth/refresh', aiRateLimiter('refresh_ip', 30), async (req, res) => {
+  try {
+    const rawRefresh = asStr(req.body?.refreshToken || req.headers['x-refresh-token'] || '', 2048).trim();
+    const decoded = verifyRefreshToken(rawRefresh);
+    if (!decoded) {
+      return res.status(401).json({ error: 'अमान्य या समाप्त रिफ्रेश टोकन। कृपया पुनः लॉगिन करें।' });
+    }
+    const authResult = await upsertAuthenticatedUserAndIssueToken({
+      cleanPhone: String(decoded.phone || ''),
+      normalizedRole: decoded.role,
+    });
+    if (authResult.error || authResult.needsPhone) {
+      return res.status(401).json({ error: authResult.error || 'सत्र अमान्य।' });
+    }
+    return res.json({
+      success: true,
+      token: authResult.token,
+      refreshToken: authResult.refreshToken,
+      user: authResult.user,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// BE-14: Mobile FCM / APNs / Expo Push Token Registration
+app.post('/api/auth/push-token', requireAuth, async (req, res) => {
+  try {
+    const tokenStr = asStr(req.body?.token || '', 512).trim();
+    const platform = asStr(req.body?.platform || 'android', 24).trim().toLowerCase();
+    if (!tokenStr || tokenStr.length < 10) {
+      return res.status(400).json({ error: 'मान्य पुश टोकन आवश्यक है।' });
+    }
+    const cleanPhone = (req.user.phone || '').replace(/\D/g, '').slice(-10);
+    if (getDbStatus().isMongoConnected) {
+      const q = mongoose.isValidObjectId(req.user.userId) ? { _id: req.user.userId } : { phone: cleanPhone };
+      const u = await models.User.findOne(q);
+      if (u) {
+        const list = Array.isArray(u.pushTokens) ? u.pushTokens.filter((p) => p.token !== tokenStr) : [];
+        list.unshift({ token: tokenStr, platform, updatedAt: new Date() });
+        u.pushTokens = list.slice(0, 6);
+        await u.save();
+      }
+    } else {
+      const localData = readLocalDb();
+      const u = (localData.users || []).find((x) => x.id === req.user.userId || (cleanPhone && x.phone === cleanPhone));
+      if (u) {
+        const list = Array.isArray(u.pushTokens) ? u.pushTokens.filter((p) => p.token !== tokenStr) : [];
+        list.unshift({ token: tokenStr, platform, updatedAt: new Date().toISOString() });
+        u.pushTokens = list.slice(0, 6);
+        writeLocalDb(localData);
+      }
+    }
+    return res.json({ success: true, message: 'पुश नोटिफिकेशन डिवाइस पंजीकृत।' });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// BE-15: Multi-lingual Localized Master Data API (hi / en / hinglish)
+app.get('/api/master-data', (req, res) => {
+  const rawLocale = String(req.query.locale || 'hi').toLowerCase();
+  const locale = rawLocale === 'en' ? 'en' : rawLocale === 'hinglish' ? 'hinglish' : 'hi';
+  const pick = (hi, en, hg) => (locale === 'en' ? en || hi : locale === 'hinglish' ? hg || en || hi : hi);
+  return res.json({
+    success: true,
+    locale,
+    categories: (Array.isArray(SKILL_CATALOG_JSON) ? SKILL_CATALOG_JSON : []).map((c) => ({
+      id: c.id,
+      name: pick(c.nameHi, c.nameEn, c.nameEn),
+      subcategories: (c.subcategories || []).map((s) => ({
+        id: s.id,
+        name: pick(s.nameHi, s.nameEn, s.nameEn),
+        canonicalTradeId: s.canonicalTradeId,
+      })),
+    })),
+    supplyCategories: (Array.isArray(SUPPLY_CATALOG_JSON) ? SUPPLY_CATALOG_JSON : []).map((s) => ({
+      id: s.id,
+      group: s.group,
+      name: pick(s.nameHi, s.nameEn, s.nameEn),
+    })),
+    projectCategories: (Array.isArray(PROJECT_CATALOG_JSON) ? PROJECT_CATALOG_JSON : []).map((p) => ({
+      id: p.id,
+      name: pick(p.nameHi, p.nameEn, p.nameEn),
+    })),
+    roleModes: CONTRACTOR_ROLE_MODES.map((r) => ({ id: r.id, label: pick(r.labelHi, r.labelEn, r.labelHinglish), description: pick(r.descHi, r.descEn, r.descEn) })),
+    legalEntityTypes: LEGAL_ENTITY_TYPES.map((e) => ({ id: e.id, label: pick(e.labelHi, e.labelEn, e.labelHinglish) })),
+    sellerScales: SELLER_SCALES.map((s) => ({ id: s.id, label: pick(s.labelHi, s.labelEn, s.labelHinglish), rules: s.rules })),
+    companyIndustries: COMPANY_INDUSTRIES.map((ind) => ({
+      id: ind.id,
+      label: pick(ind.labelHi, ind.labelEn, ind.labelEn),
+      canonicalTradeId: ind.canonicalTradeId,
+      subs: ind.subs.map((sub) => ({ id: sub.id, label: pick(sub.labelHi, sub.labelEn, sub.labelEn), canonicalTradeId: sub.canonicalTradeId })),
+    })),
+  });
 });
 
 // 3a. Authentication: Firebase ID Token Verification (Google, Email/Password, Phone OTP)
@@ -1616,6 +1903,7 @@ app.post('/api/auth/firebase', aiRateLimiter('firebase_auth_ip', 25), async (req
       message: 'Firebase से सफलतापूर्वक लॉगिन हुआ!',
       user: authResult.user,
       token: authResult.token,
+      refreshToken: authResult.refreshToken,
     });
   } catch (err) {
     console.error('Firebase Auth DB Error:', err);
@@ -1874,6 +2162,7 @@ function verifyRawMagicBytes(buffer) {
   if (buffer.slice(0, 4).toString('ascii') === 'RIFF' && buffer.slice(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
   if (buffer.slice(0, 4).toString('ascii') === '%PDF') return 'application/pdf';
   if (buffer.length >= 12 && buffer.slice(4, 8).toString('ascii') === 'ftyp') return 'video/mp4';
+  if (buffer[0] === 0x1A && buffer[1] === 0x45 && buffer[2] === 0xDF && buffer[3] === 0xA3) return 'video/webm';
   return null;
 }
 
@@ -1882,8 +2171,8 @@ app.post('/api/upload', optionalAuth, aiRateLimiter('upload', 20), async (req, r
     const { imageBase64, type = 'portfolio', isPrivate = false, scopeId = '' } = req.body || {};
     const safeType = String(type || 'portfolio').toLowerCase().trim();
     const isOnboardingType =
-      ['kyc', 'aadhaar', 'avatar', 'portfolio', 'shop'].includes(safeType) &&
-      (!isPrivate || safeType === 'kyc' || safeType === 'aadhaar');
+      ['kyc', 'aadhaar', 'avatar', 'portfolio', 'shop', 'video', 'license', 'banner'].includes(safeType) &&
+      (!isPrivate || safeType === 'kyc' || safeType === 'aadhaar' || safeType === 'license');
     if (!req.user && !isOnboardingType) {
       return res.status(401).json({ error: '🔒 फाइल अपलोड करने के लिए लॉगिन आवश्यक है।' });
     }
@@ -1897,6 +2186,7 @@ app.post('/api/upload', optionalAuth, aiRateLimiter('upload', 20), async (req, r
       'image/png': 'png',
       'image/webp': 'webp',
       'video/mp4': 'mp4',
+      'video/webm': 'webm',
       'application/pdf': 'pdf',
     };
     const matches = imageBase64.trim().match(/^data:([A-Za-z0-9.+\-\/]+);base64,(.+)$/);
@@ -2126,11 +2416,30 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       : (rawTier === 'TURNKEY_CONTRACTOR' || category === 'turnkey_builder')
       ? 'TURNKEY_CONTRACTOR'
       : 'SKILLED_WORKER';
+    const rawRoleMode = String(partnerData.roleMode || 'TAKER').trim().toUpperCase();
+    const roleMode = ['TAKER', 'GIVER', 'BOTH'].includes(rawRoleMode) ? rawRoleMode : 'TAKER';
+    const legalEntityType = asStr(partnerData.legalEntityType || (partnerTier === 'TURNKEY_CONTRACTOR' ? 'SOLE_PROPRIETORSHIP' : 'INDIVIDUAL'), 40).trim().toUpperCase();
+    const sellerScale = asStr(partnerData.sellerScale || 'UNREGISTERED', 40).trim().toUpperCase();
+    const industry = asStr(partnerData.industry || '', 80).trim();
+    const registrationNumber = asStr(partnerData.registrationNumber || partnerData.cinNumber || '', 40).trim().toUpperCase();
+    const tradeLicenseUrl = asStr(partnerData.tradeLicenseUrl || '', 260).trim();
+    const cleanEmail = asStr(partnerData.email || '', 120).trim().toLowerCase();
+    const rawPassword = String(partnerData.password || '');
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      return res.status(400).json({ error: 'कृपया वैध ईमेल पता दर्ज करें।' });
+    }
+    if (rawPassword && rawPassword.length < 6) {
+      return res.status(400).json({ error: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।' });
+    }
+    const partnerPasswordHash = rawPassword ? hashPassword(rawPassword) : '';
+
     const includesMaterialSupply = Boolean(partnerData.includesMaterialSupply || partnerTier === 'TURNKEY_CONTRACTOR');
     const minProjectBudget = Math.max(0, Number(partnerData.minProjectBudget) || 0);
     const prefix = targetRole === 'VENDOR' ? 'VEN' : partnerTier === 'TURNKEY_CONTRACTOR' ? 'ATZ' : 'PRO';
     const randNum = crypto.randomInt(100000, 1000000);
     const setuId = `SETU-${prefix}-${randNum}`;
+    const refPrefix = targetRole === 'VENDOR' ? 'VEN' : partnerTier === 'TURNKEY_CONTRACTOR' ? 'AGN' : 'KRG';
+    const applicationRefId = `SETU-${refPrefix}-${crypto.randomInt(100000, 999999)}`;
 
     // Rates: null means "भाव पूछें". Reject negative values!
     const parseOptionalRate = (val, label) => {
@@ -2156,18 +2465,58 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       if (!partnerData.name || String(partnerData.name).trim().length < 2) {
         return res.status(400).json({ error: 'पार्टनर का पूरा नाम अनिवार्य है।' });
       }
-      if (targetRole === 'CONTRACTOR') {
-        const aadhaarDigits = String(partnerData.aadhaarNumber || '').replace(/\D/g, '');
-        if (aadhaarDigits.length !== 12) {
-          return res.status(400).json({ error: 'कारीगर KYC के लिए 12 अंकों का वैध आधार नंबर अनिवार्य है।' });
-        }
-        if (partnerData.noCriminalRecord === false) {
-          return res.status(400).json({ error: 'स्वच्छ पृष्ठभूमि स्व-घोषणा स्वीकार करना अनिवार्य है।' });
+      if (targetRole === 'CONTRACTOR' && partnerData.noCriminalRecord === false) {
+        return res.status(400).json({ error: 'स्वच्छ पृष्ठभूमि स्व-घोषणा स्वीकार करना अनिवार्य है।' });
+      }
+    }
+
+    // BE-08 & BE-09: Enforce strict Verhoeff Aadhaar, PAN, GSTIN, CIN/LLPIN, IFSC, UPI & Tiered Conditional KYC on backend ALWAYS when provided or strict!
+    const hasAnyKycOrBankField = Boolean(
+      partnerData.aadhaarNumber ||
+      partnerData.panNumber ||
+      partnerData.gstin ||
+      partnerData.gstNumber ||
+      partnerData.registrationNumber ||
+      partnerData.cinNumber ||
+      partnerData.bankAccount ||
+      partnerData.ifscCode ||
+      partnerData.upiId
+    );
+    if (strictValidation || hasAnyKycOrBankField) {
+      const kycValidation = validatePartnerKycFields({
+        partnerTier,
+        role: targetRole,
+        legalEntityType,
+        sellerScale,
+        aadhaarNumber: partnerData.aadhaarNumber,
+        panNumber: partnerData.panNumber,
+        gstin: partnerData.gstin || partnerData.gstNumber,
+        registrationNumber,
+        bankAccount: partnerData.bankAccount,
+        confirmBankAccount: partnerData.confirmBankAccount,
+        ifscCode: partnerData.ifscCode,
+        upiId: partnerData.upiId,
+      });
+      // Reject ANY malformed ID/checksum unconditionally; enforce missing mandatory docs when strictValidation=true
+      if (!kycValidation.ok) {
+        const formatErrorKeys = Object.keys(kycValidation.errors).filter((k) => {
+          const val = String(
+            partnerData[k] ||
+              (k === 'gstin' ? partnerData.gstNumber || '' : k === 'registrationNumber' ? partnerData.cinNumber || '' : '')
+          ).trim();
+          return Boolean(val);
+        });
+        if (formatErrorKeys.length > 0 || strictValidation) {
+          const firstKey = formatErrorKeys[0] || Object.keys(kycValidation.errors)[0];
+          return res.status(400).json({
+            error: kycValidation.errors[firstKey] || kycValidation.firstError,
+            fieldErrors: kycValidation.errors,
+          });
         }
       }
     }
 
-    if (targetRole === 'CONTRACTOR') {
+    if (targetRole === 'CONTRACTOR' && roleMode !== 'GIVER') {
       const tradeRateCheck = validateContractorTradeRates(category, partnerData, strictValidation);
       if (!tradeRateCheck.ok) {
         return res.status(400).json({ error: tradeRateCheck.error });
@@ -2275,9 +2624,16 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
     const fullProfileSnapshot = {
       name: safeName,
       phone: cleanPhone,
-      email: asStr(partnerData.email || '', 120).trim(),
+      email: cleanEmail,
       role: targetRole,
       partnerTier,
+      roleMode,
+      legalEntityType,
+      sellerScale,
+      industry,
+      registrationNumber,
+      tradeLicenseUrl,
+      applicationRefId,
       tradeOrShop: safeTradeOrShop,
       category,
       mainCategory: safeMainCategory,
@@ -2303,7 +2659,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       hasOwnTools: Boolean(partnerData.hasOwnTools),
       quickServiceEnabled,
       businessType: asStr(partnerData.businessType || 'RETAILER', 30),
-      supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
+      supplyCategoryId: asStr(partnerData.supplyCategoryId || 'general', 60) || 'general',
       aadhaarMasked: cleanAadhaarRaw ? `XXXX-XXXX-${cleanAadhaarRaw.slice(-4)}` : '',
       aadhaarLast4: cleanAadhaarRaw ? cleanAadhaarRaw.slice(-4) : '',
       panNumber: cleanPanRaw,
@@ -2315,7 +2671,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       bankAccount: asStr(partnerData.bankAccount || '', 30).trim(),
       ifscCode: asStr(partnerData.ifscCode || '', 20).trim(),
       upiId: asStr(partnerData.upiId || '', 80).trim(),
-      noCriminalRecord: partnerData.noCriminalRecord !== false,
+      noCriminalRecord: Boolean(partnerData.noCriminalRecord),
     };
 
     if (dbStatus.isMongoConnected) {
@@ -2329,22 +2685,40 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       if (!savedUser) {
         savedUser = await models.User.create({
           phone: cleanPhone,
+          email: cleanEmail,
+          passwordHash: partnerPasswordHash,
           name: safeName,
           role: targetRole,
           partnerTier,
+          roleMode,
+          legalEntityType,
+          sellerScale,
+          industry,
+          subCategory: safeSubCategory,
+          applicationRefId,
+          gstin: cleanGstRaw,
           setuId,
           tradeOrShop: safeTradeOrShop,
           category,
           kycVerified: false,
-          location: `${asStr(partnerData.locality || 'एमपी नगर', 80)}, ${asStr(partnerData.city || 'भोपाल', 60)}`,
+          location: [asStr(partnerData.locality || '', 80), asStr(partnerData.city || '', 60)].filter(Boolean).join(', ') || 'भारत',
           avatarUrl: safeAvatarUrl,
           idProofUrl: asStr(partnerData.aadhaarDocRef || partnerData.aadhaarPhotoUrl || '', 250),
           vendorId: targetRole === 'VENDOR' ? setuId : '',
         });
       } else {
         savedUser.name = safeName || savedUser.name;
+        if (cleanEmail) savedUser.email = cleanEmail;
+        if (partnerPasswordHash) savedUser.passwordHash = partnerPasswordHash;
         if (savedUser.role !== 'ADMIN') savedUser.role = targetRole;
         savedUser.partnerTier = partnerTier;
+        savedUser.roleMode = roleMode;
+        savedUser.legalEntityType = legalEntityType;
+        savedUser.sellerScale = sellerScale;
+        savedUser.industry = industry;
+        savedUser.subCategory = safeSubCategory;
+        savedUser.applicationRefId = applicationRefId;
+        if (cleanGstRaw) savedUser.gstin = cleanGstRaw;
         savedUser.tradeOrShop = safeTradeOrShop || savedUser.tradeOrShop;
         savedUser.category = category;
         savedUser.kycVerified = false;
@@ -2366,6 +2740,12 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           subCategory: safeSubCategory,
           services: normalizedServices,
           subCategories: normalizedSubCategories,
+          roleMode,
+          legalEntityType,
+          industry,
+          registrationNumber,
+          tradeLicenseUrl,
+          applicationRefId,
           pinCode: cleanPinCode,
           aadhaarNumber: docNumberFormatted,
           panNumber: cleanPanRaw,
@@ -2483,7 +2863,9 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         userId: savedUser._id.toString(),
         name: safeName,
         role: targetRole,
-        tradeOrShop: `${safeTradeOrShop} (${asStr(partnerData.city || 'भोपाल', 60)})`,
+        partnerTier,
+        applicationRefId,
+        tradeOrShop: `${safeTradeOrShop} (${asStr(partnerData.city || '', 60) || 'India'})`,
         phone: cleanPhone,
         docType: cleanAadhaarRaw ? 'AADHAAR' : cleanGstRaw ? 'GST' : 'PAN',
         docNumber: docNumberFormatted,
@@ -2507,14 +2889,23 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         savedUser = {
           id: `u_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
           phone: cleanPhone,
+          email: cleanEmail,
+          passwordHash: partnerPasswordHash,
           name: safeName,
           role: targetRole,
           partnerTier,
+          roleMode,
+          legalEntityType,
+          sellerScale,
+          industry,
+          subCategory: safeSubCategory,
+          applicationRefId,
+          gstin: cleanGstRaw,
           setuId,
           tradeOrShop: safeTradeOrShop,
           category,
           kycVerified: false,
-          location: `${asStr(partnerData.locality || 'एमपी नगर', 80)}, ${asStr(partnerData.city || 'भोपाल', 60)}`,
+          location: [asStr(partnerData.locality || '', 80), asStr(partnerData.city || '', 60)].filter(Boolean).join(', ') || 'भारत',
           avatarUrl: safeAvatarUrl,
           idProofUrl: asStr(partnerData.aadhaarDocRef || partnerData.aadhaarPhotoUrl || '', 250),
           vendorId: targetRole === 'VENDOR' ? setuId : '',
@@ -2523,8 +2914,17 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       } else {
         savedUser = existingUser;
         savedUser.name = safeName || savedUser.name;
+        if (cleanEmail) savedUser.email = cleanEmail;
+        if (partnerPasswordHash) savedUser.passwordHash = partnerPasswordHash;
         if (savedUser.role !== 'ADMIN') savedUser.role = targetRole;
         savedUser.partnerTier = partnerTier;
+        savedUser.roleMode = roleMode;
+        savedUser.legalEntityType = legalEntityType;
+        savedUser.sellerScale = sellerScale;
+        savedUser.industry = industry;
+        savedUser.subCategory = safeSubCategory;
+        savedUser.applicationRefId = applicationRefId;
+        if (cleanGstRaw) savedUser.gstin = cleanGstRaw;
         savedUser.tradeOrShop = safeTradeOrShop || savedUser.tradeOrShop;
         savedUser.category = category;
         savedUser.kycVerified = false;
@@ -2546,6 +2946,12 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           subCategory: safeSubCategory,
           services: normalizedServices,
           subCategories: normalizedSubCategories,
+          roleMode,
+          legalEntityType,
+          industry,
+          registrationNumber,
+          tradeLicenseUrl,
+          applicationRefId,
           pinCode: cleanPinCode,
           aadhaarNumber: docNumberFormatted,
           panNumber: cleanPanRaw,
@@ -2607,10 +3013,13 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
           shopName: safeTradeOrShop || `${safeName} ट्रेडर्स`,
           businessType: bizType,
           category: safeMainCategory || category || 'General Building Materials',
-          supplyCategoryId: asStr(partnerData.supplyCategoryId || '', 60),
+          supplyCategoryId: asStr(partnerData.supplyCategoryId || 'general', 60) || 'general',
           services: normalizedServices,
           subCategories: normalizedSubCategories,
-          city: asStr(partnerData.city || 'भोपाल', 60).trim(),
+          sellerScale,
+          registrationNumber,
+          applicationRefId,
+          city: asStr(partnerData.city || '', 60).trim(),
           locality: asStr(partnerData.locality || '', 80).trim(),
           pinCode: cleanPinCode,
           coverageRadiusKm: Number(partnerData.coverageRadiusKm || partnerData.deliveryRadiusKm) || 25,
@@ -2674,7 +3083,9 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         userId: savedUser.id,
         name: safeName,
         role: targetRole,
-        tradeOrShop: `${safeTradeOrShop} (${asStr(partnerData.city || 'भोपाल', 60)})`,
+        partnerTier,
+        applicationRefId,
+        tradeOrShop: `${safeTradeOrShop} (${asStr(partnerData.city || '', 60) || 'India'})`,
         phone: cleanPhone,
         docType: cleanAadhaarRaw ? 'AADHAAR' : cleanGstRaw ? 'GST' : 'PAN',
         docNumber: docNumberFormatted,
@@ -2737,11 +3148,12 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
       pendingAdminApproval: true,
       message: 'पंजीकरण सफलतापूर्वक प्राप्त हुआ! एडमिन सत्यापन (Admin Approval) के बाद आपकी प्रोफाइल ग्राहकों को दिखेगी।',
       setuId: savedUser.setuId,
+      applicationRefId,
       user: cleanUserObj,
       contractor: cleanContractorObj,
       supplier: savedSupplier,
       material: savedMaterial,
-      kycApplication: savedKyc ? { id: savedKyc.customId || savedKyc.id, status: savedKyc.status, docNumber: savedKyc.docNumber } : null,
+      kycApplication: savedKyc ? { id: savedKyc.customId || savedKyc.id, applicationRefId, status: savedKyc.status, docNumber: savedKyc.docNumber } : null,
       token,
     });
   } catch (err) {
@@ -2807,13 +3219,19 @@ app.get('/api/contractors', async (req, res) => {
           _score: scoreSearchMatch(safeSearch, [
             c.name,
             c.specialtyHindi,
+            c.specialtyEnglish,
             c.bio,
             c.category,
             c.mainCategory,
             c.subCategory,
+            c.industry,
+            c.legalEntityType,
+            c.applicationRefId,
             c.city,
             c.locality,
             ...(Array.isArray(c.skills) ? c.skills : []),
+            ...(Array.isArray(c.services) ? c.services : []),
+            ...(Array.isArray(c.subCategories) ? c.subCategories : []),
             ...(Array.isArray(c.workScope) ? c.workScope : []),
           ]),
         }))
@@ -2902,6 +3320,26 @@ app.post('/api/contractors/:id/profile', requireAuth, async (req, res) => {
         date: asStr(p.date || 'हाल ही में', 40),
         description: asStr(p.description || '', 300),
       }));
+  }
+  if (Array.isArray(rawBody.videos)) {
+    updates.videos = rawBody.videos
+      .slice(0, 12)
+      .filter((v) => v && typeof v.videoUrl === 'string' && (v.videoUrl.startsWith('/uploads/public/') || isSafeExternalUrl(v.videoUrl)))
+      .map((v, idx) => ({
+        id: asStr(v.id || `v_${Date.now()}_${idx}`, 60),
+        title: asStr(v.title || 'कार्य वीडियो', 120),
+        thumbnailUrl: asStr(v.thumbnailUrl || '', 350),
+        videoUrl: v.videoUrl,
+        duration: asStr(v.duration || '0:30', 20),
+        location: asStr(v.location || '', 80),
+        description: asStr(v.description || '', 260),
+      }));
+  }
+  if (Array.isArray(rawBody.workScope)) {
+    updates.workScope = rawBody.workScope.slice(0, 10).map((w) => asStr(String(w), 120).trim()).filter(Boolean);
+  }
+  if (['TAKER', 'GIVER', 'BOTH'].includes(String(rawBody.roleMode || '').toUpperCase())) {
+    updates.roleMode = String(rawBody.roleMode).toUpperCase();
   }
 
   const isContractorOwner = (c) => {
@@ -6373,11 +6811,15 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
 
   try {
     if (getDbStatus().isMongoConnected) {
-      let kyc = await models.KycApplication.findOneAndUpdate(
-        buildIdQuery(id),
-        { $set: { status: action, reviewerNotes: safeNotes, reviewedAt: new Date() } },
-        { new: true }
-      );
+      const existingKyc = await models.KycApplication.findOne(buildIdQuery(id));
+      const wasAlreadySameStatus = Boolean(existingKyc && existingKyc.status === action);
+      let kyc = existingKyc
+        ? await models.KycApplication.findOneAndUpdate(
+            buildIdQuery(id),
+            { $set: { status: action, reviewerNotes: safeNotes, reviewedAt: new Date() } },
+            { new: true }
+          )
+        : null;
       if (!kyc && (phone || (typeof id === 'string' && id.startsWith('kyc_SETU-')))) {
         const cleanPhone = String(phone || '').replace(/\D/g, '').slice(-10);
         const setuId = typeof id === 'string' && id.startsWith('kyc_SETU-') ? id.replace(/^kyc_/, '') : '';
@@ -6388,6 +6830,8 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
             userId: partner._id.toString(),
             name: partner.name,
             role: ['CONTRACTOR', 'VENDOR'].includes(partner.role) ? partner.role : 'CONTRACTOR',
+            partnerTier: partner.partnerTier || '',
+            applicationRefId: partner.applicationRefId || '',
             tradeOrShop: partner.tradeOrShop || 'पंजीकृत भागीदार',
             phone: partner.phone,
             docNumber: partner.setuId,
@@ -6411,17 +6855,18 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       }
       if (models.Supplier) {
         await models.Supplier.updateOne(
-          { phone: kyc.phone },
+          { $or: [{ phone: kyc.phone }, ...(kyc.userId ? [{ userId: kyc.userId }] : [])] },
           { $set: { verified: isVerified, moderationStatus: nextModStatus } }
         );
       }
       if (models.Material) {
-        const partnerUser = await models.User.findOne({ phone: kyc.phone }).select('setuId vendorId _id').lean();
+        const partnerUser = await models.User.findOne({ phone: kyc.phone }).select('setuId vendorId supplierId _id').lean();
         if (partnerUser) {
           await models.Material.updateMany(
             {
               $or: [
                 { vendorId: partnerUser.vendorId || partnerUser.setuId },
+                ...(partnerUser.supplierId ? [{ supplierId: partnerUser.supplierId }] : []),
                 { ownerUserId: partnerUser._id.toString() },
               ],
             },
@@ -6430,6 +6875,14 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
         }
       }
       void syncRagIndexFromDb();
+      if (wasAlreadySameStatus) {
+        return res.json({
+          success: true,
+          alreadyProcessed: true,
+          message: `यह KYC पहले से ही ${isVerified ? 'स्वीकृत' : 'अस्वीकृत'} है (प्रोफ़ाइल सिंक अपडेट किया गया)।`,
+          kyc,
+        });
+      }
       const smsOutcome = await sendTransactionalSms(
         cleanSecret,
         kyc.phone,
@@ -6442,12 +6895,14 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
         {
+          idempotencyKey: `kyc_action_${action}_${kyc.customId || id}_${kyc.phone || ''}`,
           type: isVerified ? 'KYC_APPROVED' : 'KYC_REJECTED',
           title: isVerified ? '✅ आपकी KYC सत्यापित हो गई!' : '⚠️ KYC आवेदन अस्वीकृत',
           message: isVerified
             ? 'बधाई हो! आपका SETU ब्लू टिक सक्रिय हो गया है और आपकी प्रोफाइल सबसे ऊपर दिखेगी।'
             : `कृपया अपने दस्तावेज जांचें${safeNotes ? ` (${safeNotes})` : ''} और पुनः सबमिट करें।`,
           targetRole: kyc.role || 'CONTRACTOR',
+          targetUserId: kyc.userId || '',
           targetPhone: kyc.phone || '',
         }
       );
@@ -6465,25 +6920,27 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
           kyc = {
             id: `kyc_${partner.setuId}`,
             customId: `kyc_${partner.setuId}`,
+            userId: partner.id,
             name: partner.name,
             role: partner.role,
             phone: partner.phone,
             docNumber: partner.setuId,
-            status: action,
+            status: 'PENDING',
           };
           localData.kycApplications.unshift(kyc);
         }
       }
       if (!kyc) return res.status(404).json({ error: 'केवाईसी आवेदन नहीं मिला।' });
 
+      const wasAlreadySameStatus = kyc.status === action;
       kyc.status = action;
       kyc.reviewerNotes = safeNotes;
       kyc.reviewedAt = new Date().toISOString();
       const isVerified = action === 'APPROVED';
       const nextModStatus = isVerified ? 'APPROVED' : 'SUSPENDED';
-      const u = (localData.users || []).find((item) => item.phone === kyc.phone);
+      const u = (localData.users || []).find((item) => item.phone === kyc.phone || (kyc.userId && item.id === kyc.userId));
       if (u) u.kycVerified = isVerified;
-      const c = (localData.contractors || []).find((item) => item.phone === kyc.phone);
+      const c = (localData.contractors || []).find((item) => item.phone === kyc.phone || (kyc.userId && item.userId === kyc.userId));
       if (c) {
         c.verified = isVerified;
         c.moderationStatus = nextModStatus;
@@ -6495,13 +6952,21 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
         s.moderationStatus = nextModStatus;
       }
       for (const m of localData.materials || []) {
-        if (u && (m.vendorId === u.vendorId || m.vendorId === u.setuId || m.ownerUserId === u.id)) {
+        if (u && (m.vendorId === u.vendorId || m.vendorId === u.setuId || (u.supplierId && m.supplierId === u.supplierId) || m.ownerUserId === u.id)) {
           m.moderationStatus = nextModStatus;
         }
       }
 
       writeLocalDb(localData);
       void syncRagIndexFromDb();
+      if (wasAlreadySameStatus) {
+        return res.json({
+          success: true,
+          alreadyProcessed: true,
+          message: `यह KYC पहले से ही ${isVerified ? 'स्वीकृत' : 'अस्वीकृत'} है।`,
+          kyc,
+        });
+      }
       const smsOutcome = await sendTransactionalSms(
         cleanSecret,
         kyc.phone,
@@ -6513,12 +6978,14 @@ app.post('/api/admin/kyc/action', requireAuth, requireRole('ADMIN'), async (req,
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
         {
+          idempotencyKey: `kyc_action_${action}_${kyc.customId || id}_${kyc.phone || ''}`,
           type: isVerified ? 'KYC_APPROVED' : 'KYC_REJECTED',
           title: isVerified ? '✅ आपकी KYC सत्यापित हो गई!' : '⚠️ KYC आवेदन अस्वीकृत',
           message: isVerified
             ? 'बधाई हो! आपका SETU ब्लू टिक सक्रिय हो गया है और आपकी प्रोफाइल सबसे ऊपर दिखेगी।'
             : `कृपया अपने दस्तावेज जांचें${safeNotes ? ` (${safeNotes})` : ''} और पुनः सबमिट करें।`,
           targetRole: kyc.role || 'CONTRACTOR',
+          targetUserId: kyc.userId || '',
           targetPhone: kyc.phone || '',
         }
       );
@@ -7346,10 +7813,29 @@ app.post('/api/admin/ai/command', requireAuth, requireRole('ADMIN'), async (req,
         for (const kyc of pendings) {
           kyc.status = 'APPROVED';
           kyc.reviewerNotes = 'Approved via SETU-HERO Admin Auto-Fix';
+          kyc.reviewedAt = new Date();
           await kyc.save();
-          if (kyc.userId) {
-            await models.User.updateOne({ _id: kyc.userId }, { $set: { kycVerified: true } }).catch(() => {});
-            await models.Contractor.updateOne({ userId: kyc.userId }, { $set: { verified: true } }).catch(() => {});
+          if (kyc.userId || kyc.phone) {
+            await models.User.updateOne(
+              kyc.userId ? { _id: kyc.userId } : { phone: kyc.phone },
+              { $set: { kycVerified: true } }
+            ).catch(() => {});
+            await models.Contractor.updateOne(
+              kyc.userId ? { $or: [{ userId: kyc.userId }, { phone: kyc.phone }] } : { phone: kyc.phone },
+              { $set: { verified: true, moderationStatus: 'APPROVED' } }
+            ).catch(() => {});
+            if (models.Supplier) {
+              await models.Supplier.updateOne(
+                kyc.userId ? { $or: [{ userId: kyc.userId }, { phone: kyc.phone }] } : { phone: kyc.phone },
+                { $set: { verified: true, moderationStatus: 'APPROVED' } }
+              ).catch(() => {});
+            }
+            if (models.Material && kyc.userId) {
+              await models.Material.updateMany(
+                { ownerUserId: kyc.userId },
+                { $set: { moderationStatus: 'APPROVED' } }
+              ).catch(() => {});
+            }
           }
           approvedCount += 1;
         }
@@ -7358,9 +7844,25 @@ app.post('/api/admin/ai/command', requireAuth, requireRole('ADMIN'), async (req,
         for (const kyc of (localData.kycApplications || [])) {
           if (kyc.status === 'PENDING') {
             kyc.status = 'APPROVED';
+            kyc.reviewedAt = new Date().toISOString();
             approvedCount += 1;
+            const u = (localData.users || []).find((x) => x.id === kyc.userId || x.phone === kyc.phone);
+            if (u) u.kycVerified = true;
             const pro = (localData.contractors || []).find((c) => c.userId === kyc.userId || c.phone === kyc.phone);
-            if (pro) pro.verified = true;
+            if (pro) {
+              pro.verified = true;
+              pro.moderationStatus = 'APPROVED';
+            }
+            const sup = (localData.suppliers || []).find((s) => s.userId === kyc.userId || s.phone === kyc.phone);
+            if (sup) {
+              sup.verified = true;
+              sup.moderationStatus = 'APPROVED';
+            }
+            for (const m of localData.materials || []) {
+              if (u && (m.ownerUserId === u.id || m.vendorId === u.vendorId || m.vendorId === u.setuId)) {
+                m.moderationStatus = 'APPROVED';
+              }
+            }
           }
         }
         if (approvedCount > 0) writeLocalDb(localData);

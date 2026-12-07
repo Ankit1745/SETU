@@ -62,7 +62,8 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isEmailSignup, setIsEmailSignup] = useState(false);
-  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  // FE-15: Legal compliance — consent checkboxes must NEVER be pre-checked by default
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [name, setName] = useState('');
   const [tradeOrShop, setTradeOrShop] = useState('');
@@ -96,6 +97,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
 
   const switchRole = (role: AuthRoleTab) => {
     setRoleTab(role);
+    setPhone('');
     setTradeOrShop('');
     setOtp('');
     setVerificationToken(null);
@@ -107,17 +109,28 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
     setStep('PHONE');
   };
 
+  useEffect(() => {
+    // FE-13: Always clear stale prefilled numbers or leftover auth banners when opening Login
+    const t = setTimeout(() => {
+      setPhone('');
+      setOtp('');
+      setSmsNotification(null);
+      setFieldErrors({});
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
   const toggleSignupMode = (signup: boolean) => {
     setIsEmailSignup(signup);
-    setAcceptedTerms(!signup);
     setFieldErrors({});
     setResetSuccessMsg(null);
   };
 
-  const persistWebUserAndNotify = (userObj: any) => {
+  const persistWebUserAndNotify = (userObj: any, refreshTok?: string) => {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
       try {
         window.localStorage.setItem('setu_current_user', JSON.stringify(userObj));
+        if (refreshTok) window.localStorage.setItem('setu_refresh_token', refreshTok);
         window.sessionStorage?.setItem('setu_session_active', 'true');
       } catch {
         // Ignore private mode quota error
@@ -271,6 +284,33 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
     setSmsNotification(null);
     setResetSuccessMsg(null);
     try {
+      // BE-01: Try SETU native backend password/email auth first (works seamlessly for Partners & Customers without DLT SMS!)
+      if (!isEmailSignup) {
+        const directRes = await ApiService.loginPassword(cleanEmail, password).catch(() => null);
+        if (directRes && directRes.success && directRes.token && directRes.user) {
+          ApiService.setAuthToken(directRes.token);
+          persistWebUserAndNotify(directRes.user, directRes.refreshToken);
+          return;
+        }
+      } else if (INDIAN_MOBILE_REGEX.test(phone.replace(/\D/g, '').slice(-10))) {
+        const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+        const directReg = await ApiService.registerEmail({
+          email: cleanEmail,
+          password,
+          phone: cleanPhone,
+          fullName: name.trim(),
+          role: backendRoleForTab(roleTab),
+        }).catch(() => null);
+        if (directReg && directReg.success && directReg.token && directReg.user) {
+          ApiService.setAuthToken(directReg.token);
+          persistWebUserAndNotify(directReg.user, directReg.refreshToken);
+          return;
+        }
+        if (directReg && directReg.error) {
+          throw new Error(directReg.error);
+        }
+      }
+
       const fbOut = await signInOrRegisterWithFirebaseEmail(cleanEmail, password, isEmailSignup, name);
       if (fbOut.needsEmailVerification) {
         setSmsNotification(
@@ -288,7 +328,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
     } catch (err: any) {
       showAppAlert(
         pickLang(language, 'ईमेल लॉगिन विफल', 'Email Auth Error', 'Email Login Failed'),
-        mapFirebaseErrorMessage(err, language)
+        err?.code ? mapFirebaseErrorMessage(err, language) : (err?.message || 'Login failed')
       );
     } finally {
       setIsFirebaseBusy(false);
@@ -635,12 +675,12 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
     {
       id: 'CONTRACTOR',
       icon: 'hammer',
-      label: pickLang(language, 'ठेकेदार', 'Contractor', 'Contractor'),
+      label: pickLang(language, 'टर्नकी एजेंसी', 'Agency / Contractor', 'Turnkey Agency'),
     },
     {
       id: 'VENDOR',
       icon: 'store',
-      label: pickLang(language, 'दुकानदार', 'Store', 'Store'),
+      label: pickLang(language, 'सप्लायर दुकान', 'Supplier Store', 'Supplier Store'),
     },
   ];
 
@@ -744,6 +784,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
             <Text
               style={[
                 styles.welcomeTitle,
+                { color: colors.text },
                 isSplitDesktop && { fontSize: 30, textAlign: 'left', marginBottom: 8 },
               ]}
             >
@@ -760,6 +801,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
             <Text
               style={[
                 styles.welcomeDesc,
+                { color: colors.textSecondary },
                 isSplitDesktop && { fontSize: 14, textAlign: 'left', lineHeight: 22, maxWidth: 440 },
               ]}
             >
@@ -772,21 +814,21 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 isSplitDesktop && { justifyContent: 'flex-start', marginTop: 22, gap: 10 },
               ]}
             >
-              <View style={[styles.trustPillar, isSplitDesktop && styles.trustPillarDesktop]}>
+              <View style={[styles.trustPillar, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, isSplitDesktop && styles.trustPillarDesktop]}>
                 <SetuIcon name="shield-check" size={14} color="#059669" />
-                <Text style={styles.trustPillarText}>
+                <Text style={[styles.trustPillarText, { color: colors.text }]}>
                   {pickLang(language, '100% वेरिफाइड', '100% Verified', '100% Verified')}
                 </Text>
               </View>
-              <View style={[styles.trustPillar, isSplitDesktop && styles.trustPillarDesktop]}>
+              <View style={[styles.trustPillar, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, isSplitDesktop && styles.trustPillarDesktop]}>
                 <SetuIcon name="lock" size={13} color="#0284C7" />
-                <Text style={styles.trustPillarText}>
+                <Text style={[styles.trustPillarText, { color: colors.text }]}>
                   {pickLang(language, 'एस्क्रो सुरक्षित', 'Escrow Safe', 'Escrow Safe')}
                 </Text>
               </View>
-              <View style={[styles.trustPillar, isSplitDesktop && styles.trustPillarDesktop]}>
+              <View style={[styles.trustPillar, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, isSplitDesktop && styles.trustPillarDesktop]}>
                 <SetuIcon name="zap" size={13} color="#EA580C" />
-                <Text style={styles.trustPillarText}>
+                <Text style={[styles.trustPillarText, { color: colors.text }]}>
                   {pickLang(language, '15m विज़िट', '15m Visit', '15m Visit')}
                 </Text>
               </View>
@@ -858,25 +900,29 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
 
             {/* 4 Role Tabs: Customer | Karigar | Contractor | Store */}
             <View style={styles.roleTabsWrap}>
-              <Text style={styles.roleTabsLabel}>
+              <Text style={[styles.roleTabsLabel, { color: colors.textSecondary }]}>
                 {pickLang(language, 'अपनी भूमिका चुनें:', 'Select your role:', 'Apna role chunein:')}
               </Text>
-              <View style={styles.roleTabsGrid}>
+              <View style={[styles.roleTabsGrid, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
                 {roleOptions.map((item) => {
                   const active = roleTab === item.id;
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[styles.roleTab, active && styles.roleTabActive]}
+                      style={[
+                        styles.roleTab,
+                        !active && { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' },
+                        active && styles.roleTabActive,
+                      ]}
                       onPress={() => switchRole(item.id)}
                       activeOpacity={0.8}
                     >
                       <SetuIcon
                         name={item.icon}
                         size={14}
-                        color={active ? '#FFFFFF' : '#475569'}
+                        color={active ? '#FFFFFF' : colors.textSecondary}
                       />
-                      <Text style={[styles.roleTabText, active && styles.roleTabTextActive]}>
+                      <Text style={[styles.roleTabText, !active && { color: colors.text }, active && styles.roleTabTextActive]}>
                         {item.label}
                       </Text>
                     </TouchableOpacity>
@@ -885,7 +931,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
               </View>
             </View>
 
-            <View style={styles.formCard}>
+            <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
               {step === 'PHONE' ? (
                 <View>
                   {Platform.OS === 'web' && (
@@ -979,6 +1025,8 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                           placeholder="98XXXXXXXX"
                           placeholderTextColor="#94A3B8"
                           keyboardType="phone-pad"
+                          autoComplete="off"
+                          textContentType="none"
                           maxLength={10}
                           value={phone}
                           onChangeText={(txt) => {
@@ -1046,6 +1094,22 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                           {fieldErrors.fullName ? (
                             <Text style={styles.errorText}>{fieldErrors.fullName}</Text>
                           ) : null}
+                          <Text style={styles.inputLabel}>
+                            {pickLang(language, '10-अंकीय मोबाइल नंबर', '10-Digit Mobile Number', '10-Digit Mobile Number')}
+                          </Text>
+                          <TextInput
+                            style={[styles.nameInput, fieldErrors.phone && styles.inputBorderError]}
+                            placeholder="98XXXXXXXX"
+                            placeholderTextColor="#94A3B8"
+                            keyboardType="phone-pad"
+                            maxLength={10}
+                            autoComplete="off"
+                            value={phone}
+                            onChangeText={(v) => {
+                              setPhone(v.replace(/\D/g, '').slice(0, 10));
+                              clearError('phone');
+                            }}
+                          />
                         </>
                       )}
 
@@ -1410,32 +1474,16 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
 
               {/* Guest / Explore Button */}
               <TouchableOpacity
-                style={styles.guestBtn}
+                style={[styles.guestBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.cardBorder }]}
                 onPress={onContinueAsGuest}
                 activeOpacity={0.85}
               >
                 <View style={styles.btnContentRow}>
-                  <Text style={styles.guestBtnText}>{t.browseAsGuest}</Text>
-                  <SetuIcon name="arrow-right" size={14} color="#475569" />
+                  <Text style={[styles.guestBtnText, { color: colors.text }]}>{t.browseAsGuest}</Text>
+                  <SetuIcon name="arrow-right" size={14} color={colors.textSecondary} />
                 </View>
               </TouchableOpacity>
-
-              {/* Restricted Staff/Admin Portal Link */}
-              <TouchableOpacity
-                style={styles.adminEntryBtn}
-                onPress={onRequestAdmin}
-                activeOpacity={0.7}
-              >
-                <SetuIcon name="lock" size={12} color="#64748B" />
-                <Text style={styles.adminEntryText}>
-                  {pickLang(
-                    language,
-                    'प्रशासनिक नियंत्रण कक्ष (Admin)',
-                    'Restricted Admin Sign-In',
-                    'Admin Control Sign-In'
-                  )}
-                </Text>
-              </TouchableOpacity>
+              {/* FE-13: Admin link removed from public login screen; access strictly via private /admin route */}
             </View>
           </View>
         </View>

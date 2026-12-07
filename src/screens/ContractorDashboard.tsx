@@ -19,7 +19,7 @@ import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
 import { getTradeRateProfile } from '../data/tradeRateConfig';
-import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
+import { pickImageFromGallery, capturePhotoFromCamera, pickVideoFromGallery } from '../utils/mediaPicker';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { RATE_UNIT_CATALOG, computeLocalUnitConversions } from '../../shared/rateUnits';
 import { PartnerChatModal } from '../components/PartnerChatModal';
@@ -101,6 +101,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   const [newPhotoDesc, setNewPhotoDesc] = useState('');
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [isUploadingWorkPhoto, setIsUploadingWorkPhoto] = useState(false);
+  const [showAddVideoModal, setShowAddVideoModal] = useState(false);
+  const [newVideoTitle, setNewVideoTitle] = useState('');
+  const [newVideoUrl, setNewVideoUrl] = useState('');
+  const [isUploadingWorkVideo, setIsUploadingWorkVideo] = useState(false);
   const [nearbyQuickLeads, setNearbyQuickLeads] = useState<any[]>([]);
   const [loadingNearbyLeads, setLoadingNearbyLeads] = useState(false);
 
@@ -485,6 +489,71 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
     );
   };
 
+  const handleUploadWorkVideo = async () => {
+    setIsUploadingWorkVideo(true);
+    try {
+      const picked = await pickVideoFromGallery();
+      if (!picked || !picked.base64) {
+        setIsUploadingWorkVideo(false);
+        return;
+      }
+      const res = await ApiService.uploadFile(picked.base64, picked.name || 'work-video.mp4', 'video', false);
+      setIsUploadingWorkVideo(false);
+      if (res?.success) {
+        setNewVideoUrl(res.fullUrl || res.url);
+        showAppToast(
+          tr('✅ वीडियो अपलोड हुआ', '✅ Video Uploaded', '✅ Video Upload Hua'),
+          tr('अब शीर्षक लिखें और प्रोफ़ाइल पर जोड़ें।', 'Now enter a title and publish.', 'Ab title daalein aur publish karein.'),
+          'success'
+        );
+      } else {
+        showAppAlert(tr('अपलोड त्रुटि', 'Upload Error', 'Upload Error'), res?.error || tr('वीडियो अपलोड नहीं हो सका।', 'Could not upload video.', 'Video upload nahi ho saka.'));
+      }
+    } catch (e: any) {
+      setIsUploadingWorkVideo(false);
+      showAppAlert(tr('त्रुटि', 'Error', 'Error'), e?.message || 'Video upload failed');
+    }
+  };
+
+  const handleAddWorkVideo = async () => {
+    if (!newVideoUrl.trim()) {
+      showAppAlert(tr('वीडियो आवश्यक', 'Video Required', 'Video Chahiye'), tr('कृपया पहले गैलरी से काम का छोटा वीडियो (< 25MB) चुनें।', 'Please pick a short work video (< 25MB) first.', 'Please gallery se video upload karein.'));
+      return;
+    }
+    const existingVideos: any[] = Array.isArray((contractor as any).videos) ? (contractor as any).videos : [];
+    const newVid = {
+      id: 'vid_' + Date.now(),
+      title: newVideoTitle.trim() || `${contractor.category || 'Site'} Work Reel`,
+      url: newVideoUrl.trim(),
+      date: new Date().toLocaleDateString('hi-IN'),
+    };
+    const updatedVideos = [newVid, ...existingVideos];
+    const res = await ApiService.updateContractorProfile(contractor.id, { videos: updatedVideos });
+    if (res && res.success === false) {
+      showAppAlert('अपडेट विफल', res.error || 'वीडियो सर्वर पर सेव नहीं हो सका।');
+      return;
+    }
+    onUpdateContractorProfile({ videos: updatedVideos } as any);
+    setShowAddVideoModal(false);
+    setNewVideoTitle('');
+    setNewVideoUrl('');
+    showAppToast(
+      tr('🎬 वीडियो लाइव हुआ!', '🎬 Video Published!', '🎬 Video Live Hua!'),
+      tr('ग्राहक अब आपकी प्रोफाइल पर काम का वीडियो देख सकते हैं।', 'Customers can now view your work video on your profile.', 'Customers ab aapka kaam video dekh sakte hain.'),
+      'success'
+    );
+  };
+
+  const handleDeleteWorkVideo = async (vidId: string) => {
+    const existingVideos: any[] = Array.isArray((contractor as any).videos) ? (contractor as any).videos : [];
+    const updatedVideos = existingVideos.filter((v: any) => (v.id || v.url) !== vidId);
+    const res = await ApiService.updateContractorProfile(contractor.id, { videos: updatedVideos });
+    if (res?.success !== false) {
+      onUpdateContractorProfile({ videos: updatedVideos } as any);
+      showAppToast(tr('वीडियो हटाया गया', 'Video Removed', 'Video Removed'), '', 'info');
+    }
+  };
+
   const escrowTotal = jobRequests
     .filter((j) => (!j.contractorId || j.contractorId === contractor.id) && j.status === 'ACCEPTED')
     .reduce((sum, j) => sum + (Number(j.budgetOffer) || 0), 0);
@@ -519,13 +588,67 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           </Text>
           <Text style={{ fontSize: 12, color: modStatus === 'SUSPENDED' ? '#7F1D1D' : '#78350F', lineHeight: 17 }}>
             {tr(
-              'जब तक एडमिन आपके KYC दस्तावेज़ व प्रोफाइल को सत्यापित (Approve) नहीं करते, आपकी प्रोफाइल ग्राहकों की खोज में लाइव नहीं दिखेगी। तब तक आप अपनी फोटो और दरें तैयार कर सकते हैं।',
-              'Your profile stays hidden from customers until Super Admin verifies your KYC & approves your account. Meanwhile you can update your rates and work photos.',
-              'Jab tak Admin aapka KYC verify karke Approve nahi karte, profile customers ko nahi dikhegi. Tab tak aap rates aur work photos set kar sakte hain.'
+              'जब तक एडमिन आपके KYC दस्तावेज़ व प्रोफाइल को सत्यापित (Approve) नहीं करते, आपकी प्रोफाइल ग्राहकों की खोज में लाइव नहीं दिखेगी। तब तक आप अपनी फोटो, वीडियो और दरें तैयार कर सकते हैं।',
+              'Your profile stays hidden from customers until Super Admin verifies your KYC & approves your account. Meanwhile you can update your rates, photos, and videos.',
+              'Jab tak Admin aapka KYC verify karke Approve nahi karte, profile customers ko nahi dikhegi. Tab tak aap rates aur work photos/videos set kar sakte hain.'
             )}
           </Text>
         </View>
       )}
+
+      {/* B2B / Turnkey Agency RoleMode Banner (Table B/C Parity: Work Giver / Taker / Both) */}
+      {(() => {
+        const rm = String((contractor as any).roleMode || currentUser?.roleMode || '').toUpperCase();
+        const legal = (contractor as any).legalEntityType || currentUser?.legalEntityType || '';
+        const ind = (contractor as any).industry || currentUser?.industry || '';
+        if (!rm && !legal) return null;
+        const rmLabel =
+          rm === 'GIVER'
+            ? tr('काम देने वाली एजेंसी (Work Giver / Sub-Contract Poster)', 'Work Giver (Hiring Teams)', 'Work Giver Agency')
+            : rm === 'BOTH'
+            ? tr('ठेकेदार + काम देने वाली एजेंसी (Both Taker & Giver)', 'Contractor & Work Giver (Both)', 'Both Taker & Giver')
+            : tr('काम लेने वाला पार्टनर (Service Provider / Taker)', 'Work Taker (Service Provider)', 'Work Taker Partner');
+        return (
+          <View
+            style={{
+              backgroundColor: rm === 'GIVER' ? '#EEF2FF' : '#ECFEFF',
+              borderWidth: 1,
+              borderColor: rm === 'GIVER' ? '#C7D2FE' : '#A5F3FC',
+              borderRadius: 12,
+              padding: 11,
+              marginBottom: 12,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                🏢 {rmLabel}
+              </Text>
+              {Boolean(legal || ind) && (
+                <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
+                  {[legal, ind].filter(Boolean).join(' • ')}
+                </Text>
+              )}
+            </View>
+            {(rm === 'GIVER' || rm === 'BOTH') && (
+              <TouchableOpacity
+                style={{ backgroundColor: '#4338CA', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                onPress={() => {
+                  if (typeof window !== 'undefined') window.location.hash = '#/post_job';
+                }}
+              >
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                  + {tr('काम पोस्ट करें / टीम हायर करें', 'Post Work / Hire', '+ Post Job')}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        );
+      })()}
 
       {/* Dedicated Karigar Live Nearby Quick Service Alerts */}
       <View style={[styles.sectionContainer, { marginBottom: 12, borderWidth: 1.5, borderColor: '#EA580C' }]}>
@@ -908,6 +1031,93 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             </View>
           ))}
         </ScrollView>
+
+        {/* FE-27: Work Portfolio Video / Reel Uploader */}
+        <View style={{ marginTop: 14, borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 12 }}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Ionicons name="videocam" size={18} color="#EA580C" />
+              <Text style={styles.sectionTitle}>
+                {tr('काम के वीडियो / रील्स', 'Work Portfolio Videos', 'Kaam Ke Videos')} ({Array.isArray((contractor as any).videos) ? (contractor as any).videos.length : 0})
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={[styles.addPhotoBtn, { backgroundColor: '#FFF7ED', borderColor: '#FDBA74' }]}
+              onPress={() => setShowAddVideoModal(!showAddVideoModal)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.addPhotoBtnText, { color: '#C2410C' }]}>
+                {showAddVideoModal ? tr('बंद करें', 'Close', 'Band Karein') : tr('+ वीडियो जोड़ें', '+ Add Video', '+ Video Jodein')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {showAddVideoModal && (
+            <View style={[styles.addPhotoFormBox, { marginTop: 8, borderColor: '#FDBA74' }]}>
+              <Text style={styles.inputLabel}>{tr('वीडियो का शीर्षक:', 'Video Title:', 'Video Title:')}</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder={tr('उदा. वॉर्डरोब फिनिशिंग वॉकथ्रू', 'e.g. Wardrobe & Ceiling Walkthrough', 'e.g. Work Demo Video')}
+                value={newVideoTitle}
+                onChangeText={setNewVideoTitle}
+              />
+              <TouchableOpacity
+                style={[styles.addPhotoBtn, { alignItems: 'center', paddingVertical: 10, marginTop: 8, marginBottom: 8, backgroundColor: '#FFF7ED' }]}
+                onPress={() => void handleUploadWorkVideo()}
+                disabled={isUploadingWorkVideo}
+              >
+                <Text style={[styles.addPhotoBtnText, { color: '#C2410C' }]}>
+                  {isUploadingWorkVideo
+                    ? tr('वीडियो अपलोड हो रहा है...', 'Uploading video...', 'Uploading...')
+                    : tr('🎬 गैलरी से काम का वीडियो चुनें (< 25MB)', '🎬 Pick Work Video (< 25MB)', '🎬 Video Chunein (< 25MB)')}
+                </Text>
+              </TouchableOpacity>
+              {Boolean(newVideoUrl) && (
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#047857', marginBottom: 8 }}>
+                  ✓ {tr('वीडियो तैयार है — पब्लिश बटन दबाएं', 'Video uploaded — click Publish below', 'Video ready!')}
+                </Text>
+              )}
+              <TouchableOpacity style={[styles.publishPhotoBtn, { backgroundColor: '#EA580C' }]} onPress={() => void handleAddWorkVideo()}>
+                <Text style={styles.publishPhotoBtnText}>
+                  {tr('वीडियो प्रोफ़ाइल पर पब्लिश करें ✓', 'Publish Video to Profile ✓', 'Video Publish Karein ✓')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {Array.isArray((contractor as any).videos) && (contractor as any).videos.length > 0 && (
+            <View style={{ gap: 6, marginTop: 8 }}>
+              {(contractor as any).videos.map((v: any, vi: number) => (
+                <View
+                  key={v.id || vi}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    backgroundColor: '#FFF7ED',
+                    borderRadius: 10,
+                    padding: 10,
+                    borderWidth: 1,
+                    borderColor: '#FED7AA',
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                      🎬 {v.title || `Work Video ${vi + 1}`}
+                    </Text>
+                    <Text style={{ fontSize: 10.5, color: '#64748B' }}>{v.date || ''}</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => void handleDeleteWorkVideo(v.id || v.url)}
+                    style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: '#FEE2E2' }}
+                  >
+                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#B91C1C' }}>🗑️</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
       </View>
 
       {/* Live Self-Priced Rate Card Editor */}

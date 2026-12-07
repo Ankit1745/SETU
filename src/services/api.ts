@@ -279,6 +279,48 @@ export const ApiService = {
     });
   },
 
+  registerEmail: async (payload: {
+    email: string;
+    password: string;
+    phone: string;
+    fullName?: string;
+    role?: 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR';
+  }) => {
+    return ApiService.requestJson('/auth/register-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  loginPassword: async (identifier: string, password: string) => {
+    return ApiService.requestJson('/auth/login-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, email: identifier.includes('@') ? identifier : undefined, phone: identifier.includes('@') ? undefined : identifier, password }),
+    });
+  },
+
+  refreshAuthToken: async (refreshToken: string) => {
+    return ApiService.requestJson('/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  },
+
+  registerPushToken: async (token: string, platform: string) => {
+    return ApiService.requestJson('/auth/push-token', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ token, platform }),
+    });
+  },
+
+  getMasterData: async (locale: 'hi' | 'en' | 'hinglish' = 'hi') => {
+    return ApiService.requestJson(`/master-data?locale=${encodeURIComponent(locale)}`, {}, 10000);
+  },
+
   deleteAccount: async () => {
     return ApiService.requestJson('/auth/account', {
       method: 'DELETE',
@@ -486,7 +528,7 @@ export const ApiService = {
   uploadFile: async (
     base64Data: string,
     filename = 'site_media.jpg',
-    type: 'portfolio' | 'kyc' | 'avatar' | 'shop' | 'room' | 'booking' | 'progress' | 'dispute' | 'chat' = 'portfolio',
+    type: 'portfolio' | 'kyc' | 'avatar' | 'shop' | 'room' | 'booking' | 'progress' | 'dispute' | 'chat' | 'license' | 'banner' | 'video' = 'portfolio',
     isPrivate = false,
     scopeId = ''
   ) => {
@@ -1968,6 +2010,14 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     if (params.maxPrice) qs.set('maxPrice', String(params.maxPrice));
     if (params.sort) qs.set('sort', params.sort);
     return ApiService.requestJson(`/search?${qs.toString()}`, {}, 12000);
+  },
+
+  getMySupplierProfile: async () => {
+    return ApiService.requestJson('/suppliers/me', { headers: ApiService.getHeaders() }, 10000);
+  },
+
+  getSupplierById: async (id: string) => {
+    return ApiService.requestJson(`/suppliers/${encodeURIComponent(id)}`, {}, 10000);
   },
 
   getContractorById: async (id: string) => {

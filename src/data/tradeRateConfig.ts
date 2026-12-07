@@ -2939,12 +2939,13 @@ export function normalizeTradeCategory(input: string = ''): CanonicalTradeId {
   if (s.includes('tent') || s.includes('mandap') || s.includes('टेंट') || s.includes('डेकोर') || s.includes('पंडाल') || s.includes('planner') || s.includes('band')) return 'wedding_tent';
   if (s.includes('paint') || s.includes('पेंटर') || s.includes('पुट्टी')) return 'painter';
   if (s.includes('electr') || s.includes('इलेक्ट्र') || s.includes('बिजली') || s.includes('वायर') || s.includes('cctv')) return 'electrician';
+  if (s.includes('carpenter') || s.includes('बढ़ई') || s.includes('बढई') || s.includes('फर्नीचर') || s.includes('wood') || s.includes('modular') || s.includes('ply')) return 'carpenter';
   if (s.includes('plumb') || s.includes('प्लंबर') || s.includes('नल')) return 'plumber';
-  if (s.includes('mason') || s.includes('मिस्त्री') || s.includes('राजमिस्त्री') || s.includes('मकान') || s.includes('architect')) return 'mason';
-  if (s.includes('carpenter') || s.includes('बढ़ई') || s.includes('फर्नीचर')) return 'carpenter';
+  if (s.includes('electr') || s.includes('इलेक्ट्र') || s.includes('बिजली') || s.includes('वायर') || s.includes('cctv')) return 'electrician';
+  if (s.includes('mason') || s.includes('राजमिस्त्री') || s.includes('मकान') || s.includes('architect') || s.includes('मिस्त्री') || s.includes('civil') || s.includes('निर्माण')) return 'mason';
   if (s.includes('general') || s.includes('handyman')) return 'general';
 
-  return 'mason';
+  return 'general';
 }
 
 export function getTradeRateProfile(categoryOrTrade: string = ''): TradeRateProfile {

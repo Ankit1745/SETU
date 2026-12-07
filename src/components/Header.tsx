@@ -32,6 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
   user,
   language,
+  onSelectLanguage,
   activeTab = 'home',
   onTabPress,
   unreadNotifications = 0,
@@ -135,6 +136,51 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           <View style={[styles.actionsRight, isTightMobile && { gap: 6 }]}>
+            {isTabletOrDesktop && onSelectLanguage && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: colors.cardBorder,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                  padding: 2,
+                  gap: 2,
+                }}
+              >
+                {([
+                  { id: 'hi', label: 'हिं' },
+                  { id: 'en', label: 'EN' },
+                  { id: 'hinglish', label: 'Hing' },
+                ] as const).map((opt) => {
+                  const active = language === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      onPress={() => onSelectLanguage(opt.id)}
+                      activeOpacity={0.85}
+                      style={{
+                        paddingHorizontal: 7,
+                        paddingVertical: 4,
+                        borderRadius: 8,
+                        backgroundColor: active ? '#EA580C' : 'transparent',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          fontWeight: '800',
+                          color: active ? '#FFFFFF' : colors.textSecondary,
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
             <TouchableOpacity
               style={[
                 styles.iconActionBtn,

@@ -24,6 +24,20 @@ import { FullPageOverlay } from './FullPageOverlay';
 import { AIVoiceFormAssistant, ParsedAiFormFields } from './AIVoiceFormAssistant';
 import { SetuIcon } from './SetuIcon';
 import {
+  CONTRACTOR_ROLE_MODES,
+  LEGAL_ENTITY_TYPES,
+  COMPANY_INDUSTRIES,
+  SELLER_SCALES,
+  getEntityKycRuleForContractor,
+  getSellerScaleMeta,
+  validatePartnerKycFields,
+  ContractorRoleMode,
+  LegalEntityType,
+  SellerScaleType,
+} from '../../shared/kycValidators';
+
+const EMERGENCY_QUICK_TRADES = new Set(['plumber', 'electrician', 'ac_repair', 'carpenter']);
+import {
   ORDERED_15_TRADES,
   getTradeRateProfile,
 } from '../data/tradeRateConfig';
@@ -101,7 +115,9 @@ interface PartnerRegistrationModalProps {
   initialTier?: PartnerTierType;
   language?: Language;
   onClose: () => void;
-  onRegistrationComplete: (partnerData: any) => Promise<boolean> | boolean | void;
+  onRegistrationComplete: (
+    partnerData: any
+  ) => Promise<boolean | { ok: boolean; applicationRefId?: string; setuId?: string }> | boolean | void;
 }
 
 export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> = ({
@@ -128,10 +144,28 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [currentStep, setCurrentStep] = useState<number>(initialMatchedDraft?.currentStep || 1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const scrollViewRef = useRef<any>(null);
+  const [submittedSuccessInfo, setSubmittedSuccessInfo] = useState<{
+    applicationRefId: string;
+    setuId?: string;
+    tierLabel: string;
+    name: string;
+  } | null>(null);
 
-  // STEP 1: Basic Info & Hierarchical Main/Subcategory Trade / Turnkey / Store
+  // STEP 1: Basic Info, Optional Email+Password, Company RoleMode/LegalEntity/Industry & SellerScale
   const [fullName, setFullName] = useState(initialMatchedDraft?.fullName || '');
   const [phone, setPhone] = useState(initialMatchedDraft?.phone || '');
+  const [optionalEmail, setOptionalEmail] = useState('');
+  const [optionalPassword, setOptionalPassword] = useState('');
+  const [roleMode, setRoleMode] = useState<ContractorRoleMode>('TAKER');
+  const [legalEntityType, setLegalEntityType] = useState<LegalEntityType>('INDIVIDUAL');
+  const [companyIndustryId, setCompanyIndustryId] = useState<string>(COMPANY_INDUSTRIES[0].id);
+  const [companySubId, setCompanySubId] = useState<string>(COMPANY_INDUSTRIES[0].subs[0].id);
+  const [neededWorkersScope, setNeededWorkersScope] = useState<string>('');
+  const [sellerScale, setSellerScale] = useState<SellerScaleType>('UNREGISTERED');
+  const [registrationNumber, setRegistrationNumber] = useState('');
+  const [confirmBankAccount, setConfirmBankAccount] = useState('');
+  const [tradeLicenseUrl, setTradeLicenseUrl] = useState('');
   const [avatarUrl, setAvatarUrl] = useState(initialMatchedDraft?.avatarUrl || '');
   const [selectedMainCatId, setSelectedMainCatId] = useState<string>(
     initialMatchedDraft?.selectedMainCatId || SERVICE_CATEGORIES[0].id
@@ -169,18 +203,20 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     initialMatchedDraft?.vendorCategoryId || SUPPLIER_STORE_CATEGORIES[0].id
   );
   const [storeName, setStoreName] = useState(initialMatchedDraft?.storeName || '');
-  const [city, setCity] = useState(initialMatchedDraft?.city || 'भोपाल');
-  const [locality, setLocality] = useState(initialMatchedDraft?.locality || 'एमपी नगर');
+  // FE-08: Do NOT pre-fill Bhopal / MP Nagar by default; let user type or tap GPS
+  const [city, setCity] = useState(initialMatchedDraft?.city || '');
+  const [locality, setLocality] = useState(initialMatchedDraft?.locality || '');
   const [pinCode, setPinCode] = useState('');
   const [selectedExtraServices, setSelectedExtraServices] = useState<string[]>([]);
-  const [quickServiceEnabled, setQuickServiceEnabled] = useState(resolvedIncomingTier === 'SKILLED_WORKER');
+  const [quickServiceEnabled, setQuickServiceEnabled] = useState(false);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
 
   // STEP 2: Identity & KYC Verification (SETU Verified Pro)
   const [aadhaarNumber, setAadhaarNumber] = useState('');
   const [panNumber, setPanNumber] = useState('');
   const [gstNumber, setGstNumber] = useState('');
-  const [noCriminalRecord, setNoCriminalRecord] = useState(true);
+  // FE-15: Legal compliance — Self declaration starts unchecked (false)
+  const [noCriminalRecord, setNoCriminalRecord] = useState(false);
   const [aadhaarPhotoUrl, setAadhaarPhotoUrl] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
@@ -268,6 +304,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     setHelperRate('');
     setThekaRate('');
     setTradeFieldValues({});
+    if (!EMERGENCY_QUICK_TRADES.has(sub.canonicalTradeId)) {
+      setQuickServiceEnabled(false);
+    }
   }, []);
 
   const switchPartnerTier = useCallback((nextTier: PartnerTierType, resetStep = true) => {
@@ -276,6 +315,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     if (nextTier === 'TURNKEY_CONTRACTOR') {
       const tk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) || TURNKEY_ATOZ_CATEGORIES[0];
       applySelectedTurnkey(tk);
+      setQuickServiceEnabled(false);
+      setLegalEntityType('SOLE_PROPRIETORSHIP');
     } else if (nextTier === 'SKILLED_WORKER') {
       const main = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId) || SERVICE_CATEGORIES[0];
       const sub = main.subcategories.find((s) => s.id === selectedSubCatId) || main.subcategories[0];
@@ -283,6 +324,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       setIncludesMaterialSupply(false);
     } else {
       setIncludesMaterialSupply(true);
+      setQuickServiceEnabled(false);
     }
   }, [applySelectedSubcategory, applySelectedTurnkey, selectedMainCatId, selectedSubCatId, selectedTurnkeyId]);
 
@@ -419,7 +461,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [workPhotoUrl, setWorkPhotoUrl] = useState('');
   const [extraPortfolioPhotos, setExtraPortfolioPhotos] = useState<{ id: string; title: string; imageUrl: string }[]>([]);
 
-  const handlePickImage = async (type: 'avatar' | 'aadhaar' | 'work', fromCamera = false) => {
+  const handlePickImage = async (type: 'avatar' | 'aadhaar' | 'work' | 'license', fromCamera = false) => {
     setIsUploading(true);
     try {
       const picked = fromCamera ? await capturePhotoFromCamera() : await pickImageFromGallery();
@@ -428,8 +470,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
         return;
       }
 
-      const isKyc = type === 'aadhaar';
-      const folder = isKyc ? 'kyc' : type === 'avatar' ? 'avatar' : 'portfolio';
+      const isKyc = type === 'aadhaar' || type === 'license';
+      const folder = type === 'aadhaar' ? 'kyc' : type === 'license' ? 'license' : type === 'avatar' ? 'avatar' : 'portfolio';
       const uploadRes = await ApiService.uploadFile(
         picked.base64,
         picked.name || (isKyc ? 'kyc_document.jpg' : type === 'avatar' ? 'profile_photo.jpg' : 'work_photo.jpg'),
@@ -440,7 +482,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       setIsUploading(false);
       if (uploadRes && uploadRes.success) {
         const fileRef = isKyc ? (uploadRes.privateRef || uploadRes.filename) : (uploadRes.fullUrl || uploadRes.url);
-        if (isKyc) {
+        if (type === 'license') {
+          setTradeLicenseUrl(fileRef);
+          showAppAlert('✅ प्रमाणपत्र अपलोड हुआ', 'आपका ITI / ट्रेड लाइसेंस सुरक्षित अपलोड हो गया है।');
+        } else if (type === 'aadhaar') {
           setAadhaarPhotoUrl(fileRef);
           showAppAlert('✅ केवाईसी दस्तावेज सुरक्षित', 'आपका पहचान पत्र सुरक्षित प्राइवेट स्टोरेज में अपलोड हो गया है। केवल अधिकृत एडमिन सत्यापन हेतु देख सकते हैं।');
         } else if (type === 'avatar') {
@@ -483,7 +528,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     }
   };
 
-  const totalSteps = partnerType === 'CONTRACTOR' ? 5 : 4;
+  // FE-11: All 3 tiers now include Photo Upload Step 4 + Bank Step 5 (totalSteps = 5)
+  const totalSteps = 5;
 
   const parseSafeOptionalRate = (raw: string): number | null | 'INVALID' => {
     if (!raw.trim()) return null;
@@ -580,6 +626,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
         errs.phone = pickLang(language, 'मान्य 10-अंकीय भारतीय मोबाइल नंबर (6-9 से शुरू) दर्ज करें।', 'Enter valid 10-digit Indian mobile starting 6-9.', 'Valid 10-digit mobile (6-9 se shuru) daalein.');
       }
+      if (optionalEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(optionalEmail.trim())) {
+        errs.optionalEmail = pickLang(language, 'अमान्य ईमेल पता।', 'Invalid email format.', 'Email galat hai.');
+      }
+      if (optionalPassword && optionalPassword.length < 6) {
+        errs.optionalPassword = pickLang(language, 'पासवर्ड कम से कम 6 अक्षरों का रखें।', 'Password must be at least 6 chars.', 'Password min 6 chars.');
+      }
       const activeMain = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId);
       const activeSub = activeMain?.subcategories.find((s) => s.id === selectedSubCatId);
       if (
@@ -600,86 +652,110 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       }
       if (Object.keys(errs).length > 0) {
         setFieldErrors(errs);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
         return;
       }
     } else if (currentStep === 2) {
-      if (partnerType === 'CONTRACTOR') {
-        const aadhaarDigits = aadhaarNumber.replace(/\D/g, '');
-        if (aadhaarDigits.length !== 12) {
-          errs.aadhaarNumber = pickLang(language, 'सही 12 अंकों का आधार नंबर दर्ज करें।', 'Enter valid 12-digit Aadhaar number.', '12-digit Aadhaar number daalein.');
-        }
-        if (!noCriminalRecord) {
-          errs.noCriminalRecord = pickLang(language, 'स्वच्छ पृष्ठभूमि घोषणा स्वीकार करना अनिवार्य है।', 'Please accept the self-declaration.', 'Self declaration tick karein.');
-        }
-      } else {
-        const gstClean = gstNumber.trim().toUpperCase();
-        const panClean = panNumber.trim().toUpperCase();
-        const panValid = /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(panClean);
-        const gstValid = /^[0-9A-Z]{15}$/.test(gstClean);
-        if (!gstValid && !panValid) {
-          errs.gstPan = pickLang(language, 'वैध 15-अंकीय GSTIN अथवा 10-अंकीय PAN नंबर दर्ज करें।', 'Enter valid 15-char GSTIN or 10-char PAN.', 'Valid GSTIN ya PAN daalein.');
-        }
+      const kycCheck = validatePartnerKycFields({
+        partnerTier,
+        role: partnerType,
+        legalEntityType,
+        sellerScale,
+        aadhaarNumber,
+        panNumber,
+        gstin: gstNumber,
+        registrationNumber,
+      });
+      for (const k of ['aadhaarNumber', 'panNumber', 'gstin', 'registrationNumber']) {
+        if (kycCheck.errors[k]) errs[k] = kycCheck.errors[k];
+      }
+      if (partnerType === 'CONTRACTOR' && !noCriminalRecord) {
+        errs.noCriminalRecord = pickLang(language, 'स्वच्छ पृष्ठभूमि घोषणा स्वीकार करना अनिवार्य है।', 'Please accept the self-declaration.', 'Self declaration tick karein.');
       }
       if (Object.keys(errs).length > 0) {
         setFieldErrors(errs);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
         return;
       }
     } else if (currentStep === 3) {
       if (partnerType === 'CONTRACTOR') {
-        if (!selectedPrimaryModeId) {
-          setFieldErrors({ rateMode: pickLang(language, 'कृपया मुख्य दर तरीका चुनें।', 'Select primary rate mode.', 'Rate mode chunein.') });
-          return;
-        }
-        for (const field of activeTradeProfile.contractorFields) {
-          const isMandatory =
-            Boolean(field.alwaysMandatory) ||
-            Boolean(field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId));
-          const rawVal = (tradeFieldValues[field.key] || '').trim();
-
-          if (isMandatory && !rawVal) {
-            setFieldErrors({ [field.key]: `"${field.labelHi.replace(' *', '')}" अनिवार्य है।` });
-            showAppAlert('अनिवार्य दर जानकारी (*)', `"${field.labelHi.replace(' *', '')}" भरना इस श्रेणी के लिए अनिवार्य है।`);
+        if (partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER') {
+          if (neededWorkersScope.trim().length < 3) {
+            setFieldErrors({ neededWorkersScope: 'कृपया बताएं आपको किस श्रेणी के कारीगर या एजेंसी की आवश्यकता है।' });
+            scrollViewRef.current?.scrollTo({ y: 0, animated: true });
             return;
           }
+        } else {
+          if (!selectedPrimaryModeId) {
+            setFieldErrors({ rateMode: pickLang(language, 'कृपया मुख्य दर तरीका चुनें।', 'Select primary rate mode.', 'Rate mode chunein.') });
+            scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+            return;
+          }
+          // FE-14 & FE-07: Require ONLY selectedPrimaryModeId fields + validate positive rate (> 0) with inline error & scroll
+          for (const field of activeTradeProfile.contractorFields) {
+            const matchesSelectedPrimary = Boolean(
+              field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId)
+            );
+            const rawVal = (tradeFieldValues[field.key] || '').trim();
 
-          if (rawVal && field.isNumeric) {
-            const num = Number(rawVal);
-            if (!Number.isFinite(num) || num <= 0) {
-              setFieldErrors({ [field.key]: 'केवल धनात्मक संख्या (> 0) दर्ज करें।' });
+            if (matchesSelectedPrimary && !rawVal) {
+              setFieldErrors({ [field.key]: `"${field.labelHi.replace(' *', '')}" भरना अनिवार्य है।` });
+              scrollViewRef.current?.scrollTo({ y: 0, animated: true });
               return;
             }
-            if (field.min !== undefined && num < field.min) {
-              setFieldErrors({ [field.key]: `न्यूनतम ${field.min} (${field.unitHi}) आवश्यक है।` });
-              return;
-            }
-            if (field.max !== undefined && num > field.max) {
-              setFieldErrors({ [field.key]: `अधिकतम ${field.max} (${field.unitHi}) तक मान्य है।` });
-              return;
+
+            if (rawVal && field.isNumeric) {
+              const num = Number(rawVal);
+              if (!Number.isFinite(num) || num <= 0) {
+                setFieldErrors({ [field.key]: '0 या नकारात्मक दर मान्य नहीं — कृपया ₹ > 0 दर्ज करें।' });
+                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+                return;
+              }
+              if (field.min !== undefined && num < field.min) {
+                setFieldErrors({ [field.key]: `न्यूनतम ${field.min} (${field.unitHi}) आवश्यक है।` });
+                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+                return;
+              }
+              if (field.max !== undefined && num > field.max) {
+                setFieldErrors({ [field.key]: `अधिकतम ${field.max} (${field.unitHi}) तक मान्य है।` });
+                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+                return;
+              }
             }
           }
         }
       } else {
         const radiusNum = Number(deliveryRadiusKm);
         if (!Number.isFinite(radiusNum) || radiusNum <= 0) {
-          showAppAlert('अनिवार्य जानकारी (*)', 'कृपया डिलीवरी दायरा (Km > 0) दर्ज करें।');
+          setFieldErrors({ deliveryRadiusKm: 'कृपया डिलीवरी दायरा (Km > 0) दर्ज करें।' });
+          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
           return;
         }
       }
-    } else if (currentStep === 4 && partnerType === 'CONTRACTOR') {
-      // Work photo & title are optional during fast onboarding; validate URL if entered
+    } else if (currentStep === 4) {
       const candidateUrl = workPhotoUrl.trim();
       if (candidateUrl && !candidateUrl.startsWith('/uploads/') && !/^https:\/\//i.test(candidateUrl)) {
-        showAppAlert('अमान्य फोटो लिंक', 'कृपया वैध HTTPS इमेज URL डालें अथवा ऊपर बटन से असली फोटो अपलोड करें।');
+        setFieldErrors({ workPhotoUrl: 'कृपया वैध HTTPS इमेज URL डालें या ऊपर बटन से फोटो चुनें।' });
         return;
       }
     } else if (currentStep === totalSteps) {
-      // Bank details & UPI are OPTIONAL now — only validate format if user partially entered them
-      if (upiId.trim() && (!upiId.trim().includes('@') || upiId.trim().length < 5)) {
-        showAppAlert('अमान्य UPI ID', 'यदि आप UPI जोड़ रहे हैं तो सही UPI ID (उदा. name@okaxis) दर्ज करें या खाली छोड़ दें।');
-        return;
+      const bankCheck = validatePartnerKycFields({
+        partnerTier,
+        role: partnerType,
+        legalEntityType,
+        sellerScale,
+        bankAccount: bankAccountNumber,
+        confirmBankAccount,
+        ifscCode,
+        upiId,
+      });
+      const bankErrs: Record<string, string> = {};
+      for (const k of ['bankAccount', 'confirmBankAccount', 'ifscCode', 'upiId']) {
+        if (bankCheck.errors[k]) bankErrs[k] = bankCheck.errors[k];
       }
-      if (ifscCode.trim() && ifscCode.trim().length !== 11) {
-        showAppAlert('अमान्य IFSC कोड', 'IFSC कोड ठीक 11 अक्षर/अंकों का होता है (या इसे अभी खाली छोड़ें)।');
+      if (Object.keys(bankErrs).length > 0) {
+        setFieldErrors(bankErrs);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
         return;
       }
     }
@@ -745,15 +821,29 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     const newPartner = {
       name: fullName.trim(),
       phone: cleanPhone,
+      email: optionalEmail.trim().toLowerCase() || undefined,
+      password: optionalPassword || undefined,
       role: partnerType,
       partnerTier,
+      roleMode: partnerTier === 'TURNKEY_CONTRACTOR' ? roleMode : 'TAKER',
+      legalEntityType: partnerTier === 'TURNKEY_CONTRACTOR' ? legalEntityType : 'INDIVIDUAL',
+      sellerScale: partnerTier === 'SUPPLIER' ? sellerScale : undefined,
+      industry: partnerTier === 'TURNKEY_CONTRACTOR' ? companyIndustryId : undefined,
+      neededWorkersScope: partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? neededWorkersScope.trim() : undefined,
+      registrationNumber: registrationNumber.trim().toUpperCase() || undefined,
+      tradeLicenseUrl: tradeLicenseUrl || undefined,
+      confirmBankAccount: confirmBankAccount.trim() || undefined,
       includesMaterialSupply:
         partnerTier === 'SUPPLIER' ? true : partnerTier === 'TURNKEY_CONTRACTOR' ? includesMaterialSupply : false,
       minProjectBudget: partnerTier === 'TURNKEY_CONTRACTOR' ? parsedMinBudget || 50000 : 0,
       category: partnerType === 'VENDOR' ? vendorCategoryId : resolvedCategory,
+      supplyCategoryId: partnerType === 'VENDOR' ? vendorCategoryId : undefined,
       services: Array.from(new Set([resolvedCategory, ...selectedExtraServices].filter(Boolean))),
       subCategories: Array.from(new Set([displaySubLabel, ...selectedExtraServices].filter(Boolean))),
-      quickServiceEnabled: partnerType === 'CONTRACTOR' ? quickServiceEnabled : false,
+      quickServiceEnabled:
+        partnerTier === 'SKILLED_WORKER' && EMERGENCY_QUICK_TRADES.has(resolvedCategory)
+          ? quickServiceEnabled
+          : false,
       mainCategory:
         partnerTier === 'TURNKEY_CONTRACTOR'
           ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर (संपूर्ण कार्य)'
@@ -767,8 +857,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
         partnerType === 'CONTRACTOR'
           ? displaySubLabel
           : storeName.trim() || `${fullName.trim()} मटेरियल स्टोर`,
-      city: city.trim() || 'भोपाल',
-      locality: locality.trim() || 'एमपी नगर',
+      city: city.trim(),
+      locality: locality.trim(),
       pinCode: pinCode.replace(/\D/g, '').slice(0, 6),
       primaryRateType: partnerType === 'CONTRACTOR' ? activeMode.primaryRateTypeLabel : 'थोक व खुदरा सप्लायर',
       primaryRateMode: partnerType === 'CONTRACTOR' ? selectedPrimaryModeId : 'supplier_catalog',
@@ -824,21 +914,24 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
     setIsSubmitting(true);
     try {
-      const ok = await onRegistrationComplete(newPartner);
-      if (ok === false) return;
+      const regResult = await onRegistrationComplete(newPartner);
+      if (regResult === false || (regResult && typeof regResult === 'object' && regResult.ok === false)) return;
       clearPartnerDraft();
       setCurrentStep(1);
-      onClose();
-      showAppAlert(
-        '🎉 आवेदन सफलतापूर्वक सबमिट हुआ!',
-        `बधाई हो ${fullName}! आपका ${
+      const refId =
+        (regResult && typeof regResult === 'object' && (regResult.applicationRefId || regResult.setuId)) ||
+        `SETU-${partnerTier === 'SUPPLIER' ? 'VEN' : partnerTier === 'TURNKEY_CONTRACTOR' ? 'AGN' : 'KRG'}-${Date.now().toString().slice(-6)}`;
+      setSubmittedSuccessInfo({
+        applicationRefId: refId,
+        setuId: regResult && typeof regResult === 'object' ? regResult.setuId : undefined,
+        tierLabel:
           partnerTier === 'TURNKEY_CONTRACTOR'
-            ? 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर'
+            ? 'टर्नकी एजेंसी / कंपनी'
             : partnerTier === 'SUPPLIER'
-            ? 'मटेरियल सप्लायर'
-            : 'सिंगल कारीगर / ठेकेदार'
-        } पंजीकरण सबमिट हो गया है और आप अपने डैशबोर्ड में प्रवेश कर रहे हैं।`
-      );
+            ? 'सप्लायर / स्टोर'
+            : 'कुशल कारीगर / विशेषज्ञ',
+        name: fullName.trim() || storeName.trim(),
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -957,7 +1050,42 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             />
           </View>
 
-          <ScrollView style={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <ScrollView ref={scrollViewRef} style={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {submittedSuccessInfo ? (
+              <View style={{ paddingVertical: 28, paddingHorizontal: 14, alignItems: 'center', gap: 14 }}>
+                <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }}>
+                  <SetuIcon name="check-circle" size={38} color="#15803D" />
+                </View>
+                <Text style={{ fontSize: 20, fontWeight: '900', color: '#0F172A', textAlign: 'center' }}>
+                  🎉 {pickLang(language, 'आवेदन सफलतापूर्वक सबमिट हुआ!', 'Application Submitted!', 'Application Submit Ho Gayi!')}
+                </Text>
+                <Text style={{ fontSize: 13.5, color: '#475569', textAlign: 'center', lineHeight: 20 }}>
+                  {submittedSuccessInfo.name} ({submittedSuccessInfo.tierLabel}) — आपका आवेदन SETU एडमिन सत्यापन के लिए प्राप्त हो गया है।
+                </Text>
+                <View style={{ backgroundColor: '#FFF7ED', borderWidth: 1.5, borderColor: '#EA580C', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 14, width: '100%', alignItems: 'center', gap: 4 }}>
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#9A3412' }}>
+                    {pickLang(language, 'आवेदन संदर्भ संख्या (Application Reference ID)', 'Application Reference ID', 'Application Reference ID')}
+                  </Text>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#EA580C', letterSpacing: 0.6 }}>
+                    {submittedSuccessInfo.applicationRefId}
+                  </Text>
+                </View>
+                <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center' }}>
+                  ⏳ स्थिति: Admin Verification Pending • सत्यापित होते ही आपको ब्लू टिक व लाइव ग्राहक लीड्स मिलेंगी।
+                </Text>
+                <TouchableOpacity
+                  style={{ backgroundColor: '#0F172A', borderRadius: 12, paddingVertical: 14, paddingHorizontal: 28, width: '100%', alignItems: 'center' }}
+                  onPress={() => {
+                    setSubmittedSuccessInfo(null);
+                    onClose();
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
+                    {pickLang(language, 'पार्टनर डैशबोर्ड खोलें ➔', 'Open Partner Dashboard ➔', 'Dashboard Kholein ➔')}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
             {/* ================= STEP 1: BASIC INFO & TRADE ================= */}
             {currentStep === 1 && (
               <View>
@@ -1017,6 +1145,39 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 </View>
                 {fieldErrors.phone ? <Text style={styles.inlineErrorText}>{fieldErrors.phone}</Text> : null}
 
+                {/* BE-01: Optional Email + Password for direct backup login */}
+                <View style={[styles.row, { marginTop: 4 }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.label}>ईमेल (लॉगिन बैकअप - ऐच्छिक):</Text>
+                    <TextInput
+                      style={[styles.input, Boolean(fieldErrors.optionalEmail) && styles.inputError]}
+                      placeholder="partner@email.com"
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      value={optionalEmail}
+                      onChangeText={(v) => {
+                        setOptionalEmail(v);
+                        if (fieldErrors.optionalEmail) setFieldErrors((p) => ({ ...p, optionalEmail: '' }));
+                      }}
+                    />
+                    {fieldErrors.optionalEmail ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalEmail}</Text> : null}
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 10 }}>
+                    <Text style={styles.label}>पासवर्ड बनाएं (ऐच्छिक):</Text>
+                    <TextInput
+                      style={[styles.input, Boolean(fieldErrors.optionalPassword) && styles.inputError]}
+                      placeholder="कम से कम 6 अक्षर"
+                      secureTextEntry
+                      value={optionalPassword}
+                      onChangeText={(v) => {
+                        setOptionalPassword(v);
+                        if (fieldErrors.optionalPassword) setFieldErrors((p) => ({ ...p, optionalPassword: '' }));
+                      }}
+                    />
+                    {fieldErrors.optionalPassword ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalPassword}</Text> : null}
+                  </View>
+                </View>
+
                 {/* Profile Photo / Selfie Upload */}
                 <Text style={styles.label}>आपकी असली प्रोफाइल फोटो / सेल्फी (ऐच्छिक):</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -1058,12 +1219,136 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     <View style={styles.turnkeyInfoBanner}>
                       <MaterialCommunityIcons name="crown-outline" size={18} color="#5B21B6" />
                       <Text style={styles.turnkeyInfoText}>
-                        🏢 टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी: ग्राहक आपको योजना से अंतिम हैंडओवर (सामग्री, टीम व गुणवत्ता नियंत्रण) तक संपूर्ण कार्य जिम्मेदारी सौंपते हैं।
+                        🏢 टर्नकी एजेंसी / कंपनी (4-Step B2B/B2C): चुनें कि आपको काम लेना है, देना है या दोनों, और अपनी कानूनी इकाई व इंडस्ट्री चुनें।
                       </Text>
                     </View>
 
+                    {/* TABLE B Step 1: Role Mode (Giver / Taker / Both) */}
                     <Text style={styles.label}>
-                      अपनी टर्नकी प्रोजेक्ट श्रेणी व कार्य प्रकार चुनें<Text style={styles.reqStar}> *</Text>
+                      1. आपकी कंपनी / एजेंसी क्या करना चाहती है? (Role Mode)<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <View style={{ gap: 6, marginBottom: 12 }}>
+                      {CONTRACTOR_ROLE_MODES.map((rm) => {
+                        const active = roleMode === rm.id;
+                        return (
+                          <TouchableOpacity
+                            key={rm.id}
+                            onPress={() => setRoleMode(rm.id)}
+                            style={{
+                              padding: 10,
+                              borderRadius: 10,
+                              borderWidth: 1.5,
+                              borderColor: active ? '#6D28D9' : '#CBD5E1',
+                              backgroundColor: active ? '#F5F3FF' : '#F8FAFC',
+                            }}
+                          >
+                            <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#4C1D95' : '#0F172A' }}>
+                              {rm.labelHi}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{rm.descHi}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {/* TABLE B Step 2: 9 Legal Entity Types (TPI/Audit sits in Industry, NOT here!) */}
+                    <Text style={styles.label}>
+                      2. कानूनी प्रारूप (Legal Entity Type — 9 प्रकार)<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                      {LEGAL_ENTITY_TYPES.map((ent) => {
+                        const active = legalEntityType === ent.id;
+                        return (
+                          <TouchableOpacity
+                            key={ent.id}
+                            onPress={() => setLegalEntityType(ent.id)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: active ? '#6D28D9' : '#CBD5E1',
+                              backgroundColor: active ? '#6D28D9' : '#FFFFFF',
+                            }}
+                          >
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
+                              {ent.labelHi}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {/* TABLE B Step 3: 2-Level Industry -> Sub-category */}
+                    <Text style={styles.label}>
+                      3. मुख्य इंडस्ट्री व उप-श्रेणी (2-Level Industry)<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                      {COMPANY_INDUSTRIES.map((ind) => {
+                        const active = companyIndustryId === ind.id;
+                        return (
+                          <TouchableOpacity
+                            key={ind.id}
+                            onPress={() => {
+                              setCompanyIndustryId(ind.id);
+                              const firstSub = ind.subs[0];
+                              if (firstSub) {
+                                setCompanySubId(firstSub.id);
+                                setResolvedCanonicalCat(firstSub.canonicalTradeId);
+                                setSelectedTrade(`${ind.labelHi} — ${firstSub.labelHi}`);
+                              }
+                            }}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: active ? '#0F766E' : '#CBD5E1',
+                              backgroundColor: active ? '#CCFBF1' : '#F8FAFC',
+                            }}
+                          >
+                            <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#115E59' : '#334155' }}>
+                              {ind.labelHi}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    {(() => {
+                      const activeInd = COMPANY_INDUSTRIES.find((x) => x.id === companyIndustryId) || COMPANY_INDUSTRIES[0];
+                      return (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                          {activeInd.subs.map((sub) => {
+                            const active = companySubId === sub.id;
+                            return (
+                              <TouchableOpacity
+                                key={sub.id}
+                                onPress={() => {
+                                  setCompanySubId(sub.id);
+                                  setResolvedCanonicalCat(sub.canonicalTradeId);
+                                  setSelectedTrade(`${activeInd.labelHi} — ${sub.labelHi}`);
+                                }}
+                                style={{
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 6,
+                                  borderRadius: 999,
+                                  borderWidth: 1,
+                                  borderColor: active ? '#EA580C' : '#CBD5E1',
+                                  backgroundColor: active ? '#EA580C' : '#FFFFFF',
+                                }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
+                                  {sub.labelHi}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      );
+                    })()}
+
+                    <Text style={styles.label}>
+                      4. टर्नकी प्रोजेक्ट कार्य श्रेणी (Project Catalog)<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <CascadingCategoryDropdowns
                       selectedMainId={selectedTurnkeyMainId}
@@ -1123,6 +1408,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     />
                   </View>
                 ) : partnerType === 'CONTRACTOR' ? (
+                <>
                   <View style={{ marginTop: 4 }}>
                     <CascadingCategoryDropdowns
                       selectedMainId={selectedMainCatId}
@@ -1185,23 +1471,53 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         })}
                       </View>
 
-                      <View style={[styles.toggleCard, { marginTop: 6, padding: 8 }]}>
-                        <View style={{ flex: 1 }}>
-                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
-                            ⚡ {pickLang(language, '15-मिनट क्विक सर्विस अलर्ट प्राप्त करें?', 'Receive 15-min Quick Service Alerts?', '15-min Quick Service Alerts chahiye?')}
-                          </Text>
+                      {EMERGENCY_QUICK_TRADES.has(resolvedCanonicalCat) && (
+                        <View style={[styles.toggleCard, { marginTop: 6, padding: 8 }]}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                              ⚡ {pickLang(language, '15-मिनट क्विक सर्विस अलर्ट प्राप्त करें?', 'Receive 15-min Quick Service Alerts?', '15-min Quick Service Alerts chahiye?')}
+                            </Text>
+                          </View>
+                          <Switch
+                            value={quickServiceEnabled}
+                            onValueChange={setQuickServiceEnabled}
+                            trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
+                            thumbColor={quickServiceEnabled ? '#EA580C' : '#94A3B8'}
+                          />
                         </View>
-                        <Switch
-                          value={quickServiceEnabled}
-                          onValueChange={setQuickServiceEnabled}
-                          trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
-                          thumbColor={quickServiceEnabled ? '#EA580C' : '#94A3B8'}
-                        />
-                      </View>
+                      )}
                     </View>
                   </View>
+                </>
                 ) : (
                   <>
+                    {/* FE-11 / Table A: Seller Legal Scale Selector for Conditional KYC */}
+                    <Text style={styles.label}>
+                      दुकान / कंपनी का स्केल (Seller Legal Scale चुनें)<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                      {SELLER_SCALES.map((sc) => {
+                        const active = sellerScale === sc.id;
+                        return (
+                          <TouchableOpacity
+                            key={sc.id}
+                            onPress={() => setSellerScale(sc.id)}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: active ? '#EA580C' : '#CBD5E1',
+                              backgroundColor: active ? '#FFF7ED' : '#F8FAFC',
+                            }}
+                          >
+                            <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#C2410C' : '#334155' }}>
+                              {sc.labelHi}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                     <Text style={styles.label}>
                       प्रतिष्ठान / स्टोर का पूरा नाम (Shop / Agency Name)<Text style={styles.reqStar}> *</Text>
                     </Text>
@@ -1353,138 +1669,191 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               </View>
             )}
 
-            {/* ================= STEP 2: IDENTITY & KYC ================= */}
-            {currentStep === 2 && (
-              <View>
-                <Text style={styles.stepHeader}>चरण 2: सरकारी पहचान & सुरक्षा सत्यापन (KYC)</Text>
-                <Text style={styles.stepHint}>
-                  सुरक्षित भुगतानों और ग्राहकों के भरोसे के लिए लाल * वाले फील्ड अनिवार्य हैं।
-                </Text>
-
-                {partnerType === 'CONTRACTOR' ? (
-                  <>
-                    <Text style={styles.label}>
-                      12 अंकों का आधार नंबर (Aadhaar Number)<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <TextInput
-                      style={[styles.input, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
-                      placeholder="XXXX-XXXX-XXXX"
-                      keyboardType="numeric"
-                      maxLength={14}
-                      value={aadhaarNumber}
-                      onChangeText={(v) => {
-                        setAadhaarNumber(v);
-                        if (fieldErrors.aadhaarNumber) setFieldErrors((p) => ({ ...p, aadhaarNumber: '' }));
-                      }}
-                    />
-                    {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
-
-                    {/* Real Aadhaar Document Photo Upload */}
-                    <Text style={styles.label}>📷 असली आधार कार्ड फोटो (Front / Back):</Text>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                      <TouchableOpacity
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: 6,
-                          backgroundColor: '#EEF2FF',
-                          borderWidth: 1,
-                          borderColor: '#C7D2FE',
-                          paddingHorizontal: 12,
-                          paddingVertical: 8,
-                          borderRadius: 8,
-                        }}
-                        onPress={() => handlePickImage('aadhaar')}
-                      >
-                        <Ionicons name="camera" size={16} color="#4F46E5" />
-                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#4F46E5' }}>
-                          {aadhaarPhotoUrl ? '✓ आधार फोटो बदलें' : 'आधार फोटो चुनें'}
-                        </Text>
-                      </TouchableOpacity>
-
-                      {isUploading ? (
-                        <ActivityIndicator size="small" color="#4F46E5" />
-                      ) : aadhaarPhotoUrl ? (
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }} numberOfLines={1}>
-                          🔒 आधार अपलोड हुआ: {aadhaarPhotoUrl}
-                        </Text>
-                      ) : (
-                        <Text style={{ fontSize: 11, color: '#64748B', fontStyle: 'italic' }}>
-                          फोटो जरूरी है (ब्लू टिक हेतु)
-                        </Text>
-                      )}
-                    </View>
-
-                    <Text style={styles.label}>पैन कार्ड नंबर (PAN - टैक्स & TDS हेतु):</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="ABCDE1234F (Optional)"
-                      autoCapitalize="characters"
-                      value={panNumber}
-                      onChangeText={setPanNumber}
-                    />
-
-                    {/* Police Clear Declaration */}
-                    <View style={styles.declarationBox}>
-                      <Switch
-                        value={noCriminalRecord}
-                        onValueChange={setNoCriminalRecord}
-                        trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
-                        thumbColor={noCriminalRecord ? COLORS.accent : '#94A3B8'}
-                      />
-                      <Text style={styles.declarationText}>
-                        मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा
-                        व्यवहार स्वच्छ है। (Self Declaration)<Text style={styles.reqStar}> * अनिवार्य</Text>
+                {/* ================= STEP 2: CONDITIONAL TIERED IDENTITY & KYC (Table A & Verhoeff Checksum) ================= */}
+                {currentStep === 2 && (() => {
+                  const kycRules =
+                    partnerTier === 'SUPPLIER'
+                      ? getSellerScaleMeta(sellerScale).rules
+                      : partnerTier === 'TURNKEY_CONTRACTOR'
+                      ? getEntityKycRuleForContractor(legalEntityType)
+                      : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
+                  return (
+                    <View>
+                      <Text style={styles.stepHeader}>चरण 2: सरकारी पहचान & सुरक्षा सत्यापन (KYC)</Text>
+                      <Text style={styles.stepHint}>
+                        आपके चुने गए स्केल / कानूनी प्रारूप के अनुसार * अनिवार्य दस्तावेज़ यहाँ दिखाए जा रहे हैं।
                       </Text>
+
+                      {kycRules.aadhaar !== 'NA' && (
+                        <>
+                          <Text style={styles.label}>
+                            12 अंकों का आधार नंबर (Verhoeff सत्यापित)
+                            {kycRules.aadhaar === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक — अधिकृत व्यक्ति)'}
+                          </Text>
+                          <TextInput
+                            style={[styles.input, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
+                            placeholder="उदा. 12 अंकों का सही आधार नंबर"
+                            keyboardType="numeric"
+                            maxLength={14}
+                            value={aadhaarNumber}
+                            onChangeText={(v) => {
+                              setAadhaarNumber(v);
+                              if (fieldErrors.aadhaarNumber) setFieldErrors((p) => ({ ...p, aadhaarNumber: '' }));
+                            }}
+                          />
+                          {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
+
+                          <Text style={styles.label}>📷 आधार / ID दस्तावेज फोटो (Front/Back):</Text>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+                            <TouchableOpacity
+                              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EEF2FF', borderWidth: 1, borderColor: '#C7D2FE', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+                              onPress={() => handlePickImage('aadhaar')}
+                            >
+                              <Ionicons name="camera" size={16} color="#4F46E5" />
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#4F46E5' }}>
+                                {aadhaarPhotoUrl ? '✓ दस्तावेज बदलें' : 'दस्तावेज फोटो चुनें'}
+                              </Text>
+                            </TouchableOpacity>
+                            {isUploading ? (
+                              <ActivityIndicator size="small" color="#4F46E5" />
+                            ) : aadhaarPhotoUrl ? (
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }} numberOfLines={1}>🔒 अपलोड हुआ</Text>
+                            ) : null}
+                          </View>
+                        </>
+                      )}
+
+                      <Text style={styles.label}>
+                        पैन कार्ड नंबर (PAN)
+                        {kycRules.pan === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}
+                      </Text>
+                      <TextInput
+                        style={[styles.input, Boolean(fieldErrors.panNumber) && styles.inputError]}
+                        placeholder="उदा. ABCDE1234F"
+                        autoCapitalize="characters"
+                        maxLength={10}
+                        value={panNumber}
+                        onChangeText={(v) => {
+                          setPanNumber(v.toUpperCase());
+                          if (fieldErrors.panNumber) setFieldErrors((p) => ({ ...p, panNumber: '' }));
+                        }}
+                      />
+                      {fieldErrors.panNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.panNumber}</Text> : null}
+
+                      <Text style={styles.label}>
+                        GSTIN नंबर (15 अंक)
+                        {kycRules.gstin === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}
+                      </Text>
+                      <TextInput
+                        style={[styles.input, Boolean(fieldErrors.gstin) && styles.inputError]}
+                        placeholder="उदा. 23AABCU9603R1ZM"
+                        autoCapitalize="characters"
+                        maxLength={15}
+                        value={gstNumber}
+                        onChangeText={(v) => {
+                          setGstNumber(v.toUpperCase());
+                          if (fieldErrors.gstin) setFieldErrors((p) => ({ ...p, gstin: '' }));
+                        }}
+                      />
+                      {fieldErrors.gstin ? <Text style={styles.inlineErrorText}>{fieldErrors.gstin}</Text> : null}
+
+                      {kycRules.regNo !== 'NA' && (
+                        <>
+                          <Text style={styles.label}>
+                            {partnerTier === 'SUPPLIER'
+                              ? getSellerScaleMeta(sellerScale).rules.regLabelHi || 'CIN / LLPIN / पंजीयन नंबर'
+                              : 'CIN / LLPIN / संस्था पंजीयन संख्या'}
+                            {kycRules.regNo === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}
+                          </Text>
+                          <TextInput
+                            style={[styles.input, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
+                            placeholder="उदा. U12345MP2023PTC123456 या Udyam"
+                            autoCapitalize="characters"
+                            value={registrationNumber}
+                            onChangeText={(v) => {
+                              setRegistrationNumber(v.toUpperCase());
+                              if (fieldErrors.registrationNumber) setFieldErrors((p) => ({ ...p, registrationNumber: '' }));
+                            }}
+                          />
+                          {fieldErrors.registrationNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.registrationNumber}</Text> : null}
+                        </>
+                      )}
+
+                      {partnerType === 'CONTRACTOR' && (
+                        <View style={{ marginBottom: 10 }}>
+                          <Text style={styles.label}>🎓 ITI / कौशल प्रमाणपत्र / ट्रेड लाइसेंस (वैकल्पिक — भरोसेमंद बैज हेतु):</Text>
+                          <TouchableOpacity
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ECFEFF', borderWidth: 1, borderColor: '#A5F3FC', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, alignSelf: 'flex-start' }}
+                            onPress={() => handlePickImage('license')}
+                          >
+                            <Ionicons name="ribbon-outline" size={16} color="#0E7490" />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0E7490' }}>
+                              {tradeLicenseUrl ? '✓ प्रमाणपत्र जुड़ा (बदलें)' : 'ITI / लाइसेंस अपलोड करें'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      )}
+
+                      {partnerType === 'CONTRACTOR' && (
+                        <View style={[styles.declarationBox, Boolean(fieldErrors.noCriminalRecord) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}>
+                          <Switch
+                            value={noCriminalRecord}
+                            onValueChange={(v) => {
+                              setNoCriminalRecord(v);
+                              if (fieldErrors.noCriminalRecord) setFieldErrors((p) => ({ ...p, noCriminalRecord: '' }));
+                            }}
+                            trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
+                            thumbColor={noCriminalRecord ? COLORS.accent : '#94A3B8'}
+                          />
+                          <Text style={styles.declarationText}>
+                            मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा
+                            व्यवहार स्वच्छ है। (Self Declaration)<Text style={styles.reqStar}> * अनिवार्य</Text>
+                          </Text>
+                        </View>
+                      )}
+                      {fieldErrors.noCriminalRecord ? <Text style={styles.inlineErrorText}>{fieldErrors.noCriminalRecord}</Text> : null}
+
+                      <View style={styles.kycSecurityBadge}>
+                        <Ionicons name="shield-checkmark" size={18} color="#059669" />
+                        <Text style={styles.kycSecurityText}>
+                          आपका डेटा सुरक्षित है। SETU एडमिन सत्यापन के बाद आपको &apos;वेरीफाइड प्रो&apos; ब्लू टिक मिलेगा।
+                        </Text>
+                      </View>
                     </View>
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.label}>
-                      GSTIN नंबर (15 अंक) अथवा नीचे PAN दर्ज करें<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <TextInput
-                      style={[styles.input, Boolean(fieldErrors.gstPan) && styles.inputError]}
-                      placeholder="09AAACG1234F1Z5 (यदि कम्पोजिट है तो पैन दें)"
-                      autoCapitalize="characters"
-                      value={gstNumber}
-                      onChangeText={(v) => {
-                        setGstNumber(v);
-                        if (fieldErrors.gstPan) setFieldErrors((p) => ({ ...p, gstPan: '' }));
-                      }}
-                    />
-
-                    <Text style={styles.label}>दुकानदार / प्रोपराइटर का पैन कार्ड:</Text>
-                    <TextInput
-                      style={[styles.input, Boolean(fieldErrors.gstPan) && styles.inputError]}
-                      placeholder="ABCDE1234F"
-                      autoCapitalize="characters"
-                      value={panNumber}
-                      onChangeText={(v) => {
-                        setPanNumber(v);
-                        if (fieldErrors.gstPan) setFieldErrors((p) => ({ ...p, gstPan: '' }));
-                      }}
-                    />
-                    {fieldErrors.gstPan ? <Text style={styles.inlineErrorText}>{fieldErrors.gstPan}</Text> : null}
-                  </>
-                )}
-
-                <View style={styles.kycSecurityBadge}>
-                  <Ionicons name="shield-checkmark" size={18} color="#059669" />
-                  <Text style={styles.kycSecurityText}>
-                    आपका डेटा सुरक्षित है। SETU एडमिन सत्यापन के बाद आपको &apos;वेरीफाइड प्रो&apos; ब्लू टिक मिलेगा।
-                  </Text>
-                </View>
-              </View>
-            )}
+                  );
+                })()}
 
             {/* ================= STEP 3: PROFESSION-ADAPTIVE WORKFLOW, QUOTATION & RATES ================= */}
             {currentStep === 3 && (
               <View>
                 <Text style={styles.stepHeader}>
-                  चरण 3: {archetypeSchema.badgeHi} — कार्य प्रणाली व कोटेशन
+                  चरण 3: {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? 'हायरिंग आवश्यकता (Client Scope)' : `${archetypeSchema.badgeHi} — कार्य प्रणाली व कोटेशन`}
                 </Text>
-                <Text style={styles.stepHint}>{archetypeSchema.hintHi}</Text>
+                <Text style={styles.stepHint}>
+                  {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER'
+                    ? 'चूँकि आपने "काम देना है" चुना है, इसलिए दर-कार्ड व लेबर टीम चरण छोड़ा गया है। बताएं आपको किस टीम की जरूरत है।'
+                    : archetypeSchema.hintHi}
+                </Text>
+
+                {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? (
+                  <View style={{ backgroundColor: '#F5F3FF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#DDD6FE', gap: 10 }}>
+                    <Text style={styles.label}>
+                      किस श्रेणी के कारीगर, सर्वेयर या टर्नकी एजेंसी की ज़रूरत है?<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <TextInput
+                      style={[styles.input, { minHeight: 86, textAlignVertical: 'top' }, Boolean(fieldErrors.neededWorkersScope) && styles.inputError]}
+                      multiline
+                      placeholder="उदा. हमें भोपाल और इंदौर में रिटेल स्टोर मिस्ट्री ऑडिट व इलेक्ट्रिकल फिट-आउट के लिए टीमें हायर करनी हैं..."
+                      value={neededWorkersScope}
+                      onChangeText={(v) => {
+                        setNeededWorkersScope(v);
+                        if (fieldErrors.neededWorkersScope) setFieldErrors((p) => ({ ...p, neededWorkersScope: '' }));
+                      }}
+                    />
+                    {fieldErrors.neededWorkersScope ? <Text style={styles.inlineErrorText}>{fieldErrors.neededWorkersScope}</Text> : null}
+                  </View>
+                ) : (
+                <>
 
                 {/* Profession-Adaptive Identity & Quotation Schema Card */}
                 <View style={styles.archetypeStep3Card}>
@@ -1736,13 +2105,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                       {/* Dynamic Trade-Specific Rate Entries */}
                       {activeTradeProfile.contractorFields.map((field) => {
-                        const isMandatory =
-                          Boolean(field.alwaysMandatory) ||
-                          Boolean(
-                            field.mandatoryWhenModes &&
-                              field.mandatoryWhenModes.includes(selectedPrimaryModeId)
-                          );
+                        const isMandatory = Boolean(
+                          field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId)
+                        );
                         const val = tradeFieldValues[field.key] || '';
+                        const fErr = fieldErrors[field.key];
                         return (
                           <View key={field.key} style={styles.dynamicRateFieldWrap}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -1757,14 +2124,18 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               style={[
                                 styles.rateInput,
                                 isMandatory && !val.trim() && styles.rateInputMandatoryHighlight,
+                                Boolean(fErr) && styles.inputError,
                               ]}
-                              placeholder={field.placeholder}
+                              placeholder={field.placeholder ? (String(field.placeholder).startsWith('उदा.') ? field.placeholder : `उदा. ${field.placeholder}`) : 'उदा. 500'}
+                              placeholderTextColor="#94A3B8"
                               keyboardType={field.isNumeric ? 'numeric' : 'default'}
                               value={val}
-                              onChangeText={(txt) =>
-                                handleTradeFieldChange(field.key, txt, field.mapsToColumn)
-                              }
+                              onChangeText={(txt) => {
+                                handleTradeFieldChange(field.key, txt, field.mapsToColumn);
+                                if (fErr) setFieldErrors((p) => ({ ...p, [field.key]: '' }));
+                              }}
                             />
+                            {fErr ? <Text style={styles.inlineErrorText}>{fErr}</Text> : null}
                           </View>
                         );
                       })}
@@ -1846,15 +2217,23 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     </View>
                   </>
                 )}
+                </>
+                )}
               </View>
             )}
 
-            {/* ================= STEP 4: WORK PHOTOS (Contractor) OR BANK (Vendor) ================= */}
-            {currentStep === 4 && partnerType === 'CONTRACTOR' && (
+            {/* ================= STEP 4: WORK / SHOP PHOTOS (All 3 Tiers) ================= */}
+            {currentStep === 4 && (
               <View>
-                <Text style={styles.stepHeader}>चरण 4: पिछले काम की तस्वीरें (ऐच्छिक / Portfolio)</Text>
+                <Text style={styles.stepHeader}>
+                  {partnerType === 'VENDOR'
+                    ? 'चरण 4: दुकान व उत्पाद की तस्वीरें (Store & Product Photos)'
+                    : 'चरण 4: पिछले काम की तस्वीरें (ऐच्छिक / Portfolio)'}
+                </Text>
                 <Text style={styles.stepHint}>
-                  अपने बेहतरीन कार्यों की वास्तविक तस्वीरें जोड़ने पर ग्राहकों का भरोसा कई गुना बढ़ जाता है।
+                  {partnerType === 'VENDOR'
+                    ? 'अपनी दुकान के काउंटर, गोदाम या मुख्य उत्पादों की असली तस्वीरें जोड़ें — ग्राहकों का भरोसा 3 गुना बढ़ता है।'
+                    : 'अपने बेहतरीन कार्यों की वास्तविक तस्वीरें जोड़ने पर ग्राहकों का भरोसा कई गुना बढ़ जाता है।'}
                 </Text>
 
                 <Text style={styles.label}>
@@ -1937,53 +2316,89 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               </View>
             )}
 
-            {/* ================= STEP 4 (Vendor) OR STEP 5 (Contractor): BANK SETTLEMENT ================= */}
-            {((currentStep === 4 && partnerType === 'VENDOR') ||
-              (currentStep === 5 && partnerType === 'CONTRACTOR')) && (
+            {/* ================= STEP 5 (All 3 Tiers): BANK SETTLEMENT + CONFIRM ACCOUNT ================= */}
+            {currentStep === 5 && (() => {
+              const bankRules =
+                partnerTier === 'SUPPLIER'
+                  ? getSellerScaleMeta(sellerScale).rules
+                  : partnerTier === 'TURNKEY_CONTRACTOR'
+                  ? getEntityKycRuleForContractor(legalEntityType)
+                  : { bank: 'OPTIONAL' as const };
+              const isBankMandatory = bankRules.bank === 'MANDATORY';
+              return (
               <View>
                 <Text style={styles.stepHeader}>
-                  {partnerType === 'CONTRACTOR' ? 'चरण 5' : 'चरण 4'}: बैंक खाता & UPI (वैकल्पिक — बाद में भी जोड़ सकते हैं)
+                  चरण 5: बैंक खाता & UPI ({isBankMandatory ? 'अनिवार्य — कंपनी/संस्था खाता' : 'वैकल्पिक — बाद में भी जोड़ सकते हैं'})
                 </Text>
                 <Text style={styles.stepHint}>
-                  यह विवरण अभी वैकल्पिक है। आप इसे खाली छोड़कर भी सबमिट कर सकते हैं और बाद में अपनी प्रोफाइल से जोड़/एडिट कर सकते हैं।
+                  {isBankMandatory
+                    ? 'Pvt. Ltd. / LLP / NGO श्रेणी के लिए करंट/संस्थागत बैंक खाता + IFSC जोड़ना अनिवार्य है।'
+                    : 'यह विवरण अभी वैकल्पिक है। आप इसे खाली छोड़कर भी सबमिट कर सकते हैं और बाद में अपनी प्रोफाइल से जोड़/एडिट कर सकते हैं।'}
                 </Text>
 
-                <Text style={styles.label}>खाताधारक का नाम (वैकल्पिक):</Text>
+                <Text style={styles.label}>खाताधारक / कंपनी का नाम{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
                 <TextInput
                   style={styles.input}
-                  placeholder="खाताधारक का पूरा नाम"
+                  placeholder="खाताधारक या फर्म का पूरा नाम"
                   value={accountHolderName}
                   onChangeText={setAccountHolderName}
                 />
 
-                <Text style={styles.label}>बैंक खाता संख्या (वैकल्पिक):</Text>
+                <Text style={styles.label}>बैंक खाता संख्या{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
                 <TextInput
-                  style={styles.input}
-                  placeholder="11-16 अंकों का खाता संख्या"
+                  style={[styles.input, Boolean(fieldErrors.bankAccount) && styles.inputError]}
+                  placeholder="9 से 18 अंकों का खाता नंबर"
                   keyboardType="numeric"
                   value={bankAccountNumber}
-                  onChangeText={setBankAccountNumber}
+                  onChangeText={(v) => {
+                    setBankAccountNumber(v.replace(/\D/g, '').slice(0, 18));
+                    if (fieldErrors.bankAccount) setFieldErrors((p) => ({ ...p, bankAccount: '' }));
+                  }}
                 />
+                {fieldErrors.bankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.bankAccount}</Text> : null}
+
+                <Text style={styles.label}>बैंक खाता संख्या दोबारा दर्ज करें (Confirm Account No.):</Text>
+                <TextInput
+                  style={[styles.input, Boolean(fieldErrors.confirmBankAccount) && styles.inputError]}
+                  placeholder="दोनों खाता संख्या समान होनी चाहिए"
+                  keyboardType="numeric"
+                  value={confirmBankAccount}
+                  onChangeText={(v) => {
+                    setConfirmBankAccount(v.replace(/\D/g, '').slice(0, 18));
+                    if (fieldErrors.confirmBankAccount) setFieldErrors((p) => ({ ...p, confirmBankAccount: '' }));
+                  }}
+                />
+                {fieldErrors.confirmBankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.confirmBankAccount}</Text> : null}
 
                 <View style={styles.row}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>IFSC कोड (वैकल्पिक):</Text>
+                    <Text style={styles.label}>IFSC कोड{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, Boolean(fieldErrors.ifscCode) && styles.inputError]}
                       placeholder="SBIN0001234"
                       autoCapitalize="characters"
+                      maxLength={11}
                       value={ifscCode}
-                      onChangeText={setIfscCode}
+                      onChangeText={(v) => {
+                        setIfscCode(v.toUpperCase());
+                        if (fieldErrors.ifscCode) setFieldErrors((p) => ({ ...p, ifscCode: '' }));
+                      }}
                     />
+                    {fieldErrors.ifscCode ? <Text style={styles.inlineErrorText}>{fieldErrors.ifscCode}</Text> : null}
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={styles.label}>UPI ID (वैकल्पिक):</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, Boolean(fieldErrors.upiId) && styles.inputError]}
                       placeholder="name@okaxis"
+                      autoCapitalize="none"
                       value={upiId}
-                      onChangeText={setUpiId}
+                      onChangeText={(v) => {
+                        setUpiId(v);
+                        if (fieldErrors.upiId) setFieldErrors((p) => ({ ...p, upiId: '' }));
+                      }}
                     />
+                    {fieldErrors.upiId ? <Text style={styles.inlineErrorText}>{fieldErrors.upiId}</Text> : null}
                   </View>
                 </View>
 
@@ -1994,7 +2409,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   </Text>
                 </View>
               </View>
-            )}
+              );
+            })()}
 
             <View style={{ height: 20 }} />
           </ScrollView>

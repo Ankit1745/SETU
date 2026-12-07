@@ -48,6 +48,37 @@ function createToken(payload, expiresInSec = 86400 * 7) { // 7 days default
   return `${headerB64}.${payloadB64}.${signature}`;
 }
 
+function createRefreshToken(payload, expiresInSec = 86400 * 30) { // 30 days mobile/web persistent refresh
+  return createToken({ ...payload, tokenType: 'REFRESH' }, expiresInSec);
+}
+
+function verifyRefreshToken(token) {
+  const decoded = verifyToken(token);
+  if (!decoded || decoded.tokenType !== 'REFRESH' || !decoded.role) return null;
+  return decoded;
+}
+
+function hashPassword(password) {
+  const clean = String(password || '');
+  if (clean.length < 6) return '';
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(clean, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!password || !storedHash || typeof storedHash !== 'string' || !storedHash.includes(':')) return false;
+  const [salt, expectedHex] = storedHash.split(':');
+  if (!salt || !expectedHex) return false;
+  try {
+    const derived = crypto.scryptSync(String(password), salt, 64);
+    const expected = Buffer.from(expectedHex, 'hex');
+    return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Verifies HMAC-SHA256 signed token with constant-time signature comparison
  */
@@ -130,7 +161,11 @@ function requireRole(...roles) {
 
 module.exports = {
   createToken,
+  createRefreshToken,
+  verifyRefreshToken,
   verifyToken,
+  hashPassword,
+  verifyPassword,
   requireAuth,
   optionalAuth,
   requireRole,

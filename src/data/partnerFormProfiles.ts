@@ -338,8 +338,8 @@ export const ARCHETYPE_FORM_SCHEMAS: Record<PartnerWorkArchetype, ArchetypeFormS
     badgeHi: 'सामग्री, उपकरण व मशीनरी सप्लायर',
     titleHi: 'थोक व खुदरा दुकान, मशीन रेंटल, टेस्टिंग किट व लैब सामग्री सप्लायर',
     hintHi: 'बताएं आप खुदरा/थोक बेचते हैं या मशीन किराए पर देते हैं, GST बिल उपलब्ध है या नहीं, और न्यूनतम ऑर्डर नियम।',
-    nameFieldLabelHi: 'दुकान / ट्रेडिंग फर्म या रेंटल डिपो का पूरा नाम',
-    namePlaceholderHi: 'उदा. विंध्य बिल्डमार्ट एवं निर्माण ट्रेडर्स',
+    nameFieldLabelHi: 'मालिक / अधिकृत संपर्क व्यक्ति का पूरा नाम',
+    namePlaceholderHi: 'उदा. रमेश गुप्ता (प्रोप्राइटर)',
     entityLabelHi: 'व्यापार / सप्लाई मॉडल',
     entityOptions: [
       'रिटेल एवं कॉन्ट्रैक्टर सप्लाई स्टोर',

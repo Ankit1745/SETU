@@ -229,18 +229,31 @@ function parseStructuredQuoteInputs(text = '', prevState = null) {
     if (Number.isFinite(dr) && dr > 0) dailyRate = roundMoney(dr);
   }
 
-  // Also detect formula pattern "(850 + 500) x 2 + 3100"
-  const comboFormula = raw.match(/\(?\s*(?:₹|rs\.?)?\s*(\d+)\s*\+\s*(?:₹|rs\.?)?\s*(\d+)\s*\)?\s*[x×*]\s*(\d+)/i);
+  // Also detect formula pattern "(850 + 500) x 2 + 3100" (including trailing material sum!)
+  const comboFormula = raw.match(/\(?\s*(?:₹|rs\.?)?\s*(\d+)\s*\+\s*(?:₹|rs\.?)?\s*(\d+)\s*\)?\s*[x×*]\s*(\d+)(?:\s*\+\s*(?:₹|rs\.?)?\s*(\d+))?/i);
   if (comboFormula) {
     dailyRate = Number(comboFormula[1]) || dailyRate;
     helperRate = Number(comboFormula[2]) || helperRate;
     days = Number(comboFormula[3]) || days;
+    if (comboFormula[4]) {
+      const matLump = roundWholeRupee(Number(comboFormula[4]));
+      if (matLump > 0) {
+        materials.push({
+          id: 'item_formula_material',
+          name: 'निर्धारित सामग्री पैकेज',
+          qty: 1,
+          unitRate: matLump,
+          unit: 'लॉट',
+          amount: matLump,
+        });
+      }
+    }
   }
 
-  // 4. Parse explicit material/package/plate line items ("2 plywood sheets at ₹2,450 each", "1 bathroom package at ₹4,200", "₹450 x 100 plates")
+  // 4. Parse explicit material/package/plate line items ("2 plywood sheets at ₹2,450 each", "1 bathroom package at ₹4,200", "2 प्लाई शीट ₹2450 प्रति शीट")
   const extractedItems = [];
   const itemPattern1 = new RegExp(
-    `${QTY_TOKEN}\\s+([a-zA-Z\\u0900-\\u097F][a-zA-Z\\u0900-\\u097F\\s-]{1,36}?)\\s+(?:at|@|of|costing)\\s*(?:₹|rs\\.?|inr)?\\s*(\\d+(?:\\.\\d+)?)(?:\\s*(?:each|per\\s+[a-zA-Z]+|\\/[a-zA-Z]+))?`,
+    `${QTY_TOKEN}\\s+([a-zA-Z\\u0900-\\u097F][a-zA-Z\\u0900-\\u097F\\s-]{1,36}?)\\s+(?:(?:at|@|of|costing)\\s*(?:₹|rs\\.?|inr)?\\s*|(?:की\\s*दर\\s*से|भाव\\s*)?(?:₹|rs\\.?|inr)\\s*)(\\d+(?:\\.\\d+)?)(?:\\s*(?:each|per\\s+[a-zA-Z]+|\\/[a-zA-Z]+|प्रति\\s+[\\u0900-\\u097Fa-zA-Z]+))?`,
     'gi'
   );
   let m;

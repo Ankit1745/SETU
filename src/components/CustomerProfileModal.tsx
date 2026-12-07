@@ -705,11 +705,18 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
   const { getModalStyles } = useResponsive();
   const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 660 });
+  const handleDismissClean = () => {
+    setLoginStep('PHONE');
+    setPhone('');
+    setOtp('');
+    setSmsNotification(null);
+    onClose();
+  };
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
+    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={handleDismissClean}>
+      <View style={[overlayStyle, { backgroundColor: isDialog ? 'rgba(2, 6, 23, 0.80)' : '#FFFFFF' }]}>
+        <View style={[styles.container, containerStyle, { backgroundColor: '#FFFFFF' }]}>
           {legalModalType !== null ? (
             <>
               <View style={styles.header}>
@@ -1708,6 +1715,53 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                           </View>
                         </TouchableOpacity>
                       ))}
+                    </View>
+                  </View>
+                )}
+
+                {/* App Language & Compliance Links (Mobile Account Parity for Guests & Logged-in) */}
+                {onSelectLanguage && (
+                  <View style={{ marginTop: 10, marginBottom: 6, backgroundColor: '#F8FAFC', borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', overflow: 'hidden' }}>
+                    <View style={[styles.menuItem, { flexDirection: 'column', alignItems: 'flex-start', gap: 8 }]}>
+                      <Text style={styles.menuItemTextBold}>
+                        {pickLang(language, '🌐 ऐप की भाषा (Language)', '🌐 App Language', '🌐 App Language')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
+                        {(
+                          [
+                            { id: 'hi' as const, label: 'हिन्दी' },
+                            { id: 'en' as const, label: 'English' },
+                            { id: 'hinglish' as const, label: 'Hinglish' },
+                          ]
+                        ).map((lOpt) => (
+                          <TouchableOpacity
+                            key={lOpt.id}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              alignItems: 'center',
+                              backgroundColor: language === lOpt.id ? '#2563EB' : '#E2E8F0',
+                            }}
+                            onPress={() => onSelectLanguage(lOpt.id)}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: language === lOpt.id ? '#FFFFFF' : '#334155' }}>
+                              {lOpt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#E2E8F0' }}>
+                      <TouchableOpacity onPress={() => setLegalModalType('PRIVACY')}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#4F46E5' }}>{isHindi ? '🔒 गोपनीयता' : 'Privacy'}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setLegalModalType('TERMS')}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#0D9488' }}>{isHindi ? '📜 शर्तें' : 'Terms'}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => setLegalModalType('REFUND')}>
+                        <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#D97706' }}>{isHindi ? '🛡️ रिफंड नीति' : 'Refunds'}</Text>
+                      </TouchableOpacity>
                     </View>
                   </View>
                 )}

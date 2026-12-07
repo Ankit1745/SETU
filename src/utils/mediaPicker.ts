@@ -198,3 +198,60 @@ export async function capturePhotoFromCamera(): Promise<PickedMedia | null> {
     return null;
   }
 }
+
+/**
+ * FE-11 / FE-21 / FE-27: Video Picker for Karigar / Agency Work Reels & Supplier Store Walkthrough
+ * Validates < 25MB limit and works cleanly on Web + Native Mobile.
+ */
+export async function pickVideoFromGallery(): Promise<PickedMedia | null> {
+  try {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      showAppAlert(
+        'अनुमति आवश्यक',
+        'वीडियो चुनने के लिए कृपया गैलरी एक्सेस की अनुमति दें।'
+      );
+      return null;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['videos'],
+      allowsEditing: false,
+      videoMaxDuration: 60,
+      quality: 0.5,
+    });
+
+    if (result.canceled || !result.assets || result.assets.length === 0) {
+      return null;
+    }
+
+    const asset = result.assets[0];
+    if (asset.fileSize && asset.fileSize > 25 * 1024 * 1024) {
+      showAppAlert('वीडियो बहुत बड़ा है', 'कृपया 25MB या 60 सेकंड से छोटा वीडियो चुनें।');
+      return null;
+    }
+
+    const base64Data = await normalizePickedImageBase64(asset.uri, asset.base64);
+    if (!base64Data) {
+      showAppAlert('वीडियो अपलोड त्रुटि', 'वीडियो फाइल पढ़ने में समस्या हुई। कृपया MP4 प्रारूप चुनें।');
+      return null;
+    }
+    const approxBytes = Math.ceil((base64Data.length * 3) / 4);
+    if (approxBytes > 26 * 1024 * 1024) {
+      showAppAlert('वीडियो बहुत बड़ा है', 'कृपया 25MB से छोटा MP4/WebM वीडियो चुनें।');
+      return null;
+    }
+
+    return {
+      uri: asset.uri,
+      base64: base64Data,
+      name: asset.fileName || `video_${Date.now()}.mp4`,
+      type: 'video',
+      sizeBytes: asset.fileSize || approxBytes,
+    };
+  } catch (error: any) {
+    console.error('Video pick error:', error);
+    showAppAlert('त्रुटि', 'वीडियो चुनने में असमर्थ: ' + (error?.message || 'Unknown error'));
+    return null;
+  }
+}

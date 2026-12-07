@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import { ApiService } from '../services/api';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { PortalDialogBackdrop } from './FullPageOverlay';
 import {
   getTradeRateProfile,
   calculateTradeBookingTotal,
@@ -123,11 +124,56 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   // Real Media attachments (Photo / Video of the problem or site)
   const [attachedMedia, setAttachedMedia] = useState<MediaAttachment[]>([]);
   const [scheduledDate, setScheduledDate] = useState<string>('आज / तत्काल');
-  const [scheduledWindow, setScheduledWindow] = useState<string>('10:00 AM - 01:00 PM');
+  const [scheduledWindow, setScheduledWindow] = useState<string>('09:00 AM - 12:00 PM');
   const [utrRef, setUtrRef] = useState<string>('');
   const [useRewardCoins, setUseRewardCoins] = useState<boolean>(false);
   const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
+  const { isDialog, overlayStyle, containerStyle } = getModalStyles({
+    maxWidth: 680,
+    fixedHeight: true,
+    mobileHeight: '100%',
+    desktopHeight: '90%',
+    fullScreenOnMobile: true,
+  });
+
+  // FE-03: Reset booking mode, rate fields & first time slot whenever switching between different pros/categories
+  useEffect(() => {
+    if (!contractor || !tradeProfile) return;
+    const t = setTimeout(() => {
+      const nextModeId = resolveInitialModeId();
+      const nextModeObj = tradeProfile.rateModes.find((m) => m.id === nextModeId) || tradeProfile.rateModes[0];
+      setSelectedModeId(nextModeId);
+      setIsQuoteInquiryMode(initialMode === 'भाव_पूछें');
+      setBookingMode(
+        initialMode === 'भाव_पूछें'
+          ? 'भाव_पूछें'
+          : nextModeObj?.backendBookingMode === 'दिहाड़ी'
+          ? 'दिहाड़ी'
+          : 'ठेका'
+      );
+      const nextDefaults: Record<string, string> = {};
+      for (const f of tradeProfile.bookingFields) {
+        if (f.type === 'select' && f.options && f.options.length > 0) {
+          nextDefaults[f.id] = f.options[0].value;
+        }
+      }
+      if (contractor.tradeRateSpec) {
+        const s = contractor.tradeRateSpec;
+        if (s.minGuaranteePlates) nextDefaults.minPlatesGuaranteed = String(s.minGuaranteePlates);
+        if (s.extraPlateRate) nextDefaults.extraPlatePrice = String(s.extraPlateRate);
+        if (s.hoursPerFunction) nextDefaults.functionHours = String(s.hoursPerFunction);
+        if (s.includedServicesSummary) nextDefaults.includedServicesText = String(s.includedServicesSummary);
+        if (s.trolleyCapacitySpec) nextDefaults.trolleyCapacity = String(s.trolleyCapacitySpec);
+      }
+      setSubValues(nextDefaults);
+      setDaysCount('1');
+      setThekaUnits(nextModeObj?.defaultUnits && nextModeObj.defaultUnits !== 150 ? String(nextModeObj.defaultUnits) : '1');
+      setIncludeMaterialsCombo(initialIncludeMaterials);
+      setScheduledWindow('09:00 AM - 12:00 PM');
+    }, 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractor?.id, contractor?.category, visible]);
 
   if (!contractor || !tradeProfile) return null;
 
@@ -410,8 +456,8 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
   return (
     <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
+      <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={680}>
+        <View style={[styles.container, containerStyle, { backgroundColor: '#FFFFFF', width: '100%' }]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={{ flex: 1, paddingRight: 10 }}>
@@ -1276,7 +1322,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <View style={{ height: 35 }} />
           </ScrollView>
         </View>
-      </View>
+      </PortalDialogBackdrop>
     </Modal>
   );
 };

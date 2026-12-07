@@ -5,6 +5,8 @@ const KycApplicationSchema = new mongoose.Schema({
   userId: { type: String, default: '' },
   name: { type: String, required: true },
   role: { type: String, enum: ['CONTRACTOR', 'VENDOR'], required: true },
+  partnerTier: { type: String, default: '' },
+  applicationRefId: { type: String, default: '' },
   tradeOrShop: { type: String, required: true },
   phone: { type: String, required: true },
   docType: { type: String, default: 'AADHAAR' },

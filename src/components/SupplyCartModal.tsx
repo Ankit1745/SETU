@@ -48,7 +48,12 @@ export const SupplyCartModal: React.FC<SupplyCartModalProps> = ({
   onOpenChat,
 }) => {
   const { getModalStyles } = useResponsive();
-  const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 820 });
+  const { overlayStyle, containerStyle } = getModalStyles({
+    maxWidth: 820,
+    fixedHeight: true,
+    mobileHeight: '90%',
+    desktopHeight: '86%',
+  });
 
   const [tab, setTab] = useState<'CART' | 'ORDERS'>('CART');
   const [orderType, setOrderType] = useState<'QUOTE_CART' | 'DIRECT_ORDER' | 'SAMPLE_REQUEST'>('QUOTE_CART');
@@ -207,14 +212,14 @@ ${(st.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${it.u
   };
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={Platform.OS === 'web' ? 'none' : 'slide'} onRequestClose={onClose}>
       <Pressable
-        style={[styles.overlay, overlayStyle]}
+        style={[styles.overlay, overlayStyle, { backgroundColor: 'rgba(2, 6, 23, 0.80)' }]}
         onPress={(e) => {
           if (Platform.OS !== 'web' || e.target === e.currentTarget) onClose();
         }}
       >
-        <View style={[styles.card, containerStyle]}>
+        <View style={[styles.card, containerStyle, { backgroundColor: '#FFFFFF' }]}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>

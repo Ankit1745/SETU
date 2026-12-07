@@ -3,9 +3,10 @@ import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Platform, Vie
 import { MaterialIcons, Ionicons, FontAwesome } from '@expo/vector-icons';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
-import { Language } from '../i18n/translations';
+import { Language, TRANSLATIONS, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { useTheme } from '../theme/ThemeContext';
 
 interface ContractorCardProps {
   contractor: Contractor;
@@ -37,6 +38,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
   const rawHeroImage = contractor.portfolioPhotos?.[0]?.imageUrl || '';
   const { isCompactPhone, isTabletOrDesktop } = useResponsive();
   const [heroFailed, setHeroFailed] = React.useState(false);
+  const { colors } = useTheme();
   const [avatarFailed, setAvatarFailed] = React.useState(false);
   const showHeroImage = Boolean(rawHeroImage && rawHeroImage.trim() && !heroFailed);
   const showAvatarImage = Boolean(contractor.avatar && contractor.avatar.trim() && !avatarFailed);
@@ -46,7 +48,11 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
   return (
     <View style={[styles.cardContainer, containerStyle]}>
       <TouchableOpacity
-        style={[styles.card, isTabletOrDesktop && { flex: 1, justifyContent: 'space-between' }]}
+        style={[
+          styles.card,
+          { backgroundColor: colors.surface, borderColor: colors.cardBorder },
+          isTabletOrDesktop && { flex: 1, justifyContent: 'space-between' },
+        ]}
         activeOpacity={0.94}
         onPress={() => onViewProfilePress(contractor)}
       >
@@ -88,6 +94,8 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 <Text style={styles.floatingRatingText}>
                   {(contractor.reviewsCount || 0) > 0
                     ? `${Number(contractor.rating || 0).toFixed(1)} (${contractor.reviewsCount}+)`
+                    : contractor.partnerTier === 'TURNKEY_CONTRACTOR'
+                    ? tr('नई एजेंसी', 'New Agency', 'Nayi Agency')
                     : tr('नया कारीगर', 'New Pro', 'Naya Karigar')}
                 </Text>
               </View>
@@ -240,18 +248,18 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
             <View style={styles.ratePillsRow}>
               {contractor.dailyWageRate && contractor.dailyWageRate > 0 ? (
                 <View style={styles.primaryRateBadge}>
-                  <Text style={styles.primaryRateLabel}>दिहाड़ी:</Text>
+                  <Text style={styles.primaryRateLabel}>{tr('दिहाड़ी:', 'Daily:', 'Dihadi:')}</Text>
                   <Text style={styles.primaryRateValue}>
-                    ₹{contractor.dailyWageRate}/दिन
+                    ₹{contractor.dailyWageRate}/{tr('दिन', 'day', 'din')}
                   </Text>
                 </View>
               ) : null}
 
               {contractor.contractUnitRate && contractor.contractUnitRate > 0 ? (
                 <View style={styles.primaryRateBadge}>
-                  <Text style={styles.primaryRateLabel}>ठेका:</Text>
+                  <Text style={styles.primaryRateLabel}>{tr('ठेका:', 'Contract:', 'Theka:')}</Text>
                   <Text style={styles.primaryRateValue}>
-                    ₹{contractor.contractUnitRate} {contractor.unitLabel}
+                    ₹{contractor.contractUnitRate} {language === 'en' ? transliterateDevanagariToHinglish(contractor.unitLabel || '') : contractor.unitLabel}
                   </Text>
                 </View>
               ) : null}
@@ -261,12 +269,12 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 <View style={{ flex: 1 }}>
                   <View style={styles.quoteRateBadge}>
                     <Text style={styles.quoteRateText}>
-                      💬 {language === 'en' ? 'Rate: Ask Quote (As per work scope)' : 'दर: भाव पूछें (काम के स्कोप अनुसार)'}
+                      💬 {tr('दर: भाव पूछें (काम के स्कोप अनुसार)', 'Rate: Ask Quote (Per work scope)', 'Rate: Bhav Poochen')}
                     </Text>
                   </View>
                   {Boolean(contractor.rateRangeHi) && (
                     <Text style={{ fontSize: 10.5, color: '#0369A1', fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
-                      📊 मानक रेंज: {contractor.rateRangeHi}
+                      📊 {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : transliterateDevanagariToHinglish(contractor.rateRangeHi)}
                     </Text>
                   )}
                 </View>
@@ -275,7 +283,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               {contractor.helperRate && contractor.helperRate > 0 ? (
                 <View style={styles.helperRateBadge}>
                   <Text style={styles.helperRateText}>
-                    हेल्पर: +₹{contractor.helperRate}
+                    {tr('हेल्पर:', 'Helper:', 'Helper:')} +₹{contractor.helperRate}
                   </Text>
                 </View>
               ) : null}

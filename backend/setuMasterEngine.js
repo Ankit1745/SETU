@@ -735,12 +735,18 @@ function reconcileQuotationTotals(aiQuotation) {
   const computedMaterial = safeItems.reduce((sum, x) => sum + x.amount, 0);
   const materialTotal = computedMaterial > 0 ? computedMaterial : Math.max(0, Math.round(Number(aiQuotation.materialTotal) || 0));
   const laborTotal = Math.max(0, Math.round(Number(aiQuotation.laborTotal) || 0));
-  const grandTotal = materialTotal + laborTotal;
+  const deliveryCharge = Math.max(0, Math.round(Number(aiQuotation.deliveryCharge) || 0));
+  const taxAmount = Math.max(0, Math.round(Number(aiQuotation.taxAmount) || 0));
+  const discountAmount = Math.max(0, Math.round(Number(aiQuotation.discountAmount) || 0));
+  const grandTotal = Math.max(0, materialTotal + laborTotal + deliveryCharge + taxAmount - discountAmount);
   return {
     ...aiQuotation,
     items: safeItems,
     materialTotal,
     laborTotal,
+    deliveryCharge,
+    taxAmount,
+    discountAmount,
     grandTotal,
   };
 }
@@ -835,6 +841,8 @@ function buildBackendThreeWayQuotation({
         materialTotal: material,
         laborTotal: labor,
         deliveryCharge: delivery,
+        taxAmount: roundWholeRupee(deterministicQuote.taxAmount || 0),
+        discountAmount: roundWholeRupee(deterministicQuote.discountAmount || 0),
         grandTotal,
         warrantyNote: `🛡️ Revision v${deterministicQuote.revision || 1} (अनुमानित / Provisional) • ${deterministicQuote.pendingChargesLabelHi}`,
       },
@@ -899,20 +907,32 @@ function buildBackendThreeWayQuotation({
     }
 
     rawItems = chosenList.map((it) => {
-      const scaledQty = Math.max(1, Math.round((it.qty || 1) * safeScale));
-      const unitRate = Math.max(1, Number(it.unitRate || it.amount) || 1);
-      const exactAmount = Math.round(scaledQty * unitRate);
+      const baseQty = Math.max(1, Number(it.qty) || 1);
+      const baseUnitRate = Math.max(1, Number(it.unitRate || it.amount) || 1);
+      // Avoid 2x rounding jump on single-lot items (qty=1) when safeScale is e.g. 1.5
+      if (baseQty === 1 && safeScale !== 1) {
+        const scaledLotRate = Math.max(1, Math.round(baseUnitRate * safeScale));
+        return {
+          name: it.name,
+          gradeOrBrand: it.gradeOrBrand,
+          qtyRate: `1 × ${it.unitLabel || 'सेट/यूनिट'} @ ₹${scaledLotRate.toLocaleString('en-IN')}`,
+          supplierStore: region.defaultStore,
+          amount: scaledLotRate,
+        };
+      }
+      const scaledQty = Math.max(1, Math.round(baseQty * safeScale));
+      const exactAmount = Math.round(scaledQty * baseUnitRate);
       return {
         name: it.name,
         gradeOrBrand: it.gradeOrBrand,
-        qtyRate: `${scaledQty} × ${it.unitLabel || 'यूनिट'} @ ₹${unitRate.toLocaleString('en-IN')}`,
+        qtyRate: `${scaledQty} × ${it.unitLabel || 'यूनिट'} @ ₹${baseUnitRate.toLocaleString('en-IN')}`,
         supplierStore: region.defaultStore,
         amount: exactAmount,
       };
     });
   }
 
-  const materialTotal = rawItems.reduce((s, x) => s + Number(x.amount || 0), 0);
+  let materialTotal = rawItems.reduce((s, x) => s + Number(x.amount || 0), 0);
   const baseMinLaborScaled = Math.round(cfg.minLabor * safeScale);
   const aiLabor = Number(aiThreeWay?.onlyKarigar?.laborTotal || aiQuotation?.laborTotal || 0);
   const defaultRegionalLabor = Math.max(
@@ -920,10 +940,49 @@ function buildBackendThreeWayQuotation({
     Math.round(materialTotal * cfg.laborRatio)
   );
   // Avoid double regional inflation if Gemini already priced labor according to locality!
-  const laborTotal = aiLabor > 0
+  let laborTotal = aiLabor > 0
     ? Math.max(Math.round(baseMinLaborScaled * region.laborMultiplier * 0.75), Math.round(aiLabor))
     : defaultRegionalLabor;
-  const grandTotal = materialTotal + laborTotal;
+  let grandTotal = materialTotal + laborTotal;
+
+  // BE-07 Strict Budget Guardrail: if customer gave a feasible budget (e.g. ₹30,000 for double bed) and
+  // AI/default package overshot it moderately, rebalance economy items & labor cleanly inside customerBudget
+  // while keeping SUM(items.amount) === materialTotal and materialTotal + laborTotal === grandTotal!
+  if (
+    customerBudget &&
+    customerBudget >= 2000 &&
+    grandTotal > customerBudget &&
+    (!cfg.minFeasibleBudget || customerBudget >= Math.round(cfg.minFeasibleBudget * 0.6))
+  ) {
+    const targetLaborRatio = laborTotal > 0 && grandTotal > 0 ? Math.min(0.42, Math.max(0.22, laborTotal / grandTotal)) : 0.28;
+    const targetLabor = Math.max(500, Math.round(customerBudget * targetLaborRatio / 50) * 50);
+    const targetMaterialBudget = Math.max(500, customerBudget - targetLabor);
+    if (materialTotal > 0 && rawItems.length > 0) {
+      const matScale = targetMaterialBudget / materialTotal;
+      rawItems = rawItems.map((it) => {
+        const adjAmt = Math.max(200, Math.round((Number(it.amount) || 0) * matScale / 10) * 10);
+        return {
+          ...it,
+          qtyRate: `${it.qtyRate || '1 सेट'} (बजट-समायोजित)`,
+          amount: adjAmt,
+        };
+      });
+      // Re-sum strictly from line items and eliminate rounding drift on the largest item
+      let adjustedMatSum = rawItems.reduce((s, x) => s + x.amount, 0);
+      const maxRemainingMat = Math.max(500, customerBudget - targetLabor);
+      if (adjustedMatSum > maxRemainingMat && rawItems.length > 0) {
+        const excess = adjustedMatSum - maxRemainingMat;
+        rawItems[0] = { ...rawItems[0], amount: Math.max(100, rawItems[0].amount - excess) };
+        adjustedMatSum = rawItems.reduce((s, x) => s + x.amount, 0);
+      }
+      materialTotal = adjustedMatSum;
+      laborTotal = Math.max(300, Math.min(targetLabor, customerBudget - materialTotal));
+    } else {
+      laborTotal = customerBudget;
+      materialTotal = 0;
+    }
+    grandTotal = materialTotal + laborTotal;
+  }
   const dur = estimatedDuration || cfg.duration;
 
   let budgetFitNote = `📍 ${cleanArea} क्षेत्र के ताजा होलसेल कच्चा माल व कारीगर दरों पर आधारित कोटेशन (नोट: थोक मंडी रेट में GST व स्थानीय ट्रांसपोर्ट भाड़ा अलग से लागू हो सकता है)।`;

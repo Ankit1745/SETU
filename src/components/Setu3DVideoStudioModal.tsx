@@ -146,6 +146,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const [engineBadge, setEngineBadge] = useState('SETU Vision 3D');
   const [photoMatchedFlag, setPhotoMatchedFlag] = useState(false);
   const [ttsAudioUri, setTtsAudioUri] = useState<string | null>(null);
+  const [webGlFailed, setWebGlFailed] = useState<boolean>(Platform.OS !== 'web');
 
   const canvasMountRef = useRef<any>(null);
   const threeStateRef = useRef<any>(null);
@@ -418,29 +419,36 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
   // Build & Render High-Quality PBR Three.js 3D Scene from blueprint.sceneItems3D
   useEffect(() => {
-    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const hostEl = canvasMountRef.current;
-    if (!hostEl) return;
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined') {
+      const t = setTimeout(() => setWebGlFailed(true), 0);
+      return () => clearTimeout(t);
+    }
 
     let disposed = false;
     let animId = 0;
     let renderer: any = null;
     let resizeObs: any = null;
+    let cleanupListeners: (() => void) | null = null;
+    let initTimer: any = null;
 
-    (async () => {
-      const THREE = await import('three');
-      if (disposed) return;
+    initTimer = setTimeout(async () => {
+      const hostEl = canvasMountRef.current;
+      if (!hostEl || disposed) return;
+      try {
+        const THREE = await import('three');
+        if (disposed) return;
 
-      while (hostEl.firstChild) hostEl.removeChild(hostEl.firstChild);
+        while (hostEl.firstChild) hostEl.removeChild(hostEl.firstChild);
 
-      const widthPx = Math.max(300, hostEl.clientWidth || 640);
-      const heightPx = Math.max(300, hostEl.clientHeight || 400);
+        const widthPx = Math.max(300, hostEl.clientWidth || 640);
+        const heightPx = Math.max(300, hostEl.clientHeight || 400);
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#E2E8F0');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#E2E8F0');
 
-      const camera = new THREE.PerspectiveCamera(42, widthPx / heightPx, 0.1, 450);
-      renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        const camera = new THREE.PerspectiveCamera(42, widthPx / heightPx, 0.1, 450);
+        renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        setWebGlFailed(false);
       renderer.setSize(widthPx, heightPx);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = true;
@@ -726,15 +734,20 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       };
       animId = requestAnimationFrame(renderLoop);
 
-      return () => {
+      cleanupListeners = () => {
         dom.removeEventListener('pointerdown', onDown);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
       };
-    })();
+      } catch {
+        if (!disposed) setWebGlFailed(true);
+      }
+    }, 80);
 
     return () => {
       disposed = true;
+      if (initTimer) clearTimeout(initTimer);
+      if (cleanupListeners) cleanupListeners();
       cancelAnimationFrame(animId);
       if (resizeObs) resizeObs.disconnect();
       if (renderer) renderer.dispose();
@@ -1215,12 +1228,60 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 </View>
               ) : null}
 
-              {/* 3D WebGL Canvas */}
+              {/* 3D WebGL Canvas + Clean 2D Architectural Fallback */}
               <View style={[styles.canvasCard, isSplitDesktop && { height: 430 }]}>
                 <View ref={canvasMountRef} style={styles.canvasMount} />
+                {webGlFailed && (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      backgroundColor: '#F1F5F9',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: 20,
+                      borderRadius: 14,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: '90%',
+                        maxWidth: 380,
+                        borderWidth: 2,
+                        borderColor: '#0F172A',
+                        borderStyle: 'dashed',
+                        borderRadius: 14,
+                        backgroundColor: '#FFFFFF',
+                        padding: 16,
+                        gap: 8,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '900', color: '#0F172A', textAlign: 'center' }}>
+                        📐 SETU 2D Blueprint Preview (3D Beta) • {widthFt} × {lengthFt} ft
+                      </Text>
+                      <Text style={{ fontSize: 11.5, color: '#475569', textAlign: 'center', lineHeight: 16 }}>
+                        {(blueprint?.buildSteps?.[activeStepView - 1]?.titleHi) ||
+                          pickLang(language, 'आर्किटेक्चरल लेआउट व स्टेप-बाय-स्टेप अनुमान तैयार है', 'Architectural layout & phased estimate ready', 'Architectural layout & step estimate ready')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingTop: 6 }}>
+                        <View style={{ backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>Step {activeStepView}/4</Text>
+                        </View>
+                        <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#047857' }}>{formatInrCompact(liveTickingCost)}</Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                )}
 
                 <View style={styles.overlayTopLeft}>
-                  <Text style={styles.hudTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={styles.hudTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
+                    <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
+                      <Text style={{ fontSize: 9, fontWeight: '900', color: '#0F172A' }}>BETA</Text>
+                    </View>
+                  </View>
                   <Text style={styles.hudSub}>
                     {pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
                   </Text>

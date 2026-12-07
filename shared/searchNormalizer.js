@@ -38,7 +38,8 @@ function normalizeSearchQuery(raw = '') {
   for (const [pattern, replacement] of PHONETIC_TYPO_MAP) {
     text = text.replace(pattern, replacement);
   }
-  return text.replace(/[^\p{L}\p{N}\s.+-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  // Preserve Unicode combining marks (\p{M}) so Devanagari matras stay intact instead of splitting Hindi words!
+  return text.replace(/[^\p{L}\p{M}\p{N}\s.+-]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function expandSearchTokens(raw = '') {

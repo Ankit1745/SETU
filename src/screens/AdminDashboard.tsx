@@ -163,6 +163,8 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
   // P3 Ops: KYC Filter/Notes/DocViewer, Dispute Notes, Moderation, Rate Overrides, Tickets, Reconciliation, Audit Logs
   const [kycFilter, setKycFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [kycRoleFilter, setKycRoleFilter] = useState<'ALL' | 'KARIGAR' | 'AGENCY' | 'SUPPLIER'>('ALL');
+  const [kycActionLock, setKycActionLock] = useState<Record<string, boolean>>({});
   const [kycNotesMap, setKycNotesMap] = useState<Record<string, string>>({});
   const [kycDocViewer, setKycDocViewer] = useState<{ title: string; url: string } | null>(null);
   const [inspectedKyc, setInspectedKyc] = useState<KycApplication | null>(null);
@@ -548,43 +550,55 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
   };
 
   const handleApproveKyc = async (item: KycApplication) => {
-    const res = await ApiService.actionKyc(item.id, 'APPROVED', item.rawPhone, kycNotesMap[item.id] || '');
-    if (!res || !res.success) {
-      showAppAlert('KYC त्रुटि', res?.error || 'सर्वर से KYC स्वीकृति नहीं हो सकी।');
-      return;
+    if (kycActionLock[item.id] || item.status === 'APPROVED') return;
+    setKycActionLock((p) => ({ ...p, [item.id]: true }));
+    try {
+      const res = await ApiService.actionKyc(item.id, 'APPROVED', item.rawPhone, kycNotesMap[item.id] || '');
+      if (!res || !res.success) {
+        showAppAlert('KYC त्रुटि', res?.error || 'सर्वर से KYC स्वीकृति नहीं हो सकी।');
+        return;
+      }
+      setKycList((prev) => prev.map((k) => (k.id === item.id ? { ...k, status: 'APPROVED' } : k)));
+      setInspectedKyc((prev) => (prev && prev.id === item.id ? { ...prev, status: 'APPROVED' } : prev));
+      void loadSystemControl();
+      showAppAlert(
+        pickLang(language, 'KYC स्वीकृत', 'KYC Approved', 'KYC Approved'),
+        pickLang(
+          language,
+          `${item.name} को वेरीफाइड 'ब्लू टिक', लाइव आईडी कार्ड और SMS सूचना भेज दी गई है।`,
+          `${item.name} is now verified and SMS confirmation has been dispatched.`,
+          `${item.name} verify ho gaya aur SMS bhej diya gaya hai.`
+        )
+      );
+    } finally {
+      setKycActionLock((p) => ({ ...p, [item.id]: false }));
     }
-    setKycList((prev) => prev.map((k) => (k.id === item.id ? { ...k, status: 'APPROVED' } : k)));
-    setInspectedKyc((prev) => (prev && prev.id === item.id ? { ...prev, status: 'APPROVED' } : prev));
-    void loadSystemControl();
-    showAppAlert(
-      pickLang(language, 'KYC स्वीकृत', 'KYC Approved', 'KYC Approved'),
-      pickLang(
-        language,
-        `${item.name} को वेरीफाइड 'ब्लू टिक', लाइव आईडी कार्ड और SMS सूचना भेज दी गई है।`,
-        `${item.name} is now verified and SMS confirmation has been dispatched.`,
-        `${item.name} verify ho gaya aur SMS bhej diya gaya hai.`
-      )
-    );
   };
 
   const handleRejectKyc = async (item: KycApplication) => {
-    const res = await ApiService.actionKyc(item.id, 'REJECTED', item.rawPhone, kycNotesMap[item.id] || '');
-    if (!res || !res.success) {
-      showAppAlert('KYC Error', res?.error || 'Could not reject KYC application.');
-      return;
+    if (kycActionLock[item.id]) return;
+    setKycActionLock((p) => ({ ...p, [item.id]: true }));
+    try {
+      const res = await ApiService.actionKyc(item.id, 'REJECTED', item.rawPhone, kycNotesMap[item.id] || '');
+      if (!res || !res.success) {
+        showAppAlert('KYC Error', res?.error || 'Could not reject KYC application.');
+        return;
+      }
+      setKycList((prev) => prev.map((k) => (k.id === item.id ? { ...k, status: 'REJECTED' } : k)));
+      setInspectedKyc((prev) => (prev && prev.id === item.id ? { ...prev, status: 'REJECTED' } : prev));
+      void loadSystemControl();
+      showAppAlert(
+        pickLang(language, 'KYC अस्वीकृत', 'KYC Rejected', 'KYC Rejected'),
+        pickLang(
+          language,
+          `${item.name} का आवेदन अस्वीकृत किया गया और SMS अपडेट भेजा गया।`,
+          `${item.name}'s application has been marked rejected and SMS sent.`,
+          `${item.name} ka KYC reject hua aur SMS bheja gaya.`
+        )
+      );
+    } finally {
+      setKycActionLock((p) => ({ ...p, [item.id]: false }));
     }
-    setKycList((prev) => prev.map((k) => (k.id === item.id ? { ...k, status: 'REJECTED' } : k)));
-    setInspectedKyc((prev) => (prev && prev.id === item.id ? { ...prev, status: 'REJECTED' } : prev));
-    void loadSystemControl();
-    showAppAlert(
-      pickLang(language, 'KYC अस्वीकृत', 'KYC Rejected', 'KYC Rejected'),
-      pickLang(
-        language,
-        `${item.name} का आवेदन अस्वीकृत किया गया और SMS अपडेट भेजा गया।`,
-        `${item.name}'s application has been marked rejected and SMS sent.`,
-        `${item.name} ka KYC reject hua aur SMS bheja gaya.`
-      )
-    );
   };
 
   const handleResolveDispute = async (id: string, outcome: 'RESOLVED' | 'REFUNDED' = 'RESOLVED') => {
@@ -1414,7 +1428,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
         </View>
         <Text style={styles.sectionSub}>नए कारीगरों व दुकानों के आधार/GST सत्यापन की समीक्षा करें:</Text>
 
-        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
           {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((kf) => (
             <TouchableOpacity
               key={kf}
@@ -1426,14 +1440,62 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
           ))}
         </View>
 
-        {kycList.filter((item) => kycFilter === 'ALL' || item.status === kycFilter).map((item) => {
+        {/* BE-11 Unified Partner Role Filter */}
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+          {([
+            { id: 'ALL', label: pickLang(language, 'सभी पार्टनर', 'ALL ROLES', 'ALL') },
+            { id: 'KARIGAR', label: pickLang(language, '🛠️ कारीगर', '🛠️ KARIGAR', '🛠️ KARIGAR') },
+            { id: 'AGENCY', label: pickLang(language, '🏢 एजेंसी / कंपनी', '🏢 AGENCY', '🏢 AGENCY') },
+            { id: 'SUPPLIER', label: pickLang(language, '🏪 सप्लायर', '🏪 SUPPLIER', '🏪 SUPPLIER') },
+          ] as const).map((rf) => (
+            <TouchableOpacity
+              key={rf.id}
+              style={[
+                styles.targetChip,
+                kycRoleFilter === rf.id && { backgroundColor: '#EA580C', borderColor: '#EA580C' },
+              ]}
+              onPress={() => setKycRoleFilter(rf.id)}
+            >
+              <Text style={[styles.targetChipText, kycRoleFilter === rf.id && { color: '#FFFFFF' }]}>{rf.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {kycList.filter((item) => {
+          const matchStatus = kycFilter === 'ALL' || item.status === kycFilter;
+          if (!matchStatus) return false;
+          if (kycRoleFilter === 'ALL') return true;
+          const fp = item.fullProfileData || {};
+          const tier = String(item.partnerTier || fp.partnerTier || '').toUpperCase();
+          const isSupplier = item.role === 'VENDOR' || tier === 'VENDOR' || tier === 'SUPPLIER';
+          const isAgency =
+            !isSupplier &&
+            (tier === 'CONTRACTOR' ||
+              tier === 'AGENCY' ||
+              Boolean(fp.legalEntityType) ||
+              Boolean(fp.roleMode));
+          if (kycRoleFilter === 'SUPPLIER') return isSupplier;
+          if (kycRoleFilter === 'AGENCY') return isAgency;
+          return !isSupplier && !isAgency;
+        }).map((item) => {
           const fp = item.fullProfileData || {};
           const multiServices: string[] = Array.isArray(fp.services) ? fp.services : [];
+          const resolvedRoleTag =
+            item.role === 'VENDOR'
+              ? 'SUPPLIER'
+              : String(item.partnerTier || fp.partnerTier || '').toUpperCase() === 'CONTRACTOR' || fp.legalEntityType || fp.roleMode
+              ? 'AGENCY'
+              : 'KARIGAR';
           return (
           <View key={item.id} style={styles.kycCard}>
             <View style={styles.kycTopRow}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.kycName}>{item.name} {item.setuId ? `• ${item.setuId}` : ''}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <Text style={styles.kycName}>{item.name} {item.setuId ? `• ${item.setuId}` : ''}</Text>
+                  <View style={{ backgroundColor: '#E2E8F0', paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 5 }}>
+                    <Text style={{ fontSize: 9.5, fontWeight: '900', color: '#0F172A' }}>{resolvedRoleTag}</Text>
+                  </View>
+                </View>
                 <Text style={styles.kycTrade}>{item.tradeOrShop}</Text>
                 <Text style={styles.kycDoc}>📞 {item.phone} • {item.docNumber}</Text>
                 <Text style={styles.kycDate}>
@@ -1520,17 +1582,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                 />
                 <View style={styles.kycActionsRow}>
                   <TouchableOpacity
-                    style={styles.rejectBtn}
+                    style={[styles.rejectBtn, kycActionLock[item.id] && { opacity: 0.55 }]}
+                    disabled={Boolean(kycActionLock[item.id])}
                     onPress={() => handleRejectKyc(item)}
                   >
-                    <Text style={styles.rejectBtnText}>अस्वीकार</Text>
+                    <Text style={styles.rejectBtnText}>{kycActionLock[item.id] ? '...' : 'अस्वीकार'}</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
-                    style={styles.approveBtn}
+                    style={[styles.approveBtn, kycActionLock[item.id] && { opacity: 0.55 }]}
+                    disabled={Boolean(kycActionLock[item.id])}
                     onPress={() => handleApproveKyc(item)}
                   >
-                    <Text style={styles.approveBtnText}>सत्यापित करें & लाइव करें ✓</Text>
+                    <Text style={styles.approveBtnText}>{kycActionLock[item.id] ? 'सेव हो रहा...' : 'सत्यापित करें & लाइव करें ✓'}</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -1813,12 +1877,26 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                       placeholder="एडमिन टिप्पणी / अस्वीकृति का स्पष्ट कारण लिखें..."
                     />
                     <View style={{ flexDirection: 'row', gap: 10 }}>
-                      <TouchableOpacity style={[styles.rejectBtn, { flex: 1 }]} onPress={() => handleRejectKyc(inspectedKyc)}>
-                        <Text style={styles.rejectBtnText}>✗ अस्वीकार करें</Text>
+                      <TouchableOpacity
+                        style={[styles.rejectBtn, { flex: 1 }, (kycActionLock[inspectedKyc.id] || inspectedKyc.status === 'REJECTED') && { opacity: 0.5 }]}
+                        disabled={Boolean(kycActionLock[inspectedKyc.id]) || inspectedKyc.status === 'REJECTED'}
+                        onPress={() => handleRejectKyc(inspectedKyc)}
+                      >
+                        <Text style={styles.rejectBtnText}>{kycActionLock[inspectedKyc.id] ? '...' : '✗ अस्वीकार करें'}</Text>
                       </TouchableOpacity>
-                      <TouchableOpacity style={[styles.approveBtn, { flex: 1 }]} onPress={() => handleApproveKyc(inspectedKyc)}>
-                        <Text style={styles.approveBtnText}>✓ सत्यापित व लाइव करें</Text>
-                      </TouchableOpacity>
+                      {inspectedKyc.status === 'APPROVED' ? (
+                        <View style={[styles.approveBtn, { flex: 1, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }]}>
+                          <Text style={[styles.approveBtnText, { color: '#166534' }]}>✓ पहले से स्वीकृत (Live)</Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          style={[styles.approveBtn, { flex: 1 }, kycActionLock[inspectedKyc.id] && { opacity: 0.55 }]}
+                          disabled={Boolean(kycActionLock[inspectedKyc.id])}
+                          onPress={() => handleApproveKyc(inspectedKyc)}
+                        >
+                          <Text style={styles.approveBtnText}>{kycActionLock[inspectedKyc.id] ? 'प्रतीक्षा...' : '✓ सत्यापित व लाइव करें'}</Text>
+                        </TouchableOpacity>
+                      )}
                     </View>
                   </View>
                 </View>

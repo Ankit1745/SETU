@@ -62,13 +62,18 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
 }) => {
   const isEn = language === 'en';
   const { getModalStyles } = useResponsive();
-  const responsiveModal = getModalStyles({ maxWidth: 520 });
+  const responsiveModal = getModalStyles({
+    maxWidth: 520,
+    fixedHeight: true,
+    mobileHeight: '88%',
+    desktopHeight: '84%',
+  });
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
-      <View style={[styles.overlay, responsiveModal.overlayStyle]}>
-        <View style={[styles.card, responsiveModal.containerStyle]}>
+    <Modal visible={visible} animationType={Platform.OS === 'web' ? 'none' : 'fade'} transparent onRequestClose={onClose}>
+      <View style={[styles.overlay, responsiveModal.overlayStyle, { backgroundColor: 'rgba(2, 6, 23, 0.80)' }]}>
+        <View style={[styles.card, responsiveModal.containerStyle, { backgroundColor: '#FFFFFF' }]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

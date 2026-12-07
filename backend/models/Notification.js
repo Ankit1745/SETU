@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const NotificationSchema = new mongoose.Schema({
   customId: { type: String, unique: true, required: true },
+  idempotencyKey: { type: String, index: true, default: '' },
   type: { type: String, default: 'INFO' }, // BOOKING_CREATED, KYC_APPROVED, NEW_MATERIAL, NEW_CONTRACTOR, ADMIN_BROADCAST, SYSTEM_ALERT
   title: { type: String, required: true },
   message: { type: String, required: true },

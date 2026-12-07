@@ -44,7 +44,10 @@ function syncModalDomSideEffects() {
         const el = _lastFocusedElement;
         _lastFocusedElement = null;
         setTimeout(() => {
-          try { el.focus(); } catch {}
+          try {
+            // FE-24: preventScroll avoids vertical viewport jump when closing modals like Cart/Notifications
+            el.focus({ preventScroll: true });
+          } catch {}
         }, 0);
       } else {
         _lastFocusedElement = null;
@@ -314,7 +317,7 @@ export interface ScreenState {
   currentRole: 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
   bottomTab: 'home' | 'quick' | 'estimator' | 'post_job' | 'partner' | 'bookings' | 'profile';
   isGuestBrowsing: boolean;
-  activeModal?: '' | 'quick' | 'estimator' | 'ai-video' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'post_job' | 'rates' | 'bookings' | 'category';
+  activeModal?: '' | 'quick' | 'estimator' | 'ai-video' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'cart' | 'post_job' | 'rates' | 'bookings' | 'category';
   partnerRegistrationType?: 'CONTRACTOR' | 'VENDOR';
   partnerTier?: 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER';
   adminTab?: 'OVERVIEW' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';

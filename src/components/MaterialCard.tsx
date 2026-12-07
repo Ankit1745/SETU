@@ -4,10 +4,12 @@ import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
 import { Language } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 
 interface MaterialCardProps {
   item: MaterialItem;
   onAddToCart: (item: MaterialItem) => void;
+  onPressCard?: (item: MaterialItem) => void;
   language?: Language;
   isFavourite?: boolean;
   onToggleFavourite?: (item: MaterialItem) => void;
@@ -17,11 +19,13 @@ interface MaterialCardProps {
 export const MaterialCard: React.FC<MaterialCardProps> = ({
   item,
   onAddToCart,
+  onPressCard,
   language = 'hi',
   isFavourite = false,
   onToggleFavourite,
   cartQty = 0,
 }) => {
+  const { colors, isDark } = useTheme();
   const tr = (hi: string, en: string, hg: string) =>
     language === 'en' ? en : language === 'hinglish' ? hg : hi;
   const [imgFailed, setImgFailed] = React.useState(false);
@@ -35,7 +39,12 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
       : 0;
 
   return (
-    <View style={styles.card}>
+    <TouchableOpacity
+      activeOpacity={onPressCard ? 0.88 : 1}
+      disabled={!onPressCard}
+      onPress={() => onPressCard?.(item)}
+      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
+    >
       <View style={styles.imageContainer}>
         {item.image && !imgFailed ? (
           <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" onError={() => setImgFailed(true)} />
@@ -78,7 +87,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
             )}
           </View>
         </View>
-        <Text style={styles.nameText} numberOfLines={2}>
+        <Text style={[styles.nameText, { color: colors.text }]} numberOfLines={2}>
           {item.name}
         </Text>
 
@@ -135,7 +144,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
           </Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 };
 

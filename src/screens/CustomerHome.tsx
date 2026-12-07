@@ -172,7 +172,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [marketFlow, setMarketFlow] = useState<'SERVICES' | 'TURNKEY' | 'SUPPLIERS'>('SERVICES');
-  const [selectedSupplyCatId, setSelectedSupplyCatId] = useState<string>('civil');
+  const [selectedSupplyCatId, setSelectedSupplyCatId] = useState<string>('all');
   const [selectedSupplierShop, setSelectedSupplierShop] = useState<SupplierProfile | null>(null);
   const [quoteMaterialItem, setQuoteMaterialItem] = useState<MaterialItem | null>(null);
   const [quoteQtyText, setQuoteQtyText] = useState('10');
@@ -558,7 +558,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       const h = (window.location?.hash || '').toLowerCase();
       const isRoot = !h || h === '#' || h === '#/' || h === '#/home' || h === '#/root';
       setShowRateSurveyModal(!isRoot && h.includes('rates'));
-      setShowPostTaskModal(!isRoot && h.includes('post_job'));
+      setShowPostTaskModal(!isRoot && (h.includes('post_job') || h.includes('post-job')));
       setShowCategoryModal(!isRoot && h.includes('category'));
       if (isRoot) {
         setShowQuickModal(false);
@@ -629,14 +629,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       normProCat === 'turnkey_builder' ||
       cat === 'project_contract';
 
-    if (!doesContractorServeLocation(c, currentLocation)) return false;
+    const hasExplicitQuery = Boolean(searchQuery.trim());
+    if (!hasExplicitQuery && !doesContractorServeLocation(c, currentLocation)) return false;
 
-    if (marketFlow === 'TURNKEY') {
-      if (!isTurnkeyPro) return false;
-    } else if (marketFlow === 'SERVICES') {
-      if (selectedTierFilter === 'TURNKEY_CONTRACTOR' && !isTurnkeyPro) return false;
-      if (selectedTierFilter === 'SKILLED_WORKER' && isTurnkeyPro) return false;
-      if (selectedTierFilter === 'QUICK_LIVE' && !isContractorQuickEligible(c, currentLocation)) return false;
+    if (!hasExplicitQuery) {
+      if (marketFlow === 'TURNKEY') {
+        if (!isTurnkeyPro) return false;
+      } else if (marketFlow === 'SERVICES') {
+        if (selectedTierFilter === 'TURNKEY_CONTRACTOR' && !isTurnkeyPro) return false;
+        if (selectedTierFilter === 'SKILLED_WORKER' && isTurnkeyPro) return false;
+        if (selectedTierFilter === 'QUICK_LIVE' && !isContractorQuickEligible(c, currentLocation)) return false;
+      }
     }
     // 1. Need filter
     if (selectedNeed === 'QUICK' && !isContractorQuickEligible(c, currentLocation)) return false;
@@ -693,8 +696,15 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       const score = scoreSearchMatch(searchQuery, [
         c.name,
         c.specialtyHindi,
+        (c as any).specialtyEnglish,
         c.bio,
+        c.category,
+        c.mainCategory,
         c.subCategory,
+        (c as any).services,
+        (c as any).subCategories,
+        (c as any).industry,
+        (c as any).applicationRefId,
         c.workScope,
         c.skills,
         c.locality,
@@ -1232,7 +1242,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           </View>
 
         {/* 2. 3-FLOW MARKETPLACE SWITCHER + HOMEPAGE TURNKEY CARD + CASCADING CATEGORIES */}
-        <View style={[styles.categoriesSection, isTabletOrDesktop && styles.categoriesSectionDesktop]}>
+        <View
+          style={[
+            styles.categoriesSection,
+            { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder },
+            isTabletOrDesktop && styles.categoriesSectionDesktop,
+          ]}
+        >
           {/* Turnkey Projects Spotlight Banner shown cleanly on Desktop Website */}
           {isTabletOrDesktop && (
           <TouchableOpacity
@@ -1309,9 +1325,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               {
                 id: 'SUPPLIERS' as const,
                 label: tr(
-                  `🏪 सामग्री सप्लायर (${SUPPLIER_STORE_CATEGORIES.length})`,
-                  `🏪 Material Suppliers (${SUPPLIER_STORE_CATEGORIES.length})`,
-                  `🏪 Material Suppliers (${SUPPLIER_STORE_CATEGORIES.length})`
+                  `🏪 सामग्री सप्लायर (${supplierProfiles.length > 0 ? `${supplierProfiles.length} दुकानें` : `${SUPPLIER_STORE_CATEGORIES.length} श्रेणियाँ`})`,
+                  `🏪 Material Suppliers (${supplierProfiles.length > 0 ? `${supplierProfiles.length} Stores` : `${SUPPLIER_STORE_CATEGORIES.length} Cats`})`,
+                  `🏪 Material Suppliers (${supplierProfiles.length > 0 ? `${supplierProfiles.length} Stores` : `${SUPPLIER_STORE_CATEGORIES.length} Cats`})`
                 ),
                 color: '#0F766E',
               },
@@ -1392,7 +1408,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               },
               ...activeCatalogList.map((mc) => ({
                 id: mc.id,
-                label: `${mc.number}. ${language === 'hi' ? mc.nameHi.split('(')[0].split('-')[0].trim() : mc.nameEn}`,
+                label: `${mc.number}. ${language === 'hi' ? mc.nameHi.replace(/\s*\([^)]*\)$/, '').trim() : mc.nameEn}`,
                 color: mc.color,
                 action: () => {
                   setSelectedMainCategory(mc.id);
@@ -1517,7 +1533,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                               isSubActive && { color: '#FFFFFF', fontWeight: '800' },
                             ]}
                           >
-                            {language === 'hi' ? sub.nameHi.split('-')[0].trim() : sub.nameEn}
+                            {language === 'hi' ? sub.nameHi : sub.nameEn}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -1589,7 +1605,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         {/* Duplicate AI/Post strips omitted — already in Top Grid & Bottom Bar for an uncluttered experience */}
 
         {/* 5. DAILY CITY MARKET RATE INDEX */}
-        <View style={[styles.marketIndexSection, isTabletOrDesktop && styles.marketIndexSectionDesktop]}>
+        <View
+          style={[
+            styles.marketIndexSection,
+            { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder },
+            isTabletOrDesktop && styles.marketIndexSectionDesktop,
+          ]}
+        >
           <View style={styles.marketIndexHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <SetuIcon name="trending-up" size={15} color="#EA580C" />
@@ -1881,7 +1903,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <>
           <View style={styles.prosHeaderRow}>
             <View>
-              <Text style={styles.prosSectionTitle}>
+              <Text style={[styles.prosSectionTitle, { color: themeColors.text }]}>
                 {marketFlow === 'TURNKEY' || selectedTierFilter === 'TURNKEY_CONTRACTOR'
                   ? tr(
                       'संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसियाँ (A-to-Z)',
@@ -1890,7 +1912,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     )
                   : t.nearbyTitle}
               </Text>
-              <Text style={styles.prosSectionSub}>
+              <Text style={[styles.prosSectionSub, { color: themeColors.textMuted }]}>
                 {filteredContractors.length}{' '}
                 {marketFlow === 'TURNKEY'
                   ? tr('टर्नकी प्रोजेक्ट पार्टनर उपलब्ध', 'turnkey project contractors available', 'turnkey contractors available')
@@ -1900,14 +1922,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           </View>
 
           {filteredContractors.length === 0 ? (
-            <View style={styles.emptyCard}>
+            <View style={[styles.emptyCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
               <SetuIcon name={contractors.length === 0 ? 'hammer' : 'search'} size={34} color={COLORS.primary} />
-              <Text style={styles.emptyTitle}>
+              <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
                 {contractors.length === 0
                   ? tr('आपके क्षेत्र में सत्यापित कारीगर जुड़ रहे हैं', 'Verified Pros Joining Your Area', 'Verified Pros Aapke Area me Jud Rahe Hain')
                   : tr('कोई कारीगर नहीं मिला', 'No Pros Found', 'Koi Pro Nahi Mila')}
               </Text>
-              <Text style={styles.emptySub}>
+              <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
                 {contractors.length === 0
                   ? tr(
                       'अभी अपना काम व बजट पोस्ट करें — पास के सत्यापित कारीगर व पार्टनर तुरंत संपर्क करेंगे।',
@@ -2017,33 +2039,34 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
             const activeSupplyUserCity = resolveCanonicalCity(currentLocation);
             const matchingSuppliers = supplierProfiles.filter((sp) => {
-              if (!showAllSupplierCities && activeSupplyUserCity) {
+              if (!showAllSupplierCities && !searchQuery.trim() && activeSupplyUserCity) {
                 const spCity = resolveCanonicalCity([sp.city, sp.locality].filter(Boolean).join(' '));
                 if (spCity && spCity !== activeSupplyUserCity) return false;
               }
               if (showSavedOnly && !favouriteIds.includes(sp.id)) return false;
               if (searchQuery.trim()) {
-                const sc = scoreSearchMatch(searchQuery, [sp.name, sp.locality, sp.city, sp.categoryLabel, sp.itemNames]);
+                const sc = scoreSearchMatch(searchQuery, [sp.name, (sp as any).shopName, sp.locality, sp.city, sp.categoryLabel, sp.itemNames]);
                 if (sc <= 0) return false;
               }
               if (marketFlow === 'SUPPLIERS') {
-                return sp.supplyCategoryId === selectedSupplyCatId;
+                if (!selectedSupplyCatId || selectedSupplyCatId === 'all' || selectedSupplyCatId === 'general') return true;
+                return sp.supplyCategoryId === selectedSupplyCatId || sp.supplyCategoryId === 'general';
               }
               if (linkedWorkSupplySet.size > 0) {
                 return linkedWorkSupplySet.has(sp.supplyCategoryId);
               }
-              return false;
+              return true;
             });
 
             const visibleMaterials = materials.filter((m) => {
               if (m.inStock === false) return false;
-              if (!showAllSupplierCities && activeSupplyUserCity) {
-                const matCity = resolveCanonicalCity([m.storeDistance, m.storeName].filter(Boolean).join(' '));
+              if (!showAllSupplierCities && !searchQuery.trim() && activeSupplyUserCity) {
+                const matCity = resolveCanonicalCity([m.storeDistance, m.storeName, (m as any).city].filter(Boolean).join(' '));
                 if (matCity && matCity !== activeSupplyUserCity) return false;
               }
               if (showSavedOnly && !favouriteIds.includes(m.id)) return false;
               if (marketFlow === 'SUPPLIERS') {
-                if (!matchesSupplyCategory(m, activeSupplySet)) return false;
+                if (selectedSupplyCatId !== 'all' && selectedSupplyCatId !== 'general' && !matchesSupplyCategory(m, activeSupplySet)) return false;
               } else if (selectedSubCategory || selectedCategory !== 'all') {
                 if (linkedWorkSupplySet.size > 0 && m.supplyCategoryId) {
                   if (!linkedWorkSupplySet.has(m.supplyCategoryId)) return false;
@@ -2078,12 +2101,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <View style={{ marginTop: 22 }}>
                 <View style={styles.prosHeaderRow}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.prosSectionTitle}>
+                    <Text style={[styles.prosSectionTitle, { color: themeColors.text }]}>
                       {marketFlow === 'SUPPLIERS'
                         ? tr(
-                            `🏪 सामग्री व उपकरण सप्लायर (${totalSupplyGroups} समूह • ${totalSupplyCategories} श्रेणियाँ)`,
-                            `🏪 Material & Equipment Suppliers (${totalSupplyCategories} Categories)`,
-                            `🏪 Material & Equipment Suppliers (${totalSupplyGroups} Groups • ${totalSupplyCategories} Categories)`
+                            `🏪 सामग्री व उपकरण सप्लायर (${matchingSuppliers.length} दुकानें • ${totalSupplyCategories} श्रेणियाँ)`,
+                            `🏪 Material & Equipment Suppliers (${matchingSuppliers.length} Stores • ${totalSupplyCategories} Categories)`,
+                            `🏪 Material & Equipment Suppliers (${matchingSuppliers.length} Stores)`
                           )
                         : tr(
                             '🏪 इस काम से जुड़े सप्लायर व कच्चा माल',
@@ -2091,7 +2114,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                             '🏪 Is Kaam Se Jude Suppliers & Samaan'
                           )}
                     </Text>
-                    <Text style={styles.prosSectionSub}>
+                    <Text style={[styles.prosSectionSub, { color: themeColors.textMuted }]}>
                       {tr(
                         `श्रेणियाँ: ${totalSupplyCategories} • उपलब्ध सप्लायर दुकानें: ${matchingSuppliers.length} • सूचीबद्ध आइटम: ${visibleMaterials.length} (दर न होने पर "भाव पूछें")`,
                         `${totalSupplyCategories} supply categories • ${matchingSuppliers.length} available seller(s) • ${visibleMaterials.length} item(s) ("Ask Rate" when unpriced)`,
@@ -2163,8 +2186,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 {/* Supplier Store Profiles List */}
                 {matchingSuppliers.length > 0 && (
                   <View style={{ marginBottom: 14, gap: 8 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>
-                      🏬 सप्लायर दुकानें ({matchingSuppliers.length})
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: themeColors.text }}>
+                      🏬 {tr(`सप्लायर दुकानें (${matchingSuppliers.length})`, `Supplier Stores (${matchingSuppliers.length})`, `Supplier Stores (${matchingSuppliers.length})`)}
                     </Text>
                     <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
                       {matchingSuppliers.map((shop) => (
@@ -2219,6 +2242,28 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                             isFavourite={favouriteIds.includes(item.id)}
                             onToggleFavourite={(mat) => handleToggleFavourite('MATERIAL', mat.id)}
                             cartQty={supplyCart.find((c) => c.material.id === item.id)?.qty || 0}
+                            onPressCard={(mat) => {
+                              const matchedShop =
+                                supplierProfiles.find(
+                                  (s) =>
+                                    s.id === mat.supplierId ||
+                                    s.id === mat.vendorId ||
+                                    (s as any).customId === mat.supplierId ||
+                                    s.name === mat.storeName
+                                ) ||
+                                ({
+                                  id: mat.supplierId || mat.vendorId || mat.id,
+                                  vendorId: mat.vendorId || mat.supplierId,
+                                  name: mat.storeName || mat.brand || 'SETU Supplier',
+                                  city: (mat as any).city || currentLocation.split('•')[0].trim(),
+                                  locality: (mat as any).locality || mat.storeDistance || '',
+                                  categoryLabel: mat.category || 'Building Materials',
+                                  supplyCategoryId: mat.supplyCategoryId || 'general',
+                                  itemNames: [mat.name],
+                                } as any);
+                              setQuoteCityText(currentLocation.split('•')[0].trim());
+                              setSelectedSupplierShop(matchedShop);
+                            }}
                             onAddToCart={(mat) => {
                               handleAddSupplyCartItem(mat, 1);
                             }}
@@ -2576,7 +2621,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               multiline
             />
             {postJobErrors.title ? (
-              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: -4, marginBottom: 10 }}>
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
                 {postJobErrors.title}
               </Text>
             ) : null}
@@ -2637,7 +2682,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <Text style={styles.budgetUnit}>{tr('कुल बजट', 'Total Budget', 'Total Budget')}</Text>
             </View>
             {postJobErrors.budget ? (
-              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: -4, marginBottom: 10 }}>
+              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
                 {postJobErrors.budget}
               </Text>
             ) : null}

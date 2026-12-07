@@ -143,7 +143,16 @@ function AppContent() {
   });
 
   const savedScreenState = React.useMemo(() => restoreScreenState(), []);
-  const initialHash = (Platform.OS === 'web' && typeof window !== 'undefined') ? (window.location?.hash || '').toLowerCase() : '';
+  const rawPathname =
+    Platform.OS === 'web' && typeof window !== 'undefined' ? (window.location?.pathname || '').toLowerCase() : '';
+  const cleanRoutePath = rawPathname.replace(/^\/+|\/+$/g, '');
+  const rawHash = (Platform.OS === 'web' && typeof window !== 'undefined') ? (window.location?.hash || '').toLowerCase() : '';
+  const initialHash =
+    rawHash && rawHash !== '#' && rawHash !== '#/'
+      ? rawHash
+      : cleanRoutePath && cleanRoutePath !== 'home'
+      ? `#/${cleanRoutePath.replace('post-job', 'post_job')}`
+      : '';
   const hasExplicitRouteHash = Boolean(initialHash && initialHash !== '#' && initialHash !== '#/');
 
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState<boolean>(() => {
@@ -250,8 +259,9 @@ function AppContent() {
   const [showAdminSecurityModal, setShowAdminSecurityModal] = useState<boolean>(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const hash = window.location?.hash || '';
+      const pathName = window.location?.pathname || '';
       const search = window.location?.search || '';
-      const wantsAdmin = hash.includes('admin') || search.includes('admin=1');
+      const wantsAdmin = hash.includes('admin') || /^\/admin(?:\/|$)/i.test(pathName) || search.includes('admin=1');
       if (!wantsAdmin) return false;
       const savedToken = safeWebGet('setu_session_token');
       const payload = decodeJwtPayload(savedToken);
@@ -375,6 +385,14 @@ function AppContent() {
     }
 
     (async () => {
+      // BE-02: Always re-hydrate live currentUser from /api/auth/me so Admin KYC approval & Blue Tick sync immediately!
+      if (savedToken && decodeJwtPayload(savedToken)) {
+        const meRes = await ApiService.getAuthMe().catch(() => null);
+        if (!cancelled && meRes?.success && meRes.user) {
+          setCurrentUser(meRes.user);
+          safeWebSet('setu_current_user', JSON.stringify(meRes.user));
+        }
+      }
       const [healthOk, liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
         ApiService.checkHealth().catch(() => ({ ok: false })),
         ApiService.getContractors(),
@@ -478,7 +496,7 @@ function AppContent() {
         setBottomTab('bookings');
       } else if (h.includes('quick')) {
         setBottomTab('quick');
-      } else if (h.includes('post_job')) {
+      } else if (h.includes('post_job') || h.includes('post-job')) {
         setBottomTab('post_job');
       } else if (hashMatchesTag(h, 'ai') || hashMatchesTag(h, 'ai-video') || h.includes('estimator')) {
         setBottomTab('estimator');
@@ -893,7 +911,7 @@ function AppContent() {
       safeWebSet('setu_current_role', 'VENDOR');
     }
     void refreshNotifications();
-    return true;
+    return { ok: true, applicationRefId: res.applicationRefId || res.setuId, setuId: res.setuId };
   };
 
   // Booking from Customer (durable DB persistence + guest draft preservation)
@@ -964,7 +982,15 @@ function AppContent() {
         '🔒 लॉगिन आवश्यक — ड्राफ्ट सुरक्षित है',
         'आपका बुकिंग/कोटेशन ड्राफ्ट सुरक्षित रख लिया गया है। डेटाबेस में लाइव भेजने के लिए कृपया लॉगिन करें (कोई नकली बुकिंग नहीं जोड़ी गई)।',
         [
-          { text: 'अभी लॉगिन करें', onPress: () => setIsGuestBrowsing(false) },
+          {
+            text: 'अभी लॉगिन करें',
+            onPress: () => {
+              if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                try { window.sessionStorage?.removeItem('setu_home_active_modal'); } catch {}
+              }
+              setIsGuestBrowsing(false);
+            },
+          },
           { text: 'बाद में', style: 'cancel' },
         ]
       );
@@ -1227,7 +1253,28 @@ function AppContent() {
           language={language}
           onToggleLanguage={handleSetLanguage}
           onLoginSuccess={handleLoginSuccess}
-          onContinueAsGuest={() => setIsGuestBrowsing(true)}
+          onContinueAsGuest={() => {
+            // FE-01: Guest browse MUST clear stale post_job / onboarding flags and route strictly to #/home
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              try {
+                window.sessionStorage?.removeItem('setu_home_active_modal');
+              } catch {}
+            }
+            clearScreenState();
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              try { window.history.replaceState(null, '', '#/home'); } catch {}
+            }
+            setCurrentRole('CUSTOMER');
+            setBottomTab('home');
+            setShowWorkWithUsModal(false);
+            setShowPartnerRegistrationModal(false);
+            setShowQuickModalDirectly(false);
+            setShowEstimatorDirectly(false);
+            setShow3DVideoStudio(false);
+            setShowBookingsModal(false);
+            setShowProfileModal(false);
+            setIsGuestBrowsing(true);
+          }}
           onRequestAdmin={() => setShowAdminSecurityModal(true)}
         />
         <AdminSecurityModal

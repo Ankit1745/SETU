@@ -1,3 +1,4 @@
+const { validateGstin, validateIfsc, validateUpi, validateBankAccount } = require('../shared/kycValidators');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -473,36 +474,187 @@ function registerP3Routes(app, deps) {
         const localData = readLocalDb();
         list = (localData.suppliers || [])
           .filter((s) => s.verified === true && s.moderationStatus !== 'PENDING' && s.moderationStatus !== 'SUSPENDED')
-          .map(({ phone: _p, ...pub }) => pub);
+          .map(({ phone: _p, bankAccount: _b, ifscCode: _i, upiId: _u, ...pub }) => pub);
       }
       const norm = normalizeSearchQuery(qRaw);
-      const filtered = list.filter((s) => {
-        if (category && category !== 'all' && !`${s.category || ''} ${s.supplyCategoryId || ''}`.toLowerCase().includes(category)) return false;
-        if (locality && locality !== 'all' && !`${s.city || ''} ${s.locality || ''}`.toLowerCase().includes(locality)) return false;
-        if (norm && scoreSearchMatch(qRaw, [s.shopName, s.ownerName, s.category, s.city, s.locality, ...(s.sampleItemNames || [])]) <= 0) return false;
-        return true;
-      });
+      const filtered = list
+        .filter((s) => {
+          if (category && category !== 'all' && category !== 'general' && !`${s.category || ''} ${s.supplyCategoryId || ''}`.toLowerCase().includes(category)) return false;
+          if (locality && locality !== 'all' && !`${s.city || ''} ${s.locality || ''}`.toLowerCase().includes(locality)) return false;
+          if (norm && scoreSearchMatch(qRaw, [s.shopName, s.name, s.ownerName, s.category, s.supplyCategoryId, s.city, s.locality, ...(s.sampleItemNames || [])]) <= 0) return false;
+          return true;
+        })
+        .map((s) => ({
+          ...s,
+          id: s.customId || (s._id ? s._id.toString() : s.id),
+          name: s.shopName || s.name || 'SETU Supplier',
+          categoryLabel: s.supplyCategoryNameHi || s.category || 'Building Materials',
+          supplyCategoryId: s.supplyCategoryId || 'general',
+          itemNames: Array.isArray(s.sampleItemNames) ? s.sampleItemNames : [],
+        }));
       return res.json({ success: true, count: filtered.length, data: filtered });
     } catch (err) {
       return res.status(500).json({ error: err.message });
     }
   });
 
-  app.post('/api/suppliers/:id/profile', requireAuth, requireRole('VENDOR', 'ADMIN'), async (req, res) => {
+  // BE-04, BE-10, BE-13: Authenticated Vendor Self-Profile & Masked Mobile + Bank/Media hydration
+  app.get('/api/suppliers/me', requireAuth, requireRole('VENDOR', 'ADMIN'), async (req, res) => {
+    try {
+      const cleanPhone = (req.user.phone || '').replace(/\D/g, '').slice(-10);
+      let user = null;
+      let supplier = null;
+      if (getDbStatus().isMongoConnected) {
+        const uq = mongoose.isValidObjectId(req.user.userId) ? { _id: req.user.userId } : { phone: cleanPhone };
+        user = await models.User.findOne(uq).select('-passwordHash -idProofUrl').lean();
+        const sq = {
+          $or: [
+            ...(user?.supplierId ? [{ customId: user.supplierId }] : []),
+            ...(req.user.supplierId ? [{ customId: req.user.supplierId }] : []),
+            ...(req.user.vendorId ? [{ customId: req.user.vendorId }] : []),
+            ...(req.user.userId ? [{ userId: String(req.user.userId) }] : []),
+            ...(cleanPhone ? [{ phone: cleanPhone }] : []),
+          ],
+        };
+        if (sq.$or.length > 0 && models.Supplier) {
+          supplier = await models.Supplier.findOne(sq).lean();
+        }
+      } else {
+        const localData = readLocalDb();
+        user = (localData.users || []).find((x) => x.id === req.user.userId || (cleanPhone && x.phone === cleanPhone)) || null;
+        supplier = (localData.suppliers || []).find(
+          (s) =>
+            (user?.supplierId && (s.customId === user.supplierId || s.id === user.supplierId)) ||
+            (req.user.supplierId && (s.customId === req.user.supplierId || s.id === req.user.supplierId)) ||
+            (s.userId && s.userId === req.user.userId) ||
+            (cleanPhone && s.phone === cleanPhone)
+        ) || null;
+      }
+      if (!supplier && !user) return res.status(404).json({ error: 'सप्लायर प्रोफ़ाइल नहीं मिली।' });
+      const hydrated = supplier
+        ? {
+            ...supplier,
+            id: supplier.customId || (supplier._id ? supplier._id.toString() : supplier.id),
+            phone: supplier.phone || user?.phone || cleanPhone,
+            phoneMasked: supplier.phoneMasked || (cleanPhone ? `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}` : ''),
+            kycVerified: Boolean(supplier.verified || user?.kycVerified),
+          }
+        : {
+            id: user.supplierId || user.vendorId || user.setuId,
+            shopName: user.tradeOrShop || '',
+            ownerName: user.name || '',
+            phone: user.phone || cleanPhone,
+            phoneMasked: cleanPhone ? `+91 ${cleanPhone.slice(0, 2)}XXX-XX${cleanPhone.slice(-3)}` : '',
+            gstin: user.gstin || '',
+            coverageRadiusKm: 15,
+            workingHours: '09:00 AM - 08:30 PM',
+            kycVerified: Boolean(user.kycVerified),
+            verified: Boolean(user.kycVerified),
+            moderationStatus: user.kycVerified ? 'APPROVED' : 'PENDING',
+            deliveryRules: { baseFee: 0, freeAboveAmount: 3000, sameDayCutoffHour: 16, notes: '' },
+            portfolioPhotos: [],
+            videos: [],
+          };
+      return res.json({ success: true, supplier: hydrated });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/suppliers/:id', async (req, res) => {
+    try {
+      const { id } = req.params;
+      let doc = null;
+      if (getDbStatus().isMongoConnected && models.Supplier) {
+        doc = await models.Supplier.findOne(buildIdQuery(id))
+          .select('-phone -bankAccount -ifscCode -upiId -accountHolderName -aadhaarNumber -panNumber')
+          .lean();
+      } else {
+        const localData = readLocalDb();
+        doc = (localData.suppliers || []).find((s) => s.id === id || s.customId === id) || null;
+      }
+      if (!doc || !doc.verified || doc.moderationStatus === 'PENDING' || doc.moderationStatus === 'SUSPENDED') {
+        return res.status(404).json({ error: 'सप्लायर दुकान नहीं मिली या सत्यापन प्रतीक्षित है।' });
+      }
+      const { phone: _p, bankAccount: _b, ifscCode: _i, upiId: _u, accountHolderName: _a, ...pub } = doc;
+      return res.json({ success: true, supplier: { ...pub, id: pub.customId || pub.id, name: pub.shopName || pub.name } });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post(['/api/suppliers/:id/profile', '/api/suppliers/:id/settings'], requireAuth, requireRole('VENDOR', 'ADMIN'), async (req, res) => {
     try {
       const { id } = req.params;
       const body = req.body || {};
       const isOwner = req.user.role === 'ADMIN' || req.user.vendorId === id || req.user.supplierId === id || req.user.setuId === id;
       const patch = {};
       if (typeof body.shopName === 'string' && body.shopName.trim()) patch.shopName = asStr(body.shopName, 140).trim();
+      if (typeof body.ownerName === 'string' && body.ownerName.trim()) patch.ownerName = asStr(body.ownerName, 120).trim();
+      if (typeof body.bio === 'string') patch.bio = asStr(body.bio, 400).trim();
+      if (typeof body.supplyCategoryId === 'string' && body.supplyCategoryId.trim()) patch.supplyCategoryId = asStr(body.supplyCategoryId, 60).trim();
+      if (typeof body.category === 'string' && body.category.trim()) patch.category = asStr(body.category, 80).trim();
       if (['RETAILER', 'WHOLESALER', 'MANUFACTURER', 'DISTRIBUTOR', 'RENTAL'].includes(body.businessType)) {
         patch.businessType = body.businessType;
       }
       if (typeof body.city === 'string') patch.city = asStr(body.city, 60).trim();
       if (typeof body.locality === 'string') patch.locality = asStr(body.locality, 80).trim();
-      if (body.coverageRadiusKm !== undefined) patch.coverageRadiusKm = Math.max(1, Math.min(500, Number(body.coverageRadiusKm) || 25));
+      if (typeof body.pinCode === 'string') patch.pinCode = body.pinCode.replace(/\D/g, '').slice(0, 6);
+      if (body.coverageRadiusKm !== undefined) patch.coverageRadiusKm = Math.max(1, Math.min(500, Number(body.coverageRadiusKm) || 15));
       if (typeof body.workingHours === 'string') patch.workingHours = asStr(body.workingHours, 80).trim();
-      if (typeof body.gstin === 'string') patch.gstin = asStr(body.gstin.toUpperCase(), 20).trim();
+      if (typeof body.gstin === 'string') {
+        const gst = asStr(body.gstin.toUpperCase(), 20).trim();
+        if (gst && !validateGstin(gst)) {
+          return res.status(400).json({ error: 'अमान्य GSTIN प्रारूप (उदा. 23AABCU9603R1ZM)।' });
+        }
+        patch.gstin = gst;
+      }
+      if (typeof body.avatar === 'string' && (body.avatar === '' || body.avatar.startsWith('/uploads/') || /^https:\/\//i.test(body.avatar))) {
+        patch.avatar = asStr(body.avatar, 350);
+      }
+      if (typeof body.bannerUrl === 'string' && (body.bannerUrl === '' || body.bannerUrl.startsWith('/uploads/') || /^https:\/\//i.test(body.bannerUrl))) {
+        patch.bannerUrl = asStr(body.bannerUrl, 350);
+      }
+      if (Array.isArray(body.portfolioPhotos)) {
+        patch.portfolioPhotos = body.portfolioPhotos.slice(0, 12).map((p, idx) => ({
+          id: asStr(p?.id || `sp_${Date.now()}_${idx}`, 60),
+          title: asStr(p?.title || 'दुकान / उत्पाद फोटो', 120),
+          imageUrl: asStr(p?.imageUrl || '', 350),
+          date: asStr(p?.date || 'हाल ही में', 40),
+        })).filter((p) => p.imageUrl);
+      }
+      if (Array.isArray(body.videos)) {
+        patch.videos = body.videos.slice(0, 8).map((v, idx) => ({
+          id: asStr(v?.id || `sv_${Date.now()}_${idx}`, 60),
+          title: asStr(v?.title || 'दुकान टूर वीडियो', 120),
+          videoUrl: asStr(v?.videoUrl || '', 350),
+          thumbnailUrl: asStr(v?.thumbnailUrl || '', 350),
+          duration: asStr(v?.duration || '0:30', 20),
+          date: asStr(v?.date || 'हाल ही में', 40),
+        })).filter((v) => v.videoUrl);
+      }
+      if (typeof body.accountHolderName === 'string') patch.accountHolderName = asStr(body.accountHolderName, 100).trim();
+      if (typeof body.bankAccount === 'string') {
+        const cleanAc = body.bankAccount.replace(/\s+/g, '');
+        if (cleanAc && !validateBankAccount(cleanAc)) {
+          return res.status(400).json({ error: 'बैंक खाता नंबर 9 से 18 अंकों का होना चाहिए।' });
+        }
+        patch.bankAccount = cleanAc;
+      }
+      if (typeof body.ifscCode === 'string') {
+        const cleanIfsc = body.ifscCode.trim().toUpperCase();
+        if (cleanIfsc && !validateIfsc(cleanIfsc)) {
+          return res.status(400).json({ error: 'अमान्य IFSC कोड (उदा. SBIN0001234)।' });
+        }
+        patch.ifscCode = cleanIfsc;
+      }
+      if (typeof body.upiId === 'string') {
+        const cleanUpi = body.upiId.trim();
+        if (cleanUpi && !validateUpi(cleanUpi)) {
+          return res.status(400).json({ error: 'अमान्य UPI ID (उदा. shop@okaxis)।' });
+        }
+        patch.upiId = cleanUpi;
+      }
       if (body.deliveryRules && typeof body.deliveryRules === 'object') {
         patch.deliveryRules = {
           baseFee: Math.max(0, Number(body.deliveryRules.baseFee) || 0),
@@ -513,34 +665,73 @@ function registerP3Routes(app, deps) {
       }
 
       if (getDbStatus().isMongoConnected && models.Supplier) {
-        let s = await models.Supplier.findOne(buildIdQuery(id));
+        const lookupOr = [
+          { customId: id },
+          ...(mongoose.isValidObjectId(id) ? [{ _id: id }] : []),
+          { userId: req.user.userId },
+          ...(req.user.supplierId ? [{ customId: req.user.supplierId }] : []),
+        ];
+        let s = await models.Supplier.findOne({ $or: lookupOr });
         if (!s && isOwner) {
           s = await models.Supplier.create({
-            customId: id,
+            customId: req.user.supplierId || id,
             userId: req.user.userId,
             shopName: patch.shopName || req.user.tradeOrShop || 'SETU Supplier',
+            phone: req.user.phone || '',
             ...patch,
           });
+          await models.User.updateOne({ _id: req.user.userId }, { $set: { supplierId: s.customId, ...(patch.gstin !== undefined ? { gstin: patch.gstin } : {}) } }).catch(() => {});
           return res.json({ success: true, supplier: s });
         }
         if (!s) return res.status(404).json({ error: 'सप्लायर रिकॉर्ड नहीं मिला।' });
         if (!isOwner && s.userId !== req.user.userId) return res.status(403).json({ error: '⛔ अस्वीकृत।' });
         Object.assign(s, patch, { updatedAt: new Date() });
         await s.save();
+        if (patch.gstin !== undefined || patch.shopName) {
+          await models.User.updateOne(
+            { _id: req.user.userId },
+            { $set: { ...(patch.gstin !== undefined ? { gstin: patch.gstin } : {}), ...(patch.shopName ? { tradeOrShop: patch.shopName } : {}) } }
+          ).catch(() => {});
+        }
         return res.json({ success: true, supplier: s });
       }
       const localData = readLocalDb();
       if (!Array.isArray(localData.suppliers)) localData.suppliers = [];
-      let s = localData.suppliers.find((x) => x.id === id || x.customId === id || x.userId === id);
+      let s = localData.suppliers.find(
+        (x) =>
+          x.id === id ||
+          x.customId === id ||
+          (req.user.supplierId && (x.customId === req.user.supplierId || x.id === req.user.supplierId)) ||
+          x.userId === req.user.userId
+      );
       if (!s && isOwner) {
-        s = { id, customId: id, userId: req.user.userId, shopName: patch.shopName || req.user.tradeOrShop || 'SETU Supplier', verified: false, ...patch };
+        s = {
+          id: req.user.supplierId || id,
+          customId: req.user.supplierId || id,
+          userId: req.user.userId,
+          shopName: patch.shopName || req.user.tradeOrShop || 'SETU Supplier',
+          phone: req.user.phone || '',
+          verified: false,
+          moderationStatus: 'PENDING',
+          ...patch,
+        };
         localData.suppliers.unshift(s);
+        const lu = (localData.users || []).find((u) => u.id === req.user.userId);
+        if (lu) {
+          lu.supplierId = s.customId;
+          if (patch.gstin !== undefined) lu.gstin = patch.gstin;
+        }
         writeLocalDb(localData);
         return res.json({ success: true, supplier: s });
       }
       if (!s) return res.status(404).json({ error: 'सप्लायर रिकॉर्ड नहीं मिला।' });
       if (!isOwner && s.userId !== req.user.userId) return res.status(403).json({ error: '⛔ अस्वीकृत।' });
       Object.assign(s, patch, { updatedAt: new Date().toISOString() });
+      const lu = (localData.users || []).find((u) => u.id === req.user.userId);
+      if (lu) {
+        if (patch.gstin !== undefined) lu.gstin = patch.gstin;
+        if (patch.shopName) lu.tradeOrShop = patch.shopName;
+      }
       writeLocalDb(localData);
       return res.json({ success: true, supplier: s });
     } catch (err) {
