@@ -167,6 +167,16 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           <TouchableOpacity onPress={() => setActiveDoc('grievance')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('शिकायत अधिकारी', 'Grievance Contact', 'Grievance Contact')}</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              if (typeof window !== 'undefined') window.location.hash = '#/admin';
+            }}
+            style={styles.linkBtn}
+          >
+            <Text style={[styles.linkTxt, { color: '#94A3B8', fontSize: 11 }]}>
+              🔒 {tr('प्रतिबंधित एडमिन साइन-इन', 'Restricted Admin Sign-In', 'Restricted Admin Sign-In')}
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
 

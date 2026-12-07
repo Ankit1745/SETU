@@ -3722,6 +3722,9 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
       completionOtp: generatedCompletionOtp,
       otpAttempts: 0,
       description: asStr(description, 600).trim(),
+      problemPhotoUrl: asStr(req.body?.problemPhotoUrl || '', 500).trim(),
+      quickLeadExpiresAt: serviceFlow === 'INSTANT' ? new Date(Date.now() + 180 * 1000).toISOString() : null,
+      reassignedCount: 0,
       status: initialBookingStatus,
       bookingStatus: initialBookingStatus,
       isPriceLocked: false,
@@ -4543,7 +4546,7 @@ function sanitizeSetuChatAiOutput(parsed, defaultStore) {
   if (!parsed || typeof parsed !== 'object') return {};
   const allowedIntents = ['repair', 'build_design', 'rate_quote'];
   const allowedStages = ['repair', 'explore_design', 'quote_ready'];
-  const allowedTrades = ['carpenter', 'plumber', 'electrician', 'mason', 'painter', 'welder', 'tiling', 'ac_repair', 'general'];
+  const allowedTrades = ['carpenter', 'plumber', 'electrician', 'mason', 'painter', 'welder', 'tiling', 'ac_repair', 'cleaner', 'it_digital', 'wedding_tent', 'caterer', 'tpi_auditor', 'general'];
   const allowedActions = ['NONE', 'BOOK_PRO', 'ORDER_MATERIAL', 'POST_BUDGET_JOB'];
   const safeCustomGroups = Array.isArray(parsed.customMaterialGroups)
     ? parsed.customMaterialGroups.slice(0, 4).map((grp, gIdx) => ({
@@ -5189,10 +5192,10 @@ Return ONLY valid JSON:
   "unreadable": false,
   "intentMode": "repair" | "build_design" | "rate_quote",
   "interactionStage": "repair" | "explore_design" | "quote_ready",
-  "tradeCategory": "carpenter" | "plumber" | "electrician" | "mason" | "painter" | "welder" | "tiling",
+  "tradeCategory": "carpenter" | "plumber" | "electrician" | "mason" | "painter" | "welder" | "tiling" | "ac_repair" | "cleaner" | "it_digital" | "wedding_tent" | "general",
   "replyText": "Warm, concise conversational response matching exploration vs quotation stage.",
   "showMaterialPicker": boolean,
-  "productPickerProjectType": "bed" | "kitchen" | "wardrobe" | "tv_unit_living" | "door_window" | "house" | "tiles_flooring" | "false_ceiling" | "bathroom" | "painting" | "electrical" | "iron_gate" | "custom",
+  "productPickerProjectType": "bed" | "kitchen" | "wardrobe" | "tv_unit_living" | "door_window" | "house" | "tiles_flooring" | "false_ceiling" | "bathroom" | "painting" | "electrical" | "ac_repair" | "cleaning" | "it_digital" | "events" | "iron_gate" | "custom",
   "customMaterialGroups": [
     {
       "groupId": "string",
@@ -5322,14 +5325,14 @@ Return ONLY valid JSON:
       const renderSeed = Number(regenerateSeed) || deterministicPromptSeed(`${normalizedType}:${rawRenderPrompt}`);
       const isNoVisualDemand =
         isObservationOnly ||
-        !wantsVisualNow ||
+        (!hasUploadedPhoto && !wantsVisualNow) ||
         demandProfile.demandMode === 'ONLY_RATE_INFO' ||
         demandProfile.demandMode === 'FIND_PRO_OR_SUPPLIER' ||
-        (demandProfile.demandMode === 'BUDGET_QUOTATION' && !hasUploadedPhoto && !/डिज़ाइन|design|मॉडल|model/i.test(latestUserMsg));
+        (demandProfile.demandMode === 'BUDGET_QUOTATION' && !hasUploadedPhoto && !/डिज़ाइन|design|मॉडल|model|image|photo/i.test(latestUserMsg));
 
       const showPreviewNow = isNoVisualDemand
         ? false
-        : effectiveStage === 'explore_design'
+        : hasUploadedPhoto || effectiveStage === 'explore_design'
         ? parsed.visualPreviewReady !== false
         : Boolean(parsed.visualPreviewReady);
 
@@ -5950,7 +5953,7 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
           }
           const sseResp = await fetch(`https://${hfHost}/gradio_api/call/infer/${subJson.event_id}`, {
             headers: authHeader,
-            signal: AbortSignal.timeout(48000),
+            signal: AbortSignal.timeout(14000),
           });
           if (!sseResp.ok) {
             if (sseResp.status === 429) anyQuotaExceeded = true;

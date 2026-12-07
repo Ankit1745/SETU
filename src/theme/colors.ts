@@ -1,24 +1,25 @@
 export const COLORS = {
-  primary: '#EA580C',       // Warm Construction Orange (Primary CTA)
-  primaryDark: '#C2410C',
-  primaryLight: '#FFF7ED',
-  navy: '#0F172A',          // Deep Slate Header & Dark Surface
-  brandBlue: '#1E40AF',
-  secondary: '#0F172A',
+  primary: '#EAB308',       // SETU Mustard Gold Primary Brand CTA
+  primaryDark: '#CA8A04',
+  primaryLight: '#FEF9C3',
+  primaryTextOnGold: '#111827',
+  navy: '#111827',          // Brand Authority Header & Dark Surface
+  brandBlue: '#2563EB',     // SETU Trust Blue (Blue Tick & Licenses)
+  secondary: '#111827',
   secondaryLight: '#F1F5F9',
-  accent: '#059669',        // Emerald Verified Badge
+  accent: '#16A34A',        // Verified Emerald Green (KYC, In-Stock, Confirmed)
   accentLight: '#ECFDF5',
-  background: '#F8FAFC',    // Clean Marketplace Canvas
+  background: '#F8FAFC',    // Clean Light Marketplace Canvas
   cardBg: '#FFFFFF',
-  textPrimary: '#0F172A',
+  textPrimary: '#111827',
   textSecondary: '#475569',
   textMuted: '#64748B',
   border: '#E2E8F0',
   borderSubtle: 'rgba(226, 232, 240, 0.85)',
   star: '#F59E0B',
-  danger: '#DC2626',
+  danger: '#DC2626',        // Alert Crimson (ONLY urgent 15m leads, KYC alerts, errors)
   dangerLight: '#FEF2F2',
-  warning: '#D97706',
+  warning: '#D97706',       // Warm Amber (Pending approval, Low stock, Rate range warnings)
   warningLight: '#FFFBEB',
 };
 

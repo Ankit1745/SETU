@@ -28,6 +28,7 @@ import { AuthLandingScreen } from './src/components/AuthLandingScreen';
 import { Setu3DVideoStudioModal } from './src/components/Setu3DVideoStudioModal';
 import { SetuIcon } from './src/components/SetuIcon';
 import { ApiService } from './src/services/api';
+import { triggerSetuBuzz } from './src/utils/soundHaptics';
 import {
   initWebBackHandler,
   pushBackHandler,
@@ -309,8 +310,27 @@ function AppContent() {
     try {
       const res = await ApiService.getNotifications();
       if (res && res.success) {
-        setNotifications(Array.isArray(res.notifications) ? res.notifications : []);
+        const list: any[] = Array.isArray(res.notifications) ? res.notifications : [];
+        setNotifications(list);
         setUnreadNotifications(Number(res.unreadCount) || 0);
+        const latestUnread = list.find((n) => !n.read && !n.isRead);
+        if (latestUnread) {
+          const evId = latestUnread.idempotencyKey || latestUnread.id || latestUnread._id || '';
+          const tLow = `${latestUnread.type || ''} ${latestUnread.title || ''}`.toLowerCase();
+          if (/digest|promo|offer/.test(tLow)) {
+            triggerSetuBuzz('promotions', { eventId: evId });
+          } else if (/quick|urgent|15m|तत्काल/.test(tLow)) {
+            triggerSetuBuzz('urgent_lead', { eventId: evId });
+          } else if (/payout|wallet|payment|credit|upi/.test(tLow)) {
+            triggerSetuBuzz('payout_credited', { eventId: evId });
+          } else if (/kyc|approved|confirmed|स्वीकृत|पक्की/.test(tLow)) {
+            triggerSetuBuzz('account_success', { eventId: evId });
+          } else if (/chat|message|quote/.test(tLow)) {
+            triggerSetuBuzz('chat_quote', { eventId: evId });
+          } else {
+            triggerSetuBuzz('new_business', { eventId: evId });
+          }
+        }
       }
     } catch {
       // non-fatal notification poll

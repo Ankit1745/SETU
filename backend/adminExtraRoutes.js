@@ -454,15 +454,38 @@ function registerAdminExtraRoutes(app, deps) {
           .map((s) => String(s).toLowerCase())
       );
 
-      const quickLeads = allBookings.filter((b) => {
+      const nowMs = Date.now();
+      const quickLeads = [];
+      for (const b of allBookings) {
         const isQuick = b.serviceFlow === 'INSTANT' || b.contractorId === 'dispatch_queue' || /क्विक|quick/i.test(String(b.bookingMode || ''));
-        if (!isQuick) return false;
+        if (!isQuick) continue;
+        // Real 180-second server-side TTL: auto-reassign unaccepted urgent leads cleanly to dispatch queue
+        const expMs = b.quickLeadExpiresAt ? new Date(b.quickLeadExpiresAt).getTime() : 0;
+        let effectiveExpMs = expMs || (nowMs + 180 * 1000);
+        if (b.status === 'REQUESTED' && expMs > 0 && nowMs > expMs) {
+          effectiveExpMs = nowMs + 180 * 1000;
+          b.contractorId = 'dispatch_queue';
+          b.reassignedCount = (Number(b.reassignedCount) || 0) + 1;
+          b.quickLeadExpiresAt = new Date(effectiveExpMs).toISOString();
+          if (getDbStatus().isMongoConnected && models.Booking && b._id) {
+            await models.Booking.updateOne(
+              { _id: b._id },
+              { $set: { contractorId: 'dispatch_queue', quickLeadExpiresAt: b.quickLeadExpiresAt, reassignedCount: b.reassignedCount } }
+            ).catch(() => {});
+          }
+        }
         const addr = String(b.workAddress || '').toLowerCase();
         const cat = String(b.category || '').toLowerCase();
         const cityOk = !pCity || !addr || addr.includes(pCity);
         const catOk = pServices.size === 0 || pServices.has(cat) || Array.from(pServices).some((s) => cat.includes(s) || s.includes(cat));
-        return cityOk && catOk;
-      });
+        if (cityOk && catOk) {
+          quickLeads.push({
+            ...b,
+            quickLeadExpiresAt: new Date(effectiveExpMs).toISOString(),
+            remainingTtlSeconds: Math.max(1, Math.round((effectiveExpMs - nowMs) / 1000)),
+          });
+        }
+      }
 
       return res.json({
         success: true,

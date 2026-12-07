@@ -1186,14 +1186,14 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         ? detectedCurrent
         : activeProjectType;
 
-      const compactContractors = contractors.slice(0, 10).map((c) => ({
+      const compactContractors = contractors.slice(0, 45).map((c) => ({
         id: c.id,
         name: c.name,
         category: c.category,
         dailyWageRate: c.dailyWageRate,
         contractUnitRate: c.contractUnitRate,
       }));
-      const compactMaterials = materials.slice(0, 10).map((m) => ({
+      const compactMaterials = materials.slice(0, 45).map((m) => ({
         id: m.id,
         name: m.name,
         brand: m.brand,
@@ -1301,10 +1301,16 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         }
 
         const isObsStage = payload.intentMode === 'observation' || payload.interactionStage === 'observation';
+        const userExplicitPhotoTransform = Boolean(
+          photoToSendB64 &&
+            /डिज़ाइन|design|image|photo|फोटो|बदलो|makeover|model|मॉडल|बनाकर|दिखाओ|show|रंग|color|kitchen|wardrobe|sofa|room|bed/i.test(
+              textToSend
+            )
+        );
         const needsInPlaceEdit = Boolean(
           !isObsStage &&
-            payload.visualPreviewReady === true &&
-            payload.inPlaceEditRequired === true &&
+            (payload.visualPreviewReady === true || userExplicitPhotoTransform) &&
+            (payload.inPlaceEditRequired === true || userExplicitPhotoTransform) &&
             !payload.editedImageBase64 &&
             photoToSendB64
         );
@@ -2199,39 +2205,74 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       />
                     ) : null}
 
-                    {/* Direct Bridge: Open This Photo/Design Inside Interactive Step-by-Step 3D Studio */}
-                    {onOpen3DVideoStudio && (p?.sitePhotoUri || activeSitePhotoBase64 || p?.visualPreviewReady) ? (
-                      <TouchableOpacity
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 8,
-                          backgroundColor: '#EA580C',
-                          borderRadius: 12,
-                          paddingVertical: 11,
-                          paddingHorizontal: 14,
-                          marginTop: 8,
-                          marginBottom: 4,
-                        }}
-                        onPress={() => {
-                          const targetPhoto = p?.sitePhotoUri || activeSitePhotoBase64 || undefined;
-                          const promptHint = p?.visualPlan?.title || p?.photorealisticPrompt || msg.text?.slice(0, 140) || undefined;
-                          onClose();
-                          onOpen3DVideoStudio(targetPhoto, promptHint);
-                        }}
-                        activeOpacity={0.85}
-                      >
-                        <SetuIcon name="video" size={16} color="#FFFFFF" />
-                        <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>
-                          {pickLang(
-                            language,
-                            'इस फोटो का स्टेप-बाय-स्टेप 3D मॉडल देखें',
-                            'View Step-by-Step 3D Model of This Photo',
-                            'Is Photo Ka Step-by-Step 3D Model Dekhein'
-                          )}
-                        </Text>
-                      </TouchableOpacity>
+                    {/* Direct Bridge: Photo AI Image Makeover + Step-by-Step 3D Studio */}
+                    {(p?.sitePhotoUri || activeSitePhotoBase64 || p?.visualPreviewReady) ? (
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                        {Boolean(p?.sitePhotoUri || activeSitePhotoBase64) && (
+                          <TouchableOpacity
+                            style={{
+                              flex: 1,
+                              minWidth: 160,
+                              minHeight: 44,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 7,
+                              backgroundColor: '#EAB308',
+                              borderRadius: 12,
+                              paddingVertical: 10,
+                              paddingHorizontal: 12,
+                            }}
+                            onPress={() => {
+                              handleSendMessage(
+                                isEn
+                                  ? 'Transform this uploaded photo cleanly with modern interior design & generate a realistic AI preview image'
+                                  : 'इस अपलोड की गई फोटो का नया आधुनिक डिज़ाइन बनाकर असली AI इमेज प्रीव्यू दिखाओ',
+                                lastSelectedProducts,
+                                Math.floor(Math.random() * 900000) + 100
+                              );
+                            }}
+                            activeOpacity={0.85}
+                          >
+                            <SetuIcon name="sparkles" size={16} color="#111827" />
+                            <Text style={{ color: '#111827', fontSize: 12.5, fontWeight: '900' }}>
+                              {pickLang(language, '✨ AI फोटो डिज़ाइन बनाएं', '✨ AI Photo Makeover', '✨ AI Photo Design')}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                        {onOpen3DVideoStudio && (
+                          <TouchableOpacity
+                            style={{
+                              flex: 1,
+                              minWidth: 160,
+                              minHeight: 44,
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 7,
+                              backgroundColor: '#111827',
+                              borderWidth: 1,
+                              borderColor: '#334155',
+                              borderRadius: 12,
+                              paddingVertical: 10,
+                              paddingHorizontal: 12,
+                            }}
+                            onPress={() => {
+                              const targetPhoto = p?.editedImageBase64 || p?.sitePhotoUri || activeSitePhotoBase64 || undefined;
+                              const matchingUserText = [...messages].reverse().find((m) => m.role === 'user')?.text || '';
+                              const promptHint = matchingUserText || sceneContextPrompt || p?.visualPlan?.title || p?.photorealisticPrompt || undefined;
+                              onClose();
+                              onOpen3DVideoStudio(targetPhoto, promptHint);
+                            }}
+                            activeOpacity={0.85}
+                          >
+                            <SetuIcon name="video" size={16} color="#FACC15" />
+                            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                              {pickLang(language, '🎬 स्टेप-बाय-स्टेप 3D वीडियो', '🎬 Step-by-Step 3D Video', '🎬 3D Video Studio')}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     ) : null}
 
                     {/* Raw Materials Showroom Playground ("कच्चा माल चुनकर नया मॉडल बनाएं") */}
@@ -2748,7 +2789,39 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       ? 'Active room memory — tap Replace or × Clear to switch rooms cleanly'
                       : 'कमरे की फोटो सक्रिय है — नई जगह के लिए बदलें या × दबाएं'}
                   </Text>
-                  <View style={styles.photoActionMiniRow}>
+                  <View style={[styles.photoActionMiniRow, { flexWrap: 'wrap' }]}>
+                    <TouchableOpacity
+                      style={[styles.photoMiniBtn, { backgroundColor: '#EAB308', borderColor: '#CA8A04' }]}
+                      onPress={() =>
+                        handleSendMessage(
+                          inputText.trim() ||
+                            (isEn
+                              ? 'Redesign this photo cleanly with modern interior style and generate a new AI photo image'
+                              : 'इस फोटो का आधुनिक डिज़ाइन बनाकर नई AI इमेज जनरेट करो'),
+                          lastSelectedProducts,
+                          Math.floor(Math.random() * 900000) + 100
+                        )
+                      }
+                    >
+                      <Text style={[styles.photoMiniBtnText, { color: '#111827', fontWeight: '900' }]}>
+                        ✨ {pickLang(language, 'AI फोटो बनाएं', 'AI Image', 'AI Image')}
+                      </Text>
+                    </TouchableOpacity>
+                    {onOpen3DVideoStudio && (
+                      <TouchableOpacity
+                        style={[styles.photoMiniBtn, { backgroundColor: '#1E293B', borderColor: '#FACC15' }]}
+                        onPress={() => {
+                          const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                          const promptHint = inputText.trim() || sceneContextPrompt || undefined;
+                          onClose();
+                          onOpen3DVideoStudio(photo, promptHint);
+                        }}
+                      >
+                        <Text style={[styles.photoMiniBtnText, { color: '#FACC15', fontWeight: '800' }]}>
+                          🎬 {pickLang(language, '3D वीडियो', '3D Video', '3D Video')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                     <TouchableOpacity
                       style={styles.photoMiniBtn}
                       onPress={() => handleAttachPhoto('gallery')}

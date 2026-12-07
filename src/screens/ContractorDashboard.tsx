@@ -23,6 +23,7 @@ import { pickImageFromGallery, capturePhotoFromCamera, pickVideoFromGallery } fr
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { RATE_UNIT_CATALOG, computeLocalUnitConversions } from '../../shared/rateUnits';
 import { PartnerChatModal } from '../components/PartnerChatModal';
+import { triggerSetuBuzz, isSoundMuted, setSoundMuted } from '../utils/soundHaptics';
 
 interface ContractorDashboardProps {
   contractor: Contractor;
@@ -410,6 +411,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       const res = await ApiService.getPartnerNearbyLeads((contractor as any).city || '');
       if (res?.success && Array.isArray(res.quickLeads)) {
         setNearbyQuickLeads(res.quickLeads);
+        if (res.quickLeads.length > 0) {
+          const topId = res.quickLeads[0].customId || res.quickLeads[0].id || 'latest';
+          triggerSetuBuzz('urgent_lead', { eventId: `quick_alert_${topId}` });
+        }
       }
     } finally {
       setLoadingNearbyLeads(false);
@@ -650,24 +655,36 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
         );
       })()}
 
-      {/* Dedicated Karigar Live Nearby Quick Service Alerts */}
-      <View style={[styles.sectionContainer, { marginBottom: 12, borderWidth: 1.5, borderColor: '#EA580C' }]}>
+      {/* Dedicated Karigar Live Nearby Quick Service Alerts (Alert Crimson #DC2626 ONLY for 15-min urgent leads) */}
+      <View style={[styles.sectionContainer, { marginBottom: 12, borderWidth: 1.5, borderColor: '#DC2626', backgroundColor: themeColors.surface }]}>
         <View style={styles.sectionHeaderRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-            <Ionicons name="flash" size={18} color="#EA580C" />
-            <Text style={styles.sectionTitle}>
+            <Ionicons name="flash" size={18} color="#DC2626" />
+            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
               {tr(
                 `⚡ पास की क्विक सर्विस अलर्ट (${nearbyQuickLeads.length})`,
-                `⚡ Nearby Quick Service Alerts (${nearbyQuickLeads.length})`,
-                `⚡ Aas-Pass Quick Service Alerts (${nearbyQuickLeads.length})`
+                `⚡ Urgent 15m Quick Leads (${nearbyQuickLeads.length})`,
+                `⚡ Urgent 15m Quick Alerts (${nearbyQuickLeads.length})`
               )}
             </Text>
           </View>
-          <TouchableOpacity onPress={() => void loadNearbyQuickLeads()} style={styles.addPhotoBtn}>
-            <Text style={styles.addPhotoBtnText}>
-              {loadingNearbyLeads ? '...' : tr('रिफ्रेश', 'Refresh', 'Refresh')}
-            </Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity
+              onPress={() => {
+                const next = !isSoundMuted();
+                setSoundMuted(next);
+                showAppToast(next ? '🔕 Sound Muted' : '🔔 Urgent Buzz Active', '', 'info');
+              }}
+              style={[styles.addPhotoBtn, { minHeight: 36, justifyContent: 'center' }]}
+            >
+              <Text style={styles.addPhotoBtnText}>{isSoundMuted() ? '🔕' : '🔔'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => void loadNearbyQuickLeads()} style={[styles.addPhotoBtn, { minHeight: 36, justifyContent: 'center' }]}>
+              <Text style={styles.addPhotoBtnText}>
+                {loadingNearbyLeads ? '...' : tr('रिफ्रेश', 'Refresh', 'Refresh')}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
         {nearbyQuickLeads.length === 0 ? (
           <Text style={{ fontSize: 12, color: '#64748B', marginTop: 4 }}>
@@ -681,12 +698,16 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           <View style={{ gap: 8, marginTop: 6 }}>
             {nearbyQuickLeads.map((lead: any) => {
               const lid = lead.customId || lead.id;
+              const ttlSec = Number(lead.remainingTtlSeconds || 180);
               return (
-                <View key={lid} style={{ backgroundColor: '#FFF7ED', borderRadius: 12, padding: 11, borderWidth: 1, borderColor: '#FED7AA', gap: 4 }}>
+                <View key={lid} style={{ backgroundColor: '#FEF2F2', borderRadius: 12, padding: 11, borderWidth: 1.5, borderColor: '#FCA5A5', gap: 4 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A' }}>{lead.workType || lead.category}</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '900', color: '#EA580C' }}>₹{lead.grandTotal || 199}</Text>
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#111827' }}>{lead.workType || lead.category}</Text>
+                    <Text style={{ fontSize: 13, fontWeight: '900', color: '#DC2626' }}>₹{lead.grandTotal || 199}</Text>
                   </View>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B91C1C' }}>
+                    ⏱️ {tr(`उत्तर समय शेष: ${ttlSec}s (180s में स्वतः अगले कारीगर को जाएगा)`, `Auto-reassigns in ${ttlSec}s if unaccepted`, `Auto-reassign in ${ttlSec}s`)}
+                  </Text>
                   <Text style={{ fontSize: 12, color: '#334155' }}>📍 {lead.workAddress} • 👤 {lead.customerName || 'ग्राहक'}</Text>
                   <TouchableOpacity
                     style={{ backgroundColor: '#059669', borderRadius: 10, paddingVertical: 9, alignItems: 'center', marginTop: 4 }}

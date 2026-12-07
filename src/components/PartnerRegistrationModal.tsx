@@ -1423,35 +1423,35 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       onChangeCustomWork={setCustomSkillText}
                     />
 
-                    {/* Multi-Service Support: Add Multiple Services + 15m Quick Visit Opt-In */}
+                    {/* Dynamic Multi-Service Chips strictly matched to active Main Category */}
+                    {(() => {
+                      const activeMainObj =
+                        SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId) || SERVICE_CATEGORIES[0];
+                      const dynamicSiblings = (activeMainObj?.subcategories || []).filter(
+                        (sub) => sub.id !== selectedSubCatId
+                      );
+                      if (dynamicSiblings.length === 0) return null;
+                      return (
                     <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
                       <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
                         {pickLang(
                           language,
-                          'अतिरिक्त सेवाएं चुनें (1 से अधिक काम चुन सकते हैं):',
-                          'Select Additional Services (Multi-Service):',
-                          'Aur Kaam Chunein (Multiple Services):'
+                          'इसी श्रेणी की अतिरिक्त सेवाएं चुनें (1 से अधिक चुन सकते हैं):',
+                          'Select Additional Services in This Category:',
+                          'Isi Category Me Aur Kaam Chunein:'
                         )}
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {[
-                          { id: 'plumber', label: pickLang(language, 'प्लंबर', 'Plumber', 'Plumber') },
-                          { id: 'electrician', label: pickLang(language, 'इलेक्ट्रीशियन', 'Electrician', 'Electrician') },
-                          { id: 'ac_repair', label: pickLang(language, 'AC व फ्रिज रिपेयर', 'AC & Appliance', 'AC Repair') },
-                          { id: 'carpenter', label: pickLang(language, 'बढ़ई (फर्नीचर)', 'Carpenter', 'Carpenter') },
-                          { id: 'painter', label: pickLang(language, 'पेंटर व पुट्टी', 'Painter', 'Painter') },
-                          { id: 'mason', label: pickLang(language, 'राजमिस्त्री', 'Mason', 'Rajmistri') },
-                          { id: 'tiling', label: pickLang(language, 'टाइल्स व मार्बल', 'Tiling', 'Tiles') },
-                          { id: 'waterproofing', label: pickLang(language, 'वॉटरप्रूफिंग', 'Waterproofing', 'Waterproofing') },
-                          { id: 'welder', label: pickLang(language, 'वेल्डिंग व ग्रिल', 'Welder', 'Welding') },
-                        ].map((opt) => {
-                          const checked = selectedExtraServices.includes(opt.id);
+                        {dynamicSiblings.slice(0, 8).map((sub) => {
+                          const chipId = sub.id;
+                          const checked = selectedExtraServices.includes(chipId) || selectedExtraServices.includes(sub.canonicalTradeId);
+                          const chipLabel = pickLang(language, sub.nameHi, sub.nameEn, sub.nameEn);
                           return (
                             <TouchableOpacity
-                              key={opt.id}
+                              key={sub.id}
                               onPress={() =>
                                 setSelectedExtraServices((prev) =>
-                                  prev.includes(opt.id) ? prev.filter((x) => x !== opt.id) : [...prev, opt.id]
+                                  prev.includes(chipId) ? prev.filter((x) => x !== chipId) : [...prev, chipId]
                                 )
                               }
                               style={{
@@ -1459,12 +1459,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 paddingVertical: 6,
                                 borderRadius: 999,
                                 borderWidth: 1,
-                                borderColor: checked ? '#EA580C' : '#CBD5E1',
-                                backgroundColor: checked ? '#EA580C' : '#FFFFFF',
+                                borderColor: checked ? '#EAB308' : '#CBD5E1',
+                                backgroundColor: checked ? '#EAB308' : '#FFFFFF',
                               }}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '700', color: checked ? '#FFFFFF' : '#334155' }}>
-                                {checked ? '✓ ' : '+ '}{opt.label}
+                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#111827' }}>
+                                {checked ? '✓ ' : '+ '}{chipLabel}
                               </Text>
                             </TouchableOpacity>
                           );
@@ -1487,6 +1487,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         </View>
                       )}
                     </View>
+                      );
+                    })()}
                   </View>
                 </>
                 ) : (
@@ -1679,20 +1681,35 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
                   return (
                     <View>
-                      <Text style={styles.stepHeader}>चरण 2: सरकारी पहचान & सुरक्षा सत्यापन (KYC)</Text>
+                      <Text style={styles.stepHeader}>
+                        {pickLang(
+                          language,
+                          'चरण 2: सरकारी पहचान & सुरक्षा सत्यापन (KYC)',
+                          'Step 2: Identity & Security Verification (KYC)',
+                          'Step 2: Govt ID & Security KYC Verification'
+                        )}
+                      </Text>
                       <Text style={styles.stepHint}>
-                        आपके चुने गए स्केल / कानूनी प्रारूप के अनुसार * अनिवार्य दस्तावेज़ यहाँ दिखाए जा रहे हैं।
+                        {pickLang(
+                          language,
+                          'आपके चुने गए स्केल / कानूनी प्रारूप के अनुसार * अनिवार्य दस्तावेज़ यहाँ दिखाए जा रहे हैं।',
+                          'Mandatory (*) documents below adapt automatically to your chosen entity or seller tier.',
+                          'Aapki chuni hui entity category ke hisaab se * zaroori KYC documents yahan dikhe hain.'
+                        )}
                       </Text>
 
                       {kycRules.aadhaar !== 'NA' && (
                         <>
                           <Text style={styles.label}>
-                            12 अंकों का आधार नंबर (Verhoeff सत्यापित)
-                            {kycRules.aadhaar === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक — अधिकृत व्यक्ति)'}
+                            {pickLang(language, '12 अंकों का आधार नंबर (Verhoeff सत्यापित)', '12-Digit Aadhaar Number (Verhoeff Checked)', '12-Digit Aadhaar Number')}
+                            {kycRules.aadhaar === 'MANDATORY'
+                              ? <Text style={styles.reqStar}> *</Text>
+                              : pickLang(language, ' (वैकल्पिक — अधिकृत व्यक्ति)', ' (Optional — Authorized Person)', ' (Optional)')}
                           </Text>
                           <TextInput
                             style={[styles.input, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
-                            placeholder="उदा. 12 अंकों का सही आधार नंबर"
+                            placeholder={pickLang(language, 'उदा. 12 अंकों का सही आधार नंबर', 'e.g. 12-digit valid Aadhaar number', 'e.g. 12-digit Aadhaar number')}
+                            placeholderTextColor="#94A3B8"
                             keyboardType="numeric"
                             maxLength={14}
                             value={aadhaarNumber}
@@ -1703,33 +1720,42 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           />
                           {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
 
-                          <Text style={styles.label}>📷 आधार / ID दस्तावेज फोटो (Front/Back):</Text>
+                          <Text style={styles.label}>
+                            📷 {pickLang(language, 'आधार / ID दस्तावेज़ फोटो (Front/Back):', 'Aadhaar / Govt ID Document Photo:', 'Aadhaar / ID Document Photo:')}
+                          </Text>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
                             <TouchableOpacity
                               style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EEF2FF', borderWidth: 1, borderColor: '#C7D2FE', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
                               onPress={() => handlePickImage('aadhaar')}
                             >
-                              <Ionicons name="camera" size={16} color="#4F46E5" />
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#4F46E5' }}>
-                                {aadhaarPhotoUrl ? '✓ दस्तावेज बदलें' : 'दस्तावेज फोटो चुनें'}
+                              <Ionicons name="camera" size={16} color="#2563EB" />
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>
+                                {aadhaarPhotoUrl
+                                  ? pickLang(language, '✓ दस्तावेज बदलें', '✓ Replace Document Photo', '✓ Photo Badlein')
+                                  : pickLang(language, 'दस्तावेज फोटो चुनें', 'Upload ID Photo', 'Document Photo Chunein')}
                               </Text>
                             </TouchableOpacity>
                             {isUploading ? (
-                              <ActivityIndicator size="small" color="#4F46E5" />
+                              <ActivityIndicator size="small" color="#2563EB" />
                             ) : aadhaarPhotoUrl ? (
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }} numberOfLines={1}>🔒 अपलोड हुआ</Text>
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#16A34A' }} numberOfLines={1}>
+                                🔒 {pickLang(language, 'अपलोड हुआ', 'Uploaded', 'Uploaded')}
+                              </Text>
                             ) : null}
                           </View>
                         </>
                       )}
 
                       <Text style={styles.label}>
-                        पैन कार्ड नंबर (PAN)
-                        {kycRules.pan === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}
+                        {pickLang(language, 'पैन कार्ड नंबर (PAN)', 'PAN Card Number', 'PAN Card Number')}
+                        {kycRules.pan === 'MANDATORY'
+                          ? <Text style={styles.reqStar}> *</Text>
+                          : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
                       </Text>
                       <TextInput
                         style={[styles.input, Boolean(fieldErrors.panNumber) && styles.inputError]}
-                        placeholder="उदा. ABCDE1234F"
+                        placeholder={pickLang(language, 'उदा. ABCDE1234F', 'e.g. ABCDE1234F', 'e.g. ABCDE1234F')}
+                        placeholderTextColor="#94A3B8"
                         autoCapitalize="characters"
                         maxLength={10}
                         value={panNumber}
@@ -1741,12 +1767,15 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       {fieldErrors.panNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.panNumber}</Text> : null}
 
                       <Text style={styles.label}>
-                        GSTIN नंबर (15 अंक)
-                        {kycRules.gstin === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}
+                        {pickLang(language, 'GSTIN नंबर (15 अंक)', 'GSTIN Number (15-digit)', 'GSTIN Number (15-digit)')}
+                        {kycRules.gstin === 'MANDATORY'
+                          ? <Text style={styles.reqStar}> *</Text>
+                          : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
                       </Text>
                       <TextInput
                         style={[styles.input, Boolean(fieldErrors.gstin) && styles.inputError]}
-                        placeholder="उदा. 23AABCU9603R1ZM"
+                        placeholder={pickLang(language, 'उदा. 23AABCU9603R1ZM', 'e.g. 23AABCU9603R1ZM', 'e.g. 23AABCU9603R1ZM')}
+                        placeholderTextColor="#94A3B8"
                         autoCapitalize="characters"
                         maxLength={15}
                         value={gstNumber}
@@ -1761,13 +1790,16 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         <>
                           <Text style={styles.label}>
                             {partnerTier === 'SUPPLIER'
-                              ? getSellerScaleMeta(sellerScale).rules.regLabelHi || 'CIN / LLPIN / पंजीयन नंबर'
-                              : 'CIN / LLPIN / संस्था पंजीयन संख्या'}
-                            {kycRules.regNo === 'MANDATORY' ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}
+                              ? getSellerScaleMeta(sellerScale).rules.regLabelHi || pickLang(language, 'CIN / LLPIN / पंजीयन नंबर', 'CIN / LLPIN / Reg No.', 'CIN / LLPIN / Reg No.')
+                              : pickLang(language, 'CIN / LLPIN / संस्था पंजीयन संख्या', 'CIN / LLPIN / Entity Registration Number', 'CIN / LLPIN / Registration No.')}
+                            {kycRules.regNo === 'MANDATORY'
+                              ? <Text style={styles.reqStar}> *</Text>
+                              : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
                           </Text>
                           <TextInput
                             style={[styles.input, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
-                            placeholder="उदा. U12345MP2023PTC123456 या Udyam"
+                            placeholder={pickLang(language, 'उदा. U12345MP2023PTC123456 या Udyam', 'e.g. U12345MP2023PTC123456 or Udyam', 'e.g. U12345MP2023PTC123456')}
+                            placeholderTextColor="#94A3B8"
                             autoCapitalize="characters"
                             value={registrationNumber}
                             onChangeText={(v) => {
@@ -1781,14 +1813,23 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                       {partnerType === 'CONTRACTOR' && (
                         <View style={{ marginBottom: 10 }}>
-                          <Text style={styles.label}>🎓 ITI / कौशल प्रमाणपत्र / ट्रेड लाइसेंस (वैकल्पिक — भरोसेमंद बैज हेतु):</Text>
+                          <Text style={styles.label}>
+                            🎓 {pickLang(
+                              language,
+                              'ITI / कौशल प्रमाणपत्र / ट्रेड लाइसेंस (वैकल्पिक — भरोसेमंद बैज हेतु):',
+                              'ITI / Skill Certificate / Trade License (Optional — earns Blue Trust Badge):',
+                              'ITI / Skill Certificate / License (Optional):'
+                            )}
+                          </Text>
                           <TouchableOpacity
                             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ECFEFF', borderWidth: 1, borderColor: '#A5F3FC', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, alignSelf: 'flex-start' }}
                             onPress={() => handlePickImage('license')}
                           >
                             <Ionicons name="ribbon-outline" size={16} color="#0E7490" />
                             <Text style={{ fontSize: 12, fontWeight: '800', color: '#0E7490' }}>
-                              {tradeLicenseUrl ? '✓ प्रमाणपत्र जुड़ा (बदलें)' : 'ITI / लाइसेंस अपलोड करें'}
+                              {tradeLicenseUrl
+                                ? pickLang(language, '✓ प्रमाणपत्र जुड़ा (बदलें)', '✓ Certificate Attached (Replace)', '✓ Certificate Uploaded')
+                                : pickLang(language, 'ITI / लाइसेंस अपलोड करें', 'Upload ITI / License', 'Upload ITI / License')}
                             </Text>
                           </TouchableOpacity>
                         </View>
@@ -1806,17 +1847,27 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             thumbColor={noCriminalRecord ? COLORS.accent : '#94A3B8'}
                           />
                           <Text style={styles.declarationText}>
-                            मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा
-                            व्यवहार स्वच्छ है। (Self Declaration)<Text style={styles.reqStar}> * अनिवार्य</Text>
+                            {pickLang(
+                              language,
+                              'मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा व्यवहार स्वच्छ है। (Self Declaration)',
+                              'I solemnly declare that I have no pending criminal record and will uphold safe, ethical work conduct. (Self Declaration)',
+                              'Main confirm karta hoon ki mere khilaf koi criminal case nahi hai aur vyavahar swachh hai. (Self Declaration)'
+                            )}
+                            <Text style={styles.reqStar}> *</Text>
                           </Text>
                         </View>
                       )}
                       {fieldErrors.noCriminalRecord ? <Text style={styles.inlineErrorText}>{fieldErrors.noCriminalRecord}</Text> : null}
 
                       <View style={styles.kycSecurityBadge}>
-                        <Ionicons name="shield-checkmark" size={18} color="#059669" />
+                        <Ionicons name="shield-checkmark" size={18} color="#16A34A" />
                         <Text style={styles.kycSecurityText}>
-                          आपका डेटा सुरक्षित है। SETU एडमिन सत्यापन के बाद आपको &apos;वेरीफाइड प्रो&apos; ब्लू टिक मिलेगा।
+                          {pickLang(
+                            language,
+                            'आपका डेटा सुरक्षित है। SETU एडमिन सत्यापन के बाद आपको वेरीफाइड प्रो ब्लू टिक मिलेगा।',
+                            'Your KYC data is encrypted. After Admin review, you receive the Verified Pro badge.',
+                            'Aapka data safe hai. Admin verification ke baad Verified Badge milega.'
+                          )}
                         </Text>
                       </View>
                     </View>
@@ -2489,6 +2540,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     padding: 16,
+    flexShrink: 0,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
@@ -2509,7 +2561,8 @@ const styles = StyleSheet.create({
   typeToggleRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingVertical: 10,
+    flexShrink: 0,
     backgroundColor: '#F8FAFC',
     gap: 8,
     borderBottomWidth: 1,
@@ -2549,8 +2602,8 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 18,
+    paddingTop: 22,
+    paddingBottom: 24,
     flex: 1,
   },
   stepHeader: {

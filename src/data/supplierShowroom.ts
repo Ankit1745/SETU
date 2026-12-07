@@ -52,10 +52,14 @@ export type ShowroomProjectType =
   | 'bathroom'
   | 'painting'
   | 'electrical'
+  | 'ac_repair'
+  | 'cleaning'
+  | 'it_digital'
+  | 'events'
   | 'iron_gate'
   | 'custom';
 
-export const PROJECT_TYPE_LABELS: Record<ShowroomProjectType, { hi: string; en: string; trade: 'carpenter' | 'mason' | 'plumber' | 'electrician' | 'painter' | 'welder' | 'tiling' }> = {
+export const PROJECT_TYPE_LABELS: Record<ShowroomProjectType, { hi: string; en: string; trade: 'carpenter' | 'mason' | 'plumber' | 'electrician' | 'painter' | 'welder' | 'tiling' | 'ac_repair' | 'cleaner' | 'it_digital' | 'wedding_tent' }> = {
   bed: { hi: 'बेड / पलंग निर्माण', en: 'Custom Bed Construction', trade: 'carpenter' },
   kitchen: { hi: 'मॉड्यूलर किचन', en: 'Modular Kitchen', trade: 'carpenter' },
   wardrobe: { hi: 'अलमारी / वॉर्डरोब', en: 'Wardrobe / Almirah', trade: 'carpenter' },
@@ -67,6 +71,10 @@ export const PROJECT_TYPE_LABELS: Record<ShowroomProjectType, { hi: string; en: 
   bathroom: { hi: 'बाथरूम & सैनिटरी फिटिंग', en: 'Bathroom & Plumbing', trade: 'plumber' },
   painting: { hi: 'पुट्टी, प्राइमर & पेंटिंग', en: 'Putty & Wall Painting', trade: 'painter' },
   electrical: { hi: 'बिजली वायरिंग & लाइटिंग', en: 'Electrical & Smart Lighting', trade: 'electrician' },
+  ac_repair: { hi: 'AC सर्विसिंग & गैस रिफिल', en: 'AC Service & Appliance Repair', trade: 'ac_repair' },
+  cleaning: { hi: 'डीप क्लीनिंग & पेस्ट कंट्रोल', en: 'Deep Cleaning & Pest Control', trade: 'cleaner' },
+  it_digital: { hi: 'वेबसाइट, ऐप & डिजिटल मार्केटिंग', en: 'Web Dev & Digital Marketing', trade: 'it_digital' },
+  events: { hi: 'शादी व इवेंट टेंट & कैटरिंग', en: 'Weddings & Event Production', trade: 'wedding_tent' },
   iron_gate: { hi: 'लोहे का गेट / ग्रिल / स्टील रेलिंग', en: 'Iron Gate / Steel Railing', trade: 'welder' },
   custom: { hi: 'कस्टम निर्माण / फर्नीचर कार्य', en: 'Custom Work', trade: 'carpenter' },
 };
@@ -1209,6 +1217,120 @@ export const SUPPLIER_SHOWROOM: Record<ShowroomProjectType, ShowroomGroup[]> = {
     },
   ],
 
+  ac_repair: [
+    {
+      groupId: 'ac_service_kits',
+      groupTitle: '1. AC सर्विस, फोम वॉश व R32/R410A गैस पैकेज',
+      items: [
+        {
+          id: 'ac_foam_std',
+          name: 'जेट पंप फोम वॉश + ड्रेन फ्लश + फिल्टर सर्विस',
+          brand: 'Split / Window AC Care',
+          qualitySpec: 'कंप्रेसर प्रेशर व कूलिंग कॉइल जांच सहित',
+          tier: 'budget',
+          price: 599,
+          unit: 'प्रति AC यूनिट',
+          approxQtyMultiplier: 1,
+          supplierName: 'सत्यापित AC केयर पार्टनर',
+          imageUrl: 'https://images.unsplash.com/photo-1631545806609-35d4ae44043d?auto=format&fit=crop&w=400&q=80',
+          visualDescriptor: 'clean spotless white inverter split AC mounted cleanly on bright room wall',
+        },
+        {
+          id: 'ac_gas_refill',
+          name: 'R32 / R410A रेफ्रिजरेंट गैस टॉप-अप + कॉपर फ्लेयर चेक',
+          brand: 'Daikin / LG / Voltas OEM',
+          qualitySpec: 'नाइट्रोजन लीक चेक के बाद प्योर रेफ्रिजरेंट रिचार्ज',
+          tier: 'standard',
+          price: 2200,
+          unit: 'प्रति गैस रिचार्ज',
+          approxQtyMultiplier: 1,
+          supplierName: 'भोपाल कूलिंग टेक्निकल हब',
+          imageUrl: 'https://images.unsplash.com/photo-1631545806609-35d4ae44043d?auto=format&fit=crop&w=400&q=80',
+          visualDescriptor: 'professional HVAC gauge manifold servicing clean white split AC',
+        },
+      ],
+    },
+  ],
+
+  cleaning: [
+    {
+      groupId: 'cleaning_kits',
+      groupTitle: '1. डीप क्लीनिंग, स्टीम सैनिटाइज़ेशन व पेस्ट कंट्रोल',
+      items: [
+        {
+          id: 'cl_home_std',
+          name: 'बायो-एंज़ाइम फ़्लोर स्क्रबिंग + बाथरूम डी-स्केलिंग किट',
+          brand: 'Diversey Taski Pro',
+          qualitySpec: 'नॉन-टॉक्सिक टाइल व किचन ग्रीस रिमूवर पैक',
+          tier: 'standard',
+          price: 1800,
+          unit: '2 BHK पैकेज',
+          approxQtyMultiplier: 1,
+          supplierName: 'क्लीनटेक सर्विसेज़ भोपाल',
+          imageUrl: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=400&q=80',
+          visualDescriptor: 'spotless sparkling clean living room with polished tiles and sanitized kitchen counter',
+        },
+      ],
+    },
+  ],
+
+  it_digital: [
+    {
+      groupId: 'it_stack',
+      groupTitle: '1. वेबसाइट, ऐप डेवलपमेंट, SEO व डिजिटल मार्केटिंग पैकेज',
+      items: [
+        {
+          id: 'it_web_std',
+          name: 'मोबाइल-फर्स्ट बिज़नेस वेबसाइट (UI/UX + SSL + SEO + WhatsApp लीड)',
+          brand: 'React / Next.js Cloud Stack',
+          qualitySpec: 'फास्ट लोडिंग पेजेज़ + Google Search Console इंडेक्सिंग',
+          tier: 'standard',
+          price: 6500,
+          unit: 'कम्प्लीट वेबसाइट पैक',
+          approxQtyMultiplier: 1,
+          supplierName: 'SETU डिजिटल टेक पार्टनर्स',
+          imageUrl: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=400&q=80',
+          visualDescriptor: 'clean modern responsive website interface displayed on sleek desktop and mobile mockups',
+        },
+        {
+          id: 'it_mkt_lux',
+          name: 'Meta / Google Ads फ़नल + CRM लीड ऑटोमेशन सूट',
+          brand: 'Performance Growth Stack',
+          qualitySpec: 'लोकल पिनकोड टारगेटिंग व मासिक ROI रिपोर्टिंग',
+          tier: 'luxury',
+          price: 18000,
+          unit: 'ग्रोथ सूट पैक',
+          approxQtyMultiplier: 1,
+          supplierName: 'SETU डिजिटल ग्रोथ हब',
+          imageUrl: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=400&q=80',
+          visualDescriptor: 'analytics marketing dashboard and brand campaign showcase',
+        },
+      ],
+    },
+  ],
+
+  events: [
+    {
+      groupId: 'events_tent',
+      groupTitle: '1. इवेंट व वेडिंग टेंट, मंडप, स्टेज व कैटरिंग पैकेज',
+      items: [
+        {
+          id: 'ev_stage_std',
+          name: 'वाटरप्रूफ टेंट + फ्लोरल स्टेज ट्रस + 150 बैंक्वेट कुर्सियाँ & लाइटिंग',
+          brand: 'Royal Event Setup',
+          qualitySpec: 'प्रोफेशनल साउंड व बैकड्रॉप फ्लावर डेकोरेशन सहित',
+          tier: 'standard',
+          price: 22000,
+          unit: 'वेन्यू सेटअप पैक',
+          approxQtyMultiplier: 1,
+          supplierName: 'सत्यापित इवेंट & टेंट हाउस',
+          imageUrl: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=400&q=80',
+          visualDescriptor: 'festive decorated wedding stage with floral arches and warm evening lighting',
+        },
+      ],
+    },
+  ],
+
   custom: [
     {
       groupId: 'custom_structure',
@@ -1670,6 +1792,10 @@ export function buildThreeWayQuotation(params: {
     bathroom: { days: 4, ratio: 0.30, min: 4500, durationLabel: '3 से 5 दिन' },
     painting: { days: 4, ratio: 0.45, min: 3600, durationLabel: '3 से 4 दिन' },
     electrical: { days: 3, ratio: 0.30, min: 2800, durationLabel: '2 से 3 दिन' },
+    ac_repair: { days: 1, ratio: 0.35, min: 499, durationLabel: '1 से 2 घंटे' },
+    cleaning: { days: 1, ratio: 0.45, min: 999, durationLabel: '3 से 5 घंटे' },
+    it_digital: { days: 7, ratio: 0.55, min: 8500, durationLabel: '5 से 12 दिन' },
+    events: { days: 2, ratio: 0.30, min: 8000, durationLabel: '1 से 2 दिन' },
     iron_gate: { days: 3, ratio: 0.28, min: 3200, durationLabel: '3 से 4 दिन' },
     custom: { days: 3, ratio: 0.32, min: 3200, durationLabel: '3 से 5 दिन' },
   };
@@ -1821,14 +1947,13 @@ export function rankContractorsForProject(params: {
     : 'carpenter';
   const targetTrade = (tradeCategory && tradeCategory !== 'all' ? tradeCategory : fallbackTrade).toLowerCase();
 
-  // Map tiling/welder/ac_repair onto exact or closest categories
+  // Strict domain mapping (never fold AC / Cleaning / IT / Events onto unrelated Carpenter/Electrician fallback)
   const acceptableCategories = new Set([targetTrade]);
   if (targetTrade === 'tiling') acceptableCategories.add('mason');
   if (targetTrade === 'welder') {
     acceptableCategories.add('mason');
     acceptableCategories.add('carpenter');
   }
-  if (targetTrade === 'ac_repair') acceptableCategories.add('electrician');
 
   const availablePool = contractors.filter(
     (c) => acceptableCategories.has((c.category || '').toLowerCase()) && c.available !== false
@@ -1837,13 +1962,21 @@ export function rankContractorsForProject(params: {
     ? availablePool
     : contractors.filter((c) => acceptableCategories.has((c.category || '').toLowerCase()));
 
-  if (matched.length === 0) {
+  if (matched.length === 0 && ['carpenter', 'mason', 'plumber', 'electrician', 'painter', 'welder', 'tiling'].includes(targetTrade)) {
     matched = contractors.filter(
       (c) => ['carpenter', 'mason', 'plumber', 'electrician', 'painter'].includes(c.category) && c.available !== false
     );
   }
   if (matched.length === 0) {
-    matched = contractors.slice(0, 6);
+    // Allow matching via bio/skills text for specialized categories (AC/IT/Cleaning/Events) before returning empty
+    matched = contractors.filter((c) => {
+      const txt = `${c.specialtyHindi || ''} ${c.bio || ''} ${(c.skills || []).join(' ')}`.toLowerCase();
+      if (targetTrade === 'ac_repair') return /\bac\b|एसी|air cond|fridge|cooling|appliance/.test(txt);
+      if (targetTrade === 'it_digital') return /website|software|app|seo|digital|marketing|वेबसाइट/.test(txt);
+      if (targetTrade === 'cleaner') return /clean|pest|सफाई|क्लीन/.test(txt);
+      if (targetTrade === 'wedding_tent') return /tent|event|cater|wedding|टेंट|इवेंट/.test(txt);
+      return false;
+    });
   }
 
   const areaWords = locality
@@ -1917,18 +2050,19 @@ export function rankSupplierMaterialsForProject(params: {
     matchingTrades.add('carpenter');
     matchingTrades.add('mason');
   }
-  if (target === 'ac_repair') matchingTrades.add('electrician');
-  matchingTrades.add('general');
 
-  // Exclude unrelated wedding/catering vendors strictly
+  const isNonHardwareSpecialty = ['ac_repair', 'cleaner', 'it_digital', 'wedding_tent', 'caterer'].includes(target);
+
+  // Exclude unrelated categories strictly; never show FR-LSH electrical copper wire for AC / IT / Cleaning / Events
   let filtered = materials.filter(
     (m) => matchingTrades.has((m.category || '').toLowerCase()) &&
       !['wedding_makeup', 'wedding_catering', 'caterer', 'wedding_tent', 'wedding_photo', 'event_dj'].includes((m.category || '').toLowerCase())
   );
 
-  if (filtered.length === 0) {
+  if (filtered.length === 0 && !isNonHardwareSpecialty) {
     filtered = materials.filter(
-      (m) => !['wedding_makeup', 'wedding_catering', 'caterer', 'wedding_tent', 'wedding_photo', 'event_dj'].includes((m.category || '').toLowerCase())
+      (m) => !['wedding_makeup', 'wedding_catering', 'caterer', 'wedding_tent', 'wedding_photo', 'event_dj'].includes((m.category || '').toLowerCase()) &&
+        (m.category || '').toLowerCase() === 'general'
     );
   }
 

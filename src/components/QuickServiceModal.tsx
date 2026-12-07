@@ -16,6 +16,8 @@ import { PortalDialogBackdrop } from './FullPageOverlay';
 import { ApiService } from '../services/api';
 import { showAppToast } from '../utils/appAlert';
 import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
+import { AiPhotoProblemDealWidget, AiDealOption } from './AiPhotoProblemDealWidget';
+import { triggerSetuBuzz } from '../utils/soundHaptics';
 
 interface QuickServiceModalProps {
   visible: boolean;
@@ -54,6 +56,15 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
   const [contactPhone, setContactPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [isMatching, setIsMatching] = useState(false);
+  const [activeTtlSeconds, setActiveTtlSeconds] = useState<number>(180);
+
+  useEffect(() => {
+    if (!visible) return;
+    const t = setInterval(() => {
+      setActiveTtlSeconds((prev) => (prev > 1 ? prev - 1 : 180));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -173,7 +184,37 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ paddingBottom: 112 }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* P0/User Feature: Optional AI Photo Problem Diagnosis + Verify/Edit + Quotes */}
+            <AiPhotoProblemDealWidget
+              language={lang}
+              currentLocation={cleanLoc}
+              contractors={contractors}
+              contextCategory={selectedService.category}
+              initialProblemText={selectedProblem}
+              onProblemVerified={({ problemText, category }) => {
+                setSelectedProblem(problemText);
+                const foundSvc = QUICK_SERVICES.find((q) => q.category === category);
+                if (foundSvc) setSelectedService(foundSvc);
+              }}
+              onDealAccepted={async (opt: AiDealOption, verifiedProblem) => {
+                triggerSetuBuzz('urgent_lead', { eventId: `quick_deal_${opt.id}_${Date.now()}` });
+                const ok = await Promise.resolve(
+                  onDispatchConfirmed(
+                    { ...selectedService, startingPrice: opt.estimatedAmount },
+                    verifiedProblem,
+                    opt.specialist
+                  )
+                );
+                if (ok !== false) onClose();
+              }}
+            />
+
             <Text style={styles.sectionLabel}>
               {pickLang(lang, 'समस्या की श्रेणी चुनें:', 'Select Issue Category:', 'Problem Category Chunein:')}
             </Text>
@@ -270,6 +311,30 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
               </View>
             )}
 
+            {!ApiService.getAuthToken() && (
+              <View style={{ marginBottom: 12 }}>
+                <Text style={styles.sectionLabel}>
+                  {pickLang(lang, 'आपका संपर्क मोबाइल नंबर (10 अंक):', 'Your 10-Digit Contact Mobile:', 'Mobile Number (10-digit):')}
+                </Text>
+                <TextInput
+                  style={[
+                    styles.phoneInput,
+                    Boolean(phoneError) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' },
+                  ]}
+                  placeholder={pickLang(lang, 'उदा. 9876543210 (कॉलबैक हेतु)', 'e.g. 9876543210 (for dispatch callback)', 'e.g. 9876543210')}
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="phone-pad"
+                  maxLength={10}
+                  value={contactPhone}
+                  onChangeText={(v) => {
+                    setContactPhone(v.replace(/\D/g, '').slice(0, 10));
+                    if (phoneError) setPhoneError('');
+                  }}
+                />
+                {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
+              </View>
+            )}
+
             {quickMatch.matchedCount === 0 && (
               <View style={{ marginBottom: 12, gap: 8 }}>
                 <Text style={styles.sectionLabel}>
@@ -288,42 +353,22 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
                     </TouchableOpacity>
                   ))}
                 </View>
-                {!ApiService.getAuthToken() && (
-                  <View>
-                    <TextInput
-                      style={[
-                        styles.phoneInput,
-                        Boolean(phoneError) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' },
-                      ]}
-                      placeholder={pickLang(lang, 'आपका 10-अंकीय मोबाइल नंबर (कॉलबैक हेतु)', 'Your 10-digit mobile for callback', 'Aapka 10-digit mobile number')}
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="phone-pad"
-                      maxLength={10}
-                      value={contactPhone}
-                      onChangeText={(v) => {
-                        setContactPhone(v.replace(/\D/g, '').slice(0, 10));
-                        if (phoneError) setPhoneError('');
-                      }}
-                    />
-                    {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : null}
-                  </View>
-                )}
               </View>
             )}
 
             <View style={styles.guaranteeRow}>
-              <SetuIcon name="shield-check" size={16} color="#059669" />
+              <SetuIcon name="shield-check" size={16} color="#16A34A" />
               <Text style={styles.guaranteeText}>
                 {pickLang(
                   lang,
-                  'काम पूरा होने और संतुष्टि मिलने पर ही भुगतान करें।',
-                  'Pay only after inspection confirmation & work completion.',
-                  'Kaam poora hone par hi payment karein.'
+                  `180 सेकंड TTL लाइव डिस्पैच विंडो (${activeTtlSeconds}s) • काम पूरा होने पर ही भुगतान करें।`,
+                  `180s Auto-Reassign Dispatch Window (${activeTtlSeconds}s) • Pay only after work completion.`,
+                  `180s Quick Dispatch (${activeTtlSeconds}s) • Kaam poora hone par payment.`
                 )}
               </Text>
             </View>
 
-            <View style={{ height: 12 }} />
+            <View style={{ height: 18 }} />
           </ScrollView>
 
           {/* FE-23: Sticky bottom CTA footer so Schedule / Request Pro button is NEVER clipped on small mobile viewports */}
@@ -351,13 +396,13 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
             ) : (
               <View style={{ gap: 8 }}>
                 <TouchableOpacity
-                  style={[styles.dispatchBtn, { backgroundColor: '#EA580C' }, isMatching && styles.dispatchBtnMatching]}
+                  style={[styles.dispatchBtn, { backgroundColor: '#EAB308', minHeight: 48 }, isMatching && styles.dispatchBtnMatching]}
                   onPress={() => void handleStartDispatch(pickLang(lang, activeSlotObj.hi, activeSlotObj.en, activeSlotObj.en))}
                   disabled={isMatching}
                   activeOpacity={0.85}
                 >
-                  <SetuIcon name="calendar" size={16} color="#FFFFFF" />
-                  <Text style={styles.dispatchBtnText}>
+                  <SetuIcon name="calendar" size={16} color="#111827" />
+                  <Text style={[styles.dispatchBtnText, { color: '#111827', fontWeight: '900' }]}>
                     {isMatching
                       ? pickLang(lang, 'शेड्यूल सेव हो रहा है...', 'Scheduling Request...', 'Save ho raha hai...')
                       : pickLang(
@@ -439,6 +484,8 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   body: {
+    flex: 1,
+    flexShrink: 1,
     marginTop: 4,
   },
   sectionLabel: {

@@ -15,6 +15,10 @@ const PROJECT_TYPES = [
   'bathroom',
   'painting',
   'electrical',
+  'ac_repair',
+  'cleaning',
+  'it_digital',
+  'events',
   'iron_gate',
   'custom',
 ];
@@ -133,6 +137,18 @@ function detectProjectTypeUnified(text = '', aiProjectType = '', activeProjectTy
     return 'door_window';
   }
 
+  if (/एसी|\bac\b|air\s*conditioner|split\s*ac|window\s*ac|gas\s*refill|गैस\s*रिफिल|cooling|कंप्रेसर|compressor|fridge|refrigerator|washing\s*machine|geyser\s*repair|ro\s*filter|appliance/.test(q)) {
+    return 'ac_repair';
+  }
+  if (/deep\s*clean|home\s*clean|sofa\s*clean|bathroom\s*clean|kitchen\s*clean|tank\s*clean|pest\s*control|डीप\s*क्लीनिंग|सफाई|पेस्ट\s*कंट्रोल|सैनिटाइज/.test(q)) {
+    return 'cleaning';
+  }
+  if (/website|web\s*dev|app\s*dev|android\s*app|digital\s*marketing|seo\b|meta\s*ads|google\s*ads|social\s*media|software|ecommerce|वेबसाइट|डिजिटल\s*मार्केटिंग|ऐप\s*डेवलपमेंट|सॉफ्टवेयर/.test(q)) {
+    return 'it_digital';
+  }
+  if (/wedding|marriage|caterer|catering|tent|pandal|mandap|halwai|decorator|mehendi|sangeet|\bdj\b|शादी|इवेंट|टेंट|कैटरर|हलवाई|सजावट|मेहंदी/.test(q)) {
+    return 'events';
+  }
   if (/गेट|ग्रिल|रेलिंग|टीन शेड|शेड|शटर|लोहा|वेल्ड|\bgate\b|grill|railing|shed|steel|iron|fabrication/.test(q)) {
     return 'iron_gate';
   }
@@ -145,7 +161,7 @@ function detectProjectTypeUnified(text = '', aiProjectType = '', activeProjectTy
   if (/पेंट|पुट्टी|रंग|सफेदी|वाटरप्रूफ|पॉलिश|paint|putty|waterproof/.test(q)) {
     return 'painting';
   }
-  if (/बिजली|वायरिंग|स्विच|पंखा|झूमर|लाइट|\bac\b|एसी |cooling|कंप्रेसर|wiring|electric|mcb|inverter/.test(q)) {
+  if (/बिजली|वायरिंग|स्विच|पंखा|झूमर|लाइट|wiring|electric|mcb|inverter/.test(q)) {
     return 'electrical';
   }
   if (/बाथरूम|टॉयलेट|वॉशरूम|नहाने|नल|प्लंब|गीजर|bathroom|washroom|toilet|plumb|geyser/.test(q)) {

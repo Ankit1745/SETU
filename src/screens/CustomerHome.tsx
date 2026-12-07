@@ -42,6 +42,7 @@ import { Language, TRANSLATIONS, pickLang, transliterateDevanagariToHinglish } f
 import { FullPageOverlay, PortalDialogBackdrop } from '../components/FullPageOverlay';
 import { SetuIcon } from '../components/SetuIcon';
 import { AIVoiceFormAssistant } from '../components/AIVoiceFormAssistant';
+import { AiPhotoProblemDealWidget } from '../components/AiPhotoProblemDealWidget';
 import { getSetuLogo } from '../constants/logos';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
@@ -896,7 +897,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
                 !isTabletOrDesktop && { paddingVertical: 11, paddingHorizontal: 13, marginBottom: 10 },
                 isTabletOrDesktop && { marginHorizontal: 0, marginTop: 0, marginBottom: isSplitDesktop ? 0 : 12 },
-                isSplitDesktop && { flex: 1.05, justifyContent: 'space-between', padding: 20 },
+                isSplitDesktop && { flex: 1.05, justifyContent: 'center', gap: 16, padding: 20 },
               ]}
             >
               <View style={styles.heroSpotlightContent}>
@@ -918,24 +919,24 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
 
               {isTabletOrDesktop && (
-                <View style={styles.heroMetricsStrip}>
+                <View style={[styles.heroMetricsStrip, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
                   <View style={styles.heroMetricItem}>
-                    <Ionicons name="shield-checkmark" size={13} color="#22C55E" />
-                    <Text style={styles.heroMetricText}>
+                    <SetuIcon name="shield-check" size={14} color="#16A34A" />
+                    <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
                       {tr('आधार सत्यापित', 'Aadhaar Verified', 'Aadhaar Verified')}
                     </Text>
                   </View>
-                  <View style={styles.heroMetricDivider} />
+                  <View style={[styles.heroMetricDivider, { backgroundColor: themeColors.cardBorder }]} />
                   <View style={styles.heroMetricItem}>
-                    <Ionicons name="videocam" size={13} color="#EA580C" />
-                    <Text style={styles.heroMetricText}>
+                    <SetuIcon name="video" size={14} color="#D97706" />
+                    <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
                       {tr('फोटो / लाइव 3D', 'Photo & Live 3D', 'Photo & Live 3D')}
                     </Text>
                   </View>
-                  <View style={styles.heroMetricDivider} />
+                  <View style={[styles.heroMetricDivider, { backgroundColor: themeColors.cardBorder }]} />
                   <View style={styles.heroMetricItem}>
-                    <Ionicons name="lock-closed" size={12} color="#0284C7" />
-                    <Text style={styles.heroMetricText}>
+                    <SetuIcon name="lock" size={13} color="#2563EB" />
+                    <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
                       {tr('सुरक्षित बुकिंग', 'Safe Booking', 'Safe Booking')}
                     </Text>
                   </View>
@@ -1614,9 +1615,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         >
           <View style={styles.marketIndexHeader}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <SetuIcon name="trending-up" size={15} color="#EA580C" />
-              <Text style={styles.marketIndexTitle}>
-                {tr('आज का भोपाल बाजार भाव', 'Today’s Bhopal Market Rates', 'Aaj Ka Bhopal Market Rate')}
+              <SetuIcon name="trending-up" size={15} color="#D97706" />
+              <Text style={[styles.marketIndexTitle, { color: themeColors.text }]}>
+                {tr(
+                  `आज का मंडी भाव (शाम 6 बजे तक मान्य) • ${new Date().toLocaleDateString('en-IN')}`,
+                  `Today’s Mandi Rate (Valid till 6 PM) • ${new Date().toLocaleDateString('en-IN')}`,
+                  `Aaj Ka Mandi Rate (Valid till 6 PM) • ${new Date().toLocaleDateString('en-IN')}`
+                )}
               </Text>
             </View>
             <TouchableOpacity
@@ -1695,8 +1700,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           <View style={styles.areaLiveBanner}>
             <View style={styles.areaLiveLeft}>
               <SetuIcon name="map-pin" size={14} color={COLORS.secondary} />
-              <Text style={styles.areaLiveText} numberOfLines={1}>
-                {currentLocation.split('•')[0].trim()}
+              <Text style={[styles.areaLiveText, { color: themeColors.text }]} numberOfLines={1}>
+                {langSafe(currentLocation.split('•')[0].trim())}
               </Text>
             </View>
             <TouchableOpacity onPress={onOpenLocationPicker} style={[styles.changeLocBtn, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
@@ -2045,7 +2050,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }
               if (showSavedOnly && !favouriteIds.includes(sp.id)) return false;
               if (searchQuery.trim()) {
-                const sc = scoreSearchMatch(searchQuery, [sp.name, (sp as any).shopName, sp.locality, sp.city, sp.categoryLabel, sp.itemNames]);
+                const tradeSyn = searchQuery.toLowerCase();
+                const synQuery = /plumb|नल|पाइप/.test(tradeSyn)
+                  ? `${searchQuery} sanitary pipe tap cpvc upvc bathroom`
+                  : /electri|बिजली|वायर/.test(tradeSyn)
+                  ? `${searchQuery} wire switch mcb led lighting`
+                  : /carpent|बढ़ई|फर्नीचर|wood/.test(tradeSyn)
+                  ? `${searchQuery} plywood mica timber hardware`
+                  : /paint|पेंट|पुट्टी/.test(tradeSyn)
+                  ? `${searchQuery} paint putty primer distemper`
+                  : searchQuery;
+                const sc = scoreSearchMatch(synQuery, [sp.name, (sp as any).shopName, sp.locality, sp.city, sp.categoryLabel, sp.itemNames]);
                 if (sc <= 0) return false;
               }
               if (marketFlow === 'SUPPLIERS') {
@@ -2088,7 +2103,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 }
               }
               if (searchQuery.trim()) {
-                return scoreSearchMatch(searchQuery, [m.name, m.brand, m.storeName, m.category, m.sku]) > 0;
+                const tradeSyn = searchQuery.toLowerCase();
+                const synQuery = /plumb|नल|पाइप/.test(tradeSyn)
+                  ? `${searchQuery} sanitary pipe tap cpvc upvc`
+                  : /electri|बिजली|वायर/.test(tradeSyn)
+                  ? `${searchQuery} wire switch mcb led`
+                  : /carpent|बढ़ई|फर्नीचर|wood/.test(tradeSyn)
+                  ? `${searchQuery} plywood mica timber`
+                  : /paint|पेंट|पुट्टी/.test(tradeSyn)
+                  ? `${searchQuery} paint putty primer`
+                  : searchQuery;
+                return scoreSearchMatch(synQuery, [m.name, m.brand, m.storeName, m.category, m.sku]) > 0;
               }
               return true;
             });
@@ -2217,7 +2242,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                             📍 {shop.locality}, {shop.city} • {shop.supplyCategoryNameHi || shop.categoryLabel}
                           </Text>
                           <Text style={{ fontSize: 12, color: '#0F172A', fontWeight: '700', marginTop: 5 }} numberOfLines={2}>
-                            उपलब्ध सामान: {(shop.itemNames || []).join(', ')} ({(shop.itemNames || []).length} आइटम)
+                            {tr('उपलब्ध सामान', 'Available Items', 'Available Items')}: {(shop.itemNames || []).map((nm: string) => langSafe(nm)).join(', ')} ({(shop.itemNames || []).length} {tr('आइटम', 'items', 'items')})
                           </Text>
                           <Text style={{ fontSize: 11.5, color: '#0F766E', fontWeight: '800', marginTop: 6 }}>
                             {tr('सप्लायर प्रोफाइल खोलें व सामान का भाव पूछें', 'Open Store Profile & Request Quote', 'Store Profile Kholein & Quote Maangein')}
@@ -2598,6 +2623,45 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
             />
 
+            {/* AI Photo Problem Diagnosis -> Confirm / Edit -> Multi-Specialist Quotes & Deal */}
+            <AiPhotoProblemDealWidget
+              language={language}
+              currentLocation={currentLocation}
+              contractors={contractors}
+              contextCategory={postTaskCategory}
+              initialProblemText={postTaskTitle}
+              onProblemVerified={({ problemText, category, recommendedBudget }) => {
+                setPostTaskTitle(problemText);
+                setPostTaskCategory(category);
+                if (recommendedBudget > 0 && !postTaskBudget) {
+                  setPostTaskBudget(String(recommendedBudget));
+                }
+                for (const m of SERVICE_CATEGORIES) {
+                  const s = m.subcategories.find((sub) => sub.canonicalTradeId === category);
+                  if (s) {
+                    setPostMainCatId(m.id);
+                    setPostSubCatId(s.id);
+                    break;
+                  }
+                }
+                setPostJobErrors({});
+              }}
+              onDealAccepted={(opt, verifiedProblem) => {
+                setShowPostTaskModal(false);
+                if (opt.specialist) {
+                  handleOpenBooking(opt.specialist, {
+                    mode: 'ठेका',
+                    initialLaborEstimate: opt.estimatedAmount,
+                    description: `${verifiedProblem} (${opt.tierLabel})`,
+                  });
+                } else {
+                  setPostTaskTitle(verifiedProblem);
+                  setPostTaskBudget(String(opt.estimatedAmount));
+                  void handlePostTaskSubmit();
+                }
+              }}
+            />
+
             {/* Work Title */}
             <Text style={styles.inputFieldLabel}>
               {tr('काम का विवरण (क्या करवाना है?)', 'Work Description (What needs to be done?)', 'Kaam ka Vivaran')}{' '}
@@ -2613,6 +2677,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 'e.g. Install 2 wardrobe handles and 1 main door lock in bedroom',
                 'Jaise: Bedroom me 2 almirah handles aur 1 lock lagwana hai'
               )}
+              placeholderTextColor="#94A3B8"
               value={postTaskTitle}
               onChangeText={(v) => {
                 setPostTaskTitle(v);
@@ -2653,6 +2718,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <TextInput
               style={[styles.postTextInput, { minHeight: 40 }]}
               placeholder={currentLocation.split('•')[0].trim() || 'MP Nagar, Bhopal'}
+              placeholderTextColor="#94A3B8"
               value={postTaskAddress}
               onChangeText={setPostTaskAddress}
             />
@@ -2672,6 +2738,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <TextInput
                 style={styles.budgetInput}
                 placeholder="1500"
+                placeholderTextColor="#94A3B8"
                 keyboardType="numeric"
                 value={postTaskBudget}
                 onChangeText={(v) => {
@@ -2698,12 +2765,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </Text>
             </View>
 
-            <TouchableOpacity style={styles.submitPostJobBtn} onPress={handlePostTaskSubmit} activeOpacity={0.85}>
+            <TouchableOpacity style={[styles.submitPostJobBtn, { backgroundColor: '#EAB308', minHeight: 48 }]} onPress={handlePostTaskSubmit} activeOpacity={0.85}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <Text style={styles.submitPostJobBtnText}>
+                <Text style={[styles.submitPostJobBtnText, { color: '#111827', fontWeight: '900' }]}>
                   {tr('जॉब पोस्ट करें (कारीगरों को अलर्ट भेजें)', 'Broadcast Job to Pros', 'Job Post Karein (Pros ko Alert)')}
                 </Text>
-                <SetuIcon name="arrow-right" size={15} color="#FFFFFF" />
+                <SetuIcon name="arrow-right" size={15} color="#111827" />
               </View>
             </TouchableOpacity>
           </ScrollView>

@@ -50,6 +50,9 @@ const BookingSchema = new mongoose.Schema({
   workAddress: { type: String, required: true },
   workMeasurementSpec: { type: mongoose.Schema.Types.Mixed, default: null },
   jobPostId: { type: String, default: '' },
+  problemPhotoUrl: { type: String, default: '' },
+  quickLeadExpiresAt: { type: Date, default: null },
+  reassignedCount: { type: Number, default: 0 },
   
   // Rate & Financials
   totalLaborAmount: { type: Number, required: true },

@@ -143,9 +143,17 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 <Ionicons name="location-outline" size={11} color="#22C55E" />
                 <Text style={styles.floatingEtaText}>
                   {contractor.etaMinutes && contractor.distance
-                    ? `~${contractor.etaMinutes}m आगमन • ${contractor.distance}`
+                    ? `~${contractor.etaMinutes}m ${language === 'hi' ? 'आगमन' : 'ETA'} • ${
+                        language === 'hi'
+                          ? contractor.distance
+                          : transliterateDevanagariToHinglish(contractor.distance)
+                      }`
                     : contractor.locality
-                    ? `${contractor.locality}${contractor.city ? `, ${contractor.city}` : ''}`
+                    ? `${language === 'hi' ? contractor.locality : transliterateDevanagariToHinglish(contractor.locality)}${
+                        contractor.city
+                          ? `, ${language === 'hi' ? contractor.city : transliterateDevanagariToHinglish(contractor.city)}`
+                          : ''
+                      }`
                     : language === 'en' ? 'Available Nearby' : language === 'hinglish' ? 'Paas Me Uplabdh' : 'नजदीक में उपलब्ध'}
                 </Text>
               </View>
@@ -231,7 +239,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
           </View>
 
           {Boolean(contractor.workScope || contractor.bio) && (
-            <Text style={{ fontSize: 12, color: '#475569', lineHeight: 17, marginBottom: 8 }} numberOfLines={2}>
+            <Text style={{ fontSize: 12, color: colors.textSecondary, lineHeight: 17, marginBottom: 8 }} numberOfLines={2}>
               {contractor.workScope || contractor.bio}
             </Text>
           )}
@@ -726,8 +734,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderWidth: 1,
     borderColor: '#BFDBFE',
+    minHeight: 48,
     paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: 10,
     gap: 4,
   },
@@ -740,9 +749,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#25D366',
+    backgroundColor: '#16A34A',
+    minHeight: 48,
     paddingVertical: 10,
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     borderRadius: 10,
     gap: 4,
   },
@@ -756,20 +766,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EAB308',
+    minHeight: 48,
     paddingVertical: 10,
     borderRadius: 10,
     gap: 6,
-    shadowColor: COLORS.primary,
+    shadowColor: '#CA8A04',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.2,
     shadowRadius: 5,
     elevation: 3,
   },
   bookActionText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '900',
+    color: '#111827',
   },
   ownRateContainer: {
     backgroundColor: '#F8FAFC',

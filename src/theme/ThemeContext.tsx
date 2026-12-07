@@ -23,6 +23,13 @@ export interface SetuThemeColors {
   primary: string;
   accent: string;
   success: string;
+  goldCta: string;
+  goldCtaText: string;
+  authority: string;
+  verified: string;
+  trustBlue: string;
+  danger: string;
+  amber: string;
   warningBg: string;
   warningText: string;
 }
@@ -35,30 +42,37 @@ const LIGHT_COLORS: SetuThemeColors = {
   surfaceAlt: '#F1F5F9',
   surfaceMuted: '#E2E8F0',
   cardBorder: '#E2E8F0',
-  text: '#0F172A',
+  text: '#111827',
   textSecondary: '#334155',
   textMuted: '#64748B',
   headerBg: '#FFFFFF',
-  headerText: '#0F172A',
+  headerText: '#111827',
   headerBorder: '#E2E8F0',
   bottomBarBg: '#FFFFFF',
   inputBg: '#FFFFFF',
   inputBorder: '#CBD5E1',
   primary: '#2563EB',
-  accent: '#EA580C',
-  success: '#059669',
+  accent: '#EAB308',
+  success: '#16A34A',
+  goldCta: '#EAB308',
+  goldCtaText: '#111827',
+  authority: '#111827',
+  verified: '#16A34A',
+  trustBlue: '#2563EB',
+  danger: '#DC2626',
+  amber: '#D97706',
   warningBg: '#FFFBEB',
-  warningText: '#B45309',
+  warningText: '#D97706',
 };
 
 const DARK_COLORS: SetuThemeColors = {
   mode: 'dark',
   isDark: true,
-  bg: '#090E1A',
-  surface: '#111827',
-  surfaceAlt: '#1E293B',
-  surfaceMuted: '#334155',
-  cardBorder: '#1F2937',
+  bg: '#0F172A',
+  surface: '#1E293B',
+  surfaceAlt: '#334155',
+  surfaceMuted: '#475569',
+  cardBorder: '#334155',
   text: '#F8FAFC',
   textSecondary: '#E2E8F0',
   textMuted: '#94A3B8',
@@ -67,10 +81,17 @@ const DARK_COLORS: SetuThemeColors = {
   headerBorder: '#1E293B',
   bottomBarBg: '#0F172A',
   inputBg: '#1E293B',
-  inputBorder: '#334155',
+  inputBorder: '#475569',
   primary: '#3B82F6',
-  accent: '#F97316',
-  success: '#10B981',
+  accent: '#FACC15',
+  success: '#22C55E',
+  goldCta: '#FACC15',
+  goldCtaText: '#0F172A',
+  authority: '#0F172A',
+  verified: '#22C55E',
+  trustBlue: '#3B82F6',
+  danger: '#EF4444',
+  amber: '#F59E0B',
   warningBg: '#451A03',
   warningText: '#FCD34D',
 };

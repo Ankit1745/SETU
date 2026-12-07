@@ -18,6 +18,7 @@ import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 import { showAppToast } from '../utils/appAlert';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { useResponsive } from '../hooks/useResponsive';
+import { triggerSetuBuzz } from '../utils/soundHaptics';
 
 interface Setu3DVideoStudioModalProps {
   visible: boolean;
@@ -141,6 +142,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const [timelineSec, setTimelineSec] = useState(22);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExportingVideo, setIsExportingVideo] = useState(false);
+  const [exportProgressPct, setExportProgressPct] = useState(0);
   const [voiceActive, setVoiceActive] = useState(true);
   const [blueprint, setBlueprint] = useState<any>(null);
   const [engineBadge, setEngineBadge] = useState('SETU Vision 3D');
@@ -149,6 +151,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const [webGlFailed, setWebGlFailed] = useState<boolean>(Platform.OS !== 'web');
 
   const canvasMountRef = useRef<any>(null);
+  const fallbackCanvasRef = useRef<any>(null);
+  const photoImgRef = useRef<any>(null);
   const threeStateRef = useRef<any>(null);
   const timelineRef = useRef<number>(22);
   const isPlayingRef = useRef<boolean>(true);
@@ -298,7 +302,24 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     hasGarden, hasParking, roomType, style, language, currentLocation, playNarrationForScript,
   ]);
 
-  // Sync incoming photo/prompt from SETU AI Studio chat if passed
+  // Load user's uploaded photo into an HTMLImageElement for backdrop compositing in 3D & 2D Canvas Timelapse
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !sitePhotoUri) {
+      photoImgRef.current = null;
+      return;
+    }
+    const img = new (window as any).Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      photoImgRef.current = img;
+    };
+    img.onerror = () => {
+      photoImgRef.current = null;
+    };
+    img.src = sitePhotoUri;
+  }, [sitePhotoUri]);
+
+  // Sync incoming photo/prompt from SETU AI Studio chat if passed (reset stale photo when opened clean)
   useEffect(() => {
     if (!visible) {
       stopNarrationAudio();
@@ -310,16 +331,23 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     const timer = setTimeout(() => {
       if (initialPhotoBase64) {
         setSitePhotoUri(initialPhotoBase64);
-        if (initialPrompt) setUserGoalText(initialPrompt);
+        setUserGoalText(initialPrompt || '');
         setSourceMode('photo');
         void generateForCurrentInputs({ photoOverride: initialPhotoBase64, promptOverride: initialPrompt || '', autoPlay: true });
-      } else if (!blueprint) {
-        void generateForCurrentInputs({ autoPlay: false });
+      } else if (initialPrompt) {
+        setSitePhotoUri('');
+        setUserGoalText(initialPrompt);
+        setSourceMode('size');
+        void generateForCurrentInputs({ photoOverride: '', promptOverride: initialPrompt, autoPlay: true });
+      } else {
+        setSitePhotoUri('');
+        setUserGoalText('');
+        void generateForCurrentInputs({ photoOverride: '', promptOverride: '', autoPlay: true });
       }
     }, 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, initialPhotoBase64]);
+  }, [visible, initialPhotoBase64, initialPrompt]);
 
   const handlePickPhoto = async (useCamera: boolean) => {
     const picked = useCamera ? await capturePhotoFromCamera() : await pickImageFromGallery();
@@ -544,8 +572,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
             { type: 'sofa', x: 0, y: 0.6, z: 2, w: 7, h: 2.8, d: 3.2, colorHex: '#2563EB', step: 3 },
           ];
 
-      // Build detailed multi-part Group per scene item
-      sceneList.forEach((it: any) => {
+      // Build detailed multi-part Group per scene item with staggered piece-by-piece assembly order
+      sceneList.forEach((it: any, idx: number) => {
         const sStep = [1, 2, 3, 4].includes(Number(it.step)) ? Number(it.step) : 2;
         const grp = new THREE.Group();
         const mat = makeMat(it.type, it.colorHex);
@@ -630,7 +658,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         });
 
         grp.position.set(Number(it.x) || 0, Number(it.y) || 0, Number(it.z) || 0);
-        grp.userData = { targetY: Number(it.y) || 0, step: sStep, itemType: it.type };
+        const withinStepIdx = stepGroups[sStep].length;
+        grp.userData = { targetY: Number(it.y) || 0, step: sStep, itemType: it.type, staggerDelay: Math.min(2.6, withinStepIdx * 0.32) };
         scene.add(grp);
         stepGroups[sStep].push(grp);
       });
@@ -692,6 +721,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           const autoStep = tVal < 5 ? 1 : tVal < 11 ? 2 : tVal < 17 ? 3 : 4;
           if (autoStep !== activeStepRef.current) {
             setActiveStepView(autoStep);
+            if (voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
           }
         }
 
@@ -705,15 +735,18 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         sun.intensity = night ? 0.35 : 1.45;
         warmLight1.intensity = night ? 3.5 : 0.45;
 
+        const stepStartSec: Record<number, number> = { 1: 0, 2: 5, 3: 11, 4: 17 };
         [1, 2, 3, 4].forEach((stepNum) => {
           const list = stepGroups[stepNum] || [];
+          const baseStart = stepStartSec[stepNum] || 0;
           list.forEach((grp) => {
-            const visibleNow = stepNum <= curStepLimit;
+            const thresholdT = isPlayingRef.current ? baseStart + (grp.userData.staggerDelay || 0) : 0;
+            const visibleNow = stepNum <= curStepLimit && (!isPlayingRef.current || timelineRef.current >= thresholdT || stepNum < curStepLimit);
             grp.visible = visibleNow;
             if (visibleNow) {
-              grp.position.y += (grp.userData.targetY - grp.position.y) * 0.16;
+              grp.position.y += (grp.userData.targetY - grp.position.y) * 0.18;
             } else {
-              grp.position.y = grp.userData.targetY + 5;
+              grp.position.y = grp.userData.targetY + 6;
             }
           });
         });
@@ -754,6 +787,247 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     };
   }, [visible, blueprint, widthFt, lengthFt]);
 
+  // Animated 2D Isometric Architectural Timelapse Canvas (plays smoothly when WebGL is unavailable & powers video export fallback)
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'web' || typeof window === 'undefined' || !webGlFailed) return;
+    let disposed = false;
+    let rafId = 0;
+    let lastTs = performance.now();
+
+    const drawIsoBox = (
+      ctx: CanvasRenderingContext2D,
+      cx: number,
+      cy: number,
+      bw: number,
+      bh: number,
+      bd: number,
+      topCol: string,
+      leftCol: string,
+      rightCol: string,
+      dropOffsetPx = 0
+    ) => {
+      const y = cy - dropOffsetPx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, y - bh);
+      ctx.lineTo(cx + bw * 0.6, y - bh - bd * 0.32);
+      ctx.lineTo(cx, y - bh - bd * 0.64);
+      ctx.lineTo(cx - bw * 0.6, y - bh - bd * 0.32);
+      ctx.closePath();
+      ctx.fillStyle = topCol;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx - bw * 0.6, y - bh - bd * 0.32);
+      ctx.lineTo(cx, y - bh);
+      ctx.lineTo(cx, y);
+      ctx.lineTo(cx - bw * 0.6, y - bd * 0.32);
+      ctx.closePath();
+      ctx.fillStyle = leftCol;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(cx, y - bh);
+      ctx.lineTo(cx + bw * 0.6, y - bh - bd * 0.32);
+      ctx.lineTo(cx + bw * 0.6, y - bd * 0.32);
+      ctx.lineTo(cx, y);
+      ctx.closePath();
+      ctx.fillStyle = rightCol;
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const renderFallbackLoop = (now: number) => {
+      if (disposed) return;
+      const dt = Math.min(0.08, (now - lastTs) / 1000);
+      lastTs = now;
+
+      if (isPlayingRef.current) {
+        timelineRef.current += dt;
+        if (timelineRef.current > 24) timelineRef.current = 0;
+        const tVal = Number(timelineRef.current.toFixed(1));
+        setTimelineSec(tVal);
+        const autoStep = tVal < 5 ? 1 : tVal < 11 ? 2 : tVal < 17 ? 3 : 4;
+        if (autoStep !== activeStepRef.current) {
+          setActiveStepView(autoStep);
+          if (voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_2d_${autoStep}_${Math.floor(Date.now() / 4000)}` });
+        }
+      }
+
+      const c = fallbackCanvasRef.current as HTMLCanvasElement | null;
+      if (c) {
+        const w = c.width || 720;
+        const h = c.height || 440;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+          const night = isNightRef.current;
+          const t = isPlayingRef.current ? timelineRef.current : (activeStepRef.current === 1 ? 4.5 : activeStepRef.current === 2 ? 10.5 : activeStepRef.current === 3 ? 16.5 : 23);
+          const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+          const easeOut = (p: number) => 1 - Math.pow(1 - clamp01(p), 3);
+
+          // Sky / Studio gradient
+          const sky = ctx.createLinearGradient(0, 0, 0, h);
+          sky.addColorStop(0, night ? '#090D16' : '#E2E8F0');
+          sky.addColorStop(1, night ? '#1E293B' : '#F8FAFC');
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          // Composite user's real photo backdrop inside the room/plot frame when uploaded
+          const bgImg = photoImgRef.current as HTMLImageElement | null;
+          if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+            ctx.save();
+            ctx.globalAlpha = night ? 0.34 : 0.45;
+            const scale = Math.max(w / bgImg.naturalWidth, h / bgImg.naturalHeight);
+            const dw = bgImg.naturalWidth * scale;
+            const dh = bgImg.naturalHeight * scale;
+            ctx.drawImage(bgImg, (w - dw) / 2, (h - dh) / 2, dw, dh);
+            ctx.fillStyle = night ? 'rgba(9,13,22,0.45)' : 'rgba(248,250,252,0.35)';
+            ctx.fillRect(0, 0, w, h);
+            ctx.restore();
+          }
+
+          const ox = w * 0.5;
+          const oy = h * 0.78;
+          const pal = blueprint?.palette || {};
+
+          // STEP 1 (0-5s): Foundation slab + Floor grid + Left & Back perimeter walls
+          const p1 = easeOut(t / 2.2);
+          const drop1 = (1 - p1) * 40;
+          drawIsoBox(
+            ctx, ox, oy, 310, 14, 210,
+            night ? '#334155' : (pal.floorHex || '#F8FAFC'),
+            '#94A3B8', '#64748B', drop1
+          );
+          // Floor tile grid lines
+          ctx.save();
+          ctx.strokeStyle = night ? 'rgba(148,163,184,0.22)' : 'rgba(100,116,139,0.22)';
+          ctx.lineWidth = 1;
+          for (let i = -3; i <= 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(ox + i * 26, oy - 14 - drop1);
+            ctx.lineTo(ox + i * 26 + 90, oy - 75 - drop1);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Perimeter Back & Side Walls rise piece-by-piece
+          const wallP = easeOut((t - 1.2) / 2.5);
+          if (wallP > 0.02) {
+            const wh = Math.round(175 * wallP);
+            drawIsoBox(ctx, ox - 92, oy - 14, 154, wh, 16, '#E2E8F0', night ? '#334155' : '#CBD5E1', night ? '#1E293B' : '#94A3B8');
+            drawIsoBox(ctx, ox + 92, oy - 14, 154, wh, 16, '#E2E8F0', night ? '#475569' : '#E2E8F0', night ? '#334155' : '#CBD5E1');
+          }
+
+          // STEP 2 (5-11s): Mode-Adaptive Structural Frame (Mezzanine + Floating Stairs OR Plot Commercial Shutters + Units)
+          if (t >= 5) {
+            if (mode === 'plot_to_home') {
+              const s2 = easeOut((t - 5) / 2.8);
+              const fh = Math.round(68 * s2);
+              // Front commercial shop bays + rear 2-story block
+              drawIsoBox(ctx, ox - 85, oy - 14, 90, fh, 64, '#F1F5F9', '#CBD5E1', '#94A3B8');
+              if (frontShops >= 1) {
+                drawIsoBox(ctx, ox - 85, oy - 14, 60, Math.round(fh * 0.72), 8, '#334155', '#1E293B', '#0F172A');
+              }
+              if (frontShops >= 2) {
+                drawIsoBox(ctx, ox + 75, oy - 14, 90, fh, 64, '#F1F5F9', '#CBD5E1', '#94A3B8');
+              }
+              const rearP = easeOut((t - 7.4) / 2.8);
+              if (rearP > 0.02) {
+                const rh = Math.round((floors >= 2 ? 128 : 74) * rearP);
+                drawIsoBox(ctx, ox + 10, oy - 84, 130, rh, 85, '#FFFFFF', '#E2E8F0', '#CBD5E1');
+              }
+            } else {
+              // Room Interior: Mezzanine Loft Deck + Floating Wood Stairs plank by plank + Railing
+              const mezP = easeOut((t - 5) / 2.0);
+              drawIsoBox(ctx, ox + 30, oy - 102, 130, 12, 110, '#F8FAFC', '#CBD5E1', '#94A3B8', (1 - mezP) * 55);
+              for (let st = 0; st < 6; st++) {
+                const stP = easeOut((t - (6.0 + st * 0.42)) / 0.8);
+                if (stP > 0.02) {
+                  drawIsoBox(
+                    ctx,
+                    ox - 108 + st * 14,
+                    oy - 22 - st * 14,
+                    44,
+                    6,
+                    18,
+                    '#D97706',
+                    '#92400E',
+                    '#78350F',
+                    (1 - stP) * 24
+                  );
+                }
+              }
+              const railP = easeOut((t - 9.2) / 1.4);
+              if (railP > 0.02) {
+                drawIsoBox(ctx, ox + 28, oy - 114, 126, Math.round(22 * railP), 4, '#334155', '#1E293B', '#0F172A');
+              }
+            }
+          }
+
+          // STEP 3 (11-17s): Cabinetry / Modular Kitchen / Wardrobe / Sofa / Bed Assembly
+          if (t >= 11) {
+            const goalLower = `${userGoalText} ${blueprint?.detectedSpace || ''}`.toLowerCase();
+            const isKitchen = /kitchen|रसोई|किचन/.test(goalLower);
+            const isBed = /bed|अलमारी|wardrobe|bedroom/.test(goalLower);
+            const pCab = easeOut((t - 11) / 2.2);
+            if (isKitchen || !isBed) {
+              // Modular Counter + Wardrobe / Display Units
+              drawIsoBox(ctx, ox + 55, oy - 22, 95, 42, 42, '#F1F5F9', pal.cabinetHex || '#334155', '#1E293B', (1 - pCab) * 45);
+            }
+            const pMain = easeOut((t - 12.8) / 2.2);
+            if (pMain > 0.02) {
+              if (isBed) {
+                drawIsoBox(ctx, ox - 10, oy - 22, 92, 24, 72, '#FFFFFF', '#92400E', '#78350F', (1 - pMain) * 45);
+                drawIsoBox(ctx, ox + 58, oy - 22, 48, 86, 36, '#E2E8F0', '#92400E', '#78350F', (1 - pMain) * 45);
+              } else {
+                // Curved Lounge Sofa + Coffee Table + Rug
+                drawIsoBox(ctx, ox - 6, oy - 18, 96, 26, 48, '#F8FAFC', '#CBD5E1', '#94A3B8', (1 - pMain) * 40);
+                drawIsoBox(ctx, ox - 8, oy - 16, 46, 12, 32, '#93C5FD', '#334155', '#1E293B', (1 - pMain) * 30);
+              }
+            }
+          }
+
+          // STEP 4 (17-24s): Warm Dusk LEDs, Pendant Glow, Greenery & Final Reveal
+          if (t >= 17) {
+            const p4 = easeOut((t - 17) / 2.5);
+            // Warm ceiling/wall sconce lights
+            const glowAlpha = (night ? 0.85 : 0.45) * p4;
+            const grd = ctx.createRadialGradient(ox, oy - 140, 4, ox, oy - 140, 120);
+            grd.addColorStop(0, `rgba(251, 191, 36, ${glowAlpha})`);
+            grd.addColorStop(1, 'rgba(251, 191, 36, 0)');
+            ctx.fillStyle = grd;
+            ctx.fillRect(ox - 130, oy - 260, 260, 240);
+
+            // Potted Indoor Plants
+            ctx.save();
+            ctx.globalAlpha = p4;
+            drawIsoBox(ctx, ox - 122, oy - 20, 16, 18, 16, '#EA580C', '#C2410C', '#9A3412');
+            ctx.fillStyle = '#16A34A';
+            ctx.beginPath();
+            ctx.arc(ox - 122, oy - 48, 14, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Dimension watermark pill at bottom
+          ctx.fillStyle = 'rgba(15,23,42,0.82)';
+          ctx.fillRect(14, h - 40, 238, 26);
+          ctx.fillStyle = '#FACC15';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillText(`Step ${Math.min(4, Math.max(1, Math.floor(t < 5 ? 1 : t < 11 ? 2 : t < 17 ? 3 : 4)))} / 4 • ${widthFt}×${lengthFt} ft Assembly`, 24, h - 23);
+        }
+      }
+
+      rafId = requestAnimationFrame(renderFallbackLoop);
+    };
+
+    rafId = requestAnimationFrame(renderFallbackLoop);
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [visible, webGlFailed, blueprint, widthFt, lengthFt, floors, frontShops, mode, userGoalText, voiceActive]);
+
   const standardTotal = blueprint?.boqTiers?.[1]?.totalCost || widthFt * lengthFt * 1120;
   const activeStepObj = (blueprint?.buildSteps || []).find((s: any) => s.step === activeStepView) || blueprint?.buildSteps?.[0];
   const progressRatio = Math.min(1, activeStepView / 4);
@@ -770,10 +1044,16 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     }
   };
 
-  // Client-side ₹0 9:16 Reels / WhatsApp Video Export
+  // Client-side ₹0 9:16 Reels / WhatsApp Video Export (works on BOTH Three.js WebGL & 2D Architectural Canvas)
   const handleExportReelsVideo = async () => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined' || !threeStateRef.current?.renderer?.domElement) {
-      showAppToast('Web Browser Required', '9:16 video export works inside browser.', 'info');
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') {
+      showAppToast('Web Browser Export', 'Switch to mobile/desktop web view to export video.', 'info');
+      return;
+    }
+    const activeSrcCanvas: HTMLCanvasElement | null =
+      threeStateRef.current?.renderer?.domElement || fallbackCanvasRef.current || null;
+    if (!activeSrcCanvas) {
+      showAppToast('Canvas Initializing', 'Please wait a moment while the 3D scene prepares.', 'info');
       return;
     }
     const MR = (window as any).MediaRecorder;
@@ -783,8 +1063,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     }
 
     setIsExportingVideo(true);
+    setExportProgressPct(5);
     try {
-      const srcCanvas: HTMLCanvasElement = threeStateRef.current.renderer.domElement;
       const outCanvas = document.createElement('canvas');
       outCanvas.width = 540;
       outCanvas.height = 960;
@@ -795,7 +1075,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       setTimelineSec(0);
       setIsPlaying(true);
 
-      const stream = outCanvas.captureStream(24);
+      const stream = outCanvas.captureStream(30);
       let audioCtx: any = null;
       let audioEl: HTMLAudioElement | null = null;
       if (ttsAudioUri) {
@@ -813,57 +1093,68 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       }
 
       const chunks: BlobPart[] = [];
-      const mime = MR.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
-      const recorder = new MR(stream, { mimeType: mime, videoBitsPerSecond: 1800000 });
+      const candidates = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      const mime = candidates.find((c) => MR.isTypeSupported(c)) || 'video/webm';
+      const isMp4 = mime.includes('mp4');
+      const recorder = new MR(stream, { mimeType: mime, videoBitsPerSecond: 2200000 });
       recorder.ondataavailable = (ev: any) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
       const donePromise = new Promise<Blob>((resolve) => {
-        recorder.onstop = () => resolve(new Blob(chunks, { type: 'video/webm' }));
+        recorder.onstop = () => resolve(new Blob(chunks, { type: isMp4 ? 'video/mp4' : 'video/webm' }));
       });
 
-      recorder.start(250);
-      const recordMs = 6000;
+      recorder.start(200);
+      const recordMs = 7000;
       const started = performance.now();
 
       await new Promise<void>((resolve) => {
         const drawFrame = () => {
           const elapsed = performance.now() - started;
           const p = Math.min(1, elapsed / recordMs);
-          timelineRef.current = p * 23;
-          setTimelineSec(Number((p * 23).toFixed(1)));
+          setExportProgressPct(Math.max(5, Math.round(p * 95)));
+          timelineRef.current = p * 23.5;
+          setTimelineSec(Number((p * 23.5).toFixed(1)));
 
           ctx.fillStyle = '#0F172A';
           ctx.fillRect(0, 0, 540, 960);
 
-          ctx.fillStyle = '#EA580C';
+          ctx.fillStyle = '#EAB308';
           ctx.fillRect(20, 26, 12, 34);
           ctx.fillStyle = '#FFFFFF';
           ctx.font = 'bold 24px sans-serif';
           ctx.fillText('SETU AI 3D STUDIO', 44, 52);
           ctx.fillStyle = '#94A3B8';
           ctx.font = '15px sans-serif';
-          ctx.fillText(`${widthFt}x${lengthFt} ft • Step-by-Step 3D`, 44, 76);
+          ctx.fillText(`${widthFt}x${lengthFt} ft • Step ${Math.min(4, Math.floor(p * 4) + 1)}/4 Build`, 44, 76);
 
-          const aspect = srcCanvas.width / Math.max(1, srcCanvas.height);
-          const drawH = 560;
-          const drawW = drawH * aspect;
-          ctx.drawImage(srcCanvas, (540 - drawW) / 2, 120, drawW, drawH);
+          const srcW = Math.max(1, activeSrcCanvas.width || 640);
+          const srcH = Math.max(1, activeSrcCanvas.height || 400);
+          const aspect = srcW / srcH;
+          const drawH = 520;
+          const drawW = Math.min(516, drawH * aspect);
+          ctx.drawImage(activeSrcCanvas, (540 - drawW) / 2, 128, drawW, drawH);
 
-          ctx.fillStyle = 'rgba(15,23,42,0.92)';
-          ctx.fillRect(24, 715, 492, 118);
-          ctx.strokeStyle = '#EA580C';
+          // Progress bar inside Reel frame
+          ctx.fillStyle = '#1E293B';
+          ctx.fillRect(24, 672, 492, 10);
+          ctx.fillStyle = '#EAB308';
+          ctx.fillRect(24, 672, Math.round(492 * p), 10);
+
+          ctx.fillStyle = 'rgba(15,23,42,0.94)';
+          ctx.fillRect(24, 705, 492, 126);
+          ctx.strokeStyle = '#EAB308';
           ctx.lineWidth = 2;
-          ctx.strokeRect(24, 715, 492, 118);
-          ctx.fillStyle = '#FDBA74';
+          ctx.strokeRect(24, 705, 492, 126);
+          ctx.fillStyle = '#FACC15';
           ctx.font = 'bold 14px sans-serif';
-          ctx.fillText('ESTIMATED BUDGET', 42, 746);
+          ctx.fillText('ESTIMATED PROJECT BUDGET', 42, 738);
           ctx.fillStyle = '#FFFFFF';
           ctx.font = 'bold 34px sans-serif';
-          ctx.fillText(formatInrCompact(Math.round(standardTotal * Math.min(1, p * 1.1))), 42, 792);
-          ctx.fillStyle = '#34D399';
+          ctx.fillText(formatInrCompact(Math.round(standardTotal * Math.min(1, p * 1.1))), 42, 784);
+          ctx.fillStyle = '#22C55E';
           ctx.font = 'bold 15px sans-serif';
-          ctx.fillText('Built with SETU Vision AI • Verified Pros', 42, 820);
+          ctx.fillText('✓ Built with SETU Vision 3D • Aadhaar Verified Pros', 42, 814);
 
           if (elapsed < recordMs) requestAnimationFrame(drawFrame);
           else resolve();
@@ -873,27 +1164,30 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
       recorder.stop();
       const blob = await donePromise;
+      setExportProgressPct(100);
       if (audioEl) audioEl.pause();
       if (audioCtx) void audioCtx.close().catch(() => {});
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `SETU-3D-${widthFt}x${lengthFt}.webm`;
+      a.download = `SETU-3D-Timelapse-${widthFt}x${lengthFt}.${isMp4 ? 'mp4' : 'webm'}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
 
+      triggerSetuBuzz('account_success', { eventId: `video_export_${Date.now()}` });
       showAppToast(
         pickLang(language, 'वीडियो डाउनलोड तैयार', '9:16 Video Downloaded', 'Video Download Ho Gaya'),
-        pickLang(language, 'WhatsApp पर शेयर करने के लिए वीडियो सेव हो गया।', 'Video clip saved.', 'WhatsApp share ke liye ready.'),
+        pickLang(language, 'WhatsApp पर शेयर करने के लिए वीडियो सेव हो गया।', 'Video clip saved to Downloads.', 'WhatsApp share ke liye ready.'),
         'success'
       );
     } catch (err: any) {
       showAppToast('Export Error', err?.message || 'Could not export video', 'error');
     } finally {
       setIsExportingVideo(false);
+      setExportProgressPct(0);
     }
   };
 
@@ -1228,50 +1522,29 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 </View>
               ) : null}
 
-              {/* 3D WebGL Canvas + Clean 2D Architectural Fallback */}
+              {/* 3D WebGL Canvas + Animated 2D Isometric Architectural Timelapse Canvas */}
               <View style={[styles.canvasCard, isSplitDesktop && { height: 430 }]}>
                 <View ref={canvasMountRef} style={styles.canvasMount} />
-                {webGlFailed && (
+                {webGlFailed && Platform.OS === 'web' && (
                   <View
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      backgroundColor: '#F1F5F9',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: 20,
                       borderRadius: 14,
+                      overflow: 'hidden',
                     }}
                   >
-                    <View
-                      style={{
-                        width: '90%',
-                        maxWidth: 380,
-                        borderWidth: 2,
-                        borderColor: '#0F172A',
-                        borderStyle: 'dashed',
+                    {React.createElement('canvas', {
+                      ref: fallbackCanvasRef,
+                      width: 720,
+                      height: 440,
+                      style: {
+                        width: '100%',
+                        height: '100%',
+                        display: 'block',
                         borderRadius: 14,
-                        backgroundColor: '#FFFFFF',
-                        padding: 16,
-                        gap: 8,
-                      }}
-                    >
-                      <Text style={{ fontSize: 13, fontWeight: '900', color: '#0F172A', textAlign: 'center' }}>
-                        📐 SETU 2D Blueprint Preview (3D Beta) • {widthFt} × {lengthFt} ft
-                      </Text>
-                      <Text style={{ fontSize: 11.5, color: '#475569', textAlign: 'center', lineHeight: 16 }}>
-                        {(blueprint?.buildSteps?.[activeStepView - 1]?.titleHi) ||
-                          pickLang(language, 'आर्किटेक्चरल लेआउट व स्टेप-बाय-स्टेप अनुमान तैयार है', 'Architectural layout & phased estimate ready', 'Architectural layout & step estimate ready')}
-                      </Text>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingTop: 6 }}>
-                        <View style={{ backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>Step {activeStepView}/4</Text>
-                        </View>
-                        <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}>
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#047857' }}>{formatInrCompact(liveTickingCost)}</Text>
-                        </View>
-                      </View>
-                    </View>
+                      },
+                    })}
                   </View>
                 )}
 
@@ -1381,7 +1654,10 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   disabled={isExportingVideo}
                 >
                   {isExportingVideo ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                      <Text style={styles.actionBtnText}>{exportProgressPct}%</Text>
+                    </View>
                   ) : (
                     <>
                       <SetuIcon name="download" size={15} color="#FFFFFF" />

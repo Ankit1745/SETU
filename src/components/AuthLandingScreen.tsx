@@ -1483,7 +1483,17 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                   <SetuIcon name="arrow-right" size={14} color={colors.textSecondary} />
                 </View>
               </TouchableOpacity>
-              {/* FE-13: Admin link removed from public login screen; access strictly via private /admin route */}
+
+              <TouchableOpacity
+                style={styles.adminEntryBtn}
+                onPress={onRequestAdmin}
+                activeOpacity={0.75}
+              >
+                <SetuIcon name="shield-check" size={13} color={colors.textMuted} />
+                <Text style={[styles.adminEntryText, { color: colors.textMuted }]}>
+                  {pickLang(language, 'प्रतिबंधित एडमिन साइन-इन', 'Restricted Admin Sign-In', 'Restricted Admin Sign-In')}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
         </View>

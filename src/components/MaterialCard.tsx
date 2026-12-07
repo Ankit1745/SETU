@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
-import { Language } from '../i18n/translations';
+import { Language, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 
@@ -100,7 +100,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
             </View>
           ) : (
             <>
-              <Text style={styles.sellingPrice}>₹{safePrice}</Text>
+              <Text style={[styles.sellingPrice, { color: colors.text }]}>₹{safePrice}</Text>
               {safeMrp > safePrice && <Text style={styles.mrpText}>₹{safeMrp}</Text>}
             </>
           )}
@@ -118,8 +118,8 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
 
         <View style={styles.storeInfoRow}>
           <MaterialCommunityIcons name="storefront" size={13} color={COLORS.textSecondary} />
-          <Text style={styles.storeName} numberOfLines={1}>
-            {item.storeName} • {item.storeDistance}
+          <Text style={[styles.storeName, { color: colors.textSecondary }]} numberOfLines={1}>
+            {item.storeName} • {language === 'hi' ? item.storeDistance : transliterateDevanagariToHinglish(item.storeDistance)}
             {item.minOrderQty && item.minOrderQty > 1 ? ` • MOQ ${item.minOrderQty}` : ''}
             {item.stockQty !== undefined ? ` • Stock: ${Math.max(0, item.stockQty - (item.reservedQty || 0))}` : ''}
           </Text>
@@ -128,14 +128,19 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
         <TouchableOpacity
           style={[
             styles.orderButton,
-            isQuoteOnly && { backgroundColor: '#0F766E' },
-            cartQty > 0 && { backgroundColor: '#1D4ED8' },
+            { backgroundColor: '#EAB308', minHeight: 44 },
+            isQuoteOnly && { backgroundColor: '#16A34A' },
+            cartQty > 0 && { backgroundColor: '#2563EB' },
           ]}
           onPress={() => onAddToCart(item)}
           activeOpacity={0.8}
         >
-          <MaterialCommunityIcons name={isQuoteOnly ? 'message-text-outline' : 'cart-plus'} size={15} color="#FFFFFF" />
-          <Text style={styles.orderButtonText}>
+          <MaterialCommunityIcons
+            name={isQuoteOnly ? 'message-text-outline' : 'cart-plus'}
+            size={15}
+            color={isQuoteOnly || cartQty > 0 ? '#FFFFFF' : '#111827'}
+          />
+          <Text style={[styles.orderButtonText, !isQuoteOnly && cartQty === 0 && { color: '#111827', fontWeight: '900' }]}>
             {cartQty > 0
               ? tr(`कार्ट में जुड़ा (${cartQty}) • + जोड़ें`, `In Cart (${cartQty}) • + Add`, `In Cart (${cartQty})`)
               : isQuoteOnly

@@ -161,6 +161,42 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorag
   }
 }
 
+let refreshInFlight: Promise<string | null> | null = null;
+
+async function tryAutoRefreshSession(): Promise<string | null> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.localStorage) return null;
+  if (refreshInFlight) return refreshInFlight;
+  refreshInFlight = (async () => {
+    try {
+      const rt = window.localStorage.getItem('setu_refresh_token');
+      if (!rt) return null;
+      const res = await fetchWithTimeout(
+        `${API_BASE_URL}/auth/refresh`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refreshToken: rt }),
+        },
+        10000
+      );
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      if (data?.success && data?.token) {
+        sessionAuthToken = data.token;
+        window.localStorage.setItem('setu_session_token', data.token);
+        if (data.refreshToken) window.localStorage.setItem('setu_refresh_token', data.refreshToken);
+        return data.token as string;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+  return refreshInFlight;
+}
+
 export const ApiService = {
   // Session Token Management
   setAuthToken: (token: string | null) => {
@@ -189,6 +225,7 @@ export const ApiService = {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
       try {
         window.localStorage.removeItem('setu_session_token');
+        window.localStorage.removeItem('setu_refresh_token');
       } catch {
         // Ignore private browsing quota/security errors
       }
@@ -207,10 +244,25 @@ export const ApiService = {
     return headers;
   },
 
-  // Safe JSON fetch helper for non-AI routes
+  // Safe JSON fetch helper with transparent 401 refresh-token recovery
   requestJson: async (path: string, init: RequestInit = {}, timeoutMs = 15000) => {
     try {
-      const res = await fetchWithTimeout(`${API_BASE_URL}${path}`, init, timeoutMs);
+      let res = await fetchWithTimeout(`${API_BASE_URL}${path}`, init, timeoutMs);
+      if (
+        res.status === 401 &&
+        !path.startsWith('/auth/login') &&
+        !path.startsWith('/auth/refresh') &&
+        !path.startsWith('/admin/login')
+      ) {
+        const refreshed = await tryAutoRefreshSession();
+        if (refreshed) {
+          const nextHeaders: Record<string, string> = {
+            ...(init.headers && typeof init.headers === 'object' ? (init.headers as Record<string, string>) : {}),
+            Authorization: `Bearer ${refreshed}`,
+          };
+          res = await fetchWithTimeout(`${API_BASE_URL}${path}`, { ...init, headers: nextHeaders }, timeoutMs);
+        }
+      }
       const data = await res.json().catch(() => null);
       if (!res.ok) {
         return {
