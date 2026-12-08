@@ -275,6 +275,23 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
             </View>
             )}
 
+            <View style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 12, marginTop: 6, marginBottom: 8 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                <SetuIcon name="shield-check" size={16} color="#0F766E" />
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                  {pickLang(language, 'SETU पार्टनर नियम, शुल्क व सुरक्षा गारंटी (SLA)', 'SETU Partner Terms, Fee Transparency & SLA', 'SETU Partner Terms & SLA')}
+                </Text>
+              </View>
+              <Text style={{ fontSize: 11.5, color: '#334155', lineHeight: 17 }}>
+                {pickLang(
+                  language,
+                  '• शुरुआती 30 दिन ₹0 प्लेटफॉर्म शुल्क — बाद में केवल तय ₹35 कैश लीड या 5% डिजिटल एस्क्रो शुल्क (कोई छिपा चार्ज नहीं)।\n• क्विक 15m लीड समय पर स्वीकार करें व तय दर पर काम करें।\n• फर्जी KYC, अधिक बिलिंग, ऑफ-प्लेटफॉर्म लेन-देन या नकली समीक्षा पर खाता तुरंत निलंबित होगा।\n• एडमिन सत्यापन के बाद ही प्रोफाइल ग्राहकों को लाइव दिखेगी।',
+                  '• First 30 days ₹0 platform fee; afterward transparent ₹35 per cash lead or 5% digital escrow fee (zero hidden charges).\n• Honor quoted rates & respond promptly to 15-min Quick Leads.\n• Strict Zero-Fraud Policy: fake KYC, off-platform cash bypass, or inflated billing causes instant suspension.\n• Live public listing requires Admin KYC verification.',
+                  '• Pehle 30 din ₹0 fee; baad me sirf ₹35 cash lead ya 5% escrow charge.\n• Rate lock aur Quick SLA ka palan anivarya hai.\n• Fake KYC ya fraud par turant suspension.\n• Admin approval ke baad profile live hogi.'
+                )}
+              </Text>
+            </View>
+
             <View style={{ height: 20 }} />
           </ScrollView>
         </Pressable>

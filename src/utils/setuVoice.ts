@@ -30,6 +30,7 @@ export function stopSetuVoicePlayback(): void {
   activePlaySeq += 1;
   if (activeAudioSource) {
     try {
+      activeAudioSource.onended = null;
       activeAudioSource.stop();
       activeAudioSource.disconnect();
     } catch {
@@ -39,8 +40,11 @@ export function stopSetuVoicePlayback(): void {
   }
   if (activeHtmlAudio) {
     try {
+      activeHtmlAudio.onended = null;
+      activeHtmlAudio.onerror = null;
       activeHtmlAudio.pause();
       activeHtmlAudio.currentTime = 0;
+      activeHtmlAudio.src = '';
     } catch {
       // ignore audio stop error
     }
@@ -52,6 +56,52 @@ export function stopSetuVoicePlayback(): void {
     } catch {
       // ignore
     }
+  }
+}
+
+export async function playExclusiveAudioUri(
+  dataUri: string,
+  opts?: { pitchRate?: number; onEnd?: () => void }
+): Promise<boolean> {
+  if (globalVoiceMuted || !dataUri || typeof Audio === 'undefined') {
+    opts?.onEnd?.();
+    return false;
+  }
+  stopSetuVoicePlayback();
+  const seq = activePlaySeq;
+  try {
+    const audio: any = new Audio(dataUri);
+    activeHtmlAudio = audio;
+    if (opts?.pitchRate && opts.pitchRate !== 1) {
+      audio.preservesPitch = false;
+      audio.mozPreservesPitch = false;
+      audio.webkitPreservesPitch = false;
+      audio.playbackRate = opts.pitchRate;
+    }
+    audio.onended = () => {
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      if (seq === activePlaySeq) opts?.onEnd?.();
+    };
+    audio.onerror = () => {
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      if (seq === activePlaySeq) opts?.onEnd?.();
+    };
+    if (seq !== activePlaySeq) {
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      return false;
+    }
+    await audio.play();
+    if (seq !== activePlaySeq) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {}
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -110,6 +160,7 @@ async function playWithMascotPitchShift(
 
   // 2. Fallback: HTMLAudioElement with preservesPitch = false
   if (typeof Audio !== 'undefined') {
+    if (seq !== activePlaySeq) return false;
     const audio: any = new Audio(dataUri);
     activeHtmlAudio = audio;
     audio.preservesPitch = false;
@@ -125,6 +176,14 @@ async function playWithMascotPitchShift(
       if (seq === activePlaySeq) onEnd?.();
     };
     await audio.play();
+    if (seq !== activePlaySeq) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {}
+      if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      return true;
+    }
     return true;
   }
 
@@ -157,6 +216,9 @@ function speakWithTunedMascotWebSpeech(params: {
     null;
 
   let idx = 0;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {}
   onStart?.();
 
   const playNext = () => {
@@ -177,6 +239,7 @@ function speakWithTunedMascotWebSpeech(params: {
     utt.onerror = () => {
       if (seq === activePlaySeq) onEnd?.();
     };
+    if (seq !== activePlaySeq) return;
     window.speechSynthesis.speak(utt);
   };
 
@@ -204,12 +267,12 @@ export async function speakSetuVoice(params: {
 
   stopSetuVoicePlayback();
   const mySeq = activePlaySeq;
-  onStart?.();
 
   // Keep TTS clip crisp & responsive (max 340 chars)
   const spokenText = cleanText.length > 340 ? cleanText.slice(0, 340) : cleanText;
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    onStart?.();
     try {
       const ttsRes = await ApiService.synthesizeSetuVoice(spokenText, language);
       if (mySeq !== activePlaySeq) return;
@@ -228,6 +291,7 @@ export async function speakSetuVoice(params: {
     text: spokenText,
     language,
     seq: mySeq,
+    onStart: Platform.OS === 'web' ? undefined : onStart,
     onEnd,
   });
   if (!started) {

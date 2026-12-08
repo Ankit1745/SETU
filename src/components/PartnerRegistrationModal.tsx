@@ -75,6 +75,7 @@ interface PartnerRegDraft {
   storeName?: string;
   city?: string;
   locality?: string;
+  pinCode?: string;
   includesMaterialSupply?: boolean;
   minProjectBudget?: string;
   experienceYears?: string;
@@ -84,6 +85,16 @@ interface PartnerRegDraft {
   minFreeDeliveryAmount?: string;
   selectedPrimaryModeId?: string;
   tradeFieldValues?: Record<string, string>;
+  aadhaarNumber?: string;
+  panNumber?: string;
+  gstNumber?: string;
+  noCriminalRecord?: boolean;
+  acceptedPartnerTerms?: boolean;
+  accountHolderName?: string;
+  bankAccountNumber?: string;
+  ifscCode?: string;
+  upiId?: string;
+  workBioText?: string;
 }
 
 function readPartnerDraft(): PartnerRegDraft | null {
@@ -206,17 +217,23 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   // FE-08: Do NOT pre-fill Bhopal / MP Nagar by default; let user type or tap GPS
   const [city, setCity] = useState(initialMatchedDraft?.city || '');
   const [locality, setLocality] = useState(initialMatchedDraft?.locality || '');
-  const [pinCode, setPinCode] = useState('');
+  const [pinCode, setPinCode] = useState(initialMatchedDraft?.pinCode || '');
   const [selectedExtraServices, setSelectedExtraServices] = useState<string[]>([]);
   const [quickServiceEnabled, setQuickServiceEnabled] = useState(false);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
 
   // STEP 2: Identity & KYC Verification (SETU Verified Pro)
-  const [aadhaarNumber, setAadhaarNumber] = useState('');
-  const [panNumber, setPanNumber] = useState('');
-  const [gstNumber, setGstNumber] = useState('');
-  // FE-15: Legal compliance — Self declaration starts unchecked (false)
-  const [noCriminalRecord, setNoCriminalRecord] = useState(false);
+  const [aadhaarNumber, setAadhaarNumber] = useState(initialMatchedDraft?.aadhaarNumber || '');
+  const [panNumber, setPanNumber] = useState(initialMatchedDraft?.panNumber || '');
+  const [gstNumber, setGstNumber] = useState(initialMatchedDraft?.gstNumber || '');
+  // FE-15: Legal compliance — Self declaration & Partner Terms start unchecked (false)
+  const [noCriminalRecord, setNoCriminalRecord] = useState(Boolean(initialMatchedDraft?.noCriminalRecord));
+  const [acceptedPartnerTerms, setAcceptedPartnerTerms] = useState(Boolean(initialMatchedDraft?.acceptedPartnerTerms));
+  // STEP 5: Bank Account & UPI Setup for Instant Escrow Payouts (declared above draft persistence hook)
+  const [accountHolderName, setAccountHolderName] = useState(initialMatchedDraft?.accountHolderName || '');
+  const [bankAccountNumber, setBankAccountNumber] = useState(initialMatchedDraft?.bankAccountNumber || '');
+  const [ifscCode, setIfscCode] = useState(initialMatchedDraft?.ifscCode || '');
+  const [upiId, setUpiId] = useState(initialMatchedDraft?.upiId || '');
   const [aadhaarPhotoUrl, setAadhaarPhotoUrl] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
@@ -233,7 +250,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [entityType, setEntityType] = useState<string>('');
   const [quotationMethod, setQuotationMethod] = useState<string>('');
   const [extraArchetypeFields, setExtraArchetypeFields] = useState<Record<string, string>>({});
-  const [workBioText, setWorkBioText] = useState<string>('');
+  const [workBioText, setWorkBioText] = useState<string>(initialMatchedDraft?.workBioText || '');
   const [showSampleProfilePreview, setShowSampleProfilePreview] = useState<boolean>(false);
   const selectedEntityType =
     entityType && archetypeSchema.entityOptions.includes(entityType)
@@ -371,6 +388,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
           storeName,
           city,
           locality,
+          pinCode,
           includesMaterialSupply,
           minProjectBudget,
           experienceYears,
@@ -380,6 +398,16 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
           minFreeDeliveryAmount,
           selectedPrimaryModeId,
           tradeFieldValues,
+          aadhaarNumber,
+          panNumber,
+          gstNumber,
+          noCriminalRecord,
+          acceptedPartnerTerms,
+          accountHolderName,
+          bankAccountNumber,
+          ifscCode,
+          upiId,
+          workBioText,
         };
         const jsonStr = JSON.stringify(snapshot);
         window.localStorage?.setItem(PARTNER_DRAFT_KEY, jsonStr);
@@ -403,6 +431,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     storeName,
     city,
     locality,
+    pinCode,
     includesMaterialSupply,
     minProjectBudget,
     experienceYears,
@@ -412,6 +441,16 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     minFreeDeliveryAmount,
     selectedPrimaryModeId,
     tradeFieldValues,
+    aadhaarNumber,
+    panNumber,
+    gstNumber,
+    noCriminalRecord,
+    acceptedPartnerTerms,
+    accountHolderName,
+    bankAccountNumber,
+    ifscCode,
+    upiId,
+    workBioText,
   ]);
 
   const handleManualClose = useCallback(() => {
@@ -449,12 +488,6 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     if (mapsTo === 'helperRate' || fieldKey === 'helperRate') setHelperRate(val);
     if (mapsTo === 'contractUnitRate' || fieldKey === 'contractUnitRate') setThekaRate(val);
   };
-
-  // STEP 4: Bank Account & UPI Setup for Instant Escrow Payouts
-  const [accountHolderName, setAccountHolderName] = useState('');
-  const [bankAccountNumber, setBankAccountNumber] = useState('');
-  const [ifscCode, setIfscCode] = useState('');
-  const [upiId, setUpiId] = useState('');
 
   // STEP 5: Portfolio Photos
   const [workPhotoTitle, setWorkPhotoTitle] = useState('');
@@ -650,6 +683,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       if (!locality.trim()) {
         errs.locality = pickLang(language, 'इलाका / कार्य क्षेत्र अनिवार्य है।', 'Locality is required.', 'Area / locality daalein.');
       }
+      if (pinCode.trim() && !/^[1-9]\d{5}$/.test(pinCode.trim())) {
+        errs.pinCode = pickLang(language, 'कृपया मान्य 6-अंकीय पिनकोड डालें (जैसे 462011)।', 'Enter a valid 6-digit Indian PIN code.', 'Sahi 6-digit PIN code daalein.');
+      }
       if (Object.keys(errs).length > 0) {
         setFieldErrors(errs);
         scrollViewRef.current?.scrollTo({ y: 0, animated: true });
@@ -669,8 +705,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       for (const k of ['aadhaarNumber', 'panNumber', 'gstin', 'registrationNumber']) {
         if (kycCheck.errors[k]) errs[k] = kycCheck.errors[k];
       }
-      if (partnerType === 'CONTRACTOR' && !noCriminalRecord) {
-        errs.noCriminalRecord = pickLang(language, 'स्वच्छ पृष्ठभूमि घोषणा स्वीकार करना अनिवार्य है।', 'Please accept the self-declaration.', 'Self declaration tick karein.');
+      if (!noCriminalRecord) {
+        errs.noCriminalRecord = pickLang(language, 'स्वच्छ पृष्ठभूमि एवं सत्यता घोषणा स्वीकार करना अनिवार्य है।', 'Please accept the integrity self-declaration.', 'Self declaration tick karein.');
       }
       if (Object.keys(errs).length > 0) {
         setFieldErrors(errs);
@@ -744,14 +780,23 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
         role: partnerType,
         legalEntityType,
         sellerScale,
+        accountHolderName,
         bankAccount: bankAccountNumber,
         confirmBankAccount,
         ifscCode,
         upiId,
       });
       const bankErrs: Record<string, string> = {};
-      for (const k of ['bankAccount', 'confirmBankAccount', 'ifscCode', 'upiId']) {
+      for (const k of ['accountHolderName', 'bankAccount', 'confirmBankAccount', 'ifscCode', 'upiId']) {
         if (bankCheck.errors[k]) bankErrs[k] = bankCheck.errors[k];
+      }
+      if (!acceptedPartnerTerms) {
+        bankErrs.acceptedPartnerTerms = pickLang(
+          language,
+          'कृपया SETU पार्टनर शर्तें, कमीशन नियम व एंटी-फ्रॉड सहमति स्वीकार करें।',
+          'Please accept SETU Partner SLA, Fee Disclosure & Anti-Fraud Terms.',
+          'Kripya SETU Partner Terms & SLA accept karein.'
+        );
       }
       if (Object.keys(bankErrs).length > 0) {
         setFieldErrors(bankErrs);
@@ -1219,7 +1264,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     <View style={styles.turnkeyInfoBanner}>
                       <MaterialCommunityIcons name="crown-outline" size={18} color="#5B21B6" />
                       <Text style={styles.turnkeyInfoText}>
-                        🏢 टर्नकी एजेंसी / कंपनी (4-Step B2B/B2C): चुनें कि आपको काम लेना है, देना है या दोनों, और अपनी कानूनी इकाई व इंडस्ट्री चुनें।
+                        🏢 टर्नकी एजेंसी / कंपनी (5-Step B2B/B2C): चुनें कि आपको काम लेना है, देना है या दोनों, और अपनी कानूनी इकाई व इंडस्ट्री चुनें।
                       </Text>
                     </View>
 
@@ -1835,7 +1880,6 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         </View>
                       )}
 
-                      {partnerType === 'CONTRACTOR' && (
                         <View style={[styles.declarationBox, Boolean(fieldErrors.noCriminalRecord) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}>
                           <Switch
                             value={noCriminalRecord}
@@ -1847,16 +1891,22 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             thumbColor={noCriminalRecord ? COLORS.accent : '#94A3B8'}
                           />
                           <Text style={styles.declarationText}>
-                            {pickLang(
-                              language,
-                              'मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा व्यवहार स्वच्छ है। (Self Declaration)',
-                              'I solemnly declare that I have no pending criminal record and will uphold safe, ethical work conduct. (Self Declaration)',
-                              'Main confirm karta hoon ki mere khilaf koi criminal case nahi hai aur vyavahar swachh hai. (Self Declaration)'
-                            )}
+                            {partnerType === 'VENDOR'
+                              ? pickLang(
+                                  language,
+                                  'मैं प्रमाणित करता हूँ कि मैं केवल असली व मानक गुणवत्ता का सामान बेचूंगा/बेचूंगी और कोई नकली या अवैध माल सप्लाई नहीं करूंगा। (Self Declaration)',
+                                  'I solemnly declare that I will supply genuine standard materials with honest GST/billing conduct. (Self Declaration)',
+                                  'Main confirm karta hoon ki sirf asli aur sahi quality ka maal supply karunga. (Self Declaration)'
+                                )
+                              : pickLang(
+                                  language,
+                                  'मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा व्यवहार स्वच्छ है। (Self Declaration)',
+                                  'I solemnly declare that I have no pending criminal record and will uphold safe, ethical work conduct. (Self Declaration)',
+                                  'Main confirm karta hoon ki mere khilaf koi criminal case nahi hai aur vyavahar swachh hai. (Self Declaration)'
+                                )}
                             <Text style={styles.reqStar}> *</Text>
                           </Text>
                         </View>
-                      )}
                       {fieldErrors.noCriminalRecord ? <Text style={styles.inlineErrorText}>{fieldErrors.noCriminalRecord}</Text> : null}
 
                       <View style={styles.kycSecurityBadge}>
@@ -2456,9 +2506,31 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 <View style={styles.escrowPayoutNote}>
                   <Ionicons name="shield-checkmark" size={20} color="#059669" />
                   <Text style={styles.escrowPayoutText}>
-                    SETU भुगतान गारंटी: काम पूरा होते ही ग्राहक के सत्यापन के बाद तुरंत ट्रांसफर!
+                    SETU भुगतान गारंटी: काम पूरा होते ही ग्राहक के OTP सत्यापन के बाद तुरंत ट्रांसफर!
                   </Text>
                 </View>
+
+                <View style={[styles.declarationBox, { marginTop: 12 }, Boolean(fieldErrors.acceptedPartnerTerms) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}>
+                  <Switch
+                    value={acceptedPartnerTerms}
+                    onValueChange={(v) => {
+                      setAcceptedPartnerTerms(v);
+                      if (fieldErrors.acceptedPartnerTerms) setFieldErrors((p) => ({ ...p, acceptedPartnerTerms: '' }));
+                    }}
+                    trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
+                    thumbColor={acceptedPartnerTerms ? COLORS.accent : '#94A3B8'}
+                  />
+                  <Text style={styles.declarationText}>
+                    {pickLang(
+                      language,
+                      'मैं SETU पार्टनर नियम, SLA (समयबद्ध सेवा व तय रेट पालन), शुरुआती 30 दिन ₹0 शुल्क के बाद ₹35/5% एस्क्रो नीति तथा ज़ीरो-फ्रॉड शर्तों से सहमत हूँ।',
+                      'I agree to SETU Partner SLA (punctuality & quote honor), Commission Terms (₹0 first 30 days, then ₹35 cash / 5% escrow), and Zero-Fraud Policy.',
+                      'Main SETU Partner SLA, Fee Niyam (30 din ₹0, baad me ₹35/5% escrow) aur Anti-Fraud Policy se sahmat hoon.'
+                    )}
+                    <Text style={styles.reqStar}> *</Text>
+                  </Text>
+                </View>
+                {fieldErrors.acceptedPartnerTerms ? <Text style={styles.inlineErrorText}>{fieldErrors.acceptedPartnerTerms}</Text> : null}
               </View>
               );
             })()}

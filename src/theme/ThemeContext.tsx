@@ -129,6 +129,14 @@ function injectWebAnimationStyles() {
       70% { transform: scale(1.18); opacity: 0.3; }
       100% { transform: scale(0.95); opacity: 0.9; }
     }
+    @keyframes setuPulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+    html, body, #root {
+      overscroll-behavior-y: auto;
+      scroll-behavior: smooth;
+    }
     * {
       -webkit-tap-highlight-color: transparent;
     }
@@ -139,7 +147,7 @@ function injectWebAnimationStyles() {
       transform: scale(0.985);
     }
     body.setu-dark {
-      background-color: #090E1A;
+      background-color: #0F172A;
       color: #F8FAFC;
     }
     body.setu-light {

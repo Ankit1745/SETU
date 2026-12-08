@@ -9,6 +9,7 @@ import {
   Switch,
   Image,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { Contractor, JobPostItem, JobRequest, PortfolioPhoto } from '../data/mockData';
@@ -35,6 +36,8 @@ interface ContractorDashboardProps {
     scheduledSlot?: { date?: string; window?: string; inspectionDate?: string; etaText?: string }
   ) => void;
   onRefreshBookings?: () => void;
+  onRefreshData?: () => Promise<void> | void;
+  isRefreshing?: boolean;
   currentUser?: any;
   language?: Language;
 }
@@ -45,6 +48,8 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   jobRequests,
   onUpdateJobRequestStatus,
   onRefreshBookings,
+  onRefreshData,
+  isRefreshing = false,
   currentUser,
   language = 'hi',
 }) => {
@@ -571,6 +576,17 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={Boolean(isRefreshing)}
+          onRefresh={() => {
+            void onRefreshData?.();
+            onRefreshBookings?.();
+          }}
+          tintColor={COLORS.primary}
+          colors={[COLORS.primary]}
+        />
+      }
     >
       <View style={shellStyle}>
       {/* Strict Admin Approval Status Banner */}

@@ -69,15 +69,15 @@ function wantsExplicitVisualPreview(text = '', options = {}) {
 
   if (isObservationOnlyRequest(q)) return false;
 
-  // Never trigger image gen for pure text rate/cost/listing/undo/clarification messages
-  const pureRateOrInfo = /(?:how much|kitna\s+(?:kharcha|paisa|rate|charge|cost)|rate\s+(?:batao|list|kya)|cost\s+of|कितना\s+खर्च|रेट\s+क्या|भाव\s+बताओ|quotation\s+do|कोटेशन\s+दो|3-टाइप\s+कोटेशन|बजट\s+में|only\s+karigar|keval\s+karigar|find\s+(?:pro|contractor|plumber|carpenter|electrician)|मिस्त्री\s+दिखाओ|ठेकेदार\s+दिखाओ|सप्लायर\s+दिखाओ|undo|redo|पिछला\s+दिखाओ)/i.test(q);
+  // Never trigger image gen for rate/cost/quote/listing/repair/diagnostic questions unless image generation is explicitly requested
+  const forcePhotoGen = /(?:photo बना|इमेज बना|preview बना|generate image|image makeover|makeover photo|edit photo|in photo.*change|बनाकर दिखाओ)/i.test(q);
+  const pureRateOrInfo = /(?:how much|kitna\s+(?:kharcha|paisa|rate|charge|cost)|rate\s+(?:batao|list|kya)|cost\s+of|कितना\s+खर्च|रेट\s+क्या|भाव\s+बताओ|quotation\s+do|कोटेशन\s+दो|3-टाइप\s+कोटेशन|बजट\s+में|only\s+karigar|keval\s+karigar|find\s+(?:pro|contractor|plumber|carpenter|electrician)|मिस्त्री\s+दिखाओ|ठेकेदार\s+दिखाओ|सप्लायर\s+दिखाओ|undo|redo|पिछला\s+दिखाओ|क्या\s+दिक्कत|check\s+karo|diagnos)/i.test(q);
+  if (pureRateOrInfo && !forcePhotoGen) return false;
 
-  const explicitVisualCue = /(?:डिज़ाइन|डिजाइन|मॉडल|प्रीव्यू|तस्वीर|नक्शा|3d|design|model|render|preview|sketch|visual|look\s+dikhao|kaisa\s+dikhega|कैसा\s+दिखेगा|फोटो\s+में|in\s+photo|edit\s+photo|put\s+(?:a|an|the)|add\s+(?:a|an|the)?\s*(?:cabinet|wardrobe|bed|kitchen|shelf|tv|unit|mandir|island|tiles)|install\s+(?:a|an|the)|rebuild\s+my\s+design|बनाकर\s+दिखाओ|लगाकर\s+दिखाओ|चेंज\s+कर|रंग\s+बदल|कलर\s+बदल|sage[- ]?green|matte|glossy)/i.test(q);
+  const explicitVisualCue = /(?:डिज़ाइन बना|डिजाइन बना|मॉडल बना|मॉडल दिखा|प्रीव्यू दिखा|तस्वीर बना|नक्शा बना|3d\s*मॉडल|3d\s*video|generate\s+design|show\s+model|design\s+model|render|preview|makeover|sketch|look\s+dikhao|kaisa\s+dikhega|कैसा\s+दिखेगा|फोटो\s+में|in\s+photo|edit\s+photo|put\s+(?:a|an|the)|add\s+(?:a|an|the)?\s*(?:cabinet|wardrobe|bed|kitchen|shelf|tv|unit|mandir|island|tiles)|install\s+(?:a|an|the)|rebuild\s+my\s+design|बनाकर\s+दिखाओ|लगाकर\s+दिखाओ|रंग\s+बदल|कलर\s+बदल)/i.test(q);
 
   if (explicitVisualCue) return true;
   if ((hasNewPhoto || hasActivePhoto) && isColorOrFinishOnlyEdit(q)) return true;
-  if (hasNewPhoto && !q) return true;
-  if (pureRateOrInfo) return false;
   return false;
 }
 

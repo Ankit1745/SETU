@@ -243,9 +243,9 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
             <Text style={styles.credentialsHintText}>
               {pickLang(
                 language,
-                'JWT सर्वर-प्रमाणित सत्र • क्रेडेंशियल सुरक्षित env vars द्वारा सत्यापित होते हैं।',
-                'JWT server-signed session • Credentials verified securely against server env vars.',
-                'JWT server-signed session • Credentials server env vars se verify hote hain.'
+                'JWT सर्वर-प्रमाणित उच्च सुरक्षा सत्र सक्रिय है।',
+                'Protected by server-signed JWT authentication.',
+                'Server-signed JWT security active hai.'
               )}
             </Text>
           </View>

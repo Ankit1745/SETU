@@ -317,14 +317,15 @@ function composeRagGroundedReply({
       ? `अरे बिल्कुल दोस्त! ${cleanArea} का ताज़ा और पक्का रेट नीचे देखें:`
       : `जी हाँ! ${cleanArea} के ताज़ा बाजार भाव नीचे सरल शब्दों में देखें:`;
 
-    const docBlock = docs.slice(0, 2).map((d) => {
+    const docBlock = docs.slice(0, 1).map((d) => {
       const text = isEn && d.contentEn ? d.contentEn : d.contentHi;
-      return `• **${d.title}**\n  ${d.rateBenchmark ? `💰 मानक दर: ${d.rateBenchmark}\n  ` : ''}${text}`;
-    }).join('\n\n');
+      const ratePrefix = isEn ? 'Standard Rate' : 'मानक दर';
+      return `• **${d.title}**\n  ${d.rateBenchmark ? `💰 ${ratePrefix}: ${d.rateBenchmark}\n  ` : ''}${text}`;
+    }).join('\n');
 
     const extraLive = summarizeLiveMatchesForChat(
-      skilledHits.length > 0 ? skilledHits : liveContractors,
-      supplierHits.length > 0 ? supplierHits : liveMaterials,
+      (skilledHits.length > 0 ? skilledHits : liveContractors).slice(0, 2),
+      (supplierHits.length > 0 ? supplierHits : liveMaterials).slice(0, 2),
       topDoc?.category || tradeCategory,
       locality,
       language

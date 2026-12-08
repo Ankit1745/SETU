@@ -268,6 +268,7 @@ function validatePartnerKycFields(payload = {}) {
   const cleanIfsc = String(payload.ifscCode || '').trim().toUpperCase();
   const cleanBank = String(payload.bankAccount || '').replace(/\s+/g, '');
   const cleanConfirmBank = String(payload.confirmBankAccount || '').replace(/\s+/g, '');
+  const cleanHolder = String(payload.accountHolderName || '').trim();
   const cleanUpi = String(payload.upiId || '').trim();
 
   const rules =
@@ -316,10 +317,13 @@ function validatePartnerKycFields(payload = {}) {
   if (rules.bank === 'MANDATORY' && !cleanBank && !cleanUpi) {
     errors.bankAccount = 'कॉर्पोरेट / संस्था का बैंक खाता + IFSC (या UPI) अनिवार्य है।';
   }
+  if (rules.bank === 'MANDATORY' && cleanBank && cleanHolder.length < 2) {
+    errors.accountHolderName = 'खाताधारक या कंपनी का पूरा नाम दर्ज करें।';
+  }
   if (cleanBank && !validateBankAccount(cleanBank)) {
     errors.bankAccount = 'बैंक खाता नंबर 9 से 18 अंकों का होना चाहिए।';
   }
-  if (cleanBank && cleanConfirmBank && cleanBank !== cleanConfirmBank) {
+  if (cleanBank && payload.confirmBankAccount !== undefined && cleanBank !== cleanConfirmBank) {
     errors.confirmBankAccount = 'दोनों बैंक खाता नंबर मेल नहीं खा रहे हैं।';
   }
   if ((cleanBank || cleanIfsc) && cleanIfsc && !validateIfsc(cleanIfsc)) {

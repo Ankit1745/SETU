@@ -9,6 +9,7 @@ import {
   Platform,
   Linking,
   Image,
+  RefreshControl,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import {
@@ -75,6 +76,8 @@ interface CustomerHomeProps {
   onOpenLocationPicker: () => void;
   onNewBookingCreated: (booking: any) => Promise<boolean> | boolean | void;
   onRefreshBookings?: () => void;
+  onRefreshData?: () => Promise<void> | void;
+  isRefreshing?: boolean;
   showQuickModalDirectly?: boolean;
   onCloseQuickModalDirectly?: () => void;
   showEstimatorDirectly?: boolean;
@@ -139,6 +142,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onOpenLocationPicker,
   onNewBookingCreated,
   onRefreshBookings,
+  onRefreshData,
+  isRefreshing = false,
   showQuickModalDirectly = false,
   onCloseQuickModalDirectly,
   showEstimatorDirectly = false,
@@ -188,6 +193,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const [selectedMainCategory, setSelectedMainCategory] = useState<string>(() => safeSessionGet('setu_home_main_cat') || 'all');
   const [selectedSubCategory, setSelectedSubCategory] = useState<ServiceSubcategoryItem | null>(null);
   const [selectedRateType, setSelectedRateType] = useState<string>('ALL');
+  const [pullHintActive, setPullHintActive] = useState(false);
+  const scrollOffsetYRef = React.useRef(0);
+  const touchStartYRef = React.useRef<number | null>(null);
 
   // Phase P3: Search History, Filters, Sort, Compare Tray, Favourites, Supply Cart, Bids & Scoped Chat
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
@@ -422,12 +430,15 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     return () => clearTimeout(timer);
   }, [openPostJobSignal]);
 
-  const handlePostTaskSubmit = async () => {
-    const budgetNum = Number(postTaskBudget.trim());
+  const handlePostTaskSubmit = async (overrides?: { budgetOverride?: number; titleOverride?: string }) => {
+    const effectiveTitle = (overrides?.titleOverride ?? postTaskTitle).trim();
+    const budgetNum = Number(
+      overrides?.budgetOverride !== undefined ? overrides.budgetOverride : postTaskBudget.trim()
+    );
     const finalSiteAddr = (postTaskAddress.trim() || currentLocation.split('•')[0].trim() || 'Bhopal');
     const customLabel = postCustomWork.trim();
     const errs: Record<string, string> = {};
-    if (postTaskTitle.trim().length < 5) {
+    if (effectiveTitle.length < 5) {
       errs.title = tr(
         'कृपया कम से कम 5 अक्षरों में स्पष्ट लिखें कि क्या काम करवाना है।',
         'Please describe the work needed (at least 5 characters).',
@@ -454,7 +465,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       mainCategory: postMainCatId,
       subCategory: postSubCatId,
       bookingMode: 'भाव_पूछें',
-      workType: customLabel ? `${customLabel} — ${postTaskTitle.trim()}` : postTaskTitle.trim(),
+      workType: customLabel ? `${customLabel} — ${effectiveTitle}` : effectiveTitle,
       hiringType: 'ओपन कस्टम जॉब (Budget Offer)',
       customerName: tr('सत्यापित ग्राहक', 'Verified Customer', 'Verified Customer'),
       location: finalSiteAddr,
@@ -877,11 +888,57 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const logoSource = getSetuLogo(language);
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.bg }]}>
+    <View
+      style={[styles.container, { backgroundColor: themeColors.bg }]}
+      {...(Platform.OS === 'web'
+        ? {
+            onTouchStart: (e: any) => {
+              if (scrollOffsetYRef.current <= 4) {
+                touchStartYRef.current = e.nativeEvent?.pageY ?? e.nativeEvent?.touches?.[0]?.pageY ?? null;
+              } else {
+                touchStartYRef.current = null;
+              }
+            },
+            onTouchMove: (e: any) => {
+              if (touchStartYRef.current === null || scrollOffsetYRef.current > 4) return;
+              const curY = e.nativeEvent?.pageY ?? e.nativeEvent?.touches?.[0]?.pageY ?? touchStartYRef.current;
+              if (curY - touchStartYRef.current > 70 && !pullHintActive) {
+                setPullHintActive(true);
+              }
+            },
+            onTouchEnd: () => {
+              if (pullHintActive) {
+                setPullHintActive(false);
+                void onRefreshData?.();
+              }
+              touchStartYRef.current = null;
+            },
+          }
+        : {})}
+    >
+      {(pullHintActive || isRefreshing) && (
+        <View style={{ backgroundColor: '#EA580C', paddingVertical: 6, alignItems: 'center' }}>
+          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
+            ↻ {tr('ताज़ा डेटा लोड हो रहा है...', 'Refreshing SETU...', 'Refresh ho raha hai...')}
+          </Text>
+        </View>
+      )}
       <ScrollView
         ref={scrollViewRef}
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          scrollOffsetYRef.current = e.nativeEvent?.contentOffset?.y ?? 0;
+        }}
+        refreshControl={
+          <RefreshControl
+            refreshing={Boolean(isRefreshing)}
+            onRefresh={() => void onRefreshData?.()}
+            tintColor={COLORS.primary}
+            colors={[COLORS.primary]}
+          />
+        }
         contentContainerStyle={[
           styles.mainScrollContent,
           isTabletOrDesktop && { paddingHorizontal: horizontalPadding, paddingTop: 14, paddingBottom: 48 },
@@ -2396,7 +2453,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           >
             <Ionicons name="sparkles" size={16} color="#FBBF24" />
             <Text style={styles.floatingFabLabel}>SETU</Text>
-            <View style={styles.floatingFabBadgePulse} />
+            <View
+              style={[
+                styles.floatingFabBadgePulse,
+                Platform.OS === 'web' ? ({ animation: 'setuPulseDot 1.8s ease-in-out infinite' } as any) : null,
+              ]}
+            />
           </TouchableOpacity>
         )}
 
@@ -2657,7 +2719,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 } else {
                   setPostTaskTitle(verifiedProblem);
                   setPostTaskBudget(String(opt.estimatedAmount));
-                  void handlePostTaskSubmit();
+                  void handlePostTaskSubmit({
+                    titleOverride: verifiedProblem,
+                    budgetOverride: opt.estimatedAmount,
+                  });
                 }
               }}
             />
@@ -2765,7 +2830,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </Text>
             </View>
 
-            <TouchableOpacity style={[styles.submitPostJobBtn, { backgroundColor: '#EAB308', minHeight: 48 }]} onPress={handlePostTaskSubmit} activeOpacity={0.85}>
+            <TouchableOpacity style={[styles.submitPostJobBtn, { backgroundColor: '#EAB308', minHeight: 48 }]} onPress={() => void handlePostTaskSubmit()} activeOpacity={0.85}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                 <Text style={[styles.submitPostJobBtnText, { color: '#111827', fontWeight: '900' }]}>
                   {tr('जॉब पोस्ट करें (कारीगरों को अलर्ट भेजें)', 'Broadcast Job to Pros', 'Job Post Karein (Pros ko Alert)')}

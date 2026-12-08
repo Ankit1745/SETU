@@ -196,7 +196,7 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
               currentLocation={cleanLoc}
               contractors={contractors}
               contextCategory={selectedService.category}
-              initialProblemText={selectedProblem}
+              initialProblemText=""
               onProblemVerified={({ problemText, category }) => {
                 setSelectedProblem(problemText);
                 const foundSvc = QUICK_SERVICES.find((q) => q.category === category);
@@ -204,9 +204,14 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
               }}
               onDealAccepted={async (opt: AiDealOption, verifiedProblem) => {
                 triggerSetuBuzz('urgent_lead', { eventId: `quick_deal_${opt.id}_${Date.now()}` });
+                const resolvedTrade = opt.specialist?.category || selectedService.category;
                 const ok = await Promise.resolve(
                   onDispatchConfirmed(
-                    { ...selectedService, startingPrice: opt.estimatedAmount },
+                    {
+                      ...selectedService,
+                      category: resolvedTrade,
+                      startingPrice: opt.estimatedAmount,
+                    },
                     verifiedProblem,
                     opt.specialist
                   )

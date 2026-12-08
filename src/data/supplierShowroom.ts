@@ -1962,19 +1962,19 @@ export function rankContractorsForProject(params: {
     ? availablePool
     : contractors.filter((c) => acceptableCategories.has((c.category || '').toLowerCase()));
 
-  if (matched.length === 0 && ['carpenter', 'mason', 'plumber', 'electrician', 'painter', 'welder', 'tiling'].includes(targetTrade)) {
-    matched = contractors.filter(
-      (c) => ['carpenter', 'mason', 'plumber', 'electrician', 'painter'].includes(c.category) && c.available !== false
-    );
-  }
   if (matched.length === 0) {
-    // Allow matching via bio/skills text for specialized categories (AC/IT/Cleaning/Events) before returning empty
+    // Allow matching via bio/skills text for specialized categories before returning honest empty state
     matched = contractors.filter((c) => {
       const txt = `${c.specialtyHindi || ''} ${c.bio || ''} ${(c.skills || []).join(' ')}`.toLowerCase();
       if (targetTrade === 'ac_repair') return /\bac\b|एसी|air cond|fridge|cooling|appliance/.test(txt);
       if (targetTrade === 'it_digital') return /website|software|app|seo|digital|marketing|वेबसाइट/.test(txt);
-      if (targetTrade === 'cleaner') return /clean|pest|सफाई|क्लीन/.test(txt);
-      if (targetTrade === 'wedding_tent') return /tent|event|cater|wedding|टेंट|इवेंट/.test(txt);
+      if (targetTrade === 'cleaner' || targetTrade === 'cleaning') return /clean|pest|सफाई|क्लीन/.test(txt);
+      if (targetTrade === 'wedding_tent' || targetTrade === 'events') return /tent|event|cater|wedding|टेंट|इवेंट/.test(txt);
+      if (targetTrade === 'plumber') return /plumb|pipe|नल|प्लंब|सीपेज|leak/.test(txt);
+      if (targetTrade === 'electrician') return /electric|wiring|बिजली|mcb|इलेक्ट्रि/.test(txt);
+      if (targetTrade === 'carpenter') return /carpent|wood|अलमारी|बढ़ई|furniture/.test(txt);
+      if (targetTrade === 'painter') return /paint|putty|पेंट|रंगाई/.test(txt);
+      if (targetTrade === 'mason') return /mason|rajmistri|civil|सीमेंट|राजमिस्त्री/.test(txt);
       return false;
     });
   }

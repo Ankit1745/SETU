@@ -375,6 +375,8 @@ function AppContent() {
     status: (b.status || b.bookingStatus || 'PENDING') as JobRequest['status'],
   }), []);
 
+  const [isRefreshing, setIsRefreshing] = React.useState(false);
+
   const refreshBookings = React.useCallback(async () => {
     if (!ApiService.getAuthToken()) return;
     try {
@@ -390,6 +392,44 @@ function AppContent() {
       // non-fatal booking sync
     }
   }, [mapBackendBookingToJobRequest]);
+
+  const handleRefreshAll = React.useCallback(async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      const [healthOk, liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
+        ApiService.checkHealth().catch(() => ({ ok: false })),
+        ApiService.getContractors().catch(() => null),
+        ApiService.getMaterials().catch(() => null),
+        ApiService.getSupplierProfiles().catch(() => null),
+        refreshBookings(),
+        refreshNotifications(),
+      ]);
+      if (healthOk?.ok || healthOk?.status === 'ONLINE') {
+        setIsOffline(false);
+      }
+      if (Array.isArray(liveContractors) && liveContractors.length > 0) {
+        setContractors(liveContractors.map((c: any) => ({ ...c, id: c.id || c.customId })));
+      }
+      if (Array.isArray(liveMaterials) && liveMaterials.length > 0) {
+        setMaterials((prev) => {
+          const seen = new Set(liveMaterials.map((m: any) => m.customId || m.id));
+          const normalized = liveMaterials.map((m: any) => ({ ...m, id: m.id || m.customId }));
+          return [...normalized, ...prev.filter((p) => !seen.has(p.id))];
+        });
+      }
+      if (Array.isArray(liveSuppliers) && liveSuppliers.length > 0) {
+        setSupplierProfiles(liveSuppliers);
+      }
+      showAppToast(
+        pickLang(language, 'रिफ्रेश पूर्ण', 'Refreshed', 'Refreshed'),
+        pickLang(language, 'ताज़ा डेटा लोड हो गया है।', 'Latest data loaded.', 'Fresh data load ho gaya.'),
+        'success'
+      );
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [isRefreshing, language, refreshBookings, refreshNotifications]);
 
   // Sync auth header and hydrate live backend catalog + notifications on mount
   React.useEffect(() => {
@@ -1481,6 +1521,8 @@ function AppContent() {
             onOpenLocationPicker={() => setShowLocationPicker(true)}
             onNewBookingCreated={handleNewBookingCreated}
             onRefreshBookings={refreshBookings}
+            onRefreshData={handleRefreshAll}
+            isRefreshing={isRefreshing}
             showQuickModalDirectly={showQuickModalDirectly}
             onCloseQuickModalDirectly={() => {
               setShowQuickModalDirectly(false);
@@ -1542,6 +1584,8 @@ function AppContent() {
               jobRequests={jobRequests}
               onUpdateJobRequestStatus={handleUpdateJobRequestStatus}
               onRefreshBookings={refreshBookings}
+              onRefreshData={handleRefreshAll}
+              isRefreshing={isRefreshing}
               currentUser={currentUser}
               language={language}
             />
@@ -1558,6 +1602,8 @@ function AppContent() {
             onUpdateMaterial={handleUpdateMaterial}
             onAddNewMaterial={handleAddNewMaterial}
             onDeleteMaterial={handleDeleteMaterial}
+            onRefreshData={handleRefreshAll}
+            isRefreshing={isRefreshing}
             currentUser={currentUser}
           />
         )}

@@ -43,7 +43,7 @@ const SYNONYM_CLUSTERS = [
   ['ट्यूटर', 'कोचिंग', 'ड्राइविंग', 'पढ़ाई', 'tutor', 'driving', 'coaching', 'english', 'music', 'dance'],
   ['सोलर', 'solar', 'cnc', 'lathe', 'factory', 'फैक्ट्री', 'generator', 'hvac', 'industrial', 'ev'],
   ['प्रॉपर्टी', 'वास्तु', 'रजिस्ट्री', 'वैल्यूएशन', 'ब्रोकर', 'किराया', 'vastu', 'property', 'registry', 'valuation', 'mutation', 'नामांतरण', 'broker', 'survey', 'नाप', 'जमीन'],
-  ['ऑडिट', 'असेसर', 'सर्वेयर', 'इंस्पेक्शन', 'रिसर्च', 'मिस्ट्री', 'वेरिफिकेशन', 'थर्ड-पार्टी क्वालिटी ऑडिट', 'इंजीनियरिंग TPI ऑडिट', 'संस्थागत गुणवत्ता ऑडिट', 'bb', 'फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'ssc', 'tpi', 'pmc', 'audit', 'assessor', 'inspector', 'enumerator', 'capi', 'mystery', 'surveyor', 'kyc', 'bgv'],
+  ['ऑडिट', 'असेसर', 'सर्वेयर', 'इंस्पेक्शन', 'रिसर्च', 'मिस्ट्री', 'वेरिफिकेशन', 'थर्ड-पार्टी क्वालिटी ऑडिट', 'इंजीनियरिंग TPI ऑडिट', 'संस्थागत गुणवत्ता ऑडिट', 'फील्ड मार्केट रिसर्च', 'राष्ट्रीय कौशल मूल्यांकन', 'ssc', 'tpi', 'pmc', 'audit', 'assessor', 'inspector', 'enumerator', 'capi', 'mystery', 'surveyor', 'kyc', 'bgv'],
   ['दुकानदार', 'सप्लायर', 'मटेरियल', 'माल', 'supplier', 'vendor', 'material', 'store', 'dukan', 'रेट', 'rate', 'price', 'भाव', 'दिहाड़ी'],
 ];
 
@@ -68,9 +68,9 @@ function tokenizeText(raw = '') {
     const syns = TOKEN_SYNONYM_MAP.get(tok);
     if (syns) {
       for (const s of syns) expanded.add(s);
-    } else {
+    } else if (tok.length >= 4) {
       for (const [k, list] of TOKEN_SYNONYM_MAP.entries()) {
-        if (k.length >= 3 && (tok.includes(k) || k.includes(tok))) {
+        if (k.length >= 4 && (tok.includes(k) || k.includes(tok))) {
           for (const s of list) expanded.add(s);
         }
       }
@@ -370,10 +370,16 @@ class SetuRagIndex {
   }
 
   /**
-   * BM25 + Synonym + Locality + Kind Boost Hybrid Retriever
+   * BM25 + Synonym + Negation + Context Follow-up + Locality + Kind Boost Hybrid Retriever
    */
-  retrieve({ query = '', locality = '', categoryHint = '', topK = 6 } = {}) {
-    const qTokens = tokenizeText(`${query} ${categoryHint}`);
+  retrieve({ query = '', locality = '', categoryHint = '', recentContextText = '', topK = 6 } = {}) {
+    const rawQueryStr = String(query || '').trim();
+    const isShortFollowup = rawQueryStr.split(/\s+/).length <= 5 && recentContextText;
+    const effectiveQuery = isShortFollowup ? `${rawQueryStr} ${recentContextText}` : rawQueryStr;
+    // Detect negated keywords so "without wiring / बिना किचन" does not score excluded docs high
+    const negMatches = Array.from(effectiveQuery.toLowerCase().matchAll(/(?:without|no|not|बिना|नहीं|mat)\s+([^\s,।.!?]+)/gi)).map((m) => m[1]);
+    const negSet = new Set(negMatches);
+    const qTokens = tokenizeText(`${effectiveQuery} ${categoryHint}`).filter((t) => !negSet.has(t));
     const locTokens = tokenizeText(locality);
     const totalDocs = Math.max(1, this.docs.length);
     const k1 = 1.4;
@@ -479,22 +485,23 @@ function analyzeCustomerDemand(latestUserMsg = '', { activeProjectType = '', has
   const q = raw.toLowerCase();
 
   const hasBudgetNumber = /\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹/i.test(q) || Number(budget) > 0;
-  const asksQuote = Boolean(quoteRequested) || /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|बिल|bill|total cost|kitna lagega|kitne me|कितने में|कितना खर्च|3-टाइप|3 type/i.test(q);
-  const asksRateCheckOnly = !asksQuote && !hasBudgetNumber && !hasPhoto && /रेट क्या|kya rate|bhav|भाव क्या|दिहाड़ी क्या|daily rate|charge kya|कितना चार्ज|फीस कितनी|किस हिसाब से|kaise rate|ta\/da|भत्ता|vs|या कौन|better|अंतर|कैसे करें|how to/i.test(q);
-  const asksAuditOrSurvey = /थर्ड-पार्टी क्वालिटी ऑडिट|इंजीनियरिंग TPI ऑडिट|संस्थागत गुणवत्ता ऑडिट|\bbb\b|फील्ड मार्केट रिसर्च|फील्ड मार्केट रिसर्च|राष्ट्रीय कौशल मूल्यांकन|राष्ट्रीय कौशल मूल्यांकन|राष्ट्रीय कौशल मूल्यांकन|ssc|assessor|tpi|mystery|enumerator|capi|ऑडिट|असेसर|सर्वेयर|मिस्ट्री/i.test(q);
+  const asksQuote = Boolean(quoteRequested) || /कोटेशन|कोटिशन|कौटेशन|cotion|quotation|\bquote\b|बिल|total cost|kitna kharcha|कितना खर्च|3-टाइप|3 type/i.test(q);
+  const asksRateCheckOnly = !asksQuote && !hasBudgetNumber && !hasPhoto && /रेट|rate\b|bhav|भाव|दिहाड़ी|daily wage|charge kya|कितना चार्ज|फीस कितनी|किस हिसाब से|ta\/da|भत्ता|\bvs\b|या कौन|better|अंतर|कैसे करें|how to/i.test(q);
+  const asksAuditOrSurvey = /थर्ड-पार्टी क्वालिटी ऑडिट|इंजीनियरिंग TPI ऑडिट|संस्थागत गुणवत्ता ऑडिट|फील्ड मार्केट रिसर्च|राष्ट्रीय कौशल मूल्यांकन|ssc|assessor|tpi|mystery|enumerator|capi|ऑडिट|असेसर|सर्वेयर|मिस्ट्री/i.test(q);
   const asksTurnkey = /a to z|a-to-z|turnkey|संपूर्ण|पूरा मकान|पूरा घर|पूरा प्रोजेक्ट|नींव से छत|चाबी तक|with material contractor|बड़ा ठेकेदार|महा-ठेकेदार|टर्नकी/i.test(q);
-  const asksFindPartner = !asksQuote && !hasBudgetNumber && !hasPhoto && (asksAuditOrSurvey || /(?:चाहिए|chahiye|batao|बताओ|भेजो|bhejo|दिखाओ|dikhao|नजदीकी|nearby|available|कहां आएंगे|kaha aayenge|कहाँ आएंगे|किसान|ट्रैक्टर|ड्राइवर|गार्ड|वकील|कुक|मैकेनिक|मेड|ब्यूटी|सैलून|दर्जी|दुकानदार|सप्लायर|ठेकेदार|प्रॉपर्टी|वास्तु)/.test(q)) && !/डिज़ाइन|design|मॉडल|model|फोटो|photo|render|दिखने/.test(q);
-  const asksVisual = hasPhoto || /डिज़ाइन|design|मॉडल|model|कैसा दिखे|कैसा लगेगा|फोटो|photo|बदल|रंग|कलर|सनमाइका|sunmica|look|3d|नक्शा/i.test(q);
-  const asksRepair = /टपक|leak|सीलन|seepage|शॉर्ट|चिंगारी|spark|खराब|नहीं चल|जाम|broken|tut gaya|टूट|रिपेयर|repair|ठंडा नहीं/i.test(q);
+  const asksFindPartner = !asksQuote && !hasBudgetNumber && !hasPhoto && (asksAuditOrSurvey || /(?:चाहिए|chahiye|batao|बताओ|भेजो|bhejo|दिखाओ|dikhao|नजदीकी|nearby|available|कहां आएंगे|kaha aayenge|कहाँ आएंगे|किसान|ट्रैक्टर|ड्राइवर|गार्ड|वकील|कुक|मैकेनिक|मेड|ब्यूटी|सैलून|दर्जी|दुकानदार|सप्लायर|ठेकेदार|प्रॉपर्टी|वास्तु|कारीगर)/.test(q)) && !/डिज़ाइन|design|मॉडल|model|फोटो|photo|render|दिखने|video|वीडियो|3d/.test(q);
+  const asksVisual = /डिज़ाइन|design|मॉडल|model|कैसा दिखे|कैसा लगेगा|फोटो बना|photo बना|render|इमेज बना|image|makeover|बदल|रंग|कलर|सनमाइका|sunmica|3d|नक्शा/i.test(q);
+  const asksRepair = /टपक|leak|सीलन|seepage|शॉर्ट|चिंगारी|spark|खराब|नहीं चल|जाम|broken|tut gaya|टूट|रिपेयर|repair|ठंडा नहीं|कॉल|gas refill/i.test(q);
 
-  let demandMode = 'VISUAL_DESIGN';
-  if (asksAuditOrSurvey && !hasBudgetNumber) demandMode = asksTurnkey ? 'TURNKEY_ATOZ' : 'ONLY_RATE_INFO';
+  // Strict "Jo Pucha Wahi Do": NEVER default general Q&A into VISUAL_DESIGN
+  let demandMode = 'GENERAL_QA';
+  if (asksAuditOrSurvey && !hasBudgetNumber) demandMode = asksTurnkey ? 'TURNKEY_ATOZ' : asksFindPartner ? 'FIND_PRO_OR_SUPPLIER' : 'ONLY_RATE_INFO';
   else if (asksTurnkey && !asksVisual) demandMode = 'TURNKEY_ATOZ';
   else if (hasBudgetNumber || asksQuote) demandMode = 'BUDGET_QUOTATION';
-  else if (asksRepair && !asksVisual) demandMode = 'REPAIR_SOS';
   else if (asksRateCheckOnly) demandMode = 'ONLY_RATE_INFO';
-  else if (asksFindPartner) demandMode = 'FIND_PRO_OR_SUPPLIER';
+  else if (asksRepair && !asksVisual) demandMode = 'REPAIR_SOS';
   else if (asksVisual) demandMode = 'VISUAL_DESIGN';
+  else if (asksFindPartner) demandMode = 'FIND_PRO_OR_SUPPLIER';
 
   const isPureEnglish = /^[a-zA-Z0-9\s.,?!₹/\-()]+$/.test(raw) && !/\b(?:bhai|bhaiya|yaar|kya|hai|me|ka|ki|ke|bana|chahiye|kitna|paisa|dikhao|bolo|karo|suno)\b/i.test(q);
   const isCasualHinglish = /[a-zA-Z]/.test(raw) && /\b(?:bhai|bhaiya|yaar|boss|sir|kya|hai|h|me|mein|ka|ki|ke|ko|bana|bna|chahiye|kitna|paisa|rate|kotion|cotion|bro|dost|plz|please|kha|kaha)\b/i.test(q);

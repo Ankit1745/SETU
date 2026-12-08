@@ -402,6 +402,21 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const [showBudgetDrawer, setShowBudgetDrawer] = useState<boolean>(false);
   const [quotePromptMsgId, setQuotePromptMsgId] = useState<string | null>(null);
 
+  // Built-in "2-Year-Old Easy" Conversational AI Partner Profile Creator
+  const [aiOnboardStep, setAiOnboardStep] = useState<'IDLE' | 'CHOOSE_TIER' | 'FILL_DETAILS' | 'DONE'>('IDLE');
+  const [aiOnboardTier, setAiOnboardTier] = useState<'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER'>('SKILLED_WORKER');
+  const [aiOnboardVoiceText, setAiOnboardVoiceText] = useState('');
+  const [aiOnboardParsing, setAiOnboardParsing] = useState(false);
+  const [aiOnboardName, setAiOnboardName] = useState(currentUser?.name || '');
+  const [aiOnboardPhone, setAiOnboardPhone] = useState(currentUser?.phone ? String(currentUser.phone).replace(/\D/g, '').slice(-10) : '');
+  const [aiOnboardCity, setAiOnboardCity] = useState((currentLocation || 'भोपाल').split('•')[0].trim());
+  const [aiOnboardSkillOrStore, setAiOnboardSkillOrStore] = useState('');
+  const [aiOnboardRate, setAiOnboardRate] = useState('');
+  const [aiOnboardConsent, setAiOnboardConsent] = useState(false);
+  const [aiOnboardSubmitting, setAiOnboardSubmitting] = useState(false);
+  const [aiOnboardError, setAiOnboardError] = useState('');
+  const [aiOnboardResult, setAiOnboardResult] = useState<{ setuId?: string; applicationRefId?: string } | null>(null);
+
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
@@ -1103,6 +1118,39 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         return;
       }
 
+      // 0.7 Intercept conversational partner registration / ID creation queries ("meri id bana do", "profile banao")
+      const asksPartnerProfileCreation =
+        /(?:meri\s*(?:id|profile)|id\s*(?:banao|banwao|bana\s*do)|profile\s*(?:banao|banani|register)|karigar\s*(?:id|ban|register)|supplier\s*(?:id|ban|register)|partner\s*register|प्रोफाइल\s*बना|आईडी\s*बना|रजिस्ट्रेशन\s*कर)/i.test(
+          textToSend
+        ) && !/ग्राहक|customer|rate|रेट|खोज/.test(textToSend);
+      if (asksPartnerProfileCreation) {
+        if (overrideText === undefined) setInputText('');
+        setAiOnboardStep('CHOOSE_TIER');
+        setAiOnboardError('');
+        const promptTitle = isEn
+          ? 'Easy! Let us build your SETU Partner Profile in 3 taps — choose your role below:'
+          : 'बिल्कुल आसान! 3 छोटे कदमों में आपकी SETU पार्टनर प्रोफाइल बन जाएगी — नीचे चुनें आप कौन हैं:';
+        setMessages((prev) => [
+          ...prev,
+          { id: 'u_' + Date.now(), role: 'user', text: textToSend },
+          {
+            id: 'a_' + Date.now(),
+            role: 'assistant',
+            text: promptTitle,
+            payload: {
+              intentMode: 'observation',
+              interactionStage: 'observation',
+              tradeCategory: 'all',
+              replyText: promptTitle,
+              quickReplies: [],
+            },
+          },
+        ]);
+        scrollToBottom();
+        if (autoSpeakEnabledRef.current) speakText('onb_start', promptTitle);
+        return;
+      }
+
       // 1. Guest demo gate: allow 2 free successful questions, restore on failure/cancel
       if (!currentUser && guestMsgCount >= 2) {
         const lockMsg: ChatMessage = {
@@ -1223,8 +1271,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         parsedTextBudget > 0 ||
         (nextQuoteDraft.budget && nextQuoteDraft.budget > 0) ||
         nextQuoteDraft.hasExplicitSpec ||
-        (activeBudget && activeBudget > 0) ||
-        /\b\d+\s*k\b|\b\d{4,7}\b|हजार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹|कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|\brates?\b|रेट|खर्च|लागत|\bbill\b|3-टाइप/i.test(textToSend)
+        /\b\d+\s*k\b|\b\d{4,7}\b|हजार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹|कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|बिल|3-टाइप/i.test(textToSend)
       );
 
       const shouldSendImageToChat = Boolean(pendingPhotoBase64 || (!sceneContextPrompt && activeSitePhotoBase64));
@@ -1301,15 +1348,18 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         }
 
         const isObsStage = payload.intentMode === 'observation' || payload.interactionStage === 'observation';
+        const isPureRateOrRepairAsk = /रेट|rate|kitna|कितना खर्च|quotation|कोटेशन|रिपेयर|repair|कहाँ|where|how/i.test(textToSend)
+          && !/डिज़ाइन बना|photo बना|इमेज बना|makeover|remodel|preview|रंग बदल|दिखाओ/i.test(textToSend);
         const userExplicitPhotoTransform = Boolean(
           photoToSendB64 &&
-            /डिज़ाइन|design|image|photo|फोटो|बदलो|makeover|model|मॉडल|बनाकर|दिखाओ|show|रंग|color|kitchen|wardrobe|sofa|room|bed/i.test(
+            !isPureRateOrRepairAsk &&
+            /डिज़ाइन बना|design.*photo|image.*makeover|photo.*बदलो|makeover|remodel|preview|मॉडल बना|बनाकर दिखाओ|रंग बदल|color change/i.test(
               textToSend
             )
         );
         const needsInPlaceEdit = Boolean(
           !isObsStage &&
-            (payload.visualPreviewReady === true || userExplicitPhotoTransform) &&
+            payload.visualPreviewReady === true &&
             (payload.inPlaceEditRequired === true || userExplicitPhotoTransform) &&
             !payload.editedImageBase64 &&
             photoToSendB64
@@ -1900,8 +1950,10 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   <TouchableOpacity
                     style={[styles.starterChip, { borderColor: '#EA580C', backgroundColor: 'rgba(234, 88, 12, 0.14)' }]}
                     onPress={() => {
-                      onClose();
-                      onOpenPartnerRegistration();
+                      setAiOnboardStep('CHOOSE_TIER');
+                      setAiOnboardError('');
+                      setAiOnboardResult(null);
+                      scrollToBottom();
                     }}
                     activeOpacity={0.85}
                   >
@@ -1909,9 +1961,9 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     <Text style={[styles.starterText, { color: '#FDBA74', fontWeight: '800' }]}>
                       {pickLang(
                         language,
-                        'कारीगर / ठेकेदार / सप्लायर ID बनवाएं (बोलकर AI से भरें)',
-                        'Register as Karigar / Contractor / Supplier (AI Voice Autofill)',
-                        'Karigar / Contractor / Supplier ID Banwayein (AI Voice Se)'
+                        'कारीगर / कंपनी / सप्लायर ID बनवाएं (AI खुद भरेगा — बेहद आसान)',
+                        'Create Karigar / Company / Supplier Profile with AI (Super Easy)',
+                        'Karigar / Company / Supplier Profile AI Se Banwayein'
                       )}
                     </Text>
                     <Ionicons name="arrow-forward" size={14} color="#FB923C" />
@@ -1971,10 +2023,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                 manualPickerMsgId === msg.id ||
                   (p?.showMaterialPicker && (isLatestAssistant || p?.interactionStage === 'explore_design'))
               );
-              const showThreeWay = Boolean(
-                p?.threeWayQuotations?.includeQuotation ||
-                (p?.threeWayQuotations && ((p?.customerBudget && p.customerBudget > 0) || (customerBudget && customerBudget > 0)))
-              );
+              const showThreeWay = Boolean(p?.threeWayQuotations?.includeQuotation === true);
 
               return (
                 <View key={msg.id} style={styles.assistantMsgRow}>
@@ -2205,8 +2254,8 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       />
                     ) : null}
 
-                    {/* Direct Bridge: Photo AI Image Makeover + Step-by-Step 3D Studio */}
-                    {(p?.sitePhotoUri || activeSitePhotoBase64 || p?.visualPreviewReady) ? (
+                    {/* Direct Bridge: Show Photo AI Makeover / 3D Studio ONLY when working on a visual preview or site photo */}
+                    {p?.visualPreviewReady ? (
                       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                         {Boolean(p?.sitePhotoUri || activeSitePhotoBase64) && (
                           <TouchableOpacity
@@ -2258,6 +2307,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                               paddingHorizontal: 12,
                             }}
                             onPress={() => {
+                              stopSetuVoicePlayback();
                               const targetPhoto = p?.editedImageBase64 || p?.sitePhotoUri || activeSitePhotoBase64 || undefined;
                               const matchingUserText = [...messages].reverse().find((m) => m.role === 'user')?.text || '';
                               const promptHint = matchingUserText || sceneContextPrompt || p?.visualPlan?.title || p?.photorealisticPrompt || undefined;
@@ -2323,7 +2373,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     ) : null}
 
                     {/* Dedicated On-Demand "Now Give Me 3-Way Quotation" Confirmation Strip */}
-                    {!showThreeWay && ((isExploreStage && !isPickerVisible) || quotePromptMsgId === msg.id) ? (
+                    {!showThreeWay && ((p?.visualPreviewReady && isExploreStage && !isPickerVisible) || quotePromptMsgId === msg.id) ? (
                       <View style={styles.quoteCtaCard}>
                         <View style={styles.quoteCtaHeader}>
                           <Ionicons name="calculator" size={16} color="#10B981" />
@@ -2741,6 +2791,331 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                 </View>
               );
             })
+          )}
+
+          {/* Built-in "2-Year-Old Easy" Conversational AI Partner Profile Creator */}
+          {aiOnboardStep !== 'IDLE' && (
+            <View
+              style={{
+                backgroundColor: '#1E293B',
+                borderWidth: 1.5,
+                borderColor: '#F59E0B',
+                borderRadius: 16,
+                padding: 14,
+                marginTop: 10,
+                marginBottom: 14,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <Text style={{ color: '#FBBF24', fontSize: 14, fontWeight: '900' }}>
+                  {isEn ? '✨ SETU Easy Partner Profile Builder' : '✨ AI से आसान प्रोफ़ाइल बनाएं (2 मिनट में)'}
+                </Text>
+                <TouchableOpacity onPress={() => setAiOnboardStep('IDLE')} style={{ padding: 4 }}>
+                  <Ionicons name="close-circle" size={20} color="#94A3B8" />
+                </TouchableOpacity>
+              </View>
+
+              {aiOnboardStep === 'CHOOSE_TIER' && (
+                <View style={{ gap: 8 }}>
+                  <Text style={{ color: '#E2E8F0', fontSize: 13, fontWeight: '700', marginBottom: 2 }}>
+                    {isEn ? 'Step 1: Tap what you do:' : 'कदम 1: बस दबाकर चुनें आप क्या काम करते हैं:'}
+                  </Text>
+                  {[
+                    {
+                      id: 'SKILLED_WORKER' as const,
+                      title: isEn ? '👷 Skilled Karigar / Technician' : '👷 कारीगर / मिस्त्री (अकेले काम करने वाले)',
+                      sub: isEn ? 'Plumber, Electrician, Carpenter, Painter, AC, Mason...' : 'प्लंबर, बिजली मिस्त्री, बढ़ई, पेंटर, AC, राजमिस्त्री...',
+                    },
+                    {
+                      id: 'TURNKEY_CONTRACTOR' as const,
+                      title: isEn ? '🏢 Agency / A-to-Z Turnkey Contractor' : '🏢 बड़ी कंपनी / संपूर्ण ठेकेदार (टीम सहित)',
+                      sub: isEn ? 'House build, Interior, Events, Audits, IT/Software...' : 'पूरा मकान, इंटीरियर, इवेंट्स, सोलर, IT/कंपनी...',
+                    },
+                    {
+                      id: 'SUPPLIER' as const,
+                      title: isEn ? '🏪 Material Shop / Rental Supplier' : '🏪 दुकानदार / मटेरियल व टूल सप्लायर',
+                      sub: isEn ? 'Hardware, Plywood, Cement, Electrical, Sanitary, Tools...' : 'सीमेंट, सरिया, प्लाई-हार्डवेयर, बिजली, टाइल्स या रेंटल...',
+                    },
+                  ].map((opt) => (
+                    <TouchableOpacity
+                      key={opt.id}
+                      style={{
+                        backgroundColor: aiOnboardTier === opt.id ? 'rgba(245, 158, 11, 0.22)' : '#0F172A',
+                        borderWidth: 1.5,
+                        borderColor: aiOnboardTier === opt.id ? '#FBBF24' : '#334155',
+                        borderRadius: 12,
+                        padding: 12,
+                      }}
+                      onPress={() => {
+                        setAiOnboardTier(opt.id);
+                        setAiOnboardStep('FILL_DETAILS');
+                        setAiOnboardError('');
+                      }}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>{opt.title}</Text>
+                      <Text style={{ color: '#94A3B8', fontSize: 11.5, marginTop: 3 }}>{opt.sub}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+
+              {aiOnboardStep === 'FILL_DETAILS' && (
+                <View style={{ gap: 10 }}>
+                  <Text style={{ color: '#CBD5E1', fontSize: 12.5, fontWeight: '700' }}>
+                    {isEn
+                      ? 'Step 2: Say or type 1 sentence — AI fills everything automatically, OR edit the 4 boxes below:'
+                      : 'कदम 2: बस 1 लाइन बोलें या लिखें (AI खुद भर देगा), या नीचे 4 आसान खाने भरें:'}
+                  </Text>
+
+                  <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+                    <TextInput
+                      style={{
+                        flex: 1,
+                        backgroundColor: '#0F172A',
+                        borderWidth: 1,
+                        borderColor: '#475569',
+                        borderRadius: 10,
+                        paddingHorizontal: 10,
+                        paddingVertical: 8,
+                        color: '#FFFFFF',
+                        fontSize: 12.5,
+                      }}
+                      placeholder={
+                        isEn
+                          ? 'Ex: Ramesh Sharma, Bhopal Kolar, Plumber, 9876543210, rate 800'
+                          : 'उदा: मेरा नाम रमेश, भोपाल, प्लंबर हूँ, नंबर 9876543210, रेट 800'
+                      }
+                      placeholderTextColor="#64748B"
+                      value={aiOnboardVoiceText}
+                      onChangeText={setAiOnboardVoiceText}
+                    />
+                    <TouchableOpacity
+                      style={{
+                        backgroundColor: '#F59E0B',
+                        paddingHorizontal: 12,
+                        paddingVertical: 9,
+                        borderRadius: 10,
+                      }}
+                      disabled={aiOnboardParsing}
+                      onPress={async () => {
+                        if (!aiOnboardVoiceText.trim()) return;
+                        setAiOnboardParsing(true);
+                        try {
+                          const parsedRes = await ApiService.parseVoiceForm({
+                            transcript: aiOnboardVoiceText.trim(),
+                            formType: 'onboarding',
+                            language,
+                            partnerTier: aiOnboardTier,
+                          });
+                          const f = parsedRes?.fields;
+                          if (f) {
+                            if (f.name) setAiOnboardName(f.name);
+                            if (f.phone) setAiOnboardPhone(String(f.phone).replace(/\D/g, '').slice(-10));
+                            if (f.city || f.locality) setAiOnboardCity([f.city, f.locality].filter(Boolean).join(', '));
+                            if (f.categoryLabel || f.title) setAiOnboardSkillOrStore(f.categoryLabel || f.title || '');
+                            if (f.rate) setAiOnboardRate(String(f.rate));
+                          }
+                        } catch {}
+                        setAiOnboardParsing(false);
+                      }}
+                    >
+                      {aiOnboardParsing ? (
+                        <ActivityIndicator size="small" color="#0F172A" />
+                      ) : (
+                        <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
+                          {isEn ? '✨ Auto-Fill' : '✨ AI भरें'}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+
+                  <TextInput
+                    style={{ backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: '#FFFFFF', fontSize: 13 }}
+                    placeholder={isEn ? 'Your Full Name *' : 'आपका पूरा नाम *'}
+                    placeholderTextColor="#64748B"
+                    value={aiOnboardName}
+                    onChangeText={setAiOnboardName}
+                  />
+                  <TextInput
+                    style={{ backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: '#FFFFFF', fontSize: 13 }}
+                    placeholder={isEn ? '10-Digit Mobile Number *' : '10 अंकों का मोबाइल नंबर *'}
+                    placeholderTextColor="#64748B"
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    value={aiOnboardPhone}
+                    onChangeText={(t) => setAiOnboardPhone(t.replace(/\D/g, '').slice(0, 10))}
+                  />
+                  <TextInput
+                    style={{ backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: '#FFFFFF', fontSize: 13 }}
+                    placeholder={isEn ? 'City & Area (e.g. Bhopal, MP Nagar) *' : 'शहर व इलाका (जैसे भोपाल, कोलार) *'}
+                    placeholderTextColor="#64748B"
+                    value={aiOnboardCity}
+                    onChangeText={setAiOnboardCity}
+                  />
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TextInput
+                      style={{ flex: 2, backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: '#FFFFFF', fontSize: 13 }}
+                      placeholder={
+                        aiOnboardTier === 'SUPPLIER'
+                          ? isEn ? 'Shop / Material Type *' : 'दुकान / सामान का नाम *'
+                          : isEn ? 'Your Work / Trade *' : 'आपका काम (जैसे प्लंबर) *'
+                      }
+                      placeholderTextColor="#64748B"
+                      value={aiOnboardSkillOrStore}
+                      onChangeText={setAiOnboardSkillOrStore}
+                    />
+                    <TextInput
+                      style={{ flex: 1, backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: '#FFFFFF', fontSize: 13 }}
+                      placeholder={isEn ? 'Rate ₹' : 'रेट ₹'}
+                      placeholderTextColor="#64748B"
+                      keyboardType="numeric"
+                      value={aiOnboardRate}
+                      onChangeText={(t) => setAiOnboardRate(t.replace(/\D/g, '').slice(0, 6))}
+                    />
+                  </View>
+
+                  <TouchableOpacity
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#0F172A', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: aiOnboardConsent ? '#10B981' : '#334155' }}
+                    onPress={() => setAiOnboardConsent((v) => !v)}
+                  >
+                    <Ionicons name={aiOnboardConsent ? 'checkbox' : 'square-outline'} size={18} color={aiOnboardConsent ? '#10B981' : '#94A3B8'} />
+                    <Text style={{ flex: 1, color: '#CBD5E1', fontSize: 11.5 }}>
+                      {isEn
+                        ? 'I accept SETU Partner SLA, honest pricing, and Admin KYC verification before live listing.'
+                        : 'मैं SETU पार्टनर नियम, ईमानदार रेट, और एडमिन सत्यापन के बाद प्रोफाइल लाइव होने से सहमत हूँ।'}
+                    </Text>
+                  </TouchableOpacity>
+
+                  {aiOnboardError ? (
+                    <Text style={{ color: '#FCA5A5', fontSize: 12, fontWeight: '700' }}>⚠️ {aiOnboardError}</Text>
+                  ) : null}
+
+                  <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                    <TouchableOpacity
+                      style={{ flex: 1, minWidth: 140, backgroundColor: '#10B981', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
+                      disabled={aiOnboardSubmitting}
+                      onPress={async () => {
+                        const cleanName = aiOnboardName.trim();
+                        const cleanPh = aiOnboardPhone.replace(/\D/g, '').slice(-10);
+                        const cleanCity = aiOnboardCity.trim() || 'भोपाल';
+                        const cleanSkill = aiOnboardSkillOrStore.trim();
+                        if (cleanName.length < 2) {
+                          setAiOnboardError(isEn ? 'Enter your name (min 2 letters).' : 'कृपया अपना सही नाम लिखें।');
+                          return;
+                        }
+                        if (!/^[6-9]\d{9}$/.test(cleanPh)) {
+                          setAiOnboardError(isEn ? 'Enter valid 10-digit Indian mobile number.' : 'मान्य 10 अंकों का मोबाइल नंबर लिखें।');
+                          return;
+                        }
+                        if (cleanSkill.length < 2) {
+                          setAiOnboardError(isEn ? 'Enter your work or shop type.' : 'कृपया अपना काम या दुकान का नाम लिखें।');
+                          return;
+                        }
+                        if (!aiOnboardConsent) {
+                          setAiOnboardError(isEn ? 'Please tick the SETU Partner consent box.' : 'कृपया ऊपर नियम सहमति बॉक्स पर टिक करें।');
+                          return;
+                        }
+                        setAiOnboardError('');
+                        setAiOnboardSubmitting(true);
+                        try {
+                          const rateNum = Number(aiOnboardRate) || 0;
+                          const resp = await ApiService.registerPartner({
+                            role: aiOnboardTier === 'SUPPLIER' ? 'VENDOR' : 'CONTRACTOR',
+                            partnerTier: aiOnboardTier,
+                            name: cleanName,
+                            fullName: cleanName,
+                            phone: cleanPh,
+                            city: cleanCity.split(',')[0].trim(),
+                            locality: cleanCity.split(',')[1]?.trim() || cleanCity.split(',')[0].trim(),
+                            tradeOrShop: cleanSkill,
+                            subCategory: cleanSkill,
+                            dailyWageRate: rateNum > 0 && rateNum < 5000 ? rateNum : undefined,
+                            contractUnitRate: rateNum >= 5000 ? rateNum : undefined,
+                            noCriminalRecord: true,
+                            strictValidation: false,
+                          });
+                          if (resp?.success || resp?.setuId || resp?.contractor?.setuId || resp?.supplier?.setuId) {
+                            setAiOnboardResult({
+                              setuId: resp.setuId || resp?.contractor?.setuId || resp?.supplier?.setuId || 'SETU-PENDING',
+                              applicationRefId: resp.applicationRefId || 'REGISTERED',
+                            });
+                            setAiOnboardStep('DONE');
+                          } else {
+                            setAiOnboardError(resp?.error || (isEn ? 'Could not submit right now.' : 'सबमिट नहीं हो सका, कृपया पुनः प्रयास करें।'));
+                          }
+                        } catch (err: any) {
+                          setAiOnboardError(err?.message || 'Network error');
+                        } finally {
+                          setAiOnboardSubmitting(false);
+                        }
+                      }}
+                    >
+                      {aiOnboardSubmitting ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                          {isEn ? '✅ Submit Profile Now' : '✅ अभी प्रोफाइल सबमिट करें'}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{ flex: 1, minWidth: 140, backgroundColor: '#334155', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
+                      onPress={() => {
+                        try {
+                          const draftPayload = {
+                            partnerTier: aiOnboardTier,
+                            currentStep: 2,
+                            fullName: aiOnboardName.trim(),
+                            phone: aiOnboardPhone.replace(/\D/g, '').slice(-10),
+                            city: aiOnboardCity.split(',')[0].trim(),
+                            locality: aiOnboardCity.split(',')[1]?.trim() || aiOnboardCity.trim(),
+                            storeName: aiOnboardTier === 'SUPPLIER' ? aiOnboardSkillOrStore.trim() : '',
+                            customSkillText: aiOnboardTier !== 'SUPPLIER' ? aiOnboardSkillOrStore.trim() : '',
+                            noCriminalRecord: aiOnboardConsent,
+                            acceptedPartnerTerms: aiOnboardConsent,
+                          };
+                          if (typeof window !== 'undefined') {
+                            const j = JSON.stringify(draftPayload);
+                            window.localStorage?.setItem('setu_partner_reg_draft_v1', j);
+                            window.sessionStorage?.setItem('setu_partner_reg_draft_v1', j);
+                          }
+                        } catch {}
+                        setAiOnboardStep('IDLE');
+                        onClose();
+                        onOpenPartnerRegistration?.();
+                      }}
+                    >
+                      <Text style={{ color: '#FDE68A', fontWeight: '800', fontSize: 12 }}>
+                        {isEn ? '🛡️ Add Aadhaar / Bank KYC' : '🛡️ पूरा KYC (Aadhaar/बैंक) जोड़ें'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
+
+              {aiOnboardStep === 'DONE' && (
+                <View style={{ backgroundColor: '#064E3B', borderRadius: 12, padding: 14, gap: 6 }}>
+                  <Text style={{ color: '#A7F3D0', fontSize: 14.5, fontWeight: '900' }}>
+                    {isEn ? '🎉 Partner Profile Submitted!' : '🎉 बधाई हो! आपकी प्रोफ़ाइल बन गई!'}
+                  </Text>
+                  <Text style={{ color: '#ECFDF5', fontSize: 12.5 }}>
+                    {isEn
+                      ? `SETU ID: ${aiOnboardResult?.setuId || 'Generated'} • Status: Pending Admin Approval`
+                      : `आपकी SETU ID: ${aiOnboardResult?.setuId || 'जारी'} • एडमिन जांच के बाद लाइव होगी।`}
+                  </Text>
+                  <TouchableOpacity
+                    style={{ alignSelf: 'flex-start', backgroundColor: '#10B981', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 8, marginTop: 4 }}
+                    onPress={() => setAiOnboardStep('IDLE')}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12 }}>
+                      {isEn ? 'Done' : 'ठीक है'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
           )}
 
           {isLoading && (

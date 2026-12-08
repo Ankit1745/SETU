@@ -31,6 +31,7 @@ import {
 } from '../utils/whatsapp';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { useResponsive } from '../hooks/useResponsive';
+import { speakSetuVoice, stopSetuVoicePlayback } from '../utils/setuVoice';
 
 let _visionDiagSeq = 0;
 function nextVisionDiagnosisId(): string {
@@ -269,12 +270,8 @@ export const AIVideoDoctorModal: React.FC<AIVideoDoctorModalProps> = ({
         }
       }
     }, 0);
-    if (!visible && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-      } catch {
-        // ignore
-      }
+    if (!visible) {
+      stopSetuVoicePlayback();
     }
     return () => {
       clearTimeout(syncTimer);
@@ -286,13 +283,7 @@ export const AIVideoDoctorModal: React.FC<AIVideoDoctorModalProps> = ({
         }
         voiceRecognitionRef.current = null;
       }
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
-      }
+      stopSetuVoicePlayback();
     };
   }, [visible]);
 
@@ -626,22 +617,14 @@ export const AIVideoDoctorModal: React.FC<AIVideoDoctorModalProps> = ({
     runAIVisionDiagnosis(payloadMedia, textToScan, payloadMedia ? 'photo' : 'sample_demo');
   };
 
-  // Text-To-Speech (AI Ustad speaks Hindi)
+  // Text-To-Speech via unified single-voice SETU mutex (prevents overlapping voices)
   const speakDiagnosis = (text: string) => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'hi-IN';
-        utterance.rate = 0.95;
-        utterance.onstart = () => setIsSpeaking(true);
-        utterance.onend = () => setIsSpeaking(false);
-        utterance.onerror = () => setIsSpeaking(false);
-        window.speechSynthesis.speak(utterance);
-      } catch (e) {
-        setIsSpeaking(false);
-      }
-    }
+    void speakSetuVoice({
+      text,
+      language: language || 'hi',
+      onStart: () => setIsSpeaking(true),
+      onEnd: () => setIsSpeaking(false),
+    });
   };
 
   // Upload Real Photo / Video to Backend & Immediately Trigger AI Diagnosis

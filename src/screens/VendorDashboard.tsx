@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Platform,
   Image,
+  RefreshControl,
 } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
@@ -38,6 +39,17 @@ interface VendorDashboardProps {
   vendorName?: string;
   language?: Language;
   currentUser?: any;
+  onRefreshData?: () => Promise<void> | void;
+  isRefreshing?: boolean;
+}
+
+function escapeHtml(val: unknown): string {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function createMaterialId(): string {
@@ -57,6 +69,8 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
   vendorName,
   language = 'hi',
   currentUser,
+  onRefreshData,
+  isRefreshing = false,
 }) => {
   const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
   const { colors: themeColors } = useTheme();
@@ -380,11 +394,11 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
     }
     const html = `<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>SETU Seller GST Invoice</title>
 <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border:1px solid #cbd5e1;padding:8px;font-size:13px}th{background:#f1f5f9}</style></head>
-<body><h2>${slice.storeName} — GST Invoice (${slice.invoiceNumber || ord.id.slice(-8)})</h2>
-<p>Customer: ${ord.customerName} | Delivery: ${ord.deliveryAddress} | Challan: ${slice.challanNo || 'N/A'}</p>
+<body><h2>${escapeHtml(slice.storeName)} — GST Invoice (${escapeHtml(slice.invoiceNumber || ord.id.slice(-8))})</h2>
+<p>Customer: ${escapeHtml(ord.customerName)} | Delivery: ${escapeHtml(ord.deliveryAddress)} | Challan: ${escapeHtml(slice.challanNo || 'N/A')}</p>
 <table><thead><tr><th>Item</th><th>Qty</th><th>Delivered</th><th>Unit ₹</th><th>Line ₹</th></tr></thead><tbody>
-${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${it.unit}</td><td>${it.fulfilledQty || 0}</td><td>₹${it.unitPrice}</td><td>₹${it.lineTotal}</td></tr>`).join('')}
-</tbody></table><p><strong>Subtotal: ₹${slice.subTotal} | GST: ₹${slice.gstTotal} | Delivery: ₹${slice.deliveryCharge} | Grand Total: ₹${slice.grandTotal}</strong></p></body></html>`;
+${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${escapeHtml(it.qty)} ${escapeHtml(it.unit)}</td><td>${escapeHtml(it.fulfilledQty || 0)}</td><td>₹${escapeHtml(it.unitPrice)}</td><td>₹${escapeHtml(it.lineTotal)}</td></tr>`).join('')}
+</tbody></table><p><strong>Subtotal: ₹${escapeHtml(slice.subTotal)} | GST: ₹${escapeHtml(slice.gstTotal)} | Delivery: ₹${escapeHtml(slice.deliveryCharge)} | Grand Total: ₹${escapeHtml(slice.grandTotal)}</strong></p></body></html>`;
     const blob = new Blob([html], { type: 'text/html' });
     const u = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -464,6 +478,17 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
       style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={Boolean(isRefreshing)}
+          onRefresh={() => {
+            void loadVendorOrders();
+            void onRefreshData?.();
+          }}
+          tintColor={COLORS.primary}
+          colors={[COLORS.primary]}
+        />
+      }
     >
       <View style={shellStyle}>
       {currentUser && !isStoreVerified && (
@@ -509,7 +534,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${i
               </View>
             </View>
             <Text style={[styles.shopLocation, { color: themeColors.textMuted }]}>
-              📍 {profLocality || profCity ? `${[profLocality, profCity].filter(Boolean).join(', ')} • ` : ''}ID: {supplierProfile?.id || currentVendorId}
+              📍 {profLocality || profCity ? [profLocality, profCity].filter(Boolean).join(', ') : tr('सत्यापित स्टोर', 'Verified Store', 'Verified Store')}
               {profPhone ? ` • 📞 ${profPhone}` : ''}
             </Text>
             <View style={styles.shopStatsRow}>

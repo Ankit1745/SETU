@@ -65,6 +65,7 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
   const [estimatedBaseCost, setEstimatedBaseCost] = useState(1200);
   const [verifyState, setVerifyState] = useState<'IDLE' | 'ASK_CONFIRM' | 'EDITING' | 'CONFIRMED'>('IDLE');
   const [customEditedProblem, setCustomEditedProblem] = useState(initialProblemText || '');
+  const [backendMatchedPros, setBackendMatchedPros] = useState<Contractor[]>([]);
   const [showAltDeals, setShowAltDeals] = useState(false);
   const [acceptedOptionId, setAcceptedOptionId] = useState<string | null>(null);
 
@@ -72,21 +73,59 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
     setAnalyzing(true);
     setVerifyState('IDLE');
     setAcceptedOptionId(null);
+    setBackendMatchedPros([]);
     try {
-      const promptDesc = hintText || initialProblemText || `${contextCategory} site inspection`;
-      const res = await ApiService.diagnoseVision(imgUri, promptDesc, language);
+      const promptDesc = hintText.trim() || (imgUri ? '' : initialProblemText.trim()) || `${contextCategory || 'home'} inspection`;
+      const res: any = await ApiService.diagnoseVision(imgUri, promptDesc, language);
+      if (res && res.success === false && res.error) {
+        throw new Error(res.error);
+      }
+
+      const diagObj = res?.diagnosis && typeof res.diagnosis === 'object' ? res.diagnosis : null;
+      const diagText = typeof res?.diagnosis === 'string'
+        ? res.diagnosis
+        : [
+            diagObj?.problemTitle,
+            diagObj?.visibleObservation || diagObj?.ustadAdvice,
+            diagObj?.inferredCause ? `(${diagObj.inferredCause})` : '',
+          ]
+            .filter(Boolean)
+            .join(' — ');
+
       const summary =
-        res?.diagnosis ||
-        res?.problemSummary ||
-        res?.replyText ||
+        (res?.problemSummary && typeof res.problemSummary === 'string' ? res.problemSummary : '') ||
+        diagText ||
+        (res?.replyText && typeof res.replyText === 'string' ? res.replyText : '') ||
         tr(
-          `${contextCategory} कार्यस्थल निरीक्षण — लीकेज, फिटिंग या मरम्मत की आवश्यकता दिखाई दे रही है।`,
-          `${contextCategory} inspection — visible wear, fitting check, or repair work required.`,
-          `${contextCategory} inspection — repair ya fitting ki zarurat dikh rahi hai.`
+          `${contextCategory} कार्यस्थल निरीक्षण — फिटिंग या मरम्मत की जांच आवश्यक है।`,
+          `${contextCategory} inspection — site check or repair required.`,
+          `${contextCategory} inspection — repair ya fitting ki jaanch zaroori hai.`
         );
-      const proj = detectProjectTypeUnified(`${summary} ${hintText}`, '', '');
-      const mappedTrade = PROJECT_TYPE_LABELS[proj]?.trade || contextCategory || 'plumber';
-      const costVal = Math.max(299, Math.round(Number(res?.estimatedCost || res?.quoteAmount || 1200)));
+
+      const rawAiTrade = String(diagObj?.tradeCategory || '').trim().toLowerCase();
+      const proj = detectProjectTypeUnified(`${summary} ${hintText}`, diagObj?.projectType || '', '');
+      const mappedTrade =
+        rawAiTrade && rawAiTrade !== 'general'
+          ? rawAiTrade
+          : PROJECT_TYPE_LABELS[proj]?.trade || contextCategory || 'plumber';
+
+      const costVal = Math.max(
+        249,
+        Math.round(
+          Number(
+            diagObj?.totalEstimate ||
+              res?.estimatedCost ||
+              diagObj?.estimatedLaborCharge ||
+              res?.quoteAmount ||
+              599
+          )
+        )
+      );
+
+      if (Array.isArray(res?.matchedPros) && res.matchedPros.length > 0) {
+        setBackendMatchedPros(res.matchedPros);
+      }
+
       setAiDetectedProblem(String(summary).slice(0, 260));
       setCustomEditedProblem(String(summary).slice(0, 260));
       setDetectedTrade(mappedTrade);
@@ -97,7 +136,7 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
       const fallbackText =
         initialProblemText ||
         tr(
-          'फोटो अपलोड हो गई — कृपया नीचे अपनी समस्या लिखकर पुष्टि करें।',
+          'फोटो अपलोड हो गई — कृपया नीचे अपनी समस्या संक्षेप में लिखकर पुष्टि करें।',
           'Photo attached — please confirm or describe your exact issue below.',
           'Photo attach ho gayi — kripya apni problem confirm karein.'
         );
@@ -137,46 +176,58 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
 
   const dealOptions: AiDealOption[] = useMemo(() => {
     if (verifyState !== 'CONFIRMED') return [];
-    const matchedPros = rankContractorsForProject({
+    const localRanked = rankContractorsForProject({
       contractors,
       tradeCategory: detectedTrade,
       locality: currentLocation,
       estimatedLaborBudget: estimatedBaseCost,
     });
-    const base = Math.max(299, estimatedBaseCost);
-    const p1 = matchedPros[0] || null;
-    const p2 = matchedPros[1] || p1;
-    const p3 = matchedPros[2] || p1;
+    const combinedPros: Contractor[] = [];
+    const seenIds = new Set<string>();
+    [...backendMatchedPros, ...localRanked].forEach((c) => {
+      if (c && c.id && !seenIds.has(c.id)) {
+        seenIds.add(c.id);
+        combinedPros.push(c);
+      }
+    });
+    const base = Math.max(249, estimatedBaseCost);
+    const p1 = combinedPros[0] || null;
+    const p2 = combinedPros[1] || combinedPros[0] || null;
+    const p3 = combinedPros[2] || combinedPros[1] || combinedPros[0] || null;
     return [
       {
         id: 'deal_eco',
         tierLabel: tr('💡 विकल्प 1: किफ़ायती (Economy Quote)', '💡 Option 1: Economy Quote', '💡 Option 1: Budget Deal'),
         specialist: p1,
-        specialistName: p1?.name || tr('नजदीकी सत्यापित कारीगर', 'Verified Nearby Specialist', 'Nearby Verified Specialist'),
+        specialistName: p1 ? `${p1.name}${p1.verified ? ' ✓' : ''}` : tr(`ओपन ${detectedTrade} अलर्ट`, `Open ${detectedTrade} Alert`, `Open ${detectedTrade} Alert`),
         estimatedAmount: Math.round(base * 0.85),
-        scopeSummary: tr('केवल आवश्यक लेबर + बेसिक मरम्मत (बिना अतिरिक्त खर्च)', 'Essential labour & primary fix', 'Zaroori labour aur primary fix'),
+        scopeSummary: p1
+          ? tr(`केवल आवश्यक लेबर • ${p1.locality || currentLocation}`, `Essential labour • ${p1.locality || currentLocation}`, 'Zaroori labour & primary fix')
+          : tr('सभी नज़दीकी सत्यापित कारीगरों को अलर्ट जाएगा', 'Broadcasts directly to nearby verified pros', 'Sabhi nazdeeki pros ko alert jayega'),
         etaText: p1?.etaMinutes ? `~${p1.etaMinutes}m` : tr('आज उपलब्ध', 'Today', 'Today'),
       },
       {
         id: 'deal_std',
         tierLabel: tr('⭐ विकल्प 2: मानक अनुशंसित (Best Match)', '⭐ Option 2: Recommended Match', '⭐ Option 2: Recommended'),
         specialist: p2,
-        specialistName: p2?.name || tr('टॉप रेटेड विशेषज्ञ', 'Top Rated Specialist', 'Top Specialist'),
+        specialistName: p2 ? `${p2.name}${p2.verified ? ' ✓' : ''}` : tr(`प्राथमिकता ${detectedTrade} अनुरोध`, `Priority ${detectedTrade} Request`, `Priority ${detectedTrade} Request`),
         estimatedAmount: base,
-        scopeSummary: tr('संपूर्ण जाँच + साफ फिनिशिंग + 30 दिन कार्य वारंटी', 'Complete inspection + clean finish + warranty', 'Poori jaanch + warranty'),
+        scopeSummary: p2
+          ? tr(`संपूर्ण जाँच + 30 दिन कार्य वारंटी (${p2.rating || 4.8}★)`, `Full check + 30-day warranty (${p2.rating || 4.8}★)`, 'Poori jaanch + warranty')
+          : tr('जांच + 30 दिन कार्य सुरक्षा सहित ओपन जॉब', 'Includes full inspection + 30-day guarantee', 'Poori jaanch + guarantee'),
         etaText: p2?.etaMinutes ? `~${p2.etaMinutes}m` : '15–30 min',
       },
       {
         id: 'deal_pro',
         tierLabel: tr('🛡️ विकल्प 3: प्रीमियम (सामग्री + वारंटी)', '🛡️ Option 3: Complete + Parts', '🛡️ Option 3: Material + Guarantee'),
         specialist: p3,
-        specialistName: p3?.name || tr('टर्नकी / सीनियर उस्ताद', 'Senior Master Pro', 'Senior Master Pro'),
+        specialistName: p3 ? `${p3.name}${p3.verified ? ' ✓' : ''}` : tr('मास्टर पैकेज (माल + काम)', 'Master Package (Parts + Work)', 'Master Package'),
         estimatedAmount: Math.round(base * 1.35),
         scopeSummary: tr('मानक स्पेयर पार्ट्स + 90 दिन SETU सुरक्षा गारंटी', 'Includes standard consumables + 90-day coverage', 'Material + 90-day safety'),
         etaText: p3?.etaMinutes ? `~${p3.etaMinutes}m` : tr('प्राथमिकता स्लॉट', 'Priority Slot', 'Priority Slot'),
       },
     ];
-  }, [verifyState, contractors, detectedTrade, currentLocation, estimatedBaseCost, language]);
+  }, [verifyState, contractors, backendMatchedPros, detectedTrade, currentLocation, estimatedBaseCost, language]);
 
   const primaryOption = dealOptions[1] || dealOptions[0];
 

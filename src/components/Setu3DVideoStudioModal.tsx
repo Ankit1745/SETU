@@ -19,6 +19,11 @@ import { showAppToast } from '../utils/appAlert';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { useResponsive } from '../hooks/useResponsive';
 import { triggerSetuBuzz } from '../utils/soundHaptics';
+import {
+  playExclusiveAudioUri,
+  speakSetuVoice,
+  stopSetuVoicePlayback,
+} from '../utils/setuVoice';
 
 interface Setu3DVideoStudioModalProps {
   visible: boolean;
@@ -162,6 +167,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const orbitPitchRef = useRef<number>(0.42);
   const audioCtxRef = useRef<any>(null);
   const activeAudioElRef = useRef<any>(null);
+  const narrationSeqRef = useRef<number>(0);
 
   const widthFt = Math.max(8, Math.min(80, Math.round((Number(widthInput) || 12) * (unitMode === 'm' ? 3.28084 : 1))));
   const lengthFt = Math.max(8, Math.min(100, Math.round((Number(lengthInput) || 14) * (unitMode === 'm' ? 3.28084 : 1))));
@@ -210,39 +216,31 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   }, []);
 
   const stopNarrationAudio = useCallback(() => {
+    narrationSeqRef.current += 1;
     try {
       if (activeAudioElRef.current) {
         activeAudioElRef.current.pause();
         activeAudioElRef.current = null;
       }
-      if (Platform.OS === 'web' && typeof window !== 'undefined' && (window as any).speechSynthesis) {
-        (window as any).speechSynthesis.cancel();
-      }
+      stopSetuVoicePlayback();
     } catch {}
   }, []);
 
   const playNarrationForScript = useCallback(async (scriptText: string) => {
     if (!voiceActive || !scriptText || Platform.OS !== 'web') return;
     stopNarrationAudio();
+    const mySeq = narrationSeqRef.current;
     try {
       const res = await ApiService.synthesizeTtsAudio(scriptText, language, 'male');
+      if (mySeq !== narrationSeqRef.current) return;
       if (res?.audioDataUri) {
         setTtsAudioUri(res.audioDataUri);
-        const audio = new Audio(res.audioDataUri);
-        activeAudioElRef.current = audio;
-        void audio.play().catch(() => {});
-        return;
+        const ok = await playExclusiveAudioUri(res.audioDataUri);
+        if (ok) return;
       }
     } catch {}
-    try {
-      const synth = (window as any).speechSynthesis;
-      if (synth) {
-        const u = new (window as any).SpeechSynthesisUtterance(scriptText);
-        u.lang = language === 'en' ? 'en-IN' : 'hi-IN';
-        u.rate = 1.02;
-        synth.speak(u);
-      }
-    } catch {}
+    if (mySeq !== narrationSeqRef.current) return;
+    await speakSetuVoice({ text: scriptText, language });
   }, [voiceActive, language, stopNarrationAudio]);
 
   const generateForCurrentInputs = useCallback(async (opts?: { photoOverride?: string; promptOverride?: string; autoPlay?: boolean }) => {
@@ -721,7 +719,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           const autoStep = tVal < 5 ? 1 : tVal < 11 ? 2 : tVal < 17 ? 3 : 4;
           if (autoStep !== activeStepRef.current) {
             setActiveStepView(autoStep);
-            if (voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
+            if (!voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
           }
         }
 
@@ -850,7 +848,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         const autoStep = tVal < 5 ? 1 : tVal < 11 ? 2 : tVal < 17 ? 3 : 4;
         if (autoStep !== activeStepRef.current) {
           setActiveStepView(autoStep);
-          if (voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_2d_${autoStep}_${Math.floor(Date.now() / 4000)}` });
+          if (!voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_2d_${autoStep}_${Math.floor(Date.now() / 4000)}` });
         }
       }
 
@@ -1065,6 +1063,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     setIsExportingVideo(true);
     setExportProgressPct(5);
     try {
+      stopNarrationAudio();
       const outCanvas = document.createElement('canvas');
       outCanvas.width = 540;
       outCanvas.height = 960;

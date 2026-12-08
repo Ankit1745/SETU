@@ -39,10 +39,10 @@ const commonServiceAliases = {
   agri_drone_pilot: ['agri drone', 'drone spray', 'ड्रोन स्प्रे', 'कृषि ड्रोन'],
   util_solar_cleaning: ['solar cleaning', 'solar panel cleaning', 'सोलर सफाई'],
   health_lab_phlebo: ['blood sample', 'phlebotomist', 'ब्लड सैंपल', 'लैब सैंपल'],
-  assessor_skill_nsdc: ['freelance assessor', 'freelancer assessor', 'राष्ट्रीय कौशल मूल्यांकन freelancer assessor', 'राष्ट्रीय कौशल मूल्यांकन assessor', 'assessor', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'राष्ट्रीय कौशल मूल्यांकन', 'ssc assessor', 'फ्रीलांस असेसर', 'असेसर', 'कौशल मूल्यांकन'],
+  assessor_skill_nsdc: ['freelance assessor', 'freelancer assessor', 'assessor', 'राष्ट्रीय कौशल मूल्यांकन', 'ssc assessor', 'फ्रीलांस असेसर', 'असेसर', 'कौशल मूल्यांकन'],
   audit_qci_inspection: ['थर्ड-पार्टी क्वालिटी ऑडिट', 'संस्थागत गुणवत्ता ऑडिट', 'nabet', 'quality auditor', 'थर्ड पार्टी ऑडिट', 'गुणवत्ता ऑडिटर'],
   audit_infra_tpi: ['इंजीनियरिंग TPI ऑडिट', 'tpi', 'third party inspection', 'pmc engineer', 'टीपीआई'],
-  research_market_surveyor: ['फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'फील्ड मार्केट रिसर्च', 'capi', 'enumerator', 'field surveyor', 'मार्केट सर्वे'],
+  research_market_surveyor: ['फील्ड मार्केट रिसर्च', 'capi', 'enumerator', 'field surveyor', 'मार्केट सर्वे'],
   audit_mystery_retail: ['bb audit', 'mystery shopping', 'mystery audit', 'brand audit', 'मिस्ट्री ऑडिट', 'मिस्ट्री शॉपिंग'],
   audit_kyc_bgv: ['kyc verifier', 'bgv', 'asset verification', 'केवाईसी वेरिफिकेशन'],
   audit_agri_crop_check: ['crop cutting', 'cce', 'warehouse audit', 'फसल कटाई जांच'],
@@ -133,7 +133,7 @@ function buildCatalogReply(query, language) {
         ? 'Which city do you need a standard benchmark rate for? Metro & municipal city benchmarks are available inside SETU City Rate Guide.'
         : 'मानक शहरी निर्माण दर किस शहर की चाहिए? शहरवार दर देखने के लिए शहर का नाम बताएं या SETU रेट गाइड देखें।';
     }
-    return cityRates.map((row) => `${row.city} • ${row.occupation} • मानक दर: ₹${row.amount}/${row.unit}`).join('\n') +
+    return cityRates.map((row) => isEn ? `${row.city} • ${row.occupation} • Benchmark: ₹${row.amount}/${row.unit}` : `${row.city} • ${row.occupation} • मानक दर: ₹${row.amount}/${row.unit}`).join('\n') +
       (isEn ? '\nStandard urban reference benchmark. Request a local quote for your exact site scope.' : '\nयह मानक शहरी संदर्भ दर है। अपने सटीक कार्य अनुसार स्थानीय कोटेशन लें।');
   }
 
@@ -156,11 +156,12 @@ function buildCatalogReply(query, language) {
     const modes = (group.billingModeIds || []).map((id) => skillCatalog.billingModes?.[id]?.[isEn ? 0 : 1] || id).join(' • ');
     const lines = [
       `**${isEn ? item.nameEn : item.nameHi}** (${isEn ? group.nameEn : group.nameHi})`,
-      item.rateRangeHi ? `💰 **भारतीय बाजार मानक दरें:** ${item.rateRangeHi}` : '',
-      item.billingBasisHi ? `📏 **बिलिंग तरीका:** ${item.billingBasisHi}` : '',
-      item.daNoteHi ? `🚕 **TA/DA व शर्तें:** ${item.daNoteHi}` : (group.daPolicyHi ? `🚕 **TA/DA व शर्तें:** ${group.daPolicyHi}` : ''),
-      item.professionalBioHi ? `🛠️ **कार्य दायरा:** ${item.professionalBioHi}` : '',
-      modes ? `📋 **स्वीकार्य दर इकाइयाँ:** ${modes}` : '',
+      item.rateRangeHi ? `💰 **${isEn ? 'Standard India Rates' : 'मानक दरें'}:** ${item.rateRangeHi}` : '',
+      item.billingBasisHi ? `📏 **${isEn ? 'Billing' : 'बिलिंग'}:** ${item.billingBasisHi}` : '',
+      (item.daNoteHi || group.daPolicyHi)
+        ? `🚕 **TA/DA:** ${item.daNoteHi || group.daPolicyHi}`
+        : '',
+      modes ? `📋 **${isEn ? 'Units' : 'इकाइयाँ'}:** ${modes}` : '',
     ].filter(Boolean);
     return lines.join('\n');
   }

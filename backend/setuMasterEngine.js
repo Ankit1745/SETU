@@ -790,12 +790,12 @@ function buildCustomPromptDescriptor(userText = '') {
 function isQuotationDemandBackend(text = '', quoteRequested = false) {
   if (quoteRequested === true) return true;
   const q = cleanStr(text).toLowerCase();
-  // 1. Instant activation whenever customer states or asks about any budget (e.g. 30k, 25000, बजट, ₹)
+  // 1. Activate ONLY when customer states a budget (e.g., 30k, 25000, बजट, ₹)
   if (/\b\d+\s*k\b|\b\d{4,7}\b|हजार|हज़ार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹|\b(?:in|under)\s+(?:₹|rs\.?)?\s*\d{3,7}|\b(?:in|under)\s+\d+\s*(?:k|hazar|lakh|lac)\b/i.test(q)) {
     return true;
   }
-  // 2. Explicit quotation, cost, pricing, rate, or build inquiry
-  return /कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|\bab rate\b|रेट|\brates?\b|खर्चा|खर्च|कितना|कितने|पैसे|\bcost\b|\bprice\b|\bestimate\b|बिल|3-टाइप|3 type|without maal|बिना माल|केवल कारीगर|सिर्फ माल|only karigar|only material|maal with karigar|बना दो|बना के दो|\bbana do\b|\bchahiye\b|चाहिए|तैयार होगा/.test(q);
+  // 2. Explicit quotation, itemized estimate, or 3-way deal inquiry (never generic 'chahiye' or 'bana do')
+  return /कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|\bestimate\b|बिल\s*बना|3-टाइप|3\s*type|without\s*maal|बिना\s*माल|केवल\s*कारीगर|सिर्फ\s*माल|only\s*karigar|only\s*material|maal\s*with\s*karigar|कुल\s*खर्च|total\s*cost|kitna\s*kharcha|कितना\s*खर्च/.test(q);
 }
 
 /**
