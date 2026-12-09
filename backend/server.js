@@ -438,6 +438,7 @@ function emptyDbShape() {
     adminAudits: [],
     privateFiles: [],
     rateOverrides: [],
+    platformConfig: {},
   };
 }
 

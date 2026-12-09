@@ -17,10 +17,8 @@ import { SetuIcon } from './SetuIcon';
 import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 import {
   PartnerTierType,
-  SERVICE_CATEGORIES,
-  PROJECT_SERVICE_CATEGORIES,
-  SUPPLIER_STORE_CATEGORIES,
 } from '../data/serviceCatalog';
+import { useCategoryVisibility } from '../utils/categoryConfigStore';
 
 interface WorkWithUsModalProps {
   visible: boolean;
@@ -89,9 +87,14 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
   };
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
-  const totalSkillSubs = SERVICE_CATEGORIES.reduce((sum, g) => sum + g.subcategories.length, 0);
-  const totalTurnkeyCount = PROJECT_SERVICE_CATEGORIES.reduce((sum, g) => sum + g.subcategories.length, 0);
-  const totalSupplyCount = SUPPLIER_STORE_CATEGORIES.length;
+  const {
+    visibleKarigarCategories,
+    visibleTurnkeyCategories,
+    visibleSupplierCategories,
+  } = useCategoryVisibility();
+  const totalSkillSubs = visibleKarigarCategories.reduce((sum, g) => sum + g.subcategories.length, 0);
+  const totalTurnkeyCount = visibleTurnkeyCategories.reduce((sum, g) => sum + g.subcategories.length, 0);
+  const totalSupplyCount = visibleSupplierCategories.length;
 
   useEffect(() => {
     if (!visible) return;
@@ -167,11 +170,11 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                     {pickLang(language, '1. कुशल कारीगर एवं स्वतंत्र विशेषज्ञ', '1. Skilled Karigar & Specialist', '1. Skilled Karigar & Specialist')}
                   </Text>
                   <Text style={styles.badgePro}>
-                    {SERVICE_CATEGORIES.length} {pickLang(language, 'क्षेत्र', 'domains', 'domains')} • {totalSkillSubs} {pickLang(language, 'कार्य', 'skills', 'skills')}
+                    {visibleKarigarCategories.length} {pickLang(language, 'श्रेणियाँ', 'domains', 'domains')} • {totalSkillSubs} {pickLang(language, 'कार्य', 'skills', 'skills')}
                   </Text>
                 </View>
                 <Text style={styles.cardDesc}>
-                  {pickLang(language, 'प्लंबर, बढ़ई, इलेक्ट्रीशियन, पेंटर, राजमिस्त्री, AC मैकेनिक व फील्ड सर्वेयर।', 'Plumber, carpenter, electrician, painter, mason, AC tech & field consultants.', 'Plumber, carpenter, electrician, painter, mistri, AC tech.')}
+                  {pickLang(language, 'प्लंबर, बढ़ई, मिस्त्री, इवेंट, ऑटो, वेयरहाउस व ऑडिट।', 'Home building, repairs, events, auto, solar & inspection.', 'Home work, repairs, events, auto, industrial & audit.')}
                 </Text>
                 <View style={styles.actionRow}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -201,7 +204,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                     {pickLang(language, '2. संपूर्ण टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर', '2. Turnkey A-to-Z Project Contractor', '2. Turnkey A-to-Z Contractor')}
                   </Text>
                   <Text style={styles.badgeTurnkey}>
-                    {PROJECT_SERVICE_CATEGORIES.length} {pickLang(language, 'समूह', 'groups', 'groups')} • {totalTurnkeyCount} {pickLang(language, 'प्रोजेक्ट', 'projects', 'projects')}
+                    {visibleTurnkeyCategories.length} {pickLang(language, 'समूह', 'groups', 'groups')} • {totalTurnkeyCount} {pickLang(language, 'प्रोजेक्ट', 'projects', 'projects')}
                   </Text>
                 </View>
                 <Text style={[styles.cardDesc, { color: '#5B21B6' }]}>

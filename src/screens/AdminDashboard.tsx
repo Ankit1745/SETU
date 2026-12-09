@@ -8,6 +8,7 @@ import {
   TextInput,
   ActivityIndicator,
   Image,
+  Switch,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
@@ -18,6 +19,10 @@ import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { SetuIcon } from '../components/SetuIcon';
 import { PortalDialogBackdrop } from '../components/FullPageOverlay';
+import { SERVICE_CATEGORIES, PROJECT_SERVICE_CATEGORIES } from '../data/serviceCatalog';
+import { supplyGroups } from '../data/supplyCatalog';
+import { buildDefaultCategoryConfig, PlatformCategoryConfig } from '../../shared/categoryPolicy';
+import { getCategoryVisibilityConfig, setCategoryVisibilityConfig } from '../utils/categoryConfigStore';
 
 const renderFormattedHeroMarkdown = (rawText: string, baseStyle: any, boldColor = '#FFFFFF') => {
   const lines = String(rawText || '').split('\n');
@@ -50,7 +55,7 @@ const renderFormattedHeroMarkdown = (rawText: string, baseStyle: any, boldColor 
   });
 };
 
-type AdminTab = 'OVERVIEW' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
+type AdminTab = 'OVERVIEW' | 'CATEGORIES' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
 
 interface HeroMessage {
   id: string;
@@ -94,12 +99,14 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
       if (typeof window !== 'undefined') {
         const hash = window.location?.hash || '';
         if (hash.includes('admin-hero')) return 'HERO_AI';
+        if (hash.includes('admin-categories')) return 'CATEGORIES';
         if (hash.includes('admin-apis')) return 'SYSTEM_APIS';
         if (hash.includes('admin-ops')) return 'OPERATIONS';
         if (hash.includes('admin-dir')) return 'DIRECTORY';
         const saved = window.sessionStorage?.getItem('setu_admin_active_tab');
         if (
           saved === 'HERO_AI' ||
+          saved === 'CATEGORIES' ||
           saved === 'SYSTEM_APIS' ||
           saved === 'OPERATIONS' ||
           saved === 'DIRECTORY' ||
@@ -128,6 +135,50 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
   const [teachRate, setTeachRate] = useState('');
   const [teachSaving, setTeachSaving] = useState(false);
 
+    // Admin Partner & Service Category Visibility Editor State
+  const [catSectionTab, setCatSectionTab] = useState<'SKILLS' | 'TURNKEY' | 'SUPPLY'>('SKILLS');
+  const [catSearchQuery, setCatSearchQuery] = useState('');
+  const [draftCatConfig, setDraftCatConfig] = useState<PlatformCategoryConfig>(() => getCategoryVisibilityConfig());
+  const [savingCatConfig, setSavingCatConfig] = useState(false);
+
+  const loadCategoryConfigFromServer = useCallback(async () => {
+    try {
+      const res = await ApiService.getCategoryConfig();
+      if (res?.success && res.config) {
+        const applied = setCategoryVisibilityConfig(res.config);
+        setDraftCatConfig(applied);
+      }
+    } catch {
+      // keep local cache
+    }
+  }, []);
+
+  const handleSaveCategoryConfig = async (cfgToSave: PlatformCategoryConfig) => {
+    setSavingCatConfig(true);
+    try {
+      const res = await ApiService.saveAdminCategoryConfig(cfgToSave);
+      if (res?.success && res.config) {
+        const applied = setCategoryVisibilityConfig(res.config);
+        setDraftCatConfig(applied);
+        showAppToast(
+          pickLang(language, 'श्रेणियाँ लाइव अपडेट हुईं', 'Categories Updated Live', 'Categories Update Ho Gayi'),
+          pickLang(
+            language,
+            'नए नियम होमपेज, जॉब पोस्ट और कारीगर फॉर्म पर तुरंत लागू हो गए हैं।',
+            'Saved to server — Partner forms & Home updated immediately.',
+            'Server par save ho gaya — forms aur home par turant laagu.'
+          ),
+          'success'
+        );
+      } else {
+        setCategoryVisibilityConfig(cfgToSave);
+        showAppAlert('Save Error', res?.error || 'Could not persist to server, applied locally.');
+      }
+    } finally {
+      setSavingCatConfig(false);
+    }
+  };
+
   useEffect(() => {
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
@@ -138,6 +189,8 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
       const hashKey =
         activeTab === 'HERO_AI'
           ? 'admin-hero'
+          : activeTab === 'CATEGORIES'
+          ? 'admin-categories'
           : activeTab === 'SYSTEM_APIS'
           ? 'admin-apis'
           : activeTab === 'OPERATIONS'
@@ -655,9 +708,10 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             <View style={styles.adminTabsRow}>
               {[
                 { key: 'OVERVIEW' as AdminTab, label: '📊 अवलोकन & KYC' },
+                { key: 'CATEGORIES' as AdminTab, label: '🗂️ कैटेगरी कंट्रोल' },
                 { key: 'OPERATIONS' as AdminTab, label: '🛡️ मॉडरेशन, टिकट व लेज़र' },
                 { key: 'SYSTEM_APIS' as AdminTab, label: '🔑 API व सिस्टम हब' },
-                { key: 'DIRECTORY' as AdminTab, label: '🗂️ डेटाबेस व ब्रॉडकास्ट' },
+                { key: 'DIRECTORY' as AdminTab, label: '🗃️ डेटाबेस व ब्रॉडकास्ट' },
                 { key: 'HERO_AI' as AdminTab, label: '🤖 SETU-HERO AI' },
               ].map((tb) => {
                 const isActive = activeTab === tb.key;
@@ -671,7 +725,8 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                     ]}
                     onPress={() => {
                       setActiveTab(tb.key);
-                      if (tb.key !== 'OVERVIEW') void loadSystemControl();
+                      if (tb.key === 'CATEGORIES') void loadCategoryConfigFromServer();
+                      if (tb.key !== 'OVERVIEW' && tb.key !== 'CATEGORIES') void loadSystemControl();
                       if (tb.key === 'OPERATIONS') void loadOperationsDesk();
                     }}
                     activeOpacity={0.85}
@@ -685,6 +740,309 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             </View>
           </ScrollView>
         </View>
+
+        {/* TAB 1C: PARTNER & SERVICE CATEGORY VISIBILITY CONTROL (HIDE / UNHIDE / ASSIGN) */}
+        {activeTab === 'CATEGORIES' && (
+          <View style={styles.sectionCard}>
+            <View style={styles.sectionHeaderRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.sectionTitle}>
+                  🗂️ {pickLang(language, 'पार्टनर व होमपेज कैटेगरी कंट्रोल (Show / Hide)', 'Partner & Service Category Control', 'Category Visibility Control')}
+                </Text>
+                <Text style={styles.sectionSub}>
+                  {pickLang(
+                    language,
+                    'यहाँ से तय करें कि कारीगर फॉर्म, टर्नकी फॉर्म और ग्राहक होमपेज पर कौन-सी श्रेणियाँ दिखें और कौन-सी छुपी रहें:',
+                    'Toggle categories visible or hidden and pick where each category appears across forms & homepage:',
+                    'Yahan se choose karein kaunsi category dikhani hai aur kaunsi hide rakhni hai:'
+                  )}
+                </Text>
+              </View>
+              <TouchableOpacity
+                style={[styles.approveBtn, { paddingHorizontal: 16, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }, savingCatConfig && { opacity: 0.6 }]}
+                disabled={savingCatConfig}
+                onPress={() => void handleSaveCategoryConfig(draftCatConfig)}
+              >
+                <Ionicons name="save-outline" size={15} color="#FFFFFF" />
+                <Text style={styles.approveBtnText}>
+                  {savingCatConfig
+                    ? pickLang(language, 'सेव हो रहा...', 'Saving...', 'Saving...')
+                    : pickLang(language, 'सेव व लाइव लागू करें', 'Save & Apply Live', 'Save & Apply Live')}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Sub-tabs for Karigar Skills (22) vs Turnkey (9) vs Supply (9) */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+              {([
+                {
+                  id: 'SKILLS' as const,
+                  label: `👷 ${pickLang(language, 'कारीगर सेवाएं', 'Karigar Services', 'Karigar Services')} (${Object.values(draftCatConfig.skills || {}).filter((x) => x.visible).length}/${SERVICE_CATEGORIES.length})`,
+                },
+                {
+                  id: 'TURNKEY' as const,
+                  label: `🏢 ${pickLang(language, 'टर्नकी समूह', 'Turnkey Groups', 'Turnkey Groups')} (${Object.values(draftCatConfig.turnkey || {}).filter((x) => x.visible).length}/${PROJECT_SERVICE_CATEGORIES.length})`,
+                },
+                {
+                  id: 'SUPPLY' as const,
+                  label: `🏪 ${pickLang(language, 'सप्लायर श्रेणियाँ', 'Supply Groups', 'Supply Groups')} (${Object.values(draftCatConfig.supply || {}).filter((x) => x.visible).length}/${supplyGroups.length})`,
+                },
+              ]).map((st) => {
+                const act = catSectionTab === st.id;
+                return (
+                  <TouchableOpacity
+                    key={st.id}
+                    onPress={() => setCatSectionTab(st.id)}
+                    style={[
+                      styles.targetChip,
+                      act && { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+                    ]}
+                  >
+                    <Text style={[styles.targetChipText, act && { color: '#FFFFFF' }]}>{st.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Search + One-Tap Core-9 / Show All Actions */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
+              <TextInput
+                style={[styles.adminInput, { flex: 1, minWidth: 200, marginBottom: 0 }]}
+                placeholder={pickLang(language, 'श्रेणी नाम खोजें...', 'Search category name...', 'Category search karein...')}
+                value={catSearchQuery}
+                onChangeText={setCatSearchQuery}
+              />
+              {catSectionTab === 'SKILLS' && (
+                <>
+                  <TouchableOpacity
+                    style={[styles.targetChip, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}
+                    onPress={() => {
+                      const def = buildDefaultCategoryConfig();
+                      setDraftCatConfig((prev) => ({ ...prev, skills: def.skills }));
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#92400E' }}>
+                      🎯 {pickLang(language, 'डिफ़ॉल्ट 9 सक्रिय करें', 'Reset Core 9', 'Default 9 Rakhein')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.targetChip, { backgroundColor: '#DCFCE7', borderColor: '#16A34A' }]}
+                    onPress={() => {
+                      setDraftCatConfig((prev) => {
+                        const nextSkills = { ...prev.skills };
+                        Object.keys(nextSkills).forEach((k) => {
+                          nextSkills[k] = { ...nextSkills[k], visible: true, inKarigar: true, inCustomerHome: true };
+                        });
+                        return { ...prev, skills: nextSkills };
+                      });
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#166534' }}>
+                      ✅ {pickLang(language, 'सभी 22 दिखाएँ', 'Show All 22', 'Sabhi 22 Dikhayein')}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
+
+            {/* List of Categories */}
+            <View style={{ gap: 10, marginTop: 12 }}>
+              {catSectionTab === 'SKILLS' &&
+                SERVICE_CATEGORIES.filter((c) => {
+                  const q = catSearchQuery.trim().toLowerCase();
+                  return !q || c.nameEn.toLowerCase().includes(q) || c.nameHi.toLowerCase().includes(q);
+                }).map((cat) => {
+                  const rule = draftCatConfig.skills?.[cat.id] || {
+                    id: cat.id,
+                    visible: true,
+                    inKarigar: true,
+                    inCustomerHome: true,
+                    inTurnkey: false,
+                    order: cat.number,
+                  };
+                  const updateSkillRule = (patch: Partial<typeof rule>) => {
+                    setDraftCatConfig((prev) => ({
+                      ...prev,
+                      skills: {
+                        ...prev.skills,
+                        [cat.id]: { ...rule, ...patch },
+                      },
+                    }));
+                  };
+                  return (
+                    <View
+                      key={cat.id}
+                      style={[
+                        styles.kycCard,
+                        {
+                          backgroundColor: rule.visible ? '#FFFFFF' : '#F8FAFC',
+                          borderColor: rule.visible ? '#A7F3D0' : '#E2E8F0',
+                          opacity: rule.visible ? 1 : 0.78,
+                        },
+                      ]}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.kycName}>
+                            {cat.number}. {pickLang(language, cat.nameHi, cat.nameEn, cat.nameEn)}
+                          </Text>
+                          <Text style={styles.kycDate}>
+                            {cat.nameEn} • {cat.subcategories.length} {pickLang(language, 'उप-कार्य', 'sub-skills', 'sub-skills')}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <View
+                            style={{
+                              backgroundColor: rule.visible ? '#DCFCE7' : '#FEE2E2',
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <Text style={{ fontSize: 10.5, fontWeight: '800', color: rule.visible ? '#15803D' : '#B91C1C' }}>
+                              {rule.visible
+                                ? pickLang(language, 'दिख रही है', 'VISIBLE', 'VISIBLE')
+                                : pickLang(language, 'छुपी है', 'HIDDEN', 'HIDDEN')}
+                            </Text>
+                          </View>
+                          <Switch
+                            value={rule.visible}
+                            onValueChange={(v) => updateSkillRule({ visible: v, inKarigar: v, inCustomerHome: v })}
+                            trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
+                            thumbColor={rule.visible ? '#16A34A' : '#64748B'}
+                          />
+                        </View>
+                      </View>
+
+                      {rule.visible && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                          {(
+                            [
+                              {
+                                key: 'inKarigar' as const,
+                                label: pickLang(language, '👷 कारीगर फॉर्म', 'Karigar Form', 'Karigar Form'),
+                              },
+                              {
+                                key: 'inCustomerHome' as const,
+                                label: pickLang(language, '🏠 होम & जॉब पोस्ट', 'Home & Post Job', 'Home & Post Job'),
+                              },
+                              {
+                                key: 'inTurnkey' as const,
+                                label: pickLang(language, '🏢 टर्नकी सूची', 'Turnkey Pool', 'Turnkey Pool'),
+                              },
+                            ] as const
+                          ).map((pl) => {
+                            const active = Boolean(rule[pl.key]);
+                            return (
+                              <TouchableOpacity
+                                key={pl.key}
+                                onPress={() => updateSkillRule({ [pl.key]: !active } as any)}
+                                style={{
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 5,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: active ? '#2563EB' : '#CBD5E1',
+                                  backgroundColor: active ? '#EFF6FF' : '#F8FAFC',
+                                }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#1D4ED8' : '#64748B' }}>
+                                  {active ? '✓ ' : '+ '}{pl.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+
+              {catSectionTab === 'TURNKEY' &&
+                PROJECT_SERVICE_CATEGORIES.filter((c) => {
+                  const q = catSearchQuery.trim().toLowerCase();
+                  return !q || c.nameEn.toLowerCase().includes(q) || c.nameHi.toLowerCase().includes(q);
+                }).map((cat) => {
+                  const rule = draftCatConfig.turnkey?.[cat.id] || {
+                    id: cat.id,
+                    rawId: cat.id.replace(/^project_/, ''),
+                    visible: true,
+                    inTurnkey: true,
+                    inCustomerHome: true,
+                    order: cat.number,
+                  };
+                  const updateTk = (patch: Partial<typeof rule>) => {
+                    setDraftCatConfig((prev) => ({
+                      ...prev,
+                      turnkey: { ...prev.turnkey, [cat.id]: { ...rule, ...patch } },
+                    }));
+                  };
+                  return (
+                    <View
+                      key={cat.id}
+                      style={[styles.kycCard, { backgroundColor: rule.visible ? '#FFFFFF' : '#F8FAFC', opacity: rule.visible ? 1 : 0.75 }]}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.kycName}>{cat.number}. {pickLang(language, cat.nameHi, cat.nameEn, cat.nameEn)}</Text>
+                          <Text style={styles.kycDate}>{cat.subcategories.length} Turnkey Projects</Text>
+                        </View>
+                        <Switch
+                          value={rule.visible}
+                          onValueChange={(v) => updateTk({ visible: v, inTurnkey: v, inCustomerHome: v })}
+                          trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
+                          thumbColor={rule.visible ? '#6D28D9' : '#64748B'}
+                        />
+                      </View>
+                    </View>
+                  );
+                })}
+
+              {catSectionTab === 'SUPPLY' &&
+                supplyGroups
+                  .filter((g) => {
+                    const q = catSearchQuery.trim().toLowerCase();
+                    const gEn = String((g as any).nameEn || g.id || '');
+                    return !q || gEn.toLowerCase().includes(q) || String(g.nameHi || '').toLowerCase().includes(q);
+                  })
+                  .map((grp) => {
+                    const grpEnLabel = String((grp as any).nameEn || grp.id.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase()));
+                    const rule = draftCatConfig.supply?.[grp.id] || {
+                      id: grp.id,
+                      visible: true,
+                      inSupplier: true,
+                      inCustomerHome: true,
+                      order: 1,
+                    };
+                    const updateSup = (patch: Partial<typeof rule>) => {
+                      setDraftCatConfig((prev) => ({
+                        ...prev,
+                        supply: { ...prev.supply, [grp.id]: { ...rule, ...patch } },
+                      }));
+                    };
+                    return (
+                      <View
+                        key={grp.id}
+                        style={[styles.kycCard, { backgroundColor: rule.visible ? '#FFFFFF' : '#F8FAFC', opacity: rule.visible ? 1 : 0.75 }]}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.kycName}>{pickLang(language, grp.nameHi, grpEnLabel, grpEnLabel)}</Text>
+                            <Text style={styles.kycDate}>{grp.items.length} Store Categories</Text>
+                          </View>
+                          <Switch
+                            value={rule.visible}
+                            onValueChange={(v) => updateSup({ visible: v, inSupplier: v, inCustomerHome: v })}
+                            trackColor={{ false: '#CBD5E1', true: '#99F6E4' }}
+                            thumbColor={rule.visible ? '#0F766E' : '#64748B'}
+                          />
+                        </View>
+                      </View>
+                    );
+                  })}
+            </View>
+          </View>
+        )}
 
         {/* TAB 1B: P3 MODERATION, RATE OVERRIDES, TICKETS, RECONCILIATION & AUDIT TRAIL */}
         {activeTab === 'OPERATIONS' && (
@@ -1440,8 +1798,8 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
           ))}
         </View>
 
-        {/* BE-11 Unified Partner Role Filter */}
-        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+        {/* BE-11 Unified Partner Role Filter + Quick Category Control Shortcut */}
+        <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {([
             { id: 'ALL', label: pickLang(language, 'सभी पार्टनर', 'ALL ROLES', 'ALL') },
             { id: 'KARIGAR', label: pickLang(language, '🛠️ कारीगर', '🛠️ KARIGAR', '🛠️ KARIGAR') },
@@ -1459,6 +1817,17 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
               <Text style={[styles.targetChipText, kycRoleFilter === rf.id && { color: '#FFFFFF' }]}>{rf.label}</Text>
             </TouchableOpacity>
           ))}
+          <TouchableOpacity
+            style={[styles.targetChip, { backgroundColor: '#0F172A', borderColor: '#0F172A' }]}
+            onPress={() => {
+              setActiveTab('CATEGORIES');
+              void loadCategoryConfigFromServer();
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '800', color: '#FACC15' }}>
+              🗂️ {pickLang(language, 'कैटेगरी सेट करें', 'Manage Categories', 'Manage Categories')}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {kycList.filter((item) => {

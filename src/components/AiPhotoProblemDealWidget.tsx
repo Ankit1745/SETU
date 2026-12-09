@@ -16,6 +16,7 @@ import { SetuIcon } from './SetuIcon';
 import { detectProjectTypeUnified } from '../../shared/tradeTaxonomy';
 import { PROJECT_TYPE_LABELS, rankContractorsForProject } from '../data/supplierShowroom';
 import { triggerSetuBuzz } from '../utils/soundHaptics';
+import { useTheme } from '../theme/ThemeContext';
 
 export interface AiDealOption {
   id: string;
@@ -56,6 +57,7 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
   onProblemVerified,
   onDealAccepted,
 }) => {
+  const { isDark, colors: themeColors } = useTheme();
   const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
   const [expanded, setExpanded] = useState(false);
   const [photoUri, setPhotoUri] = useState('');
@@ -232,59 +234,77 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
   const primaryOption = dealOptions[1] || dealOptions[0];
 
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: isDark ? 'rgba(234, 179, 8, 0.11)' : '#FFFBEB',
+          borderColor: isDark ? 'rgba(250, 204, 21, 0.35)' : '#FDE047',
+        },
+      ]}
+    >
       <TouchableOpacity
         style={styles.toggleHeader}
         onPress={() => setExpanded((v) => !v)}
         activeOpacity={0.85}
       >
-        <View style={styles.iconCircle}>
-          <SetuIcon name="sparkles" size={16} color="#111827" />
+        <View style={[styles.iconCircle, { backgroundColor: themeColors.goldCta }]}>
+          <SetuIcon name="sparkles" size={16} color={themeColors.goldCtaText} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>
+          <Text style={[styles.headerTitle, { color: themeColors.text }]}>
             {tr('📸 समस्या की फोटो दिखाएं & AI कोटेशन पाएं (वैकल्पिक)', '📸 Snap Problem Photo for AI Diagnosis & Quotes (Optional)', '📸 Photo Dikhayein & AI Quotation Paayein')}
           </Text>
-          <Text style={styles.headerSub}>
+          <Text style={[styles.headerSub, { color: themeColors.textSecondary }]}>
             {tr('AI तुरंत समस्या पकड़कर सत्यापित कारीगर से कोटेशन लाएगा', 'AI identifies the issue, lets you verify/edit, and fetches instant quotes', 'AI problem check karke turant specialist se deal karwayega')}
           </Text>
         </View>
-        <SetuIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="#334155" />
+        <SetuIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={themeColors.textMuted} />
       </TouchableOpacity>
 
       {expanded && (
         <View style={styles.body}>
           <View style={styles.photoBtnRow}>
-            <TouchableOpacity style={styles.photoBtn} onPress={() => void handlePickPhoto(false)} disabled={analyzing}>
-              <SetuIcon name="camera" size={15} color="#111827" />
-              <Text style={styles.photoBtnText}>{tr('गैलरी से फोटो', 'Upload Photo', 'Upload Photo')}</Text>
+            <TouchableOpacity style={[styles.photoBtn, { backgroundColor: themeColors.goldCta }]} onPress={() => void handlePickPhoto(false)} disabled={analyzing}>
+              <SetuIcon name="camera" size={15} color={themeColors.goldCtaText} />
+              <Text style={[styles.photoBtnText, { color: themeColors.goldCtaText }]}>{tr('गैलरी से फोटो', 'Upload Photo', 'Upload Photo')}</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={[styles.photoBtn, { backgroundColor: '#EEF2FF', borderColor: '#C7D2FE' }]} onPress={() => void handlePickPhoto(true)} disabled={analyzing}>
-              <SetuIcon name="camera" size={15} color="#2563EB" />
-              <Text style={[styles.photoBtnText, { color: '#1E40AF' }]}>{tr('कैमरा से लें', 'Take Photo', 'Take Photo')}</Text>
+            <TouchableOpacity
+              style={[
+                styles.photoBtn,
+                {
+                  backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EEF2FF',
+                  borderColor: isDark ? 'rgba(96,165,250,0.4)' : '#C7D2FE',
+                },
+              ]}
+              onPress={() => void handlePickPhoto(true)}
+              disabled={analyzing}
+            >
+              <SetuIcon name="camera" size={15} color={themeColors.trustBlue} />
+              <Text style={[styles.photoBtnText, { color: themeColors.trustBlue }]}>{tr('कैमरा से लें', 'Take Photo', 'Take Photo')}</Text>
             </TouchableOpacity>
           </View>
 
           {Boolean(photoUri) && (
-            <Image source={{ uri: photoUri }} style={styles.previewImg} resizeMode="cover" />
+            <Image source={{ uri: photoUri }} style={[styles.previewImg, { backgroundColor: themeColors.surfaceAlt }]} resizeMode="cover" />
           )}
 
           {analyzing && (
             <View style={styles.loadingRow}>
-              <ActivityIndicator size="small" color="#EAB308" />
-              <Text style={styles.loadingText}>
+              <ActivityIndicator size="small" color={themeColors.goldCta} />
+              <Text style={[styles.loadingText, { color: themeColors.text }]}>
                 {tr('SETU AI फोटो में समस्या पहचान रहा है...', 'SETU AI is inspecting your photo...', 'SETU AI photo check kar raha hai...')}
               </Text>
             </View>
           )}
 
           {verifyState === 'ASK_CONFIRM' && (
-            <View style={styles.confirmBox}>
-              <Text style={styles.confirmLabel}>
+            <View style={[styles.confirmBox, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
+              <Text style={[styles.confirmLabel, { color: themeColors.trustBlue }]}>
                 🤖 {tr('AI ने यह समस्या पहचानी:', 'AI Detected This Problem:', 'AI ne ye problem pakdi:')}
               </Text>
-              <Text style={styles.detectedText}>{aiDetectedProblem}</Text>
-              <Text style={styles.askVerifyText}>
+              <Text style={[styles.detectedText, { color: themeColors.text }]}>{aiDetectedProblem}</Text>
+              <Text style={[styles.askVerifyText, { color: themeColors.amber }]}>
                 {tr('क्या जो मैंने समस्या बताई वह सही है?', 'Is this detected problem accurate?', 'Kya jo problem batayi woh sahi hai?')}
               </Text>
               <View style={styles.confirmBtnRow}>
@@ -292,26 +312,29 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
                   <SetuIcon name="check" size={15} color="#FFFFFF" />
                   <Text style={styles.yesBtnText}>{tr('हाँ, बिल्कुल सही है', 'Yes, Accurate', 'Haan, Sahi Hai')}</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.editBtn} onPress={() => setVerifyState('EDITING')}>
-                  <SetuIcon name="file-text" size={14} color="#111827" />
-                  <Text style={styles.editBtnText}>{tr('नहीं, बदलाव लिखें', 'Edit Problem', 'Edit Karein')}</Text>
+                <TouchableOpacity
+                  style={[styles.editBtn, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}
+                  onPress={() => setVerifyState('EDITING')}
+                >
+                  <SetuIcon name="file-text" size={14} color={themeColors.text} />
+                  <Text style={[styles.editBtnText, { color: themeColors.text }]}>{tr('नहीं, बदलाव लिखें', 'Edit Problem', 'Edit Karein')}</Text>
                 </TouchableOpacity>
               </View>
             </View>
           )}
 
           {verifyState === 'EDITING' && (
-            <View style={styles.confirmBox}>
-              <Text style={styles.confirmLabel}>
+            <View style={[styles.confirmBox, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
+              <Text style={[styles.confirmLabel, { color: themeColors.trustBlue }]}>
                 ✍️ {tr('अपनी असली समस्या लिखें:', 'Describe Your Exact Problem:', 'Apni Asli Problem Likhein:')}
               </Text>
               <TextInput
-                style={styles.editInput}
+                style={[styles.editInput, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                 multiline
                 value={customEditedProblem}
                 onChangeText={setCustomEditedProblem}
                 placeholder={tr('जैसे: किचन के सिंक के नीचे का पाइप टूट गया है...', 'e.g. Pipe under kitchen sink is leaking...', 'e.g. Kitchen sink ka pipe leak hai...')}
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={themeColors.textMuted}
               />
               <TouchableOpacity style={styles.yesBtn} onPress={() => handleConfirmProblem(customEditedProblem)}>
                 <SetuIcon name="check" size={15} color="#FFFFFF" />
@@ -323,35 +346,49 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
           {verifyState === 'CONFIRMED' && primaryOption && (
             <View style={styles.dealsWrap}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={styles.dealsHeading}>
+                <Text style={[styles.dealsHeading, { color: themeColors.verified }]}>
                   ✅ {tr('सत्यापित समस्या + विशेषज्ञ कोटेशन तैयार', 'Verified Issue + Specialist Quotes Ready', 'Problem Verified + Quotes Ready')}
                 </Text>
                 <TouchableOpacity onPress={() => setVerifyState('EDITING')}>
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#2563EB' }}>{tr('बदलें', 'Edit', 'Edit')}</Text>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>{tr('बदलें', 'Edit', 'Edit')}</Text>
                 </TouchableOpacity>
               </View>
 
               {(showAltDeals ? dealOptions : [primaryOption]).map((opt) => {
                 const isDone = acceptedOptionId === opt.id;
                 return (
-                  <View key={opt.id} style={[styles.dealCard, isDone && { borderColor: '#16A34A', backgroundColor: '#ECFDF5' }]}>
+                  <View
+                    key={opt.id}
+                    style={[
+                      styles.dealCard,
+                      { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
+                      isDone && {
+                        borderColor: themeColors.verified,
+                        backgroundColor: isDark ? 'rgba(34, 197, 94, 0.14)' : '#ECFDF5',
+                      },
+                    ]}
+                  >
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={styles.dealTier}>{opt.tierLabel}</Text>
-                      <Text style={styles.dealPrice}>₹{opt.estimatedAmount.toLocaleString('en-IN')}</Text>
+                      <Text style={[styles.dealTier, { color: themeColors.trustBlue }]}>{opt.tierLabel}</Text>
+                      <Text style={[styles.dealPrice, { color: themeColors.text }]}>₹{opt.estimatedAmount.toLocaleString('en-IN')}</Text>
                     </View>
-                    <Text style={styles.dealProName}>
+                    <Text style={[styles.dealProName, { color: themeColors.textSecondary }]}>
                       🛠️ {opt.specialistName} • ⏱️ {opt.etaText}
                     </Text>
-                    <Text style={styles.dealScope}>{opt.scopeSummary}</Text>
+                    <Text style={[styles.dealScope, { color: themeColors.textMuted }]}>{opt.scopeSummary}</Text>
                     <TouchableOpacity
-                      style={[styles.acceptDealBtn, isDone && { backgroundColor: '#16A34A' }]}
+                      style={[
+                        styles.acceptDealBtn,
+                        { backgroundColor: themeColors.goldCta },
+                        isDone && { backgroundColor: '#16A34A' },
+                      ]}
                       onPress={() => {
                         setAcceptedOptionId(opt.id);
                         triggerSetuBuzz('account_success', { eventId: `deal_done_${opt.id}_${Date.now()}` });
                         onDealAccepted?.(opt, aiDetectedProblem, photoUri);
                       }}
                     >
-                      <Text style={[styles.acceptDealBtnText, isDone && { color: '#FFFFFF' }]}>
+                      <Text style={[styles.acceptDealBtnText, { color: themeColors.goldCtaText }, isDone && { color: '#FFFFFF' }]}>
                         {isDone
                           ? tr('✓ डील लॉक हो गई (Deal Done)', '✓ Deal Done!', '✓ Deal Done!')
                           : tr('✓ यही कोटेशन चुनें (Deal Done)', '✓ Accept Quote (Deal Done)', '✓ Accept Deal')}
@@ -365,7 +402,7 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
                 style={styles.switchQuotesBtn}
                 onPress={() => setShowAltDeals((v) => !v)}
               >
-                <Text style={styles.switchQuotesText}>
+                <Text style={[styles.switchQuotesText, { color: themeColors.trustBlue }]}>
                   {showAltDeals
                     ? tr('▲ केवल मुख्य अनुशंसित डील दिखाएं', '▲ Show Recommended Only', '▲ Show Top Quote')
                     : tr('🔄 डील नहीं जमी? अन्य 3 AI विकल्प / विशेषज्ञ देखें', '🔄 Compare All 3 AI Specialist Quote Options', '🔄 Deal Nahi Jami? Aur 3 Options Dekhein')}

@@ -9,9 +9,9 @@ export const COLORS = {
   secondaryLight: '#F1F5F9',
   accent: '#16A34A',        // Verified Emerald Green (KYC, In-Stock, Confirmed)
   accentLight: '#ECFDF5',
-  background: '#F8FAFC',    // Clean Light Marketplace Canvas
+  background: '#F4F6F9',    // Soft Daylight Alabaster (zero harsh white glare)
   cardBg: '#FFFFFF',
-  textPrimary: '#111827',
+  textPrimary: '#0F172A',
   textSecondary: '#475569',
   textMuted: '#64748B',
   border: '#E2E8F0',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useTheme } from '../theme/ThemeContext';
 
 interface FullPageOverlayProps {
   visible: boolean;
@@ -32,17 +33,21 @@ export const FullPageOverlay: React.FC<FullPageOverlayProps> = ({
   visible,
   onRequestClose,
   zIndex = 99990,
-  backgroundColor = '#F8FAFC',
+  backgroundColor,
   children,
 }) => {
+  const { colors } = useTheme();
   if (!visible) return null;
+  const resolvedBg = !backgroundColor || backgroundColor === '#F8FAFC' || backgroundColor === '#F4F6F9'
+    ? colors.bg
+    : backgroundColor;
 
   if (Platform.OS === 'web') {
     return renderWebPortal(
       <View
         style={[
           styles.webOverlay,
-          { zIndex, backgroundColor },
+          { zIndex, backgroundColor: resolvedBg },
         ]}
       >
         {children}
@@ -57,7 +62,7 @@ export const FullPageOverlay: React.FC<FullPageOverlayProps> = ({
       transparent={false}
       onRequestClose={onRequestClose}
     >
-      <View style={[styles.nativeOverlay, { backgroundColor }]}>
+      <View style={[styles.nativeOverlay, { backgroundColor: resolvedBg }]}>
         {children}
       </View>
     </Modal>

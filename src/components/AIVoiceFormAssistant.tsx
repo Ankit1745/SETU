@@ -12,6 +12,7 @@ import { Language, pickLang } from '../i18n/translations';
 import { ApiService } from '../services/api';
 import { SetuIcon } from './SetuIcon';
 import { showAppToast } from '../utils/appAlert';
+import { useTheme } from '../theme/ThemeContext';
 
 export interface ParsedAiFormFields {
   name?: string;
@@ -53,6 +54,7 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
   language,
   onApplyFields,
 }) => {
+  const { isDark, colors: themeColors } = useTheme();
   const [expanded, setExpanded] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -208,7 +210,15 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
   };
 
   return (
-    <View style={styles.wrap}>
+    <View
+      style={[
+        styles.wrap,
+        {
+          backgroundColor: isDark ? 'rgba(234, 88, 12, 0.12)' : '#FFF7ED',
+          borderColor: isDark ? 'rgba(251, 146, 60, 0.35)' : '#FED7AA',
+        },
+      ]}
+    >
       <View style={styles.topRow}>
         <TouchableOpacity
           style={[styles.voiceBtn, isListening && styles.voiceBtnActive]}
@@ -223,12 +233,18 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={styles.typeToggleBtn}
+          style={[
+            styles.typeToggleBtn,
+            {
+              backgroundColor: themeColors.surfaceAlt,
+              borderColor: isDark ? 'rgba(251, 146, 60, 0.45)' : '#FDBA74',
+            },
+          ]}
           onPress={() => setExpanded((v) => !v)}
           activeOpacity={0.8}
         >
-          <SetuIcon name="sparkles" size={14} color="#EA580C" />
-          <Text style={styles.typeToggleText}>
+          <SetuIcon name="sparkles" size={14} color={themeColors.amber} />
+          <Text style={[styles.typeToggleText, { color: themeColors.amber }]}>
             {expanded
               ? pickLang(language, 'छिपाएँ', 'Hide', 'Hide')
               : pickLang(language, 'लिखकर भरें', 'Type & Fill', 'Likhkar Bharein')}
@@ -237,10 +253,17 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
       </View>
 
       {expanded && (
-        <View style={styles.drawer}>
-          <Text style={styles.hintText}>{examplePrompt}</Text>
+        <View style={[styles.drawer, { borderTopColor: isDark ? 'rgba(251, 146, 60, 0.3)' : '#FDBA74' }]}>
+          <Text style={[styles.hintText, { color: isDark ? themeColors.textSecondary : '#9A3412' }]}>{examplePrompt}</Text>
           <TextInput
-            style={styles.input}
+            style={[
+              styles.input,
+              {
+                backgroundColor: themeColors.inputBg,
+                borderColor: themeColors.inputBorder,
+                color: themeColors.text,
+              },
+            ]}
             value={transcript}
             onChangeText={setTranscript}
             multiline
@@ -251,28 +274,32 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
               'Speak or type your details in 1 sentence...',
               'Yahan bolein ya apni details 1 line me likhein...'
             )}
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={themeColors.textMuted}
           />
           <View style={styles.drawerFooter}>
             <TouchableOpacity
-              style={[styles.applyBtn, isParsing && { opacity: 0.7 }]}
+              style={[
+                styles.applyBtn,
+                { backgroundColor: themeColors.goldCta },
+                isParsing && { opacity: 0.7 },
+              ]}
               disabled={isParsing}
               onPress={() => runParseAndFill(transcript)}
               activeOpacity={0.85}
             >
               {isParsing ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={themeColors.goldCtaText} />
               ) : (
-                <SetuIcon name="sparkles" size={14} color="#FFFFFF" />
+                <SetuIcon name="sparkles" size={14} color={themeColors.goldCtaText} />
               )}
-              <Text style={styles.applyBtnText}>
+              <Text style={[styles.applyBtnText, { color: themeColors.goldCtaText }]}>
                 {isParsing
                   ? pickLang(language, 'फॉर्म भर रहा है...', 'Filling Form...', 'Bhar raha hai...')
                   : pickLang(language, 'AI से फॉर्म भरें', 'Auto-Fill Fields', 'AI se Auto-Fill Karein')}
               </Text>
             </TouchableOpacity>
           </View>
-          {statusNote ? <Text style={styles.statusNote}>{statusNote}</Text> : null}
+          {statusNote ? <Text style={[styles.statusNote, { color: themeColors.verified }]}>{statusNote}</Text> : null}
         </View>
       )}
     </View>

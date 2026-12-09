@@ -4,7 +4,7 @@ import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
 import { Language, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
 
 interface MaterialCardProps {
   item: MaterialItem;
@@ -40,17 +40,24 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
 
   return (
     <TouchableOpacity
+      {...web3DCardProps()}
       activeOpacity={onPressCard ? 0.88 : 1}
       disabled={!onPressCard}
       onPress={() => onPressCard?.(item)}
-      style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.cardBorder,
+        },
+      ]}
     >
-      <View style={styles.imageContainer}>
+      <View style={[styles.imageContainer, { backgroundColor: colors.surfaceAlt }]}>
         {item.image && !imgFailed ? (
           <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" onError={() => setImgFailed(true)} />
         ) : (
-          <View style={[styles.image, { alignItems: 'center', justifyContent: 'center', backgroundColor: '#EFF6FF' }]}>
-            <MaterialCommunityIcons name="package-variant-closed" size={32} color="#2563EB" />
+          <View style={[styles.image, { alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#1E293B' : '#EFF6FF' }]}>
+            <MaterialCommunityIcons name="package-variant-closed" size={32} color={colors.trustBlue} />
           </View>
         )}
         {discountPercent > 0 && (
@@ -65,17 +72,17 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
       <View style={styles.content}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 }}>
-            <Text style={styles.brandText} numberOfLines={1}>{item.brand}</Text>
+            <Text style={[styles.brandText, { color: colors.amber }]} numberOfLines={1}>{item.brand}</Text>
             {item.listingMode && item.listingMode !== 'RETAIL' && (
-              <View style={{ backgroundColor: '#EFF6FF', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                <Text style={{ fontSize: 8.5, fontWeight: '800', color: '#1D4ED8' }}>{item.listingMode}</Text>
+              <View style={{ backgroundColor: isDark ? 'rgba(96,165,250,0.16)' : '#EFF6FF', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                <Text style={{ fontSize: 8.5, fontWeight: '800', color: colors.trustBlue }}>{item.listingMode}</Text>
               </View>
             )}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {isDemo ? (
-              <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, borderWidth: 1, borderColor: '#CBD5E1' }}>
-                <Text style={{ fontSize: 9, fontWeight: '800', color: '#475569' }}>
+              <View style={{ backgroundColor: colors.surfaceAlt, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, borderWidth: 1, borderColor: colors.cardBorder }}>
+                <Text style={{ fontSize: 9, fontWeight: '800', color: colors.textMuted }}>
                   {tr('उदाहरण', 'Sample Demo', 'Sample')}
                 </Text>
               </View>
@@ -117,7 +124,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
         ) : null}
 
         <View style={styles.storeInfoRow}>
-          <MaterialCommunityIcons name="storefront" size={13} color={COLORS.textSecondary} />
+          <MaterialCommunityIcons name="storefront" size={13} color={colors.textMuted} />
           <Text style={[styles.storeName, { color: colors.textSecondary }]} numberOfLines={1}>
             {item.storeName} • {language === 'hi' ? item.storeDistance : transliterateDevanagariToHinglish(item.storeDistance)}
             {item.minOrderQty && item.minOrderQty > 1 ? ` • MOQ ${item.minOrderQty}` : ''}
@@ -126,11 +133,18 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
         </View>
 
         <TouchableOpacity
+          {...web3DCtaProps()}
           style={[
             styles.orderButton,
-            { backgroundColor: '#EAB308', minHeight: 44 },
-            isQuoteOnly && { backgroundColor: '#16A34A' },
-            cartQty > 0 && { backgroundColor: '#2563EB' },
+            {
+              backgroundColor: colors.goldCta,
+              minHeight: 48,
+              borderRadius: 12,
+              borderBottomWidth: 3,
+              borderBottomColor: '#CA8A04',
+            },
+            isQuoteOnly && { backgroundColor: colors.verified, borderBottomColor: '#15803D' },
+            cartQty > 0 && { backgroundColor: colors.trustBlue, borderBottomColor: '#1D4ED8' },
           ]}
           onPress={() => onAddToCart(item)}
           activeOpacity={0.8}
@@ -138,9 +152,9 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
           <MaterialCommunityIcons
             name={isQuoteOnly ? 'message-text-outline' : 'cart-plus'}
             size={15}
-            color={isQuoteOnly || cartQty > 0 ? '#FFFFFF' : '#111827'}
+            color={isQuoteOnly || cartQty > 0 ? '#FFFFFF' : colors.goldCtaText}
           />
-          <Text style={[styles.orderButtonText, !isQuoteOnly && cartQty === 0 && { color: '#111827', fontWeight: '900' }]}>
+          <Text style={[styles.orderButtonText, !isQuoteOnly && cartQty === 0 && { color: colors.goldCtaText, fontWeight: '900' }]}>
             {cartQty > 0
               ? tr(`कार्ट में जुड़ा (${cartQty}) • + जोड़ें`, `In Cart (${cartQty}) • + Add`, `In Cart (${cartQty})`)
               : isQuoteOnly
@@ -156,13 +170,13 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.cardBg,
-    borderRadius: 10,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
-    padding: 10,
-    marginBottom: 10,
+    padding: 12,
+    marginBottom: 12,
     flexDirection: 'row',
-    gap: 10,
+    gap: 12,
   },
   imageContainer: {
     width: 90,

@@ -29,6 +29,7 @@ import { Setu3DVideoStudioModal } from './src/components/Setu3DVideoStudioModal'
 import { SetuIcon } from './src/components/SetuIcon';
 import { ApiService } from './src/services/api';
 import { triggerSetuBuzz } from './src/utils/soundHaptics';
+import { setCategoryVisibilityConfig } from './src/utils/categoryConfigStore';
 import {
   initWebBackHandler,
   pushBackHandler,
@@ -195,9 +196,9 @@ function AppContent() {
     }
     return savedScreenState?.activeModal === 'ai-video';
   });
-  const [studio3DPrefill, setStudio3DPrefill] = useState<{ photoBase64?: string; prompt?: string } | null>(null);
-  const handleOpen3DVideoStudio = (photoBase64?: string, prompt?: string) => {
-    setStudio3DPrefill(photoBase64 || prompt ? { photoBase64, prompt } : null);
+  const [studio3DPrefill, setStudio3DPrefill] = useState<{ photoBase64?: string; prompt?: string; sourceMode?: 'photo' | 'video_call' | 'size' } | null>(null);
+  const handleOpen3DVideoStudio = (photoBase64?: string, prompt?: string, sourceMode?: 'photo' | 'video_call' | 'size') => {
+    setStudio3DPrefill(photoBase64 || prompt || sourceMode ? { photoBase64, prompt, sourceMode } : null);
     setShow3DVideoStudio(true);
   };
   const [openPostJobSignal, setOpenPostJobSignal] = useState<{
@@ -296,6 +297,7 @@ function AppContent() {
   });
   // Offline state starts false and is ONLY set true if backend health check actively fails
   const [isOffline, setIsOffline] = useState<boolean>(false);
+  const [initialCatalogLoading, setInitialCatalogLoading] = useState<boolean>(true);
 
   const materialSaveLockRef = React.useRef<Set<string>>(new Set());
   const bookingSubmitLockRef = React.useRef<boolean>(false);
@@ -397,14 +399,18 @@ function AppContent() {
     if (isRefreshing) return;
     setIsRefreshing(true);
     try {
-      const [healthOk, liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
+      const [healthOk, liveContractors, liveMaterials, liveSuppliers, catConfigRes] = await Promise.all([
         ApiService.checkHealth().catch(() => ({ ok: false })),
         ApiService.getContractors().catch(() => null),
         ApiService.getMaterials().catch(() => null),
         ApiService.getSupplierProfiles().catch(() => null),
+        ApiService.getCategoryConfig().catch(() => null),
         refreshBookings(),
         refreshNotifications(),
       ]);
+      if (catConfigRes?.success && catConfigRes.config) {
+        setCategoryVisibilityConfig(catConfigRes.config);
+      }
       if (healthOk?.ok || healthOk?.status === 'ONLINE') {
         setIsOffline(false);
       }
@@ -453,13 +459,18 @@ function AppContent() {
           safeWebSet('setu_current_user', JSON.stringify(meRes.user));
         }
       }
-      const [healthOk, liveContractors, liveMaterials, liveSuppliers] = await Promise.all([
+      const [healthOk, liveContractors, liveMaterials, liveSuppliers, catConfigRes] = await Promise.all([
         ApiService.checkHealth().catch(() => ({ ok: false })),
         ApiService.getContractors(),
         ApiService.getMaterials(),
         ApiService.getSupplierProfiles(),
+        ApiService.getCategoryConfig().catch(() => null),
       ]);
       if (cancelled) return;
+      if (catConfigRes?.success && catConfigRes.config) {
+        setCategoryVisibilityConfig(catConfigRes.config);
+      }
+      setInitialCatalogLoading(false);
       if (healthOk?.ok || healthOk?.status === 'ONLINE' || (Array.isArray(liveContractors) && liveContractors.length > 0)) {
         setIsOffline(false);
       } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -1523,6 +1534,7 @@ function AppContent() {
             onRefreshBookings={refreshBookings}
             onRefreshData={handleRefreshAll}
             isRefreshing={isRefreshing}
+            isCatalogLoading={initialCatalogLoading}
             showQuickModalDirectly={showQuickModalDirectly}
             onCloseQuickModalDirectly={() => {
               setShowQuickModalDirectly(false);
@@ -1732,6 +1744,7 @@ function AppContent() {
         currentLocation={currentLocation}
         initialPhotoBase64={studio3DPrefill?.photoBase64}
         initialPrompt={studio3DPrefill?.prompt}
+        initialSourceMode={studio3DPrefill?.sourceMode}
         onPostDesignAsJob={(prefill) => {
           setShow3DVideoStudio(false);
           setBottomTab('post_job');

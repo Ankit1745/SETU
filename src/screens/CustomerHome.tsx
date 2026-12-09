@@ -46,25 +46,25 @@ import { AIVoiceFormAssistant } from '../components/AIVoiceFormAssistant';
 import { AiPhotoProblemDealWidget } from '../components/AiPhotoProblemDealWidget';
 import { getSetuLogo } from '../constants/logos';
 import { useResponsive } from '../hooks/useResponsive';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
 import { normalizeTradeCategory } from '../data/tradeRateConfig';
 import {
   SERVICE_CATEGORIES,
   PROJECT_SERVICE_CATEGORIES,
   ALL_SERVICE_CATEGORIES,
-  SUPPLIER_STORE_CATEGORIES,
   ServiceSubcategoryItem,
   getMainCategoryById,
   getSupplierCategoryById,
 } from '../data/serviceCatalog';
 import { SupplyCategoryPicker } from '../components/SupplyCategoryPicker';
 import { WorkSupplyList } from '../components/WorkSupplyList';
-import { getWorkSupplyIds, matchesSupplyCategory, getSupplyCategory, supplyGroups } from '../data/supplyCatalog';
+import { getWorkSupplyIds, matchesSupplyCategory, getSupplyCategory } from '../data/supplyCatalog';
 import { CascadingCategoryDropdowns } from '../components/CascadingCategoryDropdowns';
 import { HorizontalScrollChips } from '../components/HorizontalScrollChips';
 import { AppFooter } from '../components/AppFooter';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { isContractorQuickEligible, doesContractorServeLocation, resolveCanonicalCity } from '../utils/contractorMatching';
+import { useCategoryVisibility } from '../utils/categoryConfigStore';
 
 interface CustomerHomeProps {
   contractors: Contractor[];
@@ -78,6 +78,7 @@ interface CustomerHomeProps {
   onRefreshBookings?: () => void;
   onRefreshData?: () => Promise<void> | void;
   isRefreshing?: boolean;
+  isCatalogLoading?: boolean;
   showQuickModalDirectly?: boolean;
   onCloseQuickModalDirectly?: () => void;
   showEstimatorDirectly?: boolean;
@@ -88,7 +89,7 @@ interface CustomerHomeProps {
   currentUser?: any;
   onRequestLogin?: () => void;
   onOpenWorkWithUs?: () => void;
-  onOpen3DVideoStudio?: (photoBase64?: string, prompt?: string) => void;
+  onOpen3DVideoStudio?: (photoBase64?: string, prompt?: string, sourceMode?: 'photo' | 'video_call' | 'size') => void;
   openPostJobSignal?: { nonce: number; title?: string; description?: string; budget?: number; categoryId?: string } | null;
 }
 
@@ -144,6 +145,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onRefreshBookings,
   onRefreshData,
   isRefreshing = false,
+  isCatalogLoading = false,
   showQuickModalDirectly = false,
   onCloseQuickModalDirectly,
   showEstimatorDirectly = false,
@@ -172,7 +174,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     horizontalPadding,
     shellStyle,
   } = useResponsive();
-  const { colors: themeColors } = useTheme();
+  const { colors: themeColors, isDark } = useTheme();
+  const {
+    visibleCustomerSkillCategories,
+    visibleCustomerTurnkeyCategories,
+    visibleSupplyGroups,
+    visibleSupplierCategories,
+  } = useCategoryVisibility();
   const proCols = width >= 1180 ? 3 : width >= 720 ? 2 : 1;
   const proCardWidth = proCols === 3 ? '32.2%' : proCols === 2 ? '48.8%' : '100%';
 
@@ -941,20 +949,25 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         }
         contentContainerStyle={[
           styles.mainScrollContent,
+          !isTabletOrDesktop && { paddingBottom: 84 },
           isTabletOrDesktop && { paddingHorizontal: horizontalPadding, paddingTop: 14, paddingBottom: 48 },
         ]}
       >
         <View style={shellStyle}>
           {/* Hero Row: 3D Spotlight + Search Card side-by-side on Desktop */}
           <View style={isSplitDesktop ? styles.heroSplitRow : undefined}>
-            {/* 🌟 HERO BRAND SPOTLIGHT CARD (Full Website Showcase on Desktop, Clean Strip on Mobile) */}
+            {/* 🌟 HERO BRAND SPOTLIGHT CARD (3D Layered Preview Card, Zero Blank Whitespace) */}
             <View
+              {...web3DCardProps()}
               style={[
                 styles.heroSpotlightCard,
-                { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
-                !isTabletOrDesktop && { paddingVertical: 11, paddingHorizontal: 13, marginBottom: 10 },
+                {
+                  backgroundColor: themeColors.surface,
+                  borderColor: themeColors.cardBorder,
+                },
+                !isTabletOrDesktop && { paddingVertical: 12, paddingHorizontal: 14, marginBottom: 10 },
                 isTabletOrDesktop && { marginHorizontal: 0, marginTop: 0, marginBottom: isSplitDesktop ? 0 : 12 },
-                isSplitDesktop && { flex: 1.05, justifyContent: 'center', gap: 16, padding: 20 },
+                isSplitDesktop && { flex: 1.05, justifyContent: 'space-between', gap: 12, padding: 20 },
               ]}
             >
               <View style={styles.heroSpotlightContent}>
@@ -962,37 +975,97 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   <Image source={logoSource} style={styles.heroLogo3DImg} resizeMode="cover" />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.heroSpotlightTitle, { color: themeColors.text }]}>
-                    {tr('सेतु • घर और काम का साथी', 'SETU • Home & Work Network', 'SETU • Ghar aur Kaam Ka Saathi')}
-                  </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={[styles.heroSpotlightTitle, { color: themeColors.text }]}>
+                      {tr('सेतु • घर और काम का साथी', 'SETU • Home & Work Network', 'SETU • Ghar aur Kaam Ka Saathi')}
+                    </Text>
+                    <View style={styles.heroLiveBadge}>
+                      <View
+                        style={[
+                          styles.heroLiveDot,
+                          Platform.OS === 'web' ? ({ animation: 'setuPulseDot 1.8s ease-in-out infinite' } as any) : null,
+                        ]}
+                      />
+                      <Text style={styles.heroLiveText}>LIVE</Text>
+                    </View>
+                  </View>
                   <Text style={[styles.heroSpotlightSub, { color: themeColors.textMuted }]}>
                     {tr(
-                      'आसानी से फोटो से 3D नक्शा बनवाएं, रेट जानें और पक्के कारीगर बुलाएं',
-                      'Design from your photo in 3D, check transparent rates & book verified pros',
-                      'Photo se 3D naksha banwayein, sahi rate jaanein aur pakke karigar bulayein'
+                      'फोटो से 3D नक्शा, सही रेट और पक्के कारीगर',
+                      '3D design from photo, clear rates & verified pros',
+                      'Photo se 3D design, sahi rate aur pakke karigar'
                     )}
                   </Text>
                 </View>
               </View>
 
+              {/* 3D Layered Quick-Preview Visual Card (City Mandi Benchmark + Live Pro Count + 3D Studio Shortcut) */}
+              <View
+                style={{
+                  backgroundColor: themeColors.surfaceAlt,
+                  borderColor: themeColors.cardBorder,
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 10,
+                  marginTop: 10,
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: themeColors.verified }} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
+                    {contractors.length}+ {tr('सत्यापित कारीगर', 'Verified Pros', 'Verified Pros')} •{' '}
+                    {tr('मंडी ₹1,650+/sqft', 'Mandi ₹1,650+/sqft', 'Mandi ₹1,650+/sqft')}
+                  </Text>
+                </View>
+
+                {onOpen3DVideoStudio && (
+                  <TouchableOpacity
+                    {...web3DCtaProps()}
+                    onPress={() => onOpen3DVideoStudio()}
+                    activeOpacity={0.86}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 5,
+                      backgroundColor: themeColors.goldCta,
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 9,
+                      borderBottomWidth: 2,
+                      borderBottomColor: '#CA8A04',
+                    }}
+                  >
+                    <SetuIcon name="sparkles" size={13} color={themeColors.goldCtaText} animated="sparkle" />
+                    <Text style={{ fontSize: 11, fontWeight: '900', color: themeColors.goldCtaText }}>
+                      {tr('3D स्टूडियो खोलें', 'Open 3D Studio', '3D Studio Kholein')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
               {isTabletOrDesktop && (
                 <View style={[styles.heroMetricsStrip, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
                   <View style={styles.heroMetricItem}>
-                    <SetuIcon name="shield-check" size={14} color="#16A34A" />
+                    <SetuIcon name="shield-check" size={14} color={themeColors.verified} />
                     <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
                       {tr('आधार सत्यापित', 'Aadhaar Verified', 'Aadhaar Verified')}
                     </Text>
                   </View>
                   <View style={[styles.heroMetricDivider, { backgroundColor: themeColors.cardBorder }]} />
                   <View style={styles.heroMetricItem}>
-                    <SetuIcon name="video" size={14} color="#D97706" />
+                    <SetuIcon name="video" size={14} color={themeColors.amber} />
                     <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
                       {tr('फोटो / लाइव 3D', 'Photo & Live 3D', 'Photo & Live 3D')}
                     </Text>
                   </View>
                   <View style={[styles.heroMetricDivider, { backgroundColor: themeColors.cardBorder }]} />
                   <View style={styles.heroMetricItem}>
-                    <SetuIcon name="lock" size={13} color="#2563EB" />
+                    <SetuIcon name="lock" size={13} color={themeColors.trustBlue} />
                     <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
                       {tr('सुरक्षित बुकिंग', 'Safe Booking', 'Safe Booking')}
                     </Text>
@@ -1003,6 +1076,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
             {/* 1. TOP DISCOVERY & SEARCH CARD */}
             <View
+              {...web3DCardProps()}
               style={[
                 styles.topDiscoveryCard,
                 { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
@@ -1011,12 +1085,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               ]}
             >
           {/* "क्या काम करवाना है?" Search Input */}
-          <View style={styles.mainSearchRow}>
-            <Ionicons name="search" size={20} color="#2563EB" />
+          <View
+            style={[
+              styles.mainSearchRow,
+              { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder },
+            ]}
+          >
+            <Ionicons name="search" size={20} color={themeColors.trustBlue} />
             <TextInput
-              style={styles.mainSearchInput}
+              style={[styles.mainSearchInput, { color: themeColors.text }]}
               placeholder={language === 'hi' ? 'क्या काम करवाना है? (बढ़ई, प्लंबर, plambar, नल, पुट्टी...)' : 'What work do you need? (Carpenter, Plumber, Tiles, Pipe repair...)'}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={themeColors.textMuted}
               value={searchQuery}
               onFocus={() => setShowSearchSuggestions(true)}
               onChangeText={(txt) => {
@@ -1034,10 +1113,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </TouchableOpacity>
             )}
             <TouchableOpacity
-              style={[styles.mainMicBtn, isListening && styles.mainMicBtnActive]}
+              style={[
+                styles.mainMicBtn,
+                { backgroundColor: isListening ? (isDark ? 'rgba(239,68,68,0.22)' : '#FEE2E2') : themeColors.surfaceAlt },
+              ]}
               onPress={handleStartVoiceSearch}
             >
-              <MaterialIcons name="mic" size={20} color={isListening ? '#EF4444' : '#2563EB'} />
+              <MaterialIcons name="mic" size={20} color={isListening ? themeColors.danger : themeColors.trustBlue} />
             </TouchableOpacity>
           </View>
 
@@ -1047,26 +1129,40 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 {recentSearches.map((rs, idx) => (
                   <TouchableOpacity
                     key={`rec_${idx}`}
-                    style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 }}
+                    style={{
+                      backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(96,165,250,0.35)' : '#BFDBFE',
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 14,
+                    }}
                     onPress={() => {
                       setSearchQuery(rs);
                       setShowSearchSuggestions(false);
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>🕘 {rs}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.trustBlue }}>🕘 {rs}</Text>
                   </TouchableOpacity>
                 ))}
                 {['प्लंबर', 'नल मरम्मत', 'बढ़ई', 'इलेक्ट्रीशियन', 'टाइल्स', 'A-to-Z निर्माण', 'सीमेंट'].map((sug) => (
                   <TouchableOpacity
                     key={`sug_${sug}`}
-                    style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 }}
+                    style={{
+                      backgroundColor: themeColors.surfaceAlt,
+                      borderWidth: 1,
+                      borderColor: themeColors.cardBorder,
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 14,
+                    }}
                     onPress={() => {
                       setSearchQuery(sug);
                       recordSearchTerm(sug);
                       setShowSearchSuggestions(false);
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: '#334155' }}>🔍 {sug}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: themeColors.textSecondary }}>🔍 {sug}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -1076,19 +1172,37 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           {/* Location Selector & Search Action */}
           <View style={styles.locAndActionRow}>
             <TouchableOpacity
-              style={styles.localityPickerBtn}
+              style={[
+                styles.localityPickerBtn,
+                {
+                  backgroundColor: themeColors.surfaceAlt,
+                  borderWidth: 1,
+                  borderColor: themeColors.cardBorder,
+                  minHeight: 48,
+                },
+              ]}
               onPress={onOpenLocationPicker}
               activeOpacity={0.8}
             >
-              <Ionicons name="location" size={15} color="#D97706" />
-              <Text style={styles.localityPickerText} numberOfLines={1}>
+              <Ionicons name="location" size={15} color={themeColors.amber} />
+              <Text style={[styles.localityPickerText, { color: themeColors.text }]} numberOfLines={1}>
                 {currentLocation.split('•')[0].trim() || 'इलाका चुनें (भोपाल)'}
               </Text>
-              <Ionicons name="chevron-down" size={14} color="#64748B" />
+              <Ionicons name="chevron-down" size={14} color={themeColors.textMuted} />
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.findProsBtn}
+              {...web3DCtaProps()}
+              style={[
+                styles.findProsBtn,
+                {
+                  backgroundColor: themeColors.goldCta,
+                  borderBottomWidth: 3,
+                  borderBottomColor: '#CA8A04',
+                  minHeight: 48,
+                  justifyContent: 'center',
+                },
+              ]}
               onPress={() => {
                 recordSearchTerm(searchQuery);
                 setShowSearchSuggestions(false);
@@ -1097,10 +1211,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               activeOpacity={0.85}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Text style={styles.findProsBtnText}>
+                <Text style={[styles.findProsBtnText, { color: themeColors.goldCtaText, fontWeight: '900' }]}>
                   {tr('कारीगर खोजें', 'Find Pros', 'Find Pros')}
                 </Text>
-                <SetuIcon name="arrow-right" size={14} color="#FFFFFF" />
+                <SetuIcon name="arrow-right" size={14} color={themeColors.goldCtaText} />
               </View>
             </TouchableOpacity>
           </View>
@@ -1109,14 +1223,16 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             {onOpen3DVideoStudio && (
               <TouchableOpacity
+                {...web3DCardProps()}
                 style={{
                   flexGrow: 1,
                   minWidth: isTabletOrDesktop ? '23%' : '47%',
-                  backgroundColor: '#0F172A',
-                  borderRadius: 14,
+                  minHeight: 54,
+                  backgroundColor: isDark ? '#1E293B' : '#0F172A',
+                  borderRadius: 16,
                   padding: 12,
                   borderWidth: 1,
-                  borderColor: '#334155',
+                  borderColor: isDark ? 'rgba(148,163,184,0.22)' : '#334155',
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 10,
@@ -1124,7 +1240,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 onPress={() => onOpen3DVideoStudio()}
                 activeOpacity={0.88}
               >
-                <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
+                <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
                   <SetuIcon name="video" size={18} color="#FFFFFF" />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1139,14 +1255,16 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             )}
 
             <TouchableOpacity
+              {...web3DCardProps()}
               style={{
                 flexGrow: 1,
                 minWidth: isTabletOrDesktop ? '23%' : '47%',
-                backgroundColor: '#FFF7ED',
-                borderRadius: 14,
+                minHeight: 54,
+                backgroundColor: isDark ? '#151F32' : '#FFFBEB',
+                borderRadius: 16,
                 padding: 12,
                 borderWidth: 1,
-                borderColor: '#FED7AA',
+                borderColor: isDark ? 'rgba(250,204,21,0.28)' : '#FDE68A',
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
@@ -1157,28 +1275,30 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
               activeOpacity={0.88}
             >
-              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
-                <SetuIcon name="sparkles" size={18} color="#FFFFFF" />
+              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
+                <SetuIcon name="sparkles" size={18} color="#FFFFFF" animated="sparkle" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }}>
                   {tr('AI मदद व खर्च', 'Ask SETU AI', 'AI Madad & Kharch')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: '#9A3412', fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ fontSize: 10.5, color: isDark ? '#FACC15' : '#9A3412', fontWeight: '600' }} numberOfLines={1}>
                   {tr('बोलकर रेट जानें', 'Rates & advice', 'Bolkar rate jaanein')}
                 </Text>
               </View>
             </TouchableOpacity>
 
             <TouchableOpacity
+              {...web3DCardProps()}
               style={{
                 flexGrow: 1,
                 minWidth: isTabletOrDesktop ? '23%' : '47%',
-                backgroundColor: '#ECFDF5',
-                borderRadius: 14,
+                minHeight: 54,
+                backgroundColor: isDark ? '#151F32' : '#ECFDF5',
+                borderRadius: 16,
                 padding: 12,
                 borderWidth: 1,
-                borderColor: '#A7F3D0',
+                borderColor: isDark ? 'rgba(34,197,94,0.28)' : '#A7F3D0',
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
@@ -1186,28 +1306,30 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               onPress={() => setShowPostTaskModal(true)}
               activeOpacity={0.88}
             >
-              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: themeColors.verified, alignItems: 'center', justifyContent: 'center' }}>
                 <SetuIcon name="plus" size={18} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }}>
                   {tr('काम लिखवाएं', 'Post a Job', 'Kaam Post Karein')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: '#065F46', fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ fontSize: 10.5, color: isDark ? '#4ADE80' : '#065F46', fontWeight: '600' }} numberOfLines={1}>
                   {tr('सीधे भाव मंगाएं', 'Get free quotes', 'Sidhe rate paayein')}
                 </Text>
               </View>
             </TouchableOpacity>
 
             <TouchableOpacity
+              {...web3DCardProps()}
               style={{
                 flexGrow: 1,
                 minWidth: isTabletOrDesktop ? '23%' : '47%',
-                backgroundColor: '#EFF6FF',
-                borderRadius: 14,
+                minHeight: 54,
+                backgroundColor: isDark ? '#151F32' : '#EFF6FF',
+                borderRadius: 16,
                 padding: 12,
                 borderWidth: 1,
-                borderColor: '#BFDBFE',
+                borderColor: isDark ? 'rgba(96,165,250,0.28)' : '#BFDBFE',
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
@@ -1215,14 +1337,28 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               onPress={() => setShowQuickModal(true)}
               activeOpacity={0.88}
             >
-              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#2563EB', alignItems: 'center', justifyContent: 'center' }}>
-                <SetuIcon name="zap" size={18} color="#FFFFFF" />
+              <View style={{ position: 'relative', width: 38, height: 38, borderRadius: 11, backgroundColor: themeColors.trustBlue, alignItems: 'center', justifyContent: 'center' }}>
+                <SetuIcon name="zap" size={18} color="#FFFFFF" animated="bolt" />
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: -2,
+                    right: -2,
+                    width: 9,
+                    height: 9,
+                    borderRadius: 5,
+                    backgroundColor: themeColors.danger,
+                    borderWidth: 1.5,
+                    borderColor: '#FFFFFF',
+                    ...(Platform.OS === 'web' ? ({ animation: 'setuPulseDot 1.6s ease-in-out infinite' } as any) : null),
+                  }}
+                />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }}>
                   {tr('15 मिनट विज़िट', 'Quick 15m Visit', 'Quick 15m Visit')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: '#1E40AF', fontWeight: '600' }} numberOfLines={1}>
+                <Text style={{ fontSize: 10.5, color: isDark ? '#93C5FD' : '#1E40AF', fontWeight: '600' }} numberOfLines={1}>
                   {tr('तुरंत कारीगर बुलाएं', 'Urgent ₹199 visit', 'Turant karigar bulayein')}
                 </Text>
               </View>
@@ -1237,59 +1373,73 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  backgroundColor: '#F8FAFC',
+                  backgroundColor: themeColors.surfaceAlt,
                   borderWidth: 1,
-                  borderColor: '#E2E8F0',
+                  borderColor: themeColors.cardBorder,
                   paddingHorizontal: 11,
-                  paddingVertical: 7,
+                  paddingVertical: 8,
                   borderRadius: 10,
                 }}
                 onPress={() => setShowToolsRow((v) => !v)}
                 activeOpacity={0.85}
               >
-                <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#334155' }}>
+                <Text style={{ fontSize: 11.5, fontWeight: '700', color: themeColors.text }}>
                   {tr(
                     `अन्य सुविधाएं (कार्ट ${supplyCart.reduce((s, i) => s + i.qty, 0)} • सहेजे गए ${favouriteIds.length})`,
                     `More Options (Bids • Cart ${supplyCart.reduce((s, i) => s + i.qty, 0)} • Saved ${favouriteIds.length})`,
                     `Aur Options (Bids • Cart ${supplyCart.reduce((s, i) => s + i.qty, 0)} • Saved ${favouriteIds.length})`
                   )}
                 </Text>
-                <Ionicons name={showToolsRow ? 'chevron-up' : 'chevron-down'} size={15} color="#64748B" />
+                <Ionicons name={showToolsRow ? 'chevron-up' : 'chevron-down'} size={15} color={themeColors.textMuted} />
               </TouchableOpacity>
             )}
 
             {(isTabletOrDesktop || showToolsRow) && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: isTabletOrDesktop ? 0 : 6 }}>
                 <TouchableOpacity
-                  style={{ backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}
+                  style={{
+                    backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(96,165,250,0.35)' : '#BFDBFE',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 10,
+                  }}
                   onPress={() => setShowJobBidsModal(true)}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#1D4ED8' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>
                     📢 {tr('मल्टी-बिड जॉब व कोटेशन', 'Open Jobs & Multi-Bids', 'Open Jobs & Bids')}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10 }}
+                  style={{
+                    backgroundColor: isDark ? 'rgba(34,197,94,0.14)' : '#ECFDF5',
+                    borderWidth: 1,
+                    borderColor: isDark ? 'rgba(74,222,128,0.35)' : '#A7F3D0',
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 10,
+                  }}
                   onPress={() => setShowSupplyCartModal(true)}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#047857' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.verified }}>
                     🛒 {tr(`सामग्री कार्ट (${supplyCart.reduce((s, i) => s + i.qty, 0)})`, `Supply Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`, `Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`)}
                   </Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   style={{
-                    backgroundColor: showSavedOnly ? '#FFE4E6' : '#F8FAFC',
+                    backgroundColor: showSavedOnly ? (isDark ? 'rgba(239,68,68,0.22)' : '#FFE4E6') : themeColors.surfaceAlt,
                     borderWidth: 1,
-                    borderColor: showSavedOnly ? '#F43F5E' : '#CBD5E1',
+                    borderColor: showSavedOnly ? themeColors.danger : themeColors.cardBorder,
                     paddingHorizontal: 10,
                     paddingVertical: 6,
                     borderRadius: 10,
                   }}
                   onPress={() => setShowSavedOnly((v) => !v)}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: showSavedOnly ? '#BE123C' : '#334155' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: showSavedOnly ? themeColors.danger : themeColors.text }}>
                     ❤️ {tr(`सहेजे गए (${favouriteIds.length})`, `Saved (${favouriteIds.length})`, `Saved (${favouriteIds.length})`)}
                   </Text>
                 </TouchableOpacity>
@@ -1344,9 +1494,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <Text style={{ color: '#CBD5E1', fontSize: 11.5, lineHeight: 16 }}>
                 {tr(
-                  'भवन निर्माण, इंटीरियर, शादी-इवेंट, सोलर, फैक्ट्री, व थर्ड-पार्टी क्वालिटी ऑडिट / फील्ड रिसर्च प्रोजेक्ट — सर्वे से हैंडओवर तक।',
-                  'Houses, Interiors, Weddings, Solar, Industrial PEB & Quality Audits — full scope & transparent quotes.',
-                  'Ghar nirman, Interior, Wedding, Solar aur Factory A-to-Z turnkey contracts with fixed milestones.'
+                  'घर, दुकान, इंटीरियर, सोलर, इवेंट व ऑडिट — पूरा ठेका और पारदर्शी रेट।',
+                  'Homes, interiors, solar, events & quality audits — end-to-end contracts.',
+                  'Ghar, interior, solar, event & audit — complete A-to-Z contract.'
                 )}
               </Text>
             </View>
@@ -1365,27 +1515,27 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               {
                 id: 'SERVICES' as const,
                 label: tr(
-                  `👷 कारीगर और सेवाएँ (${SERVICE_CATEGORIES.length} श्रेणियाँ)`,
-                  `👷 Skills & Services (${SERVICE_CATEGORIES.length})`,
-                  `👷 Karigar & Services (${SERVICE_CATEGORIES.length})`
+                  `👷 कारीगर सेवाएँ (${visibleCustomerSkillCategories.length})`,
+                  `👷 Services (${visibleCustomerSkillCategories.length})`,
+                  `👷 Karigar (${visibleCustomerSkillCategories.length})`
                 ),
                 color: '#2563EB',
               },
               {
                 id: 'TURNKEY' as const,
                 label: tr(
-                  `🏢 टर्नकी प्रोजेक्ट A-to-Z (${PROJECT_SERVICE_CATEGORIES.length})`,
-                  `🏢 Turnkey Projects (${PROJECT_SERVICE_CATEGORIES.length})`,
-                  `🏢 Turnkey A-to-Z (${PROJECT_SERVICE_CATEGORIES.length})`
+                  `🏢 टर्नकी प्रोजेक्ट (${visibleCustomerTurnkeyCategories.length})`,
+                  `🏢 Turnkey (${visibleCustomerTurnkeyCategories.length})`,
+                  `🏢 Turnkey (${visibleCustomerTurnkeyCategories.length})`
                 ),
                 color: '#7C3AED',
               },
               {
                 id: 'SUPPLIERS' as const,
                 label: tr(
-                  `🏪 सामग्री सप्लायर (${supplierProfiles.length > 0 ? `${supplierProfiles.length} दुकानें` : `${SUPPLIER_STORE_CATEGORIES.length} श्रेणियाँ`})`,
-                  `🏪 Material Suppliers (${supplierProfiles.length > 0 ? `${supplierProfiles.length} Stores` : `${SUPPLIER_STORE_CATEGORIES.length} Cats`})`,
-                  `🏪 Material Suppliers (${supplierProfiles.length > 0 ? `${supplierProfiles.length} Stores` : `${SUPPLIER_STORE_CATEGORIES.length} Cats`})`
+                  `🏪 मटेरियल स्टोर (${supplierProfiles.length > 0 ? supplierProfiles.length : visibleSupplierCategories.length})`,
+                  `🏪 Suppliers (${supplierProfiles.length > 0 ? supplierProfiles.length : visibleSupplierCategories.length})`,
+                  `🏪 Suppliers (${supplierProfiles.length > 0 ? supplierProfiles.length : visibleSupplierCategories.length})`
                 ),
                 color: '#0F766E',
               },
@@ -1410,15 +1560,15 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                   activeOpacity={0.85}
                   style={{
-                    paddingHorizontal: 13,
-                    paddingVertical: 8,
+                    paddingHorizontal: 14,
+                    paddingVertical: 9,
                     borderRadius: 999,
-                    backgroundColor: active ? tab.color : '#FFFFFF',
+                    backgroundColor: active ? tab.color : themeColors.surface,
                     borderWidth: 1.5,
-                    borderColor: active ? tab.color : '#CBD5E1',
+                    borderColor: active ? tab.color : themeColors.cardBorder,
                   }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : '#1E293B' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
                     {tab.label}
                   </Text>
                 </TouchableOpacity>
@@ -1428,33 +1578,33 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               onPress={() => setShowCategoryModal(true)}
               activeOpacity={0.85}
               style={{
-                paddingHorizontal: 12,
-                paddingVertical: 8,
+                paddingHorizontal: 13,
+                paddingVertical: 9,
                 borderRadius: 999,
-                backgroundColor: '#F1F5F9',
+                backgroundColor: themeColors.surfaceAlt,
                 borderWidth: 1.5,
-                borderColor: '#94A3B8',
+                borderColor: themeColors.cardBorder,
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 4,
+                gap: 5,
               }}
             >
-              <Ionicons name="grid-outline" size={13} color="#0F172A" />
-              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+              <Ionicons name="grid-outline" size={13} color={themeColors.text} />
+              <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
                 {tr('सभी श्रेणियाँ चुनें', 'Category Picker', 'Sabhi Categories')}
               </Text>
             </TouchableOpacity>
           </HorizontalScrollChips>
 
           {marketFlow !== 'SUPPLIERS' && (() => {
-            const activeCatalogList = marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES;
+            const activeCatalogList = marketFlow === 'TURNKEY' ? visibleCustomerTurnkeyCategories : visibleCustomerSkillCategories;
             const catList = [
               {
                 id: 'all',
                 label: tr(
-                  `सभी ${activeCatalogList.length} ${marketFlow === 'TURNKEY' ? 'प्रोजेक्ट समूह' : 'श्रेणियाँ'}`,
-                  `All ${activeCatalogList.length} ${marketFlow === 'TURNKEY' ? 'Project Groups' : 'Categories'}`,
-                  `Sabhi ${activeCatalogList.length} ${marketFlow === 'TURNKEY' ? 'Project Groups' : 'Categories'}`
+                  `सभी (${activeCatalogList.length})`,
+                  `All (${activeCatalogList.length})`,
+                  `Sabhi (${activeCatalogList.length})`
                 ),
                 color: marketFlow === 'TURNKEY' ? '#7C3AED' : COLORS.primary,
                 action: () => {
@@ -1495,15 +1645,26 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           key={cat.id}
                           style={[
                             styles.categoryPill,
+                            { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
                             isActive && {
-                              backgroundColor: cat.color || '#2563EB',
-                              borderColor: cat.color || '#3B82F6',
+                              backgroundColor: cat.color || themeColors.trustBlue,
+                              borderColor: cat.color || themeColors.trustBlue,
+                              transform: [{ scale: 1.04 }],
                             },
                           ]}
                           onPress={cat.action}
                           activeOpacity={0.8}
                         >
-                          <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>
+                          <Text
+                            style={[
+                              styles.categoryPillText,
+                              { color: themeColors.textSecondary },
+                              isActive && {
+                                color: cat.color === COLORS.primary ? '#111827' : '#FFFFFF',
+                                fontWeight: '900',
+                              },
+                            ]}
+                          >
                             {cat.label}
                           </Text>
                         </TouchableOpacity>
@@ -1524,15 +1685,26 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           key={cat.id}
                           style={[
                             styles.categoryPill,
+                            { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
                             isActive && {
-                              backgroundColor: cat.color || '#2563EB',
-                              borderColor: cat.color || '#3B82F6',
+                              backgroundColor: cat.color || themeColors.trustBlue,
+                              borderColor: cat.color || themeColors.trustBlue,
+                              transform: [{ scale: 1.04 }],
                             },
                           ]}
                           onPress={cat.action}
                           activeOpacity={0.8}
                         >
-                          <Text style={[styles.categoryPillText, isActive && styles.categoryPillTextActive]}>
+                          <Text
+                            style={[
+                              styles.categoryPillText,
+                              { color: themeColors.textSecondary },
+                              isActive && {
+                                color: cat.color === COLORS.primary ? '#111827' : '#FFFFFF',
+                                fontWeight: '900',
+                              },
+                            ]}
+                          >
                             {cat.label}
                           </Text>
                         </TouchableOpacity>
@@ -1549,6 +1721,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     <TouchableOpacity
                       style={[
                         styles.subCategoryPill,
+                        { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
                         !selectedSubCategory && {
                           backgroundColor: activeMainObj.color,
                           borderColor: activeMainObj.color,
@@ -1562,6 +1735,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       <Text
                         style={[
                           styles.subCategoryPillText,
+                          { color: themeColors.textSecondary },
                           !selectedSubCategory && { color: '#FFFFFF', fontWeight: '800' },
                         ]}
                       >
@@ -1575,6 +1749,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           key={sub.id}
                           style={[
                             styles.subCategoryPill,
+                            { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
                             isSubActive && {
                               backgroundColor: activeMainObj.color,
                               borderColor: activeMainObj.color,
@@ -1588,6 +1763,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           <Text
                             style={[
                               styles.subCategoryPillText,
+                              { color: themeColors.textSecondary },
                               isSubActive && { color: '#FFFFFF', fontWeight: '800' },
                             ]}
                           >
@@ -1599,19 +1775,19 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </HorizontalScrollChips>
                 )}
 
-                {/* Researched India Benchmark Rates, DA Policy & Work-to-Supply Links */}
+                {/* Compact Benchmark Rate Card + Work-to-Supply Links */}
                 {(selectedSubCategory || activeMainObj) && (
                   <View
                     style={{
                       marginTop: 10,
-                      backgroundColor: '#F8FAFC',
-                      borderWidth: 1.5,
-                      borderColor: '#CBD5E1',
+                      backgroundColor: themeColors.surfaceAlt,
+                      borderWidth: 1,
+                      borderColor: themeColors.cardBorder,
                       borderRadius: 12,
                       padding: 12,
                     }}
                   >
-                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A' }}>
+                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: themeColors.text }}>
                       {selectedSubCategory
                         ? language === 'hi'
                           ? selectedSubCategory.nameHi
@@ -1621,26 +1797,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         : activeMainObj?.nameEn}
                     </Text>
                     {Boolean(selectedSubCategory?.rateRangeHi || activeMainObj?.rateModelSummaryHi) && (
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0369A1', marginTop: 4 }}>
-                        {tr('मानक भारतीय दरें:', 'India Benchmark Rates:', 'Standard India Rates:')}{' '}
+                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.trustBlue, marginTop: 4 }}>
+                        {tr('अनुमानित दर:', 'Est. Rate:', 'Approx Rate:')}{' '}
                         {langSafe(selectedSubCategory?.rateRangeHi || activeMainObj?.rateModelSummaryHi)}
                       </Text>
                     )}
                     {Boolean(selectedSubCategory?.billingBasisHi) && (
-                      <Text style={{ fontSize: 12, color: '#334155', marginTop: 3, lineHeight: 17 }}>
-                        {tr('बिलिंग आधार:', 'Billing Basis:', 'Billing Basis:')}{' '}
+                      <Text style={{ fontSize: 11.5, color: themeColors.textSecondary, marginTop: 3 }} numberOfLines={2}>
                         {langSafe(selectedSubCategory?.billingBasisHi)}
-                      </Text>
-                    )}
-                    {Boolean(selectedSubCategory?.daNoteHi || activeMainObj?.daPolicyHi) && (
-                      <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 3, lineHeight: 16 }}>
-                        {tr('शर्तें / TA-DA:', 'Terms / TA-DA:', 'Terms / TA-DA:')}{' '}
-                        {langSafe(selectedSubCategory?.daNoteHi || activeMainObj?.daPolicyHi)}
-                      </Text>
-                    )}
-                    {Boolean(selectedSubCategory?.professionalBioHi) && (
-                      <Text style={{ fontSize: 11.5, color: '#0F766E', marginTop: 4, fontWeight: '700' }}>
-                        {langSafe(selectedSubCategory?.professionalBioHi)}
                       </Text>
                     )}
                     {selectedSubCategory && (
@@ -1671,9 +1835,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           ]}
         >
           <View style={styles.marketIndexHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <SetuIcon name="trending-up" size={15} color="#D97706" />
-              <Text style={[styles.marketIndexTitle, { color: themeColors.text }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+              <SetuIcon name="trending-up" size={15} color={themeColors.amber} />
+              <Text style={[styles.marketIndexTitle, { color: themeColors.text, flexShrink: 1 }]}>
                 {tr(
                   `आज का मंडी भाव (शाम 6 बजे तक मान्य) • ${new Date().toLocaleDateString('en-IN')}`,
                   `Today’s Mandi Rate (Valid till 6 PM) • ${new Date().toLocaleDateString('en-IN')}`,
@@ -1683,12 +1847,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
             <TouchableOpacity
               onPress={() => setShowRateSurveyModal(true)}
-              style={{ marginTop: 4, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}
             >
-              <Text style={[styles.marketIndexSub, { color: '#EA580C', fontWeight: '800' }]}>
+              <Text style={[styles.marketIndexSub, { color: themeColors.amber, fontWeight: '800' }]}>
                 {tr('सभी राज्यों के भाव देखें', 'Rate Index', 'All State Rates')}
               </Text>
-              <SetuIcon name="arrow-right" size={13} color="#EA580C" />
+              <SetuIcon name="arrow-right" size={13} color={themeColors.amber} />
             </TouchableOpacity>
           </View>
 
@@ -1697,13 +1861,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               {BHOPAL_MARKET_INDEX.map((item) => (
                 <View
                   key={item.id}
+                  {...web3DCardProps()}
                   style={[
                     styles.marketIndexCard,
-                    { width: isDesktop ? '23.8%' : '48.8%' },
+                    { width: isDesktop ? '23.8%' : '48.8%', backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
                   ]}
                 >
                   <View style={styles.marketIndexTop}>
-                    <Text style={styles.marketIndexItemTitle} numberOfLines={1}>
+                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={1}>
                       {langSafe(item.title, item.titleEn)}
                     </Text>
                     <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
@@ -1713,10 +1878,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     </View>
                   </View>
                   <View style={styles.marketPriceRow}>
-                    <Text style={styles.marketPriceVal}>{item.price}</Text>
-                    <Text style={styles.marketPriceUnit}>/ {langSafe(item.unit, item.unitEn)}</Text>
+                    <Text style={[styles.marketPriceVal, { color: themeColors.text }]}>{item.price}</Text>
+                    <Text style={[styles.marketPriceUnit, { color: themeColors.textMuted }]}>/ {langSafe(item.unit, item.unitEn)}</Text>
                   </View>
-                  <Text style={styles.marketSourceText}>
+                  <Text style={[styles.marketSourceText, { color: themeColors.textMuted }]}>
                     {langSafe(item.verifiedWholesaleMarket, item.verifiedWholesaleMarketEn)}
                   </Text>
                 </View>
@@ -1725,9 +1890,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           ) : (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.marketIndexScroll}>
               {BHOPAL_MARKET_INDEX.map((item) => (
-                <View key={item.id} style={styles.marketIndexCard}>
+                <View key={item.id} {...web3DCardProps()} style={[styles.marketIndexCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
                   <View style={styles.marketIndexTop}>
-                    <Text style={styles.marketIndexItemTitle} numberOfLines={1}>
+                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={1}>
                       {langSafe(item.title, item.titleEn)}
                     </Text>
                     <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
@@ -1737,10 +1902,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     </View>
                   </View>
                   <View style={styles.marketPriceRow}>
-                    <Text style={styles.marketPriceVal}>{item.price}</Text>
-                    <Text style={styles.marketPriceUnit}>/ {langSafe(item.unit, item.unitEn)}</Text>
+                    <Text style={[styles.marketPriceVal, { color: themeColors.text }]}>{item.price}</Text>
+                    <Text style={[styles.marketPriceUnit, { color: themeColors.textMuted }]}>/ {langSafe(item.unit, item.unitEn)}</Text>
                   </View>
-                  <Text style={styles.marketSourceText}>
+                  <Text style={[styles.marketSourceText, { color: themeColors.textMuted }]}>
                     {langSafe(item.verifiedWholesaleMarket, item.verifiedWholesaleMarketEn)}
                   </Text>
                 </View>
@@ -1754,18 +1919,31 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           style={[styles.prosSection, isTabletOrDesktop && { paddingHorizontal: 0, marginTop: 16 }]}
           onLayout={(e) => setProsSectionY(e.nativeEvent.layout.y)}
         >
-          <View style={styles.areaLiveBanner}>
+          <View style={[styles.areaLiveBanner, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
             <View style={styles.areaLiveLeft}>
-              <SetuIcon name="map-pin" size={14} color={COLORS.secondary} />
+              <SetuIcon name="map-pin" size={14} color={themeColors.amber} />
               <Text style={[styles.areaLiveText, { color: themeColors.text }]} numberOfLines={1}>
                 {langSafe(currentLocation.split('•')[0].trim())}
               </Text>
             </View>
-            <TouchableOpacity onPress={onOpenLocationPicker} style={[styles.changeLocBtn, { flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
-              <Text style={styles.changeLocBtnText}>
+            <TouchableOpacity
+              onPress={onOpenLocationPicker}
+              style={[
+                styles.changeLocBtn,
+                {
+                  backgroundColor: themeColors.surfaceAlt,
+                  borderWidth: 1,
+                  borderColor: themeColors.cardBorder,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                },
+              ]}
+            >
+              <Text style={[styles.changeLocBtnText, { color: themeColors.trustBlue }]}>
                 {tr('लोकेशन बदलें', 'Change', 'Change')}
               </Text>
-              <SetuIcon name="arrow-right" size={12} color={COLORS.primary} />
+              <SetuIcon name="arrow-right" size={12} color={themeColors.trustBlue} />
             </TouchableOpacity>
           </View>
 
@@ -1788,19 +1966,19 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   onPress={() => setSelectedTierFilter(tierTab.id)}
                   activeOpacity={0.85}
                   style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
+                    paddingHorizontal: 13,
+                    paddingVertical: 8,
                     borderRadius: 999,
-                    backgroundColor: active ? tierTab.color : '#FFFFFF',
+                    backgroundColor: active ? tierTab.color : themeColors.surface,
                     borderWidth: 1.5,
-                    borderColor: active ? tierTab.color : '#CBD5E1',
+                    borderColor: active ? tierTab.color : themeColors.cardBorder,
                   }}
                 >
                   <Text
                     style={{
                       fontSize: 12,
                       fontWeight: '800',
-                      color: active ? '#FFFFFF' : '#334155',
+                      color: active ? (tierTab.color === COLORS.primary ? '#111827' : '#FFFFFF') : themeColors.textSecondary,
                     }}
                   >
                     {tierTab.label}
@@ -1819,30 +1997,32 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 5,
-                    backgroundColor: showAdvancedFilters ? '#0F172A' : '#FFFFFF',
+                    backgroundColor: showAdvancedFilters ? themeColors.authority : themeColors.surface,
                     borderWidth: 1,
-                    borderColor: showAdvancedFilters ? '#0F172A' : '#CBD5E1',
+                    borderColor: showAdvancedFilters ? themeColors.authority : themeColors.cardBorder,
                     paddingHorizontal: 11,
-                    paddingVertical: 6,
+                    paddingVertical: 7,
                     borderRadius: 16,
                   }}
                   onPress={() => setShowAdvancedFilters((v) => !v)}
                 >
-                  <Ionicons name="options-outline" size={14} color={showAdvancedFilters ? '#FFFFFF' : '#334155'} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: showAdvancedFilters ? '#FFFFFF' : '#334155' }}>
+                  <Ionicons name="options-outline" size={14} color={showAdvancedFilters ? '#FFFFFF' : themeColors.textSecondary} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: showAdvancedFilters ? '#FFFFFF' : themeColors.textSecondary }}>
                     {tr('फ़िल्टर व क्रम', 'Filters & Sort', 'Filters & Sort')}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
+                    paddingHorizontal: 11,
+                    paddingVertical: 7,
                     borderRadius: 16,
-                    backgroundColor: verifiedOnly ? '#047857' : '#F1F5F9',
+                    backgroundColor: verifiedOnly ? themeColors.verified : themeColors.surfaceAlt,
+                    borderWidth: 1,
+                    borderColor: verifiedOnly ? themeColors.verified : themeColors.cardBorder,
                   }}
                   onPress={() => setVerifiedOnly((v) => !v)}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: verifiedOnly ? '#FFFFFF' : '#334155' }}>
+                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: verifiedOnly ? '#FFFFFF' : themeColors.textSecondary }}>
                     ✓ {tr('KYC सत्यापित', 'KYC Verified', 'KYC Verified')}
                   </Text>
                 </TouchableOpacity>
@@ -1858,11 +2038,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       paddingHorizontal: 10,
                       paddingVertical: 5,
                       borderRadius: 16,
-                      backgroundColor: selectedRateType === rt ? '#0F172A' : '#F1F5F9',
+                      borderWidth: 1,
+                      borderColor: selectedRateType === rt ? themeColors.trustBlue : themeColors.cardBorder,
+                      backgroundColor: selectedRateType === rt ? themeColors.trustBlue : themeColors.surfaceAlt,
                     }}
                     onPress={() => setSelectedRateType(rt)}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: selectedRateType === rt ? '#FFFFFF' : '#334155' }}>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: selectedRateType === rt ? '#FFFFFF' : themeColors.textSecondary }}>
                       {rt === 'ALL'
                         ? tr('सभी दरें', 'All Rates', 'All Rates')
                         : rt === 'दिहाड़ी'
@@ -1878,11 +2060,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                     borderRadius: 16,
-                    backgroundColor: availableTodayOnly ? '#0369A1' : '#F1F5F9',
+                    borderWidth: 1,
+                    borderColor: availableTodayOnly ? themeColors.trustBlue : themeColors.cardBorder,
+                    backgroundColor: availableTodayOnly ? themeColors.trustBlue : themeColors.surfaceAlt,
                   }}
                   onPress={() => setAvailableTodayOnly((v) => !v)}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: availableTodayOnly ? '#FFFFFF' : '#334155' }}>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: availableTodayOnly ? '#FFFFFF' : themeColors.textSecondary }}>
                     {tr('आज उपलब्ध', 'Available Today', 'Aaj Available')}
                   </Text>
                 </TouchableOpacity>
@@ -1891,34 +2075,36 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     paddingHorizontal: 10,
                     paddingVertical: 5,
                     borderRadius: 16,
-                    backgroundColor: minRatingFilter >= 4.5 ? '#D97706' : '#F1F5F9',
+                    borderWidth: 1,
+                    borderColor: minRatingFilter >= 4.5 ? themeColors.amber : themeColors.cardBorder,
+                    backgroundColor: minRatingFilter >= 4.5 ? themeColors.amber : themeColors.surfaceAlt,
                   }}
                   onPress={() => setMinRatingFilter((r) => (r >= 4.5 ? 0 : 4.5))}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: minRatingFilter >= 4.5 ? '#FFFFFF' : '#334155' }}>⭐ 4.5+</Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: minRatingFilter >= 4.5 ? '#111827' : themeColors.textSecondary }}>⭐ 4.5+</Text>
                 </TouchableOpacity>
                 <TextInput
                   style={{
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: themeColors.inputBg,
                     borderWidth: 1,
-                    borderColor: '#CBD5E1',
+                    borderColor: themeColors.inputBorder,
                     borderRadius: 14,
                     paddingHorizontal: 9,
                     paddingVertical: 3,
                     fontSize: 11,
                     width: 96,
-                    color: '#0F172A',
+                    color: themeColors.text,
                   }}
                   value={maxPriceFilter}
                   onChangeText={setMaxPriceFilter}
                   keyboardType="numeric"
                   placeholder={tr('अधिकतम ₹', 'Max ₹', 'Max ₹')}
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor={themeColors.textMuted}
                 />
               </ScrollView>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#64748B' }}>{tr('क्रम:', 'Sort:', 'Sort:')}</Text>
+                <Text style={{ fontSize: 11, fontWeight: '800', color: themeColors.textMuted }}>{tr('क्रम:', 'Sort:', 'Sort:')}</Text>
                 {([
                   { id: 'RELEVANCE', label: tr('प्रासंगिक', 'Relevance', 'Relevance') },
                   { id: 'RATING', label: tr('★ उच्च रेटिंग', 'Highest Rated', 'Top Rated') },
@@ -1933,12 +2119,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       paddingVertical: 4,
                       borderRadius: 12,
                       borderWidth: 1,
-                      borderColor: sortBy === sOpt.id ? COLORS.primary : '#CBD5E1',
-                      backgroundColor: sortBy === sOpt.id ? '#EFF6FF' : '#FFFFFF',
+                      borderColor: sortBy === sOpt.id ? themeColors.trustBlue : themeColors.cardBorder,
+                      backgroundColor: sortBy === sOpt.id ? (isDark ? 'rgba(59,130,246,0.18)' : '#EFF6FF') : themeColors.surfaceAlt,
                     }}
                     onPress={() => setSortBy(sOpt.id)}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: sortBy === sOpt.id ? COLORS.primary : '#475569' }}>{sOpt.label}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: sortBy === sOpt.id ? themeColors.trustBlue : themeColors.textSecondary }}>{sOpt.label}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -1983,7 +2169,37 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
           </View>
 
-          {filteredContractors.length === 0 ? (
+          {isCatalogLoading && contractors.length === 0 ? (
+            <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
+              {[1, 2, 3].map((skIdx) => (
+                <View
+                  key={`sk_${skIdx}`}
+                  style={[
+                    {
+                      backgroundColor: themeColors.surface,
+                      borderColor: themeColors.cardBorder,
+                      borderWidth: 1,
+                      borderRadius: 20,
+                      padding: 14,
+                      marginBottom: 14,
+                      gap: 10,
+                    },
+                    proCols > 1 ? { width: proCardWidth as any, marginBottom: 0 } : undefined,
+                  ]}
+                >
+                  <View
+                    style={[
+                      { height: 130, borderRadius: 14, backgroundColor: themeColors.surfaceAlt },
+                      Platform.OS === 'web' ? ({ animation: 'setuPulseDot 1.4s ease-in-out infinite' } as any) : null,
+                    ]}
+                  />
+                  <View style={{ height: 16, width: '65%', borderRadius: 8, backgroundColor: themeColors.surfaceAlt }} />
+                  <View style={{ height: 12, width: '42%', borderRadius: 6, backgroundColor: themeColors.surfaceAlt }} />
+                  <View style={{ height: 44, width: '100%', borderRadius: 10, backgroundColor: themeColors.surfaceAlt }} />
+                </View>
+              ))}
+            </View>
+          ) : filteredContractors.length === 0 ? (
             <View style={[styles.emptyCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
               <SetuIcon name={contractors.length === 0 ? 'hammer' : 'search'} size={34} color={COLORS.primary} />
               <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
@@ -2006,17 +2222,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </Text>
               {contractors.length === 0 ? (
                 <TouchableOpacity
-                  style={[styles.resetBtn, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}
+                  style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }]}
                   onPress={() => setShowPostTaskModal(true)}
                 >
-                  <Text style={styles.resetBtnText}>
+                  <Text style={[styles.resetBtnText, { color: themeColors.goldCtaText, fontWeight: '900', fontSize: 12.5 }]}>
                     {tr('अपना काम व बजट पोस्ट करें', 'Post Job & Budget', 'Job & Budget Post Karein')}
                   </Text>
-                  <SetuIcon name="arrow-right" size={14} color="#FFFFFF" />
+                  <SetuIcon name="arrow-right" size={14} color={themeColors.goldCtaText} />
                 </TouchableOpacity>
               ) : (
                 <TouchableOpacity
-                  style={styles.resetBtn}
+                  style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 }]}
                   onPress={() => {
                     setSearchQuery('');
                     setSelectedNeed('ALL');
@@ -2176,8 +2392,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             });
 
             const selectedSupplyCatObj = getSupplyCategory(selectedSupplyCatId);
-            const totalSupplyGroups = supplyGroups.length;
-            const totalSupplyCategories = supplyGroups.reduce((sum, g) => sum + g.items.length, 0);
+            const totalSupplyCategories = visibleSupplyGroups.reduce((sum, g) => sum + g.items.length, 0);
 
             return (
               <View style={{ marginTop: 22 }}>
@@ -2186,21 +2401,21 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     <Text style={[styles.prosSectionTitle, { color: themeColors.text }]}>
                       {marketFlow === 'SUPPLIERS'
                         ? tr(
-                            `🏪 सामग्री व उपकरण सप्लायर (${matchingSuppliers.length} दुकानें • ${totalSupplyCategories} श्रेणियाँ)`,
-                            `🏪 Material & Equipment Suppliers (${matchingSuppliers.length} Stores • ${totalSupplyCategories} Categories)`,
-                            `🏪 Material & Equipment Suppliers (${matchingSuppliers.length} Stores)`
+                            `🏪 सामग्री सप्लायर (${matchingSuppliers.length} स्टोर)`,
+                            `🏪 Suppliers (${matchingSuppliers.length} Stores)`,
+                            `🏪 Suppliers (${matchingSuppliers.length} Stores)`
                           )
                         : tr(
-                            '🏪 इस काम से जुड़े सप्लायर व कच्चा माल',
-                            '🏪 Linked Materials & Supplier Stock',
-                            '🏪 Is Kaam Se Jude Suppliers & Samaan'
+                            '🏪 जुड़े हुए मटेरियल सप्लायर',
+                            '🏪 Linked Suppliers',
+                            '🏪 Jude Hue Suppliers'
                           )}
                     </Text>
                     <Text style={[styles.prosSectionSub, { color: themeColors.textMuted }]}>
                       {tr(
-                        `श्रेणियाँ: ${totalSupplyCategories} • उपलब्ध सप्लायर दुकानें: ${matchingSuppliers.length} • सूचीबद्ध आइटम: ${visibleMaterials.length} (दर न होने पर "भाव पूछें")`,
-                        `${totalSupplyCategories} supply categories • ${matchingSuppliers.length} available seller(s) • ${visibleMaterials.length} item(s) ("Ask Rate" when unpriced)`,
-                        `${totalSupplyCategories} categories • ${matchingSuppliers.length} available dukaanein • ${visibleMaterials.length} items ("Bhav Puchhein")`
+                        `${totalSupplyCategories} श्रेणियाँ • ${matchingSuppliers.length} स्टोर • ${visibleMaterials.length} आइटम`,
+                        `${totalSupplyCategories} categories • ${matchingSuppliers.length} stores • ${visibleMaterials.length} items`,
+                        `${totalSupplyCategories} categories • ${matchingSuppliers.length} stores • ${visibleMaterials.length} items`
                       )}
                     </Text>
                   </View>
@@ -2212,16 +2427,17 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     onChange={setSelectedSupplyCatId}
                     isEn={language === 'en'}
                     language={language}
+                    groups={visibleSupplyGroups}
                   />
                 )}
 
                 {marketFlow === 'SUPPLIERS' && matchingSuppliers.length === 0 && visibleMaterials.length === 0 && (
-                  <View style={styles.emptyCard}>
-                    <Ionicons name="storefront-outline" size={32} color="#0F766E" />
-                    <Text style={styles.emptyTitle}>
+                  <View style={[styles.emptyCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
+                    <Ionicons name="storefront-outline" size={32} color={themeColors.verified} />
+                    <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
                       {selectedSupplyCatObj ? (language === 'en' ? selectedSupplyCatObj.nameEn : selectedSupplyCatObj.nameHi) : 'सप्लायर श्रेणी'}
                     </Text>
-                    <Text style={styles.emptySub}>
+                    <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
                       {!showAllSupplierCities && activeSupplyUserCity && supplierProfiles.length > 0
                         ? tr('इस शहर में अभी कोई स्टोर सूचीबद्ध नहीं। नीचे बटन से अन्य शहरों के सप्लायर देख सकते हैं या नया स्टोर रजिस्टर करें।', 'No suppliers matched this city yet. Toggle Show All Cities below to view pan-India stores.', 'Is city me abhi stores kam hain.')
                         : tr('इस श्रेणी में नए स्थानीय स्टोर जुड़ रहे हैं। "पार्टनर बनें" में सप्लायर दुकान रजिस्टर करें।', 'Suppliers are joining this category.', 'Is category me stores jud rahe hain.')}
@@ -2282,26 +2498,26 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           activeOpacity={0.85}
                           style={[
                             {
-                              backgroundColor: '#F0FDFA',
+                              backgroundColor: isDark ? themeColors.surface : '#F0FDFA',
                               borderWidth: 1.5,
-                              borderColor: '#99F6E4',
-                              borderRadius: 12,
-                              padding: 12,
+                              borderColor: isDark ? 'rgba(45, 212, 191, 0.25)' : '#99F6E4',
+                              borderRadius: 16,
+                              padding: 14,
                               marginBottom: 8,
                             },
                             proCols > 1 ? { width: proCardWidth as any, marginBottom: 0 } : undefined,
                           ]}
                         >
-                          <Text style={{ fontSize: 14, fontWeight: '900', color: '#115E59' }}>
+                          <Text style={{ fontSize: 14, fontWeight: '900', color: isDark ? '#5EEAD4' : '#115E59' }}>
                             🏪 {shop.name}
                           </Text>
-                          <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 3 }}>
+                          <Text style={{ fontSize: 11.5, color: themeColors.textMuted, marginTop: 3 }}>
                             📍 {shop.locality}, {shop.city} • {shop.supplyCategoryNameHi || shop.categoryLabel}
                           </Text>
-                          <Text style={{ fontSize: 12, color: '#0F172A', fontWeight: '700', marginTop: 5 }} numberOfLines={2}>
+                          <Text style={{ fontSize: 12, color: themeColors.text, fontWeight: '700', marginTop: 5 }} numberOfLines={2}>
                             {tr('उपलब्ध सामान', 'Available Items', 'Available Items')}: {(shop.itemNames || []).map((nm: string) => langSafe(nm)).join(', ')} ({(shop.itemNames || []).length} {tr('आइटम', 'items', 'items')})
                           </Text>
-                          <Text style={{ fontSize: 11.5, color: '#0F766E', fontWeight: '800', marginTop: 6 }}>
+                          <Text style={{ fontSize: 11.5, color: themeColors.verified, fontWeight: '800', marginTop: 6 }}>
                             {tr('सप्लायर प्रोफाइल खोलें व सामान का भाव पूछें', 'Open Store Profile & Request Quote', 'Store Profile Kholein & Quote Maangein')}
                           </Text>
                         </TouchableOpacity>
@@ -2612,30 +2828,55 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       <FullPageOverlay
         visible={showPostTaskModal}
         onRequestClose={() => setShowPostTaskModal(false)}
-        backgroundColor="#F8FAFC"
+        backgroundColor={themeColors.bg}
         zIndex={1300}
       >
-        <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', backgroundColor: '#FFFFFF', borderRadius: 0 }}>
+        <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', backgroundColor: themeColors.surface, borderRadius: 0 }}>
+          {/* Animated Live Completion Progress Bar */}
+          {(() => {
+            const pct = Math.min(
+              100,
+              Math.round(
+                ((postTaskTitle.trim().length >= 5 ? 1 : 0) +
+                  (Number(postTaskBudget) > 0 ? 1 : 0) +
+                  (postTaskAddress.trim().length > 0 ? 1 : 0)) /
+                  3 *
+                  100
+              ) || 25
+            );
+            return (
+              <View style={{ height: 4, backgroundColor: themeColors.surfaceAlt, width: '100%' }}>
+                <View
+                  style={{
+                    height: 4,
+                    width: `${pct}%` as any,
+                    backgroundColor: themeColors.goldCta,
+                    ...(Platform.OS === 'web' ? ({ transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } as any) : null),
+                  }}
+                />
+              </View>
+            );
+          })()}
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
             <View style={styles.postModalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: '#ECFDF5', alignItems: 'center', justifyContent: 'center' }}>
-                  <SetuIcon name="plus" size={18} color="#059669" />
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: isDark ? 'rgba(34,197,94,0.16)' : '#ECFDF5', alignItems: 'center', justifyContent: 'center' }}>
+                  <SetuIcon name="plus" size={18} color={themeColors.verified} />
                 </View>
-                <Text style={styles.postModalTitle}>
+                <Text style={[styles.postModalTitle, { color: themeColors.text }]}>
                   {tr('अपना काम और बजट पोस्ट करें', 'Post Work & Set Budget', 'Apna Kaam aur Budget Post Karein')}
                 </Text>
               </View>
               <TouchableOpacity
                 onPress={() => setShowPostTaskModal(false)}
                 accessibilityLabel="Close Post Job"
-                style={{ padding: 8, borderRadius: 10, backgroundColor: '#F1F5F9' }}
+                style={{ padding: 8, borderRadius: 10, backgroundColor: themeColors.surfaceAlt }}
               >
-                <SetuIcon name="x" size={20} color="#0F172A" />
+                <SetuIcon name="x" size={20} color={themeColors.text} />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.postModalSub}>
+            <Text style={[styles.postModalSub, { color: themeColors.textMuted }]}>
               {tr(
                 'अपनी जरूरत और बजट बताएं — या माइक से बोलकर 10 सेकंड में फॉर्म भरें:',
                 'Describe your work and budget — or speak into SETU AI Assistant to auto-fill:',
@@ -2728,21 +2969,22 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             />
 
             {/* Work Title */}
-            <Text style={styles.inputFieldLabel}>
+            <Text style={[styles.inputFieldLabel, { color: themeColors.text }]}>
               {tr('काम का विवरण (क्या करवाना है?)', 'Work Description (What needs to be done?)', 'Kaam ka Vivaran')}{' '}
-              <Text style={{ color: '#DC2626', fontWeight: '900' }}>*</Text>
+              <Text style={{ color: themeColors.danger, fontWeight: '900' }}>*</Text>
             </Text>
             <TextInput
               style={[
                 styles.postTextInput,
-                postJobErrors.title && { borderColor: '#DC2626', borderWidth: 1.5 },
+                { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
+                postJobErrors.title && { borderColor: themeColors.danger, borderWidth: 1.5 },
               ]}
               placeholder={tr(
                 'उदा. बेडरूम में 2 अलमारी के हैंडल और 1 नया लॉक लगाना है',
                 'e.g. Install 2 wardrobe handles and 1 main door lock in bedroom',
                 'Jaise: Bedroom me 2 almirah handles aur 1 lock lagwana hai'
               )}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={themeColors.textMuted}
               value={postTaskTitle}
               onChangeText={(v) => {
                 setPostTaskTitle(v);
@@ -2751,7 +2993,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               multiline
             />
             {postJobErrors.title ? (
-              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
+              <Text style={{ color: themeColors.danger, fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
                 {postJobErrors.title}
               </Text>
             ) : null}
@@ -2762,6 +3004,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 selectedMainId={postMainCatId}
                 selectedSubId={postSubCatId}
                 customWorkText={postCustomWork}
+                categories={visibleCustomerSkillCategories}
                 language={language}
                 onChangeMain={(main, defaultSub) => {
                   setPostMainCatId(main.id);
@@ -2777,33 +3020,37 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
 
             {/* Site Location */}
-            <Text style={styles.inputFieldLabel}>
+            <Text style={[styles.inputFieldLabel, { color: themeColors.text }]}>
               {tr('कार्य स्थल का इलाका / पता:', 'Site Locality / Address:', 'Site Location / Address:')}
             </Text>
             <TextInput
-              style={[styles.postTextInput, { minHeight: 40 }]}
+              style={[
+                styles.postTextInput,
+                { minHeight: 40, backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
+              ]}
               placeholder={currentLocation.split('•')[0].trim() || 'MP Nagar, Bhopal'}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={themeColors.textMuted}
               value={postTaskAddress}
               onChangeText={setPostTaskAddress}
             />
 
             {/* Budget Offer */}
-            <Text style={styles.inputFieldLabel}>
+            <Text style={[styles.inputFieldLabel, { color: themeColors.text }]}>
               {tr('आपका अनुमानित बजट ऑफर (₹ कुल लेबर)', 'Estimated Budget Offer (₹ Total)', 'Aapka Estimated Budget (₹)')}{' '}
-              <Text style={{ color: '#DC2626', fontWeight: '900' }}>*</Text>
+              <Text style={{ color: themeColors.danger, fontWeight: '900' }}>*</Text>
             </Text>
             <View
               style={[
                 styles.budgetInputRow,
-                postJobErrors.budget && { borderColor: '#DC2626', borderWidth: 1.5 },
+                { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder },
+                postJobErrors.budget && { borderColor: themeColors.danger, borderWidth: 1.5 },
               ]}
             >
-              <Text style={styles.budgetCurrency}>₹</Text>
+              <Text style={[styles.budgetCurrency, { color: themeColors.verified }]}>₹</Text>
               <TextInput
-                style={styles.budgetInput}
+                style={[styles.budgetInput, { color: themeColors.text }]}
                 placeholder="1500"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={themeColors.textMuted}
                 keyboardType="numeric"
                 value={postTaskBudget}
                 onChangeText={(v) => {
@@ -2811,17 +3058,25 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   if (postJobErrors.budget) setPostJobErrors((p) => ({ ...p, budget: '' }));
                 }}
               />
-              <Text style={styles.budgetUnit}>{tr('कुल बजट', 'Total Budget', 'Total Budget')}</Text>
+              <Text style={[styles.budgetUnit, { color: themeColors.textMuted }]}>{tr('कुल बजट', 'Total Budget', 'Total Budget')}</Text>
             </View>
             {postJobErrors.budget ? (
-              <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
+              <Text style={{ color: themeColors.danger, fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
                 {postJobErrors.budget}
               </Text>
             ) : null}
 
-            <View style={styles.postNoticeBox}>
-              <SetuIcon name="shield-check" size={15} color="#059669" />
-              <Text style={styles.postNoticeText}>
+            <View
+              style={[
+                styles.postNoticeBox,
+                {
+                  backgroundColor: isDark ? 'rgba(34,197,94,0.12)' : '#F0FDF4',
+                  borderColor: isDark ? 'rgba(74,222,128,0.3)' : '#BBF7D0',
+                },
+              ]}
+            >
+              <SetuIcon name="shield-check" size={15} color={themeColors.verified} />
+              <Text style={[styles.postNoticeText, isDark ? { color: '#86EFAC' } : null]}>
                 {tr(
                   '100% फ्री पोस्टिंग: कोई अग्रिम शुल्क नहीं। कारीगर के काम पूरा करने पर ही भुगतान होगा।',
                   '100% Free to post: Zero upfront fee. Pay only upon satisfactory completion.',
@@ -3058,9 +3313,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           </View>
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
             <CascadingCategoryDropdowns
-              selectedMainId={selectedMainCategory !== 'all' ? selectedMainCategory : SERVICE_CATEGORIES[0].id}
-              selectedSubId={selectedSubCategory?.id || SERVICE_CATEGORIES[0].subcategories[0].id}
-              categories={marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES}
+              selectedMainId={selectedMainCategory !== 'all' ? selectedMainCategory : visibleCustomerSkillCategories[0].id}
+              selectedSubId={selectedSubCategory?.id || visibleCustomerSkillCategories[0].subcategories[0].id}
+              categories={marketFlow === 'TURNKEY' ? visibleCustomerTurnkeyCategories : visibleCustomerSkillCategories}
               language={language}
               onChangeMain={(main, defaultSub) => {
                 setSelectedMainCategory(main.id);
@@ -4186,6 +4441,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
     paddingHorizontal: 14,
     marginBottom: 6,
   },

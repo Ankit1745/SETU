@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { parseVoiceOrTextForm, generateStudioBlueprint } = require('./studioBlueprintEngine');
+const { mergeCategoryConfig, buildDefaultCategoryConfig } = require('../shared/categoryPolicy');
 const { buildDeterministicMarketSeed } = (() => {
   try {
     return require('./sampleSeedData');
@@ -637,6 +638,69 @@ function registerAdminExtraRoutes(app, deps) {
       });
     } catch (err) {
       return res.status(500).json({ success: false, error: err?.message || 'Sample seed failed' });
+    }
+  });
+
+  // 5. Public & Admin Partner/Service Category Visibility Rules (Core 9 Active by Default)
+  app.get('/api/config/categories', async (_req, res) => {
+    try {
+      let stored = null;
+      if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+        const doc = await models.PlatformConfig.findOne({ key: 'category_visibility_v1' }).lean();
+        if (doc && doc.value) stored = doc.value;
+      }
+      if (!stored) {
+        const localData = readLocalDb();
+        if (localData?.platformConfig?.categoryRules) {
+          stored = localData.platformConfig.categoryRules;
+        }
+      }
+      const config = stored ? mergeCategoryConfig(stored) : buildDefaultCategoryConfig();
+      return res.json({ success: true, config });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to load category config' });
+    }
+  });
+
+  app.post('/api/admin/config/categories', requireAuth, requireRole('ADMIN'), async (req, res) => {
+    try {
+      const incoming = req.body?.config && typeof req.body.config === 'object' ? req.body.config : req.body;
+      const merged = mergeCategoryConfig({
+        ...(incoming || {}),
+        updatedAt: new Date().toISOString(),
+      });
+
+      if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+        await models.PlatformConfig.updateOne(
+          { key: 'category_visibility_v1' },
+          {
+            $set: {
+              key: 'category_visibility_v1',
+              value: merged,
+              updatedBy: String(req.user?.setuId || req.user?.user || 'ADMIN'),
+              updatedAt: new Date(),
+            },
+          },
+          { upsert: true }
+        );
+      }
+      const localData = readLocalDb();
+      if (!localData.platformConfig || typeof localData.platformConfig !== 'object') {
+        localData.platformConfig = {};
+      }
+      localData.platformConfig.categoryRules = merged;
+      writeLocalDb(localData);
+
+      if (typeof recordAdminAuditFn === 'function') {
+        const visibleCount = Object.values(merged.skills || {}).filter((x) => x.visible).length;
+        await recordAdminAuditFn(req.user, 'CATEGORY_VISIBILITY_SAVED', 'CONFIG', 'category_visibility_v1', {
+          visibleSkillCategories: visibleCount,
+        });
+      }
+
+      return res.json({ success: true, config: merged });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err?.message || 'Failed to save category config' });
     }
   });
 }

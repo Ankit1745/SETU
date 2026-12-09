@@ -6,7 +6,7 @@ import { COLORS } from '../theme/colors';
 import { Language, TRANSLATIONS, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
-import { useTheme } from '../theme/ThemeContext';
+import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
 
 interface ContractorCardProps {
   contractor: Contractor;
@@ -38,7 +38,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
   const rawHeroImage = contractor.portfolioPhotos?.[0]?.imageUrl || '';
   const { isCompactPhone, isTabletOrDesktop } = useResponsive();
   const [heroFailed, setHeroFailed] = React.useState(false);
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [avatarFailed, setAvatarFailed] = React.useState(false);
   const showHeroImage = Boolean(rawHeroImage && rawHeroImage.trim() && !heroFailed);
   const showAvatarImage = Boolean(contractor.avatar && contractor.avatar.trim() && !avatarFailed);
@@ -48,6 +48,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
   return (
     <View style={[styles.cardContainer, containerStyle]}>
       <TouchableOpacity
+        {...web3DCardProps()}
         style={[
           styles.card,
           { backgroundColor: colors.surface, borderColor: colors.cardBorder },
@@ -174,7 +175,25 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                   <Text style={styles.avatarFallbackText}>{initialChar}</Text>
                 </View>
               )}
-              {contractor.available && <View style={styles.onlineDot} />}
+              {contractor.available && (
+                <View style={styles.onlineDot}>
+                  {Platform.OS === 'web' && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: -3,
+                        left: -3,
+                        right: -3,
+                        bottom: -3,
+                        borderRadius: 99,
+                        borderWidth: 2,
+                        borderColor: '#22C55E',
+                        animation: 'setuRadarPing 1.8s cubic-bezier(0,0,0.2,1) infinite',
+                      } as any}
+                    />
+                  )}
+                </View>
+              )}
             </View>
 
             <View style={styles.heroIdentityBox}>
@@ -196,42 +215,42 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
           {/* Quick Stats Badges */}
           <View style={styles.statsBadgesRow}>
             {(contractor.partnerTier === 'TURNKEY_CONTRACTOR' || contractor.category === 'turnkey_builder' || contractor.category === 'project_contract') && (
-              <View style={[styles.statTag, { backgroundColor: '#F5F3FF', borderColor: '#C4B5FD' }]}>
-                <Text style={[styles.statTagText, { color: '#5B21B6', fontWeight: '900' }]}>
+              <View style={[styles.statTag, { backgroundColor: isDark ? 'rgba(139,92,246,0.16)' : '#F5F3FF', borderColor: isDark ? 'rgba(167,139,250,0.3)' : '#C4B5FD' }]}>
+                <Text style={[styles.statTagText, { color: isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '900' }]}>
                   🏢 {language === 'en' ? 'Turnkey Project Contractor' : 'संपूर्ण टर्नकी प्रोजेक्ट'}
                 </Text>
               </View>
             )}
 
             {contractor.includesMaterialSupply && (
-              <View style={[styles.statTag, { backgroundColor: '#FFF7ED', borderColor: '#FED7AA' }]}>
-                <Text style={[styles.statTagText, { color: '#C2410C', fontWeight: '800' }]}>
+              <View style={[styles.statTag, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : '#FFF7ED', borderColor: isDark ? 'rgba(251,191,36,0.3)' : '#FED7AA' }]}>
+                <Text style={[styles.statTagText, { color: isDark ? '#FCD34D' : '#C2410C', fontWeight: '800' }]}>
                   🧱 {language === 'en' ? 'With Material' : 'मटेरियल सहित'}
                 </Text>
               </View>
             )}
 
             {contractor.jobsCompleted > 0 && (
-              <View style={styles.statTag}>
-                <Ionicons name="briefcase-outline" size={12} color={COLORS.primary} />
-                <Text style={styles.statTagText}>
+              <View style={[styles.statTag, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}>
+                <Ionicons name="briefcase-outline" size={12} color={colors.accent} />
+                <Text style={[styles.statTagText, { color: colors.textSecondary }]}>
                   {contractor.jobsCompleted}+ {language === 'hi' ? 'काम पूरे' : 'jobs done'}
                 </Text>
               </View>
             )}
 
             {contractor.experienceYears > 0 && (
-              <View style={styles.statTag}>
-                <Ionicons name="ribbon-outline" size={12} color="#D97706" />
-                <Text style={styles.statTagText}>
+              <View style={[styles.statTag, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}>
+                <Ionicons name="ribbon-outline" size={12} color={colors.amber} />
+                <Text style={[styles.statTagText, { color: colors.textSecondary }]}>
                   {contractor.experienceYears} {language === 'hi' ? 'वर्ष अनुभव' : 'yrs exp'}
                 </Text>
               </View>
             )}
 
             {contractor.verified && (
-              <View style={[styles.statTag, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
-                <Text style={[styles.statTagText, { color: '#16A34A', fontWeight: '800' }]}>
+              <View style={[styles.statTag, { backgroundColor: isDark ? 'rgba(34,197,94,0.16)' : '#F0FDF4', borderColor: isDark ? 'rgba(74,222,128,0.3)' : '#BBF7D0' }]}>
+                <Text style={[styles.statTagText, { color: colors.verified, fontWeight: '800' }]}>
                   {language === 'hi' ? '✓ पहचान सत्यापित' : '✓ ID Verified'}
                 </Text>
               </View>
@@ -245,28 +264,28 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
           )}
 
           {/* 3. CONTRACTOR'S OWN RATE (Clear & Prominent) */}
-          <View style={styles.ownRateContainer}>
+          <View style={[styles.ownRateContainer, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}>
             <View style={styles.ownRateHeader}>
-              <Ionicons name="pricetag" size={14} color="#D97706" />
-              <Text style={styles.ownRateTitle}>
+              <Ionicons name="pricetag" size={14} color={colors.amber} />
+              <Text style={[styles.ownRateTitle, { color: isDark ? '#FCD34D' : '#B45309' }]}>
                 {language === 'hi' ? 'कारीगर की तय दर (Own Rate):' : "Contractor's Own Rate:"}
               </Text>
             </View>
 
             <View style={styles.ratePillsRow}>
               {contractor.dailyWageRate && contractor.dailyWageRate > 0 ? (
-                <View style={styles.primaryRateBadge}>
-                  <Text style={styles.primaryRateLabel}>{tr('दिहाड़ी:', 'Daily:', 'Dihadi:')}</Text>
-                  <Text style={styles.primaryRateValue}>
+                <View style={[styles.primaryRateBadge, { backgroundColor: isDark ? 'rgba(96,165,250,0.14)' : '#EFF6FF', borderColor: isDark ? 'rgba(96,165,250,0.3)' : '#BFDBFE' }]}>
+                  <Text style={[styles.primaryRateLabel, { color: isDark ? '#93C5FD' : '#1E40AF' }]}>{tr('दिहाड़ी:', 'Daily:', 'Dihadi:')}</Text>
+                  <Text style={[styles.primaryRateValue, { color: isDark ? '#F1F5F9' : '#1E3A8A' }]}>
                     ₹{contractor.dailyWageRate}/{tr('दिन', 'day', 'din')}
                   </Text>
                 </View>
               ) : null}
 
               {contractor.contractUnitRate && contractor.contractUnitRate > 0 ? (
-                <View style={styles.primaryRateBadge}>
-                  <Text style={styles.primaryRateLabel}>{tr('ठेका:', 'Contract:', 'Theka:')}</Text>
-                  <Text style={styles.primaryRateValue}>
+                <View style={[styles.primaryRateBadge, { backgroundColor: isDark ? 'rgba(96,165,250,0.14)' : '#EFF6FF', borderColor: isDark ? 'rgba(96,165,250,0.3)' : '#BFDBFE' }]}>
+                  <Text style={[styles.primaryRateLabel, { color: isDark ? '#93C5FD' : '#1E40AF' }]}>{tr('ठेका:', 'Contract:', 'Theka:')}</Text>
+                  <Text style={[styles.primaryRateValue, { color: isDark ? '#F1F5F9' : '#1E3A8A' }]}>
                     ₹{contractor.contractUnitRate} {language === 'en' ? transliterateDevanagariToHinglish(contractor.unitLabel || '') : contractor.unitLabel}
                   </Text>
                 </View>
@@ -304,15 +323,15 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                   <View
                     key={idx}
                     style={{
-                      backgroundColor: '#F8FAFC',
+                      backgroundColor: colors.surface,
                       borderWidth: 1,
-                      borderColor: '#E2E8F0',
-                      borderRadius: 5,
+                      borderColor: colors.cardBorder,
+                      borderRadius: 6,
                       paddingHorizontal: 6,
                       paddingVertical: 2,
                     }}
                   >
-                    <Text style={{ fontSize: 9.5, color: '#334155', fontWeight: '700' }} numberOfLines={1}>
+                    <Text style={{ fontSize: 9.5, color: colors.textSecondary, fontWeight: '700' }} numberOfLines={1}>
                       {rc.title}: {rc.rate}
                     </Text>
                   </View>
@@ -324,22 +343,29 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
           {/* 4. ACTION BUTTONS: PROFILES & BOOK */}
           <View style={[styles.actionButtonsRow, isCompactPhone && { flexWrap: 'wrap', gap: 6 }]}>
             <TouchableOpacity
-              style={[styles.viewProfileBtn, isCompactPhone && { flex: 1, justifyContent: 'center', minWidth: '48%' }]}
+              style={[
+                styles.viewProfileBtn,
+                { backgroundColor: isDark ? 'rgba(96,165,250,0.14)' : '#EFF6FF', borderColor: isDark ? 'rgba(96,165,250,0.3)' : '#BFDBFE' },
+                isCompactPhone && { flex: 1, justifyContent: 'center', minWidth: '48%' },
+              ]}
               onPress={() => onViewProfilePress(contractor)}
               activeOpacity={0.8}
             >
-              <Ionicons name="eye-outline" size={15} color="#1E40AF" />
-              <Text style={styles.viewProfileBtnText} numberOfLines={1}>
+              <Ionicons name="eye-outline" size={15} color={colors.trustBlue} />
+              <Text style={[styles.viewProfileBtnText, { color: colors.trustBlue }]} numberOfLines={1}>
                 {tr('प्रोफाइल देखें', 'View Profile', 'Profile Dekhein')}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.callActionButton}
+              style={[
+                styles.callActionButton,
+                { backgroundColor: isDark ? colors.surfaceAlt : '#EFF6FF', borderColor: isDark ? colors.cardBorder : '#BFDBFE' },
+              ]}
               onPress={() => onCallPress(contractor)}
               activeOpacity={0.8}
             >
-              <Ionicons name="call" size={14} color={COLORS.primary} />
+              <Ionicons name="call" size={15} color={colors.trustBlue} />
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -372,12 +398,21 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.bookActionButton, isCompactPhone && { minWidth: '100%' }]}
+              {...web3DCtaProps()}
+              style={[
+                styles.bookActionButton,
+                {
+                  backgroundColor: colors.goldCta,
+                  borderBottomWidth: 3,
+                  borderBottomColor: '#CA8A04',
+                },
+                isCompactPhone && { minWidth: '100%' },
+              ]}
               onPress={() => onBookPress(contractor)}
               activeOpacity={0.85}
             >
-              <MaterialIcons name="event-available" size={16} color="#FFFFFF" />
-              <Text style={styles.bookActionText} numberOfLines={1}>
+              <MaterialIcons name="event-available" size={16} color={colors.goldCtaText} />
+              <Text style={[styles.bookActionText, { color: colors.goldCtaText }]} numberOfLines={1}>
                 {language === 'en'
                   ? (contractor.category === 'project_contract' ? 'Request Quote' : 'Quote / Book')
                   : language === 'hinglish'

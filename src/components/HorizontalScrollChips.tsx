@@ -8,6 +8,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme, webSnapScrollProps } from '../theme/ThemeContext';
 
 interface HorizontalScrollChipsProps {
   children: React.ReactNode;
@@ -26,8 +27,10 @@ export const HorizontalScrollChips: React.FC<HorizontalScrollChipsProps> = ({
   contentContainerStyle,
   containerStyle,
   stepPx = 220,
-  arrowColor = '#0F172A',
+  arrowColor,
 }) => {
+  const { colors } = useTheme();
+  const effectiveArrowColor = arrowColor || colors.text;
   const scrollRef = useRef<any>(null);
   const [scrollX, setScrollX] = useState(0);
   const [viewportW, setViewportW] = useState(0);
@@ -66,17 +69,18 @@ export const HorizontalScrollChips: React.FC<HorizontalScrollChipsProps> = ({
       {canScrollLeft && (
         <TouchableOpacity
           onPress={() => scrollBy(-stepPx)}
-          style={styles.arrowBtn}
+          style={[styles.arrowBtn, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
           accessibilityLabel="Scroll categories left"
           activeOpacity={0.85}
         >
-          <Ionicons name="chevron-back" size={16} color={arrowColor} />
+          <Ionicons name="chevron-back" size={16} color={effectiveArrowColor} />
         </TouchableOpacity>
       )}
 
       <ScrollView
         ref={scrollRef}
         horizontal
+        {...webSnapScrollProps()}
         style={styles.scrollArea}
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -98,11 +102,11 @@ export const HorizontalScrollChips: React.FC<HorizontalScrollChipsProps> = ({
       {canScrollRight && (
         <TouchableOpacity
           onPress={() => scrollBy(stepPx)}
-          style={styles.arrowBtn}
+          style={[styles.arrowBtn, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
           accessibilityLabel="Scroll categories right"
           activeOpacity={0.85}
         >
-          <Ionicons name="chevron-forward" size={16} color={arrowColor} />
+          <Ionicons name="chevron-forward" size={16} color={effectiveArrowColor} />
         </TouchableOpacity>
       )}
     </View>

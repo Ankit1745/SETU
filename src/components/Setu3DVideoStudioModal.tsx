@@ -32,6 +32,7 @@ interface Setu3DVideoStudioModalProps {
   currentLocation?: string;
   initialPhotoBase64?: string;
   initialPrompt?: string;
+  initialSourceMode?: 'photo' | 'video_call' | 'size';
   onPostDesignAsJob?: (prefill: { title: string; description: string; budget: number; categoryId?: string }) => void;
 }
 
@@ -114,10 +115,11 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   currentLocation = 'Bhopal',
   initialPhotoBase64,
   initialPrompt,
+  initialSourceMode,
   onPostDesignAsJob,
 }) => {
   const { isSplitDesktop } = useResponsive();
-  const [sourceMode, setSourceMode] = useState<StudioSourceMode>(initialPhotoBase64 ? 'photo' : 'photo');
+  const [sourceMode, setSourceMode] = useState<StudioSourceMode>(initialSourceMode || 'photo');
   const [mode, setMode] = useState<StudioModelMode>('room_interior');
   const [unitMode, setUnitMode] = useState<'ft' | 'm'>('ft');
   const [widthInput, setWidthInput] = useState('12');
@@ -317,47 +319,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     img.src = sitePhotoUri;
   }, [sitePhotoUri]);
 
-  // Sync incoming photo/prompt from SETU AI Studio chat if passed (reset stale photo when opened clean)
-  useEffect(() => {
-    if (!visible) {
-      stopNarrationAudio();
-      const closeTimer = setTimeout(() => {
-        stopCameraStream();
-      }, 0);
-      return () => clearTimeout(closeTimer);
-    }
-    const timer = setTimeout(() => {
-      if (initialPhotoBase64) {
-        setSitePhotoUri(initialPhotoBase64);
-        setUserGoalText(initialPrompt || '');
-        setSourceMode('photo');
-        void generateForCurrentInputs({ photoOverride: initialPhotoBase64, promptOverride: initialPrompt || '', autoPlay: true });
-      } else if (initialPrompt) {
-        setSitePhotoUri('');
-        setUserGoalText(initialPrompt);
-        setSourceMode('size');
-        void generateForCurrentInputs({ photoOverride: '', promptOverride: initialPrompt, autoPlay: true });
-      } else {
-        setSitePhotoUri('');
-        setUserGoalText('');
-        void generateForCurrentInputs({ photoOverride: '', promptOverride: '', autoPlay: true });
-      }
-    }, 0);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, initialPhotoBase64, initialPrompt]);
-
-  const handlePickPhoto = async (useCamera: boolean) => {
-    const picked = useCamera ? await capturePhotoFromCamera() : await pickImageFromGallery();
-    if (picked) {
-      const uri = picked.base64 || picked.uri;
-      setSitePhotoUri(uri);
-      setSourceMode('photo');
-      void generateForCurrentInputs({ photoOverride: uri, autoPlay: true });
-    }
-  };
-
-  const handleStartLiveVideoCall = async () => {
+  const handleStartLiveVideoCall = useCallback(async () => {
     setSourceMode('video_call');
     setVideoCallError('');
     if (Platform.OS !== 'web' || typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
@@ -394,6 +356,51 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
             'Camera allow karein ya photo upload karein.'
           )
       );
+    }
+  }, [language]);
+
+  // Sync incoming photo/prompt from SETU AI Studio chat if passed (reset stale photo when opened clean)
+  useEffect(() => {
+    if (!visible) {
+      stopNarrationAudio();
+      const closeTimer = setTimeout(() => {
+        stopCameraStream();
+      }, 0);
+      return () => clearTimeout(closeTimer);
+    }
+    const timer = setTimeout(() => {
+      if (initialSourceMode === 'video_call') {
+        void handleStartLiveVideoCall();
+        return;
+      }
+      if (initialPhotoBase64) {
+        setSitePhotoUri(initialPhotoBase64);
+        setUserGoalText(initialPrompt || '');
+        setSourceMode(initialSourceMode || 'photo');
+        void generateForCurrentInputs({ photoOverride: initialPhotoBase64, promptOverride: initialPrompt || '', autoPlay: true });
+      } else if (initialPrompt) {
+        setSitePhotoUri('');
+        setUserGoalText(initialPrompt);
+        setSourceMode(initialSourceMode || 'size');
+        void generateForCurrentInputs({ photoOverride: '', promptOverride: initialPrompt, autoPlay: true });
+      } else {
+        setSitePhotoUri('');
+        setUserGoalText('');
+        if (initialSourceMode) setSourceMode(initialSourceMode);
+        void generateForCurrentInputs({ photoOverride: '', promptOverride: '', autoPlay: true });
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, initialPhotoBase64, initialPrompt, initialSourceMode]);
+
+  const handlePickPhoto = async (useCamera: boolean) => {
+    const picked = useCamera ? await capturePhotoFromCamera() : await pickImageFromGallery();
+    if (picked) {
+      const uri = picked.base64 || picked.uri;
+      setSitePhotoUri(uri);
+      setSourceMode('photo');
+      void generateForCurrentInputs({ photoOverride: uri, autoPlay: true });
     }
   };
 

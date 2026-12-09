@@ -4,15 +4,21 @@ import { getSupplyCategory, supplyGroups } from '../data/supplyCatalog';
 import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { PortalDialogBackdrop } from './FullPageOverlay';
 import { SetuIcon } from './SetuIcon';
+import { useTheme } from '../theme/ThemeContext';
+import { useCategoryVisibility } from '../utils/categoryConfigStore';
 
 interface Props {
   value: string;
   onChange: (id: string) => void;
   isEn?: boolean;
   language?: Language;
+  groups?: typeof supplyGroups;
 }
 
-export function SupplyCategoryPicker({ value, onChange, isEn = false, language }: Props) {
+export function SupplyCategoryPicker({ value, onChange, isEn = false, language, groups }: Props) {
+  const { isDark, colors: themeColors } = useTheme();
+  const { visibleSupplyGroups } = useCategoryVisibility();
+  const activeGroups = groups && groups.length > 0 ? groups : visibleSupplyGroups;
   const effectiveLang: Language = language || (isEn ? 'en' : 'hi');
   const [modalOpen, setModalOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
@@ -28,12 +34,12 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language }
     return pickLang(effectiveLang, item.nameHi, enTitle, enTitle);
   };
 
-  const selectedGroup = supplyGroups.find((g) => g.items.some((i) => i.id === value)) || supplyGroups[0];
+  const selectedGroup = activeGroups.find((g) => g.items.some((i) => i.id === value)) || activeGroups[0];
 
   const filteredGroups = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    if (!q) return supplyGroups;
-    return supplyGroups
+    if (!q) return activeGroups;
+    return activeGroups
       .map((grp) => ({
         ...grp,
         items: grp.items.filter((it) =>
@@ -43,28 +49,34 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language }
         ),
       }))
       .filter((grp) => grp.items.length > 0);
-  }, [searchText]);
+  }, [searchText, activeGroups]);
 
   return (
     <View style={styles.root}>
       <TouchableOpacity
-        style={styles.selectorBtn}
+        style={[
+          styles.selectorBtn,
+          {
+            backgroundColor: isDark ? 'rgba(20, 184, 166, 0.14)' : '#F0FDFA',
+            borderColor: themeColors.verified,
+          },
+        ]}
         onPress={() => setModalOpen(true)}
         activeOpacity={0.85}
       >
         <View style={{ flex: 1 }}>
-          <Text style={styles.selectorGroupText} numberOfLines={1}>
+          <Text style={[styles.selectorGroupText, { color: themeColors.verified }]} numberOfLines={1}>
             {renderGroupLabel(selectedGroup)}
           </Text>
-          <Text style={styles.selectorValText} numberOfLines={1}>
+          <Text style={[styles.selectorValText, { color: themeColors.text }]} numberOfLines={1}>
             {category ? renderItemLabel(category) : pickLang(effectiveLang, 'सप्लाई श्रेणी चुनें...', 'Select Supply Category...', 'Category Chunein...')}
           </Text>
         </View>
-        <SetuIcon name="chevron-down" size={16} color="#0F766E" />
+        <SetuIcon name="chevron-down" size={16} color={themeColors.verified} />
       </TouchableOpacity>
 
       {category && (
-        <Text style={styles.hint}>
+        <Text style={[styles.hint, { color: themeColors.textMuted }]}>
           {pickLang(
             effectiveLang,
             category.examplesHi,
@@ -75,22 +87,22 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language }
       )}
 
       <PortalDialogBackdrop visible={modalOpen} onClose={() => setModalOpen(false)} maxWidth={560}>
-        <View style={styles.modalCard}>
+        <View style={[styles.modalCard, { backgroundColor: themeColors.surface, borderWidth: 1, borderColor: themeColors.cardBorder }]}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>
+            <Text style={[styles.modalTitle, { color: themeColors.text }]}>
               {pickLang(effectiveLang, 'सप्लाई व सामग्री श्रेणी चुनें', 'Select Supply Category', 'Supply Category Chunein')}
             </Text>
-            <TouchableOpacity onPress={() => setModalOpen(false)} style={styles.closeBtn}>
-              <SetuIcon name="x" size={18} color="#334155" />
+            <TouchableOpacity onPress={() => setModalOpen(false)} style={[styles.closeBtn, { backgroundColor: themeColors.surfaceAlt }]}>
+              <SetuIcon name="x" size={18} color={themeColors.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.searchBox}>
-            <SetuIcon name="search" size={15} color="#64748B" />
+          <View style={[styles.searchBox, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }]}>
+            <SetuIcon name="search" size={15} color={themeColors.textMuted} />
             <TextInput
-              style={styles.searchInput}
+              style={[styles.searchInput, { color: themeColors.text }]}
               placeholder={pickLang(effectiveLang, 'सीमेंट, प्लाईवुड, इलेक्ट्रिकल, JCB खोजें...', 'Search cement, plywood, electrical, tools...', 'Search category...')}
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={themeColors.textMuted}
               value={searchText}
               onChangeText={setSearchText}
             />
@@ -99,13 +111,20 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language }
           <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator>
             {filteredGroups.map((grp) => (
               <View key={grp.id} style={styles.groupBlock}>
-                <Text style={styles.groupHeading}>{renderGroupLabel(grp)}</Text>
+                <Text style={[styles.groupHeading, { color: themeColors.verified }]}>{renderGroupLabel(grp)}</Text>
                 {grp.items.map((item) => {
                   const active = value === item.id;
                   return (
                     <TouchableOpacity
                       key={item.id}
-                      style={[styles.optionRow, active && styles.optionRowActive]}
+                      style={[
+                        styles.optionRow,
+                        { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                        active && {
+                          backgroundColor: isDark ? 'rgba(34, 197, 94, 0.16)' : '#CCFBF1',
+                          borderColor: themeColors.verified,
+                        },
+                      ]}
                       onPress={() => {
                         onChange(item.id);
                         setModalOpen(false);
@@ -113,14 +132,14 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language }
                       }}
                     >
                       <View style={{ flex: 1 }}>
-                        <Text style={[styles.optionTitle, active && styles.optionTitleActive]}>
+                        <Text style={[styles.optionTitle, { color: active ? themeColors.verified : themeColors.text }]}>
                           {renderItemLabel(item)}
                         </Text>
-                        <Text style={styles.optionSub} numberOfLines={1}>
+                        <Text style={[styles.optionSub, { color: themeColors.textMuted }]} numberOfLines={1}>
                           {pickLang(effectiveLang, item.examplesHi, item.examplesEn || item.examplesHi, item.examplesEn || item.examplesHi)}
                         </Text>
                       </View>
-                      {active && <SetuIcon name="check" size={16} color="#0F766E" />}
+                      {active && <SetuIcon name="check" size={16} color={themeColors.verified} />}
                     </TouchableOpacity>
                   );
                 })}

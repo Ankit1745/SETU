@@ -161,7 +161,7 @@ interface SetuAIStudioModalProps {
   onBookContractor: (contractor: Contractor, prefill?: SetuBookingPrefill) => void;
   onFilterCategory: (category: string) => void;
   onOpenBudgetJobPost?: (prefill?: { title?: string; category?: string; budget?: number }) => void;
-  onOpen3DVideoStudio?: (photoBase64?: string, prompt?: string) => void;
+  onOpen3DVideoStudio?: (photoBase64?: string, prompt?: string, sourceMode?: 'photo' | 'video_call' | 'size') => void;
   onOpenPartnerRegistration?: () => void;
   onOpenLocationPicker?: () => void;
   currentUser?: any;
@@ -401,6 +401,19 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   );
   const [showBudgetDrawer, setShowBudgetDrawer] = useState<boolean>(false);
   const [quotePromptMsgId, setQuotePromptMsgId] = useState<string | null>(null);
+
+  // Unified Gemini/ChatGPT-Style Composer Menus & Mode Selector
+  type SetuAiEngineMode = 'AUTO' | 'PHOTO_DOCTOR' | 'COST_BOQ' | 'CREATE_IMAGE' | 'STUDIO_3D' | 'VIDEO_CALL';
+  const [aiEngineMode, setAiEngineMode] = useState<SetuAiEngineMode>('AUTO');
+  const [showPlusMenu, setShowPlusMenu] = useState<boolean>(false);
+  const [showModeDropdown, setShowModeDropdown] = useState<boolean>(false);
+
+  const actorRole: 'CUSTOMER' | 'PARTNER' | 'ADMIN' =
+    currentUser?.role === 'ADMIN'
+      ? 'ADMIN'
+      : currentUser?.role === 'CONTRACTOR' || currentUser?.role === 'VENDOR'
+      ? 'PARTNER'
+      : 'CUSTOMER';
 
   // Built-in "2-Year-Old Easy" Conversational AI Partner Profile Creator
   const [aiOnboardStep, setAiOnboardStep] = useState<'IDLE' | 'CHOOSE_TIER' | 'FILL_DETAILS' | 'DONE'>('IDLE');
@@ -1266,8 +1279,15 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         setCustomBudgetInput(String(parsedTextBudget > 0 ? parsedTextBudget : effectiveBudget));
       }
 
+      const effectiveModePrefix =
+        aiEngineMode === 'PHOTO_DOCTOR' && !/photo|check|problem|leak|फोटो|जांच/i.test(textToSend)
+          ? ''
+          : '';
+      void effectiveModePrefix;
+
       const hasBudgetOrQuoteIntent = Boolean(
         quoteRequested ||
+        aiEngineMode === 'COST_BOQ' ||
         parsedTextBudget > 0 ||
         (nextQuoteDraft.budget && nextQuoteDraft.budget > 0) ||
         nextQuoteDraft.hasExplicitSpec ||
@@ -1473,6 +1493,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
       triggerTextDesignRender,
       speakText,
       currentUser,
+      aiEngineMode,
       guestMsgCount,
       designVersions,
       currentVersionIdx,
@@ -1601,10 +1622,14 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                 <Image source={logoSource} style={styles.headerLogoImg} resizeMode="cover" />
               </View>
               <View style={styles.brandRow}>
-                <Text style={styles.brandName}>SETU</Text>
+                <Text style={styles.brandName}>SETU AI</Text>
                 <View style={styles.expertPill}>
                   <Text style={styles.expertPillText} numberOfLines={1}>
-                    {isEn ? 'Karigar AI' : 'कारीगर AI'}
+                    {actorRole === 'ADMIN'
+                      ? 'Admin AI'
+                      : actorRole === 'PARTNER'
+                      ? isEn ? 'Partner AI' : 'पार्टनर AI'
+                      : isEn ? 'Customer AI' : 'ग्राहक AI'}
                   </Text>
                 </View>
               </View>
@@ -1697,24 +1722,6 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   : pickLang(language, 'बजट सेट', 'Set Budget', 'Budget Set')}
               </Text>
             </TouchableOpacity>
-
-            {onOpen3DVideoStudio && (
-              <TouchableOpacity
-                style={[styles.headerBudgetChip, { backgroundColor: '#EA580C', borderColor: '#FB923C' }]}
-                onPress={() => {
-                  const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
-                  const promptHint = inputText.trim() || sceneContextPrompt || undefined;
-                  onClose();
-                  onOpen3DVideoStudio(photo, promptHint);
-                }}
-                activeOpacity={0.85}
-              >
-                <SetuIcon name="video" size={12} color="#FFFFFF" />
-                <Text style={[styles.headerBudgetText, { color: '#FFFFFF', fontWeight: '800' }]}>
-                  {pickLang(language, 'फोटो / कॉल 3D स्टूडियो', 'Photo / Call 3D', 'Photo / Call 3D')}
-                </Text>
-              </TouchableOpacity>
-            )}
           </View>
         </View>
 
@@ -1865,80 +1872,76 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                 <Image source={logoSource} style={styles.welcomeAvatarImg} resizeMode="cover" />
               </View>
               <Text style={styles.welcomeTitle}>
-                {isEn
-                  ? 'Aapko kya kaam karwana hai? (What work do you need?)'
-                  : 'नमस्ते! आपको क्या काम करवाना है? (Aapko kya kaam karwana hai?)'}
+                {actorRole === 'PARTNER'
+                  ? pickLang(language, 'नमस्ते पार्टनर! क्या मदद चाहिए?', 'Hi Partner! How can SETU AI help?', 'Hi Partner! Kya madad chahiye?')
+                  : actorRole === 'ADMIN'
+                  ? pickLang(language, 'SETU एडमिन AI सहायक', 'SETU Admin AI Assistant', 'SETU Admin AI')
+                  : pickLang(language, 'नमस्ते! आपको क्या काम करवाना है?', 'Hi! What work do you need?', 'Namaste! Kya kaam karwana hai?')}
               </Text>
               <Text style={styles.welcomeSub}>
-                {isEn
-                  ? 'Tell me your room, repair issue, or quote need — one clear step at a time. Upload a photo anytime to inspect or preview real material changes without cropping.'
-                  : 'बताएं — नया काम (किचन, अलमारी, बेड), रेट/बजट कोटेशन, या घर की कोई मरम्मत? एक बार में एक साफ सवाल या अपनी जगह की फोटो भेजकर सही डिज़ाइन व खर्च देखें।'}
+                {pickLang(
+                  language,
+                  'नीचे + बटन से फोटो, वीडियो कॉल, 3D नक्शा या खर्च अनुमान चुनें — या सीधा लिखें।',
+                  'Tap + below for Photo, Video Call, 3D Model or Cost Estimate — or just type.',
+                  'Neeche + se Photo, Video Call, 3D Studio ya Kharch chunein — ya sidhe likhein.'
+                )}
               </Text>
-              <TouchableOpacity
-                style={styles.welcomeVoiceBtn}
-                activeOpacity={0.85}
-                onPress={() =>
-                  speakText(
-                    'welcome_demo',
-                    isEn
-                      ? 'Hello friends! Welcome to our Setu. How may I serve you today? Tell me quickly!'
-                      : 'हेलो दोस्तों, आपका स्वागत है हमारे सेतु पर। मैं आपकी क्या सेवा कर सकता हूँ? जल्दी बताओ।'
-                  )
-                }
-              >
-                <Ionicons
-                  name={speakingMsgId === 'welcome_demo' ? 'stop-circle' : 'mic-circle'}
-                  size={18}
-                  color="#0F172A"
-                />
-                <Text style={styles.welcomeVoiceBtnText}>
-                  {speakingMsgId === 'welcome_demo'
-                    ? isEn
-                      ? 'Stop SETU Voice'
-                      : 'SETU की आवाज़ रोकें'
-                    : isEn
-                    ? 'Hear SETU Mascot Voice'
-                    : 'SETU की आवाज़ सुनें'}
-                </Text>
-              </TouchableOpacity>
 
               <View style={styles.starterStack}>
-                {[
-                  {
-                    icon: '🛏️',
-                    text: isEn
-                      ? 'Need a double bed in ₹30k budget — show instant 3-way quotation & wood options'
-                      : '30k (₹30,000) बजट में नया डबल बेड बनवाना है — पूरा कोटेशन दो',
-                  },
-                  {
-                    icon: '🏢',
-                    text: isEn
-                      ? 'Find A-to-Z Turnkey House / Interior Contractor with materials'
-                      : 'पूरे घर या दुकान का शुरू से अंत (A-to-Z) ठेका करवाना है — ठेकेदार बताओ',
-                  },
-                  {
-                    icon: '☀️',
-                    text: isEn
-                      ? 'Check 3kW Solar Panel / Tubewell / Farming Drip rate & suppliers'
-                      : '3kW सोलर पैनल, बोरवेल या खेती सिंचाई पाइप का रेट और दुकान बताओ',
-                  },
-                  {
-                    icon: '🍳',
-                    text: isEn
-                      ? 'Modular kitchen design with plywood/mica grades & local suppliers'
-                      : 'मॉड्यूलर किचन का डिज़ाइन और सनमाइका-हार्डवेयर सप्लायर दिखाओ',
-                  },
-                  {
-                    icon: '🔧',
-                    text: isEn
-                      ? 'AC / Plumber / Electrician urgent repair & daily rate'
-                      : 'AC सर्विस, नल लीकेज या बिजली रिपेयर का आज का रेट क्या है?',
-                  },
-                ].map((s, idx) => (
+                {(actorRole === 'PARTNER'
+                  ? [
+                      {
+                        icon: '📋',
+                        text: isEn
+                          ? 'Make 3-tier quotation for a 10x8 modular kitchen'
+                          : '10x8 मॉड्यूलर किचन का ग्राहक कोटेशन तैयार करो',
+                      },
+                      {
+                        icon: '🧱',
+                        text: isEn
+                          ? 'Check today Cement, Sand & Plywood Mandi prices'
+                          : 'आज का सीमेंट, रेत और प्लाईवुड मंडी भाव बताओ',
+                      },
+                      {
+                        icon: '📐',
+                        text: isEn
+                          ? 'Open 3D Video Studio to show client design'
+                          : 'ग्राहक को दिखाने के लिए 3D नक्शा व वीडियो बनाओ',
+                        open3d: true,
+                      },
+                    ]
+                  : [
+                      {
+                        icon: '🔧',
+                        text: isEn
+                          ? 'Plumber / Electrician / AC repair rate today'
+                          : 'नल, बिजली या AC रिपेयर का आज का रेट क्या है?',
+                      },
+                      {
+                        icon: '🛏️',
+                        text: isEn
+                          ? '30k budget double bed or wardrobe quotation'
+                          : '₹30,000 बजट में डबल बेड या अलमारी का खर्च बताओ',
+                      },
+                      {
+                        icon: '🏢',
+                        text: isEn
+                          ? 'Full home construction / interior contractor'
+                          : 'पूरे घर निर्माण या रिनोवेशन के लिए ठेकेदार बताओ',
+                      },
+                    ]
+                ).map((s: any, idx) => (
                   <TouchableOpacity
                     key={idx}
                     style={styles.starterChip}
-                    onPress={() => handleSendMessage(s.text)}
+                    onPress={() => {
+                      if (s.open3d && onOpen3DVideoStudio) {
+                        onClose();
+                        onOpen3DVideoStudio(activeSitePhotoBase64 || pendingPhotoBase64 || undefined, s.text, 'photo');
+                      } else {
+                        handleSendMessage(s.text);
+                      }
+                    }}
                     activeOpacity={0.85}
                   >
                     <Text style={styles.starterIcon}>{s.icon}</Text>
@@ -1946,7 +1949,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     <Ionicons name="arrow-forward" size={14} color="#94A3B8" />
                   </TouchableOpacity>
                 ))}
-                {onOpenPartnerRegistration && (
+                {onOpenPartnerRegistration && actorRole !== 'ADMIN' && (
                   <TouchableOpacity
                     style={[styles.starterChip, { borderColor: '#EA580C', backgroundColor: 'rgba(234, 88, 12, 0.14)' }]}
                     onPress={() => {
@@ -1961,9 +1964,9 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     <Text style={[styles.starterText, { color: '#FDBA74', fontWeight: '800' }]}>
                       {pickLang(
                         language,
-                        'कारीगर / कंपनी / सप्लायर ID बनवाएं (AI खुद भरेगा — बेहद आसान)',
-                        'Create Karigar / Company / Supplier Profile with AI (Super Easy)',
-                        'Karigar / Company / Supplier Profile AI Se Banwayein'
+                        'कारीगर / ठेकेदार / सप्लायर ID बनवाएं (AI मदद से)',
+                        'Create Karigar / Contractor / Store ID with AI',
+                        'Karigar / Contractor / Store ID AI Se Banwayein'
                       )}
                     </Text>
                     <Ionicons name="arrow-forward" size={14} color="#FB923C" />
@@ -3312,54 +3315,234 @@ ${itemsText || '• साइट विज़िट पर तय किया �
             </View>
           ) : null}
 
-          <View style={styles.composerRow}>
-            <TouchableOpacity
-              style={styles.mediaIconBtn}
-              onPress={() => handleAttachPhoto('camera')}
-              activeOpacity={0.8}
-              accessibilityLabel="Camera"
-            >
-              <Ionicons name="camera-outline" size={21} color="#E2E8F0" />
-            </TouchableOpacity>
+          {/* Unified Gemini / ChatGPT Style + Attachment Popover Menu */}
+          {showPlusMenu && (
+            <View style={styles.popoverCard}>
+              <Text style={styles.popoverHeading}>
+                {pickLang(language, 'AI टूल्स व मीडिया चुनें', 'SETU AI Tools & Media', 'AI Tools Chunein')}
+              </Text>
+              {[
+                {
+                  id: 'gallery',
+                  icon: 'images-outline' as const,
+                  color: '#38BDF8',
+                  title: pickLang(language, 'फोटो अपलोड करें', 'Add photos & files', 'Photo Upload Karein'),
+                  sub: pickLang(language, 'कमरे या खराबी की तस्वीर चुनें', 'Pick from gallery or device', 'Gallery se photo chunein'),
+                },
+                {
+                  id: 'camera',
+                  icon: 'camera-outline' as const,
+                  color: '#FACC15',
+                  title: pickLang(language, 'कैमरा से फोटो लें', 'Snap live photo', 'Camera Se Photo Lein'),
+                  sub: pickLang(language, 'समस्या या कमरे की तुरंत तस्वीर', 'Instant problem or site scan', 'Turant site photo lein'),
+                },
+                {
+                  id: 'create_image',
+                  icon: 'color-wand-outline' as const,
+                  color: '#A78BFA',
+                  title: pickLang(language, 'AI इमेज / डिज़ाइन बनाएं', 'Create image', 'AI Image Banayein'),
+                  sub: pickLang(language, 'अपनी फोटो या कमरे का नया डिज़ाइन', 'Visualize colors, tiles & furniture', 'Room ya design visualize karein'),
+                },
+                ...(onOpen3DVideoStudio
+                  ? [
+                      {
+                        id: 'video_call',
+                        icon: 'videocam-outline' as const,
+                        color: '#FB923C',
+                        title: pickLang(language, 'लाइव वीडियो कॉल (3D & स्कैन)', 'Live Video Call Studio', 'Live Video Call'),
+                        sub: pickLang(language, 'कैमरा दिखाकर स्टेप-बाय-स्टेप बनवाएं', 'Show room live on camera for 3D', 'Camera dikhakar step-by-step 3D'),
+                      },
+                      {
+                        id: 'studio_3d',
+                        icon: 'cube-outline' as const,
+                        color: '#34D399',
+                        title: pickLang(language, '3D मॉडल व 9:16 वीडियो स्टूडियो', '3D Design & Walkthrough', '3D Model & Video Studio'),
+                        sub: pickLang(language, 'घर/कमरे का 3D नक्शा, खर्च और वीडियो', '3D plot/room timelapse & video export', '3D walkthrough aur video export'),
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'cost_boq',
+                  icon: 'calculator-outline' as const,
+                  color: '#FBBF24',
+                  title: pickLang(language, 'खर्च, रेट व कोटेशन (BOQ)', 'Cost & Rate Estimate', 'Kharch & Rate Estimate'),
+                  sub: pickLang(language, 'लेबर + मटेरियल का पक्का हिसाब', '3-tier quotation & Mandi rates', 'Labor + material ka exact hisaab'),
+                },
+                ...(onOpenPartnerRegistration
+                  ? [
+                      {
+                        id: 'partner_id',
+                        icon: 'person-add-outline' as const,
+                        color: '#2DD4BF',
+                        title: pickLang(language, 'कारीगर / कंपनी ID बनवाएं', 'Partner / Karigar ID Helper', 'Karigar / Company ID Banwayein'),
+                        sub: pickLang(language, 'बोलकर 1 मिनट में प्रोफाइल बनाएं', 'Instant AI voice profile builder', '1 min me AI se ID banayein'),
+                      },
+                    ]
+                  : []),
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={styles.popoverItemRow}
+                  onPress={() => {
+                    setShowPlusMenu(false);
+                    if (item.id === 'gallery') {
+                      void handleAttachPhoto('gallery');
+                    } else if (item.id === 'camera') {
+                      void handleAttachPhoto('camera');
+                    } else if (item.id === 'create_image') {
+                      setAiEngineMode('CREATE_IMAGE');
+                      if (activeSitePhotoBase64 || pendingPhotoBase64 || inputText.trim()) {
+                        void handleSendMessage(
+                          inputText.trim() ||
+                            (isEn
+                              ? 'Create an updated realistic modern design preview for this space'
+                              : 'इस जगह का आधुनिक रियलिस्टिक डिज़ाइन और AI इमेज बनाओ'),
+                          lastSelectedProducts,
+                          Math.floor(Math.random() * 900000) + 100
+                        );
+                      } else {
+                        void handleAttachPhoto('gallery');
+                      }
+                    } else if (item.id === 'video_call' && onOpen3DVideoStudio) {
+                      const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                      const promptHint = inputText.trim() || sceneContextPrompt || undefined;
+                      onClose();
+                      onOpen3DVideoStudio(photo, promptHint, 'video_call');
+                    } else if (item.id === 'studio_3d' && onOpen3DVideoStudio) {
+                      const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                      const promptHint = inputText.trim() || sceneContextPrompt || undefined;
+                      onClose();
+                      onOpen3DVideoStudio(photo, promptHint, 'photo');
+                    } else if (item.id === 'cost_boq') {
+                      setAiEngineMode('COST_BOQ');
+                      setShowBudgetDrawer(true);
+                    } else if (item.id === 'partner_id') {
+                      setAiOnboardStep('CHOOSE_TIER');
+                      scrollToBottom();
+                    }
+                  }}
+                  activeOpacity={0.82}
+                >
+                  <View style={[styles.popoverIconWrap, { backgroundColor: `${item.color}18` }]}>
+                    <Ionicons name={item.icon} size={18} color={item.color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.popoverItemTitle}>{item.title}</Text>
+                    <Text style={styles.popoverItemSub} numberOfLines={1}>{item.sub}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={14} color="#64748B" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
 
-            <TouchableOpacity
-              style={styles.mediaIconBtn}
-              onPress={() => handleAttachPhoto('gallery')}
-              activeOpacity={0.8}
-              accessibilityLabel="Gallery"
-            >
-              <Ionicons name="image-outline" size={21} color="#E2E8F0" />
-            </TouchableOpacity>
+          {/* Unified Gemini-Style Model / Mode Switcher Dropdown */}
+          {showModeDropdown && (
+            <View style={styles.popoverCard}>
+              <Text style={styles.popoverHeading}>
+                {pickLang(language, 'SETU AI मोड चुनें (Switch AI Mode)', 'Choose AI Mode', 'AI Mode Chunein')}
+              </Text>
+              {(
+                [
+                  {
+                    id: 'AUTO' as const,
+                    label: pickLang(language, 'SETU ऑटो स्मार्ट AI', 'SETU Auto Smart', 'SETU Auto Smart'),
+                    badge: pickLang(language, 'सभी काम', 'All-in-One', 'All-in-One'),
+                    color: '#FACC15',
+                  },
+                  {
+                    id: 'PHOTO_DOCTOR' as const,
+                    label: pickLang(language, 'फोटो समस्या डॉक्टर', 'Photo Problem Doctor', 'Photo Doctor'),
+                    badge: pickLang(language, 'मरम्मत/लीक', 'Inspection', 'Inspection'),
+                    color: '#38BDF8',
+                  },
+                  {
+                    id: 'COST_BOQ' as const,
+                    label: pickLang(language, 'खर्च व रेट (BOQ)', 'Cost & Quote BOQ', 'Kharch & BOQ'),
+                    badge: pickLang(language, 'बजट हिसाब', 'Estimates', 'Rates'),
+                    color: '#34D399',
+                  },
+                  {
+                    id: 'CREATE_IMAGE' as const,
+                    label: pickLang(language, 'इमेज / मेकओवर AI', 'Create / Redesign Image', 'Image Design'),
+                    badge: pickLang(language, 'विज़ुअल', 'Visuals', 'Visuals'),
+                    color: '#A78BFA',
+                  },
+                  ...(onOpen3DVideoStudio
+                    ? [
+                        {
+                          id: 'STUDIO_3D' as const,
+                          label: pickLang(language, '3D डिज़ाइन व वीडियो', '3D Home Studio', '3D Video Studio'),
+                          badge: '3D Model',
+                          color: '#FB923C',
+                        },
+                        {
+                          id: 'VIDEO_CALL' as const,
+                          label: pickLang(language, 'लाइव वीडियो कॉल', 'Live Video Call', 'Live Video Call'),
+                          badge: 'Camera',
+                          color: '#F43F5E',
+                        },
+                      ]
+                    : []),
+                ]
+              ).map((mOpt) => {
+                const isAct = aiEngineMode === mOpt.id;
+                return (
+                  <TouchableOpacity
+                    key={mOpt.id}
+                    style={[styles.popoverItemRow, isAct && { backgroundColor: 'rgba(250, 204, 21, 0.1)', borderRadius: 10 }]}
+                    onPress={() => {
+                      setShowModeDropdown(false);
+                      if (mOpt.id === 'STUDIO_3D' && onOpen3DVideoStudio) {
+                        const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                        onClose();
+                        onOpen3DVideoStudio(photo, inputText.trim() || sceneContextPrompt || undefined, 'photo');
+                        return;
+                      }
+                      if (mOpt.id === 'VIDEO_CALL' && onOpen3DVideoStudio) {
+                        const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                        onClose();
+                        onOpen3DVideoStudio(photo, inputText.trim() || sceneContextPrompt || undefined, 'video_call');
+                        return;
+                      }
+                      setAiEngineMode(mOpt.id);
+                    }}
+                    activeOpacity={0.82}
+                  >
+                    <View style={[styles.modeDot, { backgroundColor: mOpt.color }]} />
+                    <Text style={[styles.popoverItemTitle, { flex: 1 }]}>{mOpt.label}</Text>
+                    <Text style={styles.modeBadgeChip}>{mOpt.badge}</Text>
+                    {isAct && <Ionicons name="checkmark" size={16} color="#FACC15" />}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
-            <TouchableOpacity
-              style={[styles.mediaIconBtn, isListening && styles.micListeningBtn]}
-              onPress={handleVoiceInput}
-              activeOpacity={0.8}
-              accessibilityLabel="Voice"
-            >
-              <Ionicons
-                name={isListening ? 'mic' : 'mic-outline'}
-                size={21}
-                color={isListening ? '#FFFFFF' : '#F59E0B'}
-              />
-            </TouchableOpacity>
-
+          {/* Clean ChatGPT / Gemini 2-Row Card Composer */}
+          <View style={styles.geminiComposerShell}>
             <TextInput
               style={styles.composerInput}
               value={inputText}
               onChangeText={setInputText}
               placeholder={
                 isListening
-                  ? isEn
-                    ? 'Listening...'
-                    : 'सुन रहा हूँ, बोलें...'
-                  : isEn
-                  ? 'Type work or repair need...'
-                  : 'काम लिखें या बोलें...'
+                  ? pickLang(language, 'सुन रहा हूँ, बोलें...', 'Listening...', 'Sun raha hoon...')
+                  : aiEngineMode === 'COST_BOQ'
+                  ? pickLang(language, 'काम का साइज या बजट लिखें (जैसे: 12x10 कमरा पेंट व टाइल्स खर्च)...', 'Enter room size or budget for cost BOQ...', 'Size ya budget likhein...')
+                  : aiEngineMode === 'PHOTO_DOCTOR'
+                  ? pickLang(language, '+ से फोटो डालें या समस्या बताएं...', 'Attach photo via + or describe issue...', '+ se photo lagayein ya problem likhein...')
+                  : aiEngineMode === 'CREATE_IMAGE'
+                  ? pickLang(language, 'कैसा डिज़ाइन या रंग बनाना है लिखें...', 'Describe the visual design or color style...', 'Kaisa design banana hai likhein...')
+                  : pickLang(language, 'SETU AI से पूछें — काम, रेट, फोटो या 3D...', 'Ask SETU AI — repair, cost, photo or 3D...', 'SETU AI se poochein — kaam, rate, photo ya 3D...')
               }
-              placeholderTextColor="#64748B"
+              placeholderTextColor="#94A3B8"
               multiline
               maxLength={400}
+              onFocus={() => {
+                setShowPlusMenu(false);
+                setShowModeDropdown(false);
+              }}
               onKeyPress={(e: any) => {
                 if (Platform.OS === 'web' && e?.nativeEvent?.key === 'Enter' && !e?.nativeEvent?.shiftKey) {
                   e.preventDefault?.();
@@ -3369,17 +3552,70 @@ ${itemsText || '• साइट विज़िट पर तय किया �
               onSubmitEditing={() => handleSendMessage()}
             />
 
-            <TouchableOpacity
-              style={[
-                styles.sendBtn,
-                (!inputText.trim() && !pendingPhotoUri) || isLoading ? styles.sendBtnDisabled : null,
-              ]}
-              onPress={() => handleSendMessage()}
-              disabled={(!inputText.trim() && !pendingPhotoUri) || isLoading}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="send" size={17} color="#0F172A" />
-            </TouchableOpacity>
+            <View style={styles.composerToolRow}>
+              <View style={styles.composerLeftTools}>
+                <TouchableOpacity
+                  style={[styles.plusCircleBtn, showPlusMenu && { backgroundColor: '#FACC15' }]}
+                  onPress={() => {
+                    setShowModeDropdown(false);
+                    setShowPlusMenu((v) => !v);
+                  }}
+                  activeOpacity={0.82}
+                  accessibilityLabel="AI Tools and Media Menu"
+                >
+                  <Ionicons name={showPlusMenu ? 'close' : 'add'} size={20} color={showPlusMenu ? '#0F172A' : '#E2E8F0'} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[styles.modeSelectorPill, showModeDropdown && { borderColor: '#FACC15', backgroundColor: '#1E293B' }]}
+                  onPress={() => {
+                    setShowPlusMenu(false);
+                    setShowModeDropdown((v) => !v);
+                  }}
+                  activeOpacity={0.82}
+                  accessibilityLabel="Switch SETU AI Mode"
+                >
+                  <SetuIcon name="sparkles" size={13} color="#FACC15" animated="sparkle" />
+                  <Text style={styles.modeSelectorText} numberOfLines={1}>
+                    {aiEngineMode === 'PHOTO_DOCTOR'
+                      ? pickLang(language, 'फोटो डॉक्टर', 'Photo Doctor', 'Photo Doctor')
+                      : aiEngineMode === 'COST_BOQ'
+                      ? pickLang(language, 'खर्च व रेट', 'Cost BOQ', 'Cost BOQ')
+                      : aiEngineMode === 'CREATE_IMAGE'
+                      ? pickLang(language, 'AI इमेज', 'Create Image', 'AI Image')
+                      : pickLang(language, 'SETU स्मार्ट AI', 'SETU Smart AI', 'SETU Smart AI')}
+                  </Text>
+                  <Ionicons name={showModeDropdown ? 'chevron-up' : 'chevron-down'} size={13} color="#94A3B8" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.composerRightTools}>
+                <TouchableOpacity
+                  style={[styles.mediaIconBtn, isListening && styles.micListeningBtn]}
+                  onPress={handleVoiceInput}
+                  activeOpacity={0.8}
+                  accessibilityLabel="Voice"
+                >
+                  <Ionicons
+                    name={isListening ? 'mic' : 'mic-outline'}
+                    size={19}
+                    color={isListening ? '#FFFFFF' : '#FACC15'}
+                  />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.sendBtn,
+                    (!inputText.trim() && !pendingPhotoUri) || isLoading ? styles.sendBtnDisabled : null,
+                  ]}
+                  onPress={() => handleSendMessage()}
+                  disabled={(!inputText.trim() && !pendingPhotoUri) || isLoading}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="arrow-up" size={18} color="#0F172A" />
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
         </View>
           </KeyboardAvoidingView>
@@ -4163,6 +4399,122 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155',
   },
+  geminiComposerShell: {
+    backgroundColor: '#1E293B',
+    borderRadius: 22,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.25)',
+    gap: 6,
+  },
+  composerToolRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  composerLeftTools: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  composerRightTools: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  plusCircleBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#334155',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeSelectorPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    maxWidth: 185,
+  },
+  modeSelectorText: {
+    color: '#F8FAFC',
+    fontSize: 12,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  popoverCard: {
+    backgroundColor: '#151F32',
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(148, 163, 184, 0.24)',
+    padding: 10,
+    marginBottom: 8,
+    gap: 4,
+    ...Platform.select({
+      web: {
+        boxShadow: '0 -12px 32px rgba(2, 6, 23, 0.55)',
+      },
+    }),
+  },
+  popoverHeading: {
+    color: '#94A3B8',
+    fontSize: 11,
+    fontWeight: '800',
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  popoverItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  popoverIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  popoverItemTitle: {
+    color: '#F1F5F9',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  popoverItemSub: {
+    color: '#94A3B8',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  modeDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  modeBadgeChip: {
+    color: '#94A3B8',
+    fontSize: 10.5,
+    fontWeight: '700',
+    backgroundColor: '#0F172A',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
   mediaIconBtn: {
     width: 30,
     height: 34,
@@ -4174,15 +4526,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#EF4444',
   },
   composerInput: {
-    flex: 1,
+    width: '100%',
     minWidth: 0,
     color: '#FFFFFF',
-    fontSize: 13,
-    lineHeight: 18,
-    minHeight: 36,
-    maxHeight: 84,
-    paddingVertical: 7,
-    paddingHorizontal: 6,
+    fontSize: 13.5,
+    lineHeight: 19,
+    minHeight: 38,
+    maxHeight: 96,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   sendBtn: {
     width: 36,

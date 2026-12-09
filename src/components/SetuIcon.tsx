@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import {
   AlertTriangle,
@@ -250,6 +250,7 @@ interface SetuIconProps {
   color?: string;
   strokeWidth?: number;
   fill?: string;
+  animated?: 'sparkle' | 'bolt' | 'pop' | 'theme';
 }
 
 export const SetuIcon: React.FC<SetuIconProps> = ({
@@ -258,9 +259,33 @@ export const SetuIcon: React.FC<SetuIconProps> = ({
   color = '#0F172A',
   strokeWidth = 2,
   fill = 'none',
+  animated,
 }) => {
   if (Platform.OS === 'web') {
     const LucideComp = WEB_ICONS[name] || Sparkles;
+    if (animated) {
+      const animCss =
+        animated === 'sparkle'
+          ? 'setuSparkleFloat 2.8s ease-in-out infinite'
+          : animated === 'bolt'
+          ? 'setuBoltPulse 2.1s ease-in-out infinite'
+          : animated === 'pop'
+          ? 'setuPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards'
+          : undefined;
+      return (
+        <View
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            ...(animCss ? ({ animation: animCss } as any) : null),
+            ...(animated === 'theme' ? ({ transition: 'transform 0.4s cubic-bezier(0.22, 1, 0.36, 1)' } as any) : null),
+          }}
+        >
+          <LucideComp size={size} color={color} strokeWidth={strokeWidth} fill={fill} />
+        </View>
+      );
+    }
     return <LucideComp size={size} color={color} strokeWidth={strokeWidth} fill={fill} />;
   }
   const featherName = NATIVE_FEATHER_FALLBACK[name] || 'circle';

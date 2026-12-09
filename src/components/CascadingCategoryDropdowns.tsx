@@ -9,6 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 import { PortalDialogBackdrop } from './FullPageOverlay';
@@ -41,6 +42,7 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
   onChangeCustomWork,
   language = 'hi',
 }) => {
+  const { isDark, colors: themeColors } = useTheme();
   const lang: Language = (language === 'en' || language === 'hinglish' ? language : 'hi');
   const [openDropdown, setOpenDropdown] = useState<'MAIN' | 'SUB' | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -87,12 +89,12 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
   return (
     <View style={styles.container}>
       {/* DROPDOWN 1: MAIN CATEGORY */}
-      <Text style={styles.fieldLabel}>
+      <Text style={[styles.fieldLabel, { color: themeColors.text }]}>
         {pickLang(lang, '1. मुख्य श्रेणी (Main Category)', '1. Main Category', '1. Main Category')}
-        <Text style={styles.reqStar}> *</Text>
+        <Text style={[styles.reqStar, { color: themeColors.danger }]}> *</Text>
       </Text>
       <TouchableOpacity
-        style={styles.dropdownBox}
+        style={[styles.dropdownBox, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }]}
         activeOpacity={0.85}
         onPress={() => {
           setSearchTerm('');
@@ -103,23 +105,23 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
           <SetuIcon name="layers" size={17} color={activeMain.color} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.dropdownValuePrimary} numberOfLines={1}>
+          <Text style={[styles.dropdownValuePrimary, { color: themeColors.text }]} numberOfLines={1}>
             {activeMain.number}. {pickLang(lang, activeMain.nameHi, activeMain.nameEn, activeMain.nameEn)}
           </Text>
-          <Text style={styles.dropdownValueSecondary} numberOfLines={1}>
+          <Text style={[styles.dropdownValueSecondary, { color: themeColors.textMuted }]} numberOfLines={1}>
             {pickLang(lang, activeMain.nameEn, `${activeMain.subcategories.length} specialties`, `${activeMain.subcategories.length} specialties`)}
           </Text>
         </View>
-        <SetuIcon name="chevron-down" size={18} color="#64748B" />
+        <SetuIcon name="chevron-down" size={18} color={themeColors.textMuted} />
       </TouchableOpacity>
 
       {/* DROPDOWN 2: SUBCATEGORY */}
-      <Text style={[styles.fieldLabel, { marginTop: 10 }]}>
+      <Text style={[styles.fieldLabel, { marginTop: 10, color: themeColors.text }]}>
         {pickLang(lang, '2. उप-श्रेणी (Subcategory)', '2. Specific Subcategory', '2. Specific Subcategory')}
-        <Text style={styles.reqStar}> *</Text>
+        <Text style={[styles.reqStar, { color: themeColors.danger }]}> *</Text>
       </Text>
       <TouchableOpacity
-        style={styles.dropdownBox}
+        style={[styles.dropdownBox, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }]}
         activeOpacity={0.85}
         onPress={() => {
           setSearchTerm('');
@@ -128,10 +130,10 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
       >
         <View style={[styles.subDot, { backgroundColor: activeMain.color }]} />
         <View style={{ flex: 1 }}>
-          <Text style={styles.dropdownValuePrimary} numberOfLines={1}>
+          <Text style={[styles.dropdownValuePrimary, { color: themeColors.text }]} numberOfLines={1}>
             {pickLang(lang, activeSub.nameHi, activeSub.nameEn, activeSub.nameEn)}
           </Text>
-          <Text style={styles.dropdownValueSecondary} numberOfLines={1}>
+          <Text style={[styles.dropdownValueSecondary, { color: themeColors.textMuted }]} numberOfLines={1}>
             {pickLang(
               lang,
               activeSub.nameEn,
@@ -140,20 +142,20 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
             )}
           </Text>
         </View>
-        <SetuIcon name="chevron-down" size={18} color={COLORS.primary} />
+        <SetuIcon name="chevron-down" size={18} color={themeColors.trustBlue} />
       </TouchableOpacity>
 
       {/* OPTIONAL / MANDATORY CUSTOM SKILL INPUT */}
       {showCustomInput && onChangeCustomWork && (
         <View style={{ marginTop: 10 }}>
-          <Text style={styles.fieldLabel}>
+          <Text style={[styles.fieldLabel, { color: themeColors.text }]}>
             {pickLang(lang, 'अपना सटीक काम / कौशल लिखें', 'Specify Exact Work / Skill', 'Apna Exact Kaam / Skill Likhein')}
-            <Text style={styles.reqStar}> *</Text>
+            <Text style={[styles.reqStar, { color: themeColors.danger }]}> *</Text>
           </Text>
           <TextInput
-            style={styles.customInput}
+            style={[styles.customInput, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
             placeholder={pickLang(lang, 'उदा. सोलर पैनल फिटिंग / टेलर / अन्य विशेष कार्य', 'e.g. Solar Inverter Setup / Tailor / Freelancer', 'Example: Solar Panel Fitting / Tailor')}
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor={themeColors.textMuted}
             value={customWorkText}
             onChangeText={onChangeCustomWork}
           />
@@ -166,7 +168,7 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
         onClose={() => setOpenDropdown(null)}
         maxWidth={560}
       >
-        <View style={[styles.modalCard, { maxHeight: '100%' }]}>
+        <View style={[styles.modalCard, { maxHeight: '100%', backgroundColor: themeColors.surface, borderWidth: 1, borderColor: themeColors.cardBorder }]}>
             <View style={styles.modalHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalTitle}>
@@ -192,23 +194,23 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                   setOpenDropdown(null);
                 }}
               >
-                <SetuIcon name="x" size={18} color="#64748B" />
+                <SetuIcon name="x" size={18} color="#94A3B8" />
               </TouchableOpacity>
             </View>
 
             {/* Quick Filter */}
-            <View style={styles.searchBar}>
-              <SetuIcon name="search" size={16} color="#64748B" />
+            <View style={[styles.searchBar, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }]}>
+              <SetuIcon name="search" size={16} color={themeColors.textMuted} />
               <TextInput
-                style={styles.searchInput}
+                style={[styles.searchInput, { color: themeColors.text }]}
                 placeholder={pickLang(lang, 'श्रेणी या काम खोजें (जैसे: Plumber, Painter)...', 'Search skill or category...', 'Category ya kaam search karein...')}
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor={themeColors.textMuted}
                 value={searchTerm}
                 onChangeText={setSearchTerm}
               />
               {searchTerm.length > 0 && (
                 <TouchableOpacity onPress={() => setSearchTerm('')}>
-                  <SetuIcon name="x" size={15} color="#94A3B8" />
+                  <SetuIcon name="x" size={15} color={themeColors.textMuted} />
                 </TouchableOpacity>
               )}
             </View>
@@ -220,7 +222,14 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                     return (
                       <TouchableOpacity
                         key={main.id}
-                        style={[styles.optionRow, isSelected && styles.optionRowActive]}
+                        style={[
+                          styles.optionRow,
+                          { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                          isSelected && {
+                            backgroundColor: isDark ? 'rgba(59,130,246,0.18)' : '#EFF6FF',
+                            borderColor: themeColors.trustBlue,
+                          },
+                        ]}
                         onPress={() => {
                           onChangeMain(main, main.subcategories[0]);
                           setSearchTerm('');
@@ -231,17 +240,17 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                           <SetuIcon name="layers" size={17} color={main.color} />
                         </View>
                         <View style={{ flex: 1 }}>
-                          <Text style={[styles.optionTitle, isSelected && styles.optionTitleActive]}>
+                          <Text style={[styles.optionTitle, { color: isSelected ? themeColors.trustBlue : themeColors.text }]}>
                             {main.number}. {pickLang(lang, main.nameHi, main.nameEn, main.nameEn)}
                           </Text>
-                          <Text style={styles.optionSub}>
+                          <Text style={[styles.optionSub, { color: themeColors.textMuted }]}>
                             {pickLang(lang, main.nameEn, `${main.subcategories.length} options`, `${main.subcategories.length} options`)}
                           </Text>
                         </View>
                         {isSelected ? (
-                          <SetuIcon name="check-circle" size={19} color={COLORS.primary} />
+                          <SetuIcon name="check-circle" size={19} color={themeColors.trustBlue} />
                         ) : (
-                          <SetuIcon name="chevron-right" size={16} color="#94A3B8" />
+                          <SetuIcon name="chevron-right" size={16} color={themeColors.textMuted} />
                         )}
                       </TouchableOpacity>
                     );
@@ -251,24 +260,31 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                     return (
                       <TouchableOpacity
                         key={sub.id}
-                        style={[styles.optionRow, isSelected && styles.optionRowActive]}
+                        style={[
+                          styles.optionRow,
+                          { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                          isSelected && {
+                            backgroundColor: isDark ? 'rgba(59,130,246,0.18)' : '#EFF6FF',
+                            borderColor: themeColors.trustBlue,
+                          },
+                        ]}
                         onPress={() => {
                           onChangeSub(sub);
                           setOpenDropdown(null);
                         }}
                       >
-                        <View style={[styles.subDot, { backgroundColor: isSelected ? COLORS.primary : activeMain.color }]} />
+                        <View style={[styles.subDot, { backgroundColor: isSelected ? themeColors.trustBlue : activeMain.color }]} />
                         <View style={{ flex: 1 }}>
-                          <Text style={[styles.optionTitle, isSelected && styles.optionTitleActive]}>
+                          <Text style={[styles.optionTitle, { color: isSelected ? themeColors.trustBlue : themeColors.text }]}>
                             {pickLang(lang, sub.nameHi, sub.nameEn, sub.nameEn)}
                           </Text>
                           {Boolean(sub.rateRangeHi) && (
-                            <Text style={[styles.optionSub, { color: '#0369A1', fontWeight: '700', marginTop: 2 }]} numberOfLines={1}>
+                            <Text style={[styles.optionSub, { color: themeColors.trustBlue, fontWeight: '700', marginTop: 2 }]} numberOfLines={1}>
                               {pickLang(lang, sub.rateRangeHi || '', transliterateDevanagariToHinglish(sub.rateRangeHi || ''), transliterateDevanagariToHinglish(sub.rateRangeHi || ''))}
                             </Text>
                           )}
                         </View>
-                        {isSelected && <SetuIcon name="check-circle" size={19} color={COLORS.primary} />}
+                        {isSelected && <SetuIcon name="check-circle" size={19} color={themeColors.trustBlue} />}
                       </TouchableOpacity>
                     );
                   })}

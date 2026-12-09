@@ -10,9 +10,11 @@ import {
   Switch,
   Image,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
 import { Language, pickLang } from '../i18n/translations';
@@ -58,6 +60,7 @@ import {
   resolvePartnerArchetype,
   ARCHETYPE_FORM_SCHEMAS,
 } from '../data/partnerFormProfiles';
+import { useCategoryVisibility } from '../utils/categoryConfigStore';
 
 const PARTNER_DRAFT_KEY = 'setu_partner_reg_draft_v1';
 
@@ -139,6 +142,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   onClose,
   onRegistrationComplete,
 }) => {
+  const { colors: themeColors } = useTheme();
+  const {
+    visibleKarigarCategories,
+    visibleTurnkeyCategories,
+    visibleSupplyGroups,
+  } = useCategoryVisibility();
   const _isEn = language === 'en';
   const resolvedIncomingTier: PartnerTierType =
     initialTier || (initialType === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER');
@@ -179,10 +188,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [tradeLicenseUrl, setTradeLicenseUrl] = useState('');
   const [avatarUrl, setAvatarUrl] = useState(initialMatchedDraft?.avatarUrl || '');
   const [selectedMainCatId, setSelectedMainCatId] = useState<string>(
-    initialMatchedDraft?.selectedMainCatId || SERVICE_CATEGORIES[0].id
+    initialMatchedDraft?.selectedMainCatId && visibleKarigarCategories.some((c) => c.id === initialMatchedDraft.selectedMainCatId)
+      ? initialMatchedDraft.selectedMainCatId
+      : (visibleKarigarCategories[0] || SERVICE_CATEGORIES[0]).id
   );
   const [selectedSubCatId, setSelectedSubCatId] = useState<string>(
-    initialMatchedDraft?.selectedSubCatId || SERVICE_CATEGORIES[0].subcategories[0].id
+    initialMatchedDraft?.selectedSubCatId || (visibleKarigarCategories[0] || SERVICE_CATEGORIES[0]).subcategories[0].id
   );
   const [selectedTurnkeyId, setSelectedTurnkeyId] = useState<string>(
     initialMatchedDraft?.selectedTurnkeyId || TURNKEY_ATOZ_CATEGORIES[0].id
@@ -335,7 +346,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       setQuickServiceEnabled(false);
       setLegalEntityType('SOLE_PROPRIETORSHIP');
     } else if (nextTier === 'SKILLED_WORKER') {
-      const main = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId) || SERVICE_CATEGORIES[0];
+      const main = visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
       const sub = main.subcategories.find((s) => s.id === selectedSubCatId) || main.subcategories[0];
       applySelectedSubcategory(main, sub);
       setIncludesMaterialSupply(false);
@@ -983,13 +994,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   };
 
   return (
-    <FullPageOverlay visible={visible} onRequestClose={handleManualClose} zIndex={9020} backgroundColor="#F8FAFC">
-      <View style={styles.fullPageShell}>
-        <View style={[styles.container, styles.fullPageInner]}>
+    <FullPageOverlay visible={visible} onRequestClose={handleManualClose} zIndex={9020} backgroundColor={themeColors.bg}>
+      <View style={[styles.fullPageShell, { backgroundColor: themeColors.bg }]}>
+        <View style={[styles.container, styles.fullPageInner, { backgroundColor: themeColors.surface }]}>
           {/* Header */}
-          <View style={styles.header}>
+          <View style={[styles.header, { borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={styles.headerTitle}>
+              <Text style={[styles.headerTitle, { color: themeColors.text }]}>
                 {partnerTier === 'TURNKEY_CONTRACTOR'
                   ? pickLang(language, 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी पंजीकरण', 'Turnkey Contractor & Agency Onboarding', 'Turnkey Contractor Onboarding')
                   : partnerTier === 'SUPPLIER'
@@ -1006,12 +1017,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               </Text>
             </View>
             <TouchableOpacity onPress={handleManualClose} style={styles.closeBtn}>
-              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
+              <SetuIcon name="x" size={20} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
           {/* 3-Tier Partner Role Toggle */}
-          <View style={styles.typeToggleRow}>
+          <View style={[styles.typeToggleRow, { backgroundColor: themeColors.surfaceAlt, borderBottomColor: themeColors.cardBorder }]}>
             <TouchableOpacity
               style={[styles.typeBtn, partnerTier === 'SKILLED_WORKER' && styles.typeBtnActive]}
               onPress={() => switchPartnerTier('SKILLED_WORKER', true)}
@@ -1085,12 +1096,16 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             </TouchableOpacity>
           </View>
 
-          {/* Progress Bar */}
-          <View style={styles.progressTrack}>
+          {/* Animated Step Progress Bar */}
+          <View style={[styles.progressTrack, { backgroundColor: themeColors.surfaceMuted }]}>
             <View
               style={[
                 styles.progressBar,
-                { width: `${(currentStep / totalSteps) * 100}%` },
+                {
+                  width: `${(currentStep / totalSteps) * 100}%` as any,
+                  backgroundColor: themeColors.goldCta,
+                  ...(Platform.OS === 'web' ? ({ transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } as any) : null),
+                },
               ]}
             />
           </View>
@@ -1099,7 +1114,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             {submittedSuccessInfo ? (
               <View style={{ paddingVertical: 28, paddingHorizontal: 14, alignItems: 'center', gap: 14 }}>
                 <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: '#DCFCE7', alignItems: 'center', justifyContent: 'center' }}>
-                  <SetuIcon name="check-circle" size={38} color="#15803D" />
+                  <SetuIcon name="check-circle" size={38} color="#15803D" animated="pop" />
                 </View>
                 <Text style={{ fontSize: 20, fontWeight: '900', color: '#0F172A', textAlign: 'center' }}>
                   🎉 {pickLang(language, 'आवेदन सफलतापूर्वक सबमिट हुआ!', 'Application Submitted!', 'Application Submit Ho Gayi!')}
@@ -1143,17 +1158,17 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 <Text style={styles.stepHeader}>
                   {pickLang(
                     language,
-                    'चरण 1: परिचय, कार्य श्रेणी एवं प्रोफाइल प्रकार',
-                    'Step 1: Basic Info & Trade Selection',
-                    'Step 1: Basic Info & Category'
+                    'चरण 1: नाम, मोबाइल व श्रेणी',
+                    'Step 1: Name, Phone & Trade',
+                    'Step 1: Naam, Phone & Category'
                   )}
                 </Text>
                 <Text style={styles.stepHint}>
                   {pickLang(
                     language,
-                    'हर पेशे की अपनी कार्य-प्रणाली होती है — श्रेणी चुनते ही आपका फॉर्म और कोटेशन प्रारूप उसी अनुसार ढल जाएगा।',
-                    'Your quotation fields adapt automatically once you pick your trade category.',
-                    'Category select karte hi aapka quotation format adjust ho jayega.'
+                    'श्रेणी चुनें — बाकी फॉर्म अपने आप सेट हो जाएगा।',
+                    'Pick your work category — fields adjust automatically.',
+                    'Category chunein — form khud adjust ho jayega.'
                   )}
                 </Text>
 
@@ -1399,7 +1414,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       selectedMainId={selectedTurnkeyMainId}
                       selectedSubId={selectedTurnkeyId}
                       customWorkText={customSkillText}
-                      categories={PROJECT_SERVICE_CATEGORIES}
+                      categories={visibleTurnkeyCategories}
                       language={language}
                       onChangeMain={(main, defaultSub) => {
                         setSelectedTurnkeyMainId(main.id);
@@ -1459,10 +1474,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       selectedMainId={selectedMainCatId}
                       selectedSubId={selectedSubCatId}
                       customWorkText={customSkillText}
+                      categories={visibleKarigarCategories}
                       language={language}
                       onChangeMain={(main, defaultSub) => applySelectedSubcategory(main, defaultSub)}
                       onChangeSub={(sub) => {
-                        const main = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId) || SERVICE_CATEGORIES[0];
+                        const main = visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
                         applySelectedSubcategory(main, sub);
                       }}
                       onChangeCustomWork={setCustomSkillText}
@@ -1471,7 +1487,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     {/* Dynamic Multi-Service Chips strictly matched to active Main Category */}
                     {(() => {
                       const activeMainObj =
-                        SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId) || SERVICE_CATEGORIES[0];
+                        visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
                       const dynamicSiblings = (activeMainObj?.subcategories || []).filter(
                         (sub) => sub.id !== selectedSubCatId
                       );
@@ -1586,6 +1602,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       value={vendorCategoryId}
                       onChange={setVendorCategoryId}
                       language={language}
+                      groups={visibleSupplyGroups}
                     />
                   </>
                 )}

@@ -20,7 +20,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 }) => {
   const t = TRANSLATIONS[language];
   const { isDesktop, isTabletOrDesktop } = useResponsive();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   // Desktop (>= 1024px) displays navigation directly in the top Header bar
   if (isDesktop) {
@@ -31,28 +31,44 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     <View
       style={[
         styles.outerWrap,
-        {
-          backgroundColor: colors.bottomBarBg,
-          borderTopColor: colors.headerBorder,
-        },
+        !isTabletOrDesktop && { backgroundColor: 'transparent' },
         isTabletOrDesktop && styles.outerWrapTablet,
       ]}
     >
-      <View style={[styles.container, isTabletOrDesktop && styles.containerTablet]}>
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.bottomBarBg,
+            borderTopColor: colors.glassBorder,
+          },
+          isTabletOrDesktop && [
+            styles.containerTablet,
+            { borderColor: colors.glassBorder },
+          ],
+        ]}
+      >
         {/* 1. Home */}
         <TouchableOpacity
           style={styles.tabItem}
           activeOpacity={0.8}
           onPress={() => onTabPress('home')}
         >
-          <View style={[styles.iconWrap, activeTab === 'home' && styles.iconWrapActive]}>
+          <View style={[styles.iconWrap, activeTab === 'home' && [styles.iconWrapActive, { transform: [{ scale: 1.1 }] }]]}>
             <SetuIcon
               name="home"
               size={19}
-              color={activeTab === 'home' ? '#FFFFFF' : '#94A3B8'}
+              color={activeTab === 'home' ? '#FFFFFF' : colors.textMuted}
             />
           </View>
-          <Text style={[styles.tabLabel, activeTab === 'home' && styles.tabLabelActive]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textMuted },
+              activeTab === 'home' && [styles.tabLabelActive, { color: isDark ? '#FACC15' : '#EA580C' }],
+            ]}
+            numberOfLines={1}
+          >
             {t.navExplore}
           </Text>
         </TouchableOpacity>
@@ -63,14 +79,22 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           activeOpacity={0.8}
           onPress={() => onTabPress('estimator')}
         >
-          <View style={[styles.iconWrap, activeTab === 'estimator' && styles.iconWrapActive]}>
+          <View style={[styles.iconWrap, activeTab === 'estimator' && [styles.iconWrapActive, { transform: [{ scale: 1.1 }] }]]}>
             <SetuIcon
               name="sparkles"
               size={19}
               color={activeTab === 'estimator' ? '#FFFFFF' : '#F59E0B'}
+              animated="sparkle"
             />
           </View>
-          <Text style={[styles.tabLabel, activeTab === 'estimator' && styles.tabLabelActive]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textMuted },
+              activeTab === 'estimator' && [styles.tabLabelActive, { color: isDark ? '#FACC15' : '#EA580C' }],
+            ]}
+            numberOfLines={1}
+          >
             {t.navEstimator}
           </Text>
         </TouchableOpacity>
@@ -81,13 +105,13 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           activeOpacity={0.85}
           onPress={() => onTabPress('post_job')}
         >
-          <View style={[styles.postJobCircle, activeTab === 'post_job' && styles.postJobCircleActive]}>
+          <View style={[styles.postJobCircle, activeTab === 'post_job' && [styles.postJobCircleActive, { transform: [{ scale: 1.1 }] }]]}>
             <SetuIcon name="plus" size={18} color="#FFFFFF" strokeWidth={2.6} />
           </View>
           <Text
             style={[
               styles.tabLabel,
-              { color: activeTab === 'post_job' ? '#FB923C' : '#FDBA74', fontWeight: '800' },
+              { color: activeTab === 'post_job' ? '#EA580C' : isDark ? '#FDBA74' : '#C2410C', fontWeight: '800' },
             ]}
             numberOfLines={1}
           >
@@ -101,14 +125,21 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           activeOpacity={0.8}
           onPress={() => onTabPress('bookings')}
         >
-          <View style={[styles.iconWrap, activeTab === 'bookings' && styles.iconWrapActive]}>
+          <View style={[styles.iconWrap, activeTab === 'bookings' && [styles.iconWrapActive, { transform: [{ scale: 1.1 }] }]]}>
             <SetuIcon
               name="receipt"
               size={19}
-              color={activeTab === 'bookings' ? '#FFFFFF' : '#94A3B8'}
+              color={activeTab === 'bookings' ? '#FFFFFF' : colors.textMuted}
             />
           </View>
-          <Text style={[styles.tabLabel, activeTab === 'bookings' && styles.tabLabelActive]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textMuted },
+              activeTab === 'bookings' && [styles.tabLabelActive, { color: isDark ? '#FACC15' : '#EA580C' }],
+            ]}
+            numberOfLines={1}
+          >
             {pickLang(language, 'बुकिंग्स', 'Bookings', 'Bookings')}
           </Text>
         </TouchableOpacity>
@@ -119,14 +150,21 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           activeOpacity={0.8}
           onPress={() => onTabPress('profile')}
         >
-          <View style={[styles.iconWrap, activeTab === 'profile' && styles.iconWrapActive]}>
+          <View style={[styles.iconWrap, activeTab === 'profile' && [styles.iconWrapActive, { transform: [{ scale: 1.1 }] }]]}>
             <SetuIcon
               name="user"
               size={19}
-              color={activeTab === 'profile' ? '#FFFFFF' : '#94A3B8'}
+              color={activeTab === 'profile' ? '#FFFFFF' : colors.textMuted}
             />
           </View>
-          <Text style={[styles.tabLabel, activeTab === 'profile' && styles.tabLabelActive]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.tabLabel,
+              { color: colors.textMuted },
+              activeTab === 'profile' && [styles.tabLabelActive, { color: isDark ? '#FACC15' : '#EA580C' }],
+            ]}
+            numberOfLines={1}
+          >
             {t.navProfile}
           </Text>
         </TouchableOpacity>
@@ -138,12 +176,14 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 const styles = StyleSheet.create({
   outerWrap: {
     width: '100%',
-    backgroundColor: '#0F172A',
+    backgroundColor: 'transparent',
     ...Platform.select({
       web: {
-        position: 'sticky' as any,
+        position: 'fixed' as any,
+        left: 0,
+        right: 0,
         bottom: 0,
-        zIndex: 100,
+        zIndex: 1000,
       },
     }),
   },
@@ -167,9 +207,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     ...Platform.select({
       web: {
-        backdropFilter: 'blur(18px)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)' as any,
         paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' as any,
-        boxShadow: '0 -6px 24px rgba(2, 6, 23, 0.45)',
+        boxShadow: '0 -6px 24px rgba(15, 23, 42, 0.12)',
       },
       default: {
         shadowColor: '#000',
@@ -192,6 +233,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
+    minHeight: 48,
   },
   iconWrap: {
     padding: 4,

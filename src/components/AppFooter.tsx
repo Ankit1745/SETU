@@ -121,6 +121,11 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   const tr = (hi: string, en: string, hg: string) =>
     language === 'en' ? en : language === 'hinglish' ? hg : hi;
 
+  // Desktop/Tablet Web only: mobile screens use the fixed BottomNavBar and Account drawer without bottom footer bloat
+  if (!isTabletOrDesktop) {
+    return null;
+  }
+
   return (
     <View style={[styles.footerWrap, isMobile && styles.footerWrapMobile]}>
       <View style={[styles.footerInner, isTabletOrDesktop && styles.footerGrid]}>

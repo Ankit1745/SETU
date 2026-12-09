@@ -2448,4 +2448,18 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       body: JSON.stringify({}),
     });
   },
+
+  getCategoryConfig: async () => {
+    return ApiService.requestJson('/config/categories', {
+      headers: ApiService.getHeaders(),
+    });
+  },
+
+  saveAdminCategoryConfig: async (config: any) => {
+    return ApiService.requestJson('/admin/config/categories', {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ config }),
+    }, 15000);
+  },
 };

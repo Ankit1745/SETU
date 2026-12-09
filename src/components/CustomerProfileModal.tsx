@@ -1159,6 +1159,25 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
                   </TouchableOpacity>
 
+                  <TouchableOpacity
+                    style={styles.menuItem}
+                    onPress={() => {
+                      onClose();
+                      if (typeof window !== 'undefined') window.location.hash = '#/admin';
+                    }}
+                  >
+                    <Ionicons name="shield-checkmark" size={20} color="#475569" />
+                    <View style={{ flex: 1, marginLeft: 10 }}>
+                      <Text style={styles.menuItemTextBold}>
+                        {pickLang(language, 'प्रतिबंधित एडमिन साइन-इन', 'Restricted Admin Sign-In', 'Restricted Admin Sign-In')}
+                      </Text>
+                      <Text style={styles.menuItemSub}>
+                        {pickLang(language, 'एडमिन कंसोल व कैटेगरी कंट्रोल', 'Admin Console & Category Control', 'Admin Console & Category Control')}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
+                  </TouchableOpacity>
+
                   {/* Account Deletion (GDPR & Store Compliance) */}
                   <TouchableOpacity
                     style={[styles.menuItem, { borderBottomWidth: 0 }]}

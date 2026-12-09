@@ -114,12 +114,25 @@ export const Header: React.FC<HeaderProps> = ({
                     key={navItem.id}
                     style={[
                       styles.desktopNavItem,
-                      isActive && { backgroundColor: navItem.id === 'estimator' ? '#EA580C' : '#0F172A' },
+                      isActive && {
+                        backgroundColor:
+                          navItem.id === 'estimator'
+                            ? '#EA580C'
+                            : isDark
+                            ? '#1E293B'
+                            : '#0F172A',
+                        transform: [{ scale: 1.03 }],
+                      },
                     ]}
                     onPress={() => onTabPress(navItem.id)}
                     activeOpacity={0.85}
                   >
-                    <SetuIcon name={navItem.icon as any} size={14} color={isActive ? '#FFFFFF' : navItem.color} />
+                    <SetuIcon
+                      name={navItem.icon as any}
+                      size={14}
+                      color={isActive ? '#FFFFFF' : navItem.color}
+                      animated={navItem.id === 'estimator' ? 'sparkle' : undefined}
+                    />
                     <Text
                       style={[
                         styles.desktopNavText,
@@ -185,7 +198,7 @@ export const Header: React.FC<HeaderProps> = ({
               style={[
                 styles.iconActionBtn,
                 {
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#EDF1F7',
                   borderColor: colors.cardBorder,
                 },
               ]}
@@ -193,7 +206,18 @@ export const Header: React.FC<HeaderProps> = ({
               activeOpacity={0.82}
               accessibilityLabel={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
             >
-              <SetuIcon name={isDark ? 'sun' : 'moon'} size={15} color={isDark ? '#FBBF24' : '#334155'} />
+              <View
+                style={
+                  Platform.OS === 'web'
+                    ? ({
+                        transform: [{ rotate: isDark ? '0deg' : '180deg' }],
+                        transition: 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
+                      } as any)
+                    : undefined
+                }
+              >
+                <SetuIcon name={isDark ? 'sun' : 'moon'} size={15} color={isDark ? '#FACC15' : '#334155'} animated="theme" />
+              </View>
             </TouchableOpacity>
 
             {onOpenNotifications && (
@@ -296,8 +320,9 @@ const styles = StyleSheet.create({
         position: 'sticky' as any,
         top: 0,
         zIndex: 100,
-        backdropFilter: 'blur(16px)',
-        boxShadow: '0 2px 12px rgba(15, 23, 42, 0.06)',
+        backdropFilter: 'blur(20px)',
+        WebkitBackdropFilter: 'blur(20px)' as any,
+        boxShadow: '0 4px 20px rgba(15, 23, 42, 0.06)',
       },
     }),
   },
