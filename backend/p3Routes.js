@@ -1003,7 +1003,13 @@ function registerP3Routes(app, deps) {
         if (postKind && postKind !== 'ALL' && String(j.postKind || 'CLIENT_WORK').toUpperCase() !== postKind) {
           return false;
         }
-        if (category && category !== 'all' && j.category !== category) return false;
+        if (category && category !== 'all') {
+          const catHit =
+            j.category === category ||
+            j.projectDomainId === category ||
+            (Array.isArray(j.requiredSkills) && j.requiredSkills.includes(category));
+          if (!catHit) return false;
+        }
         return j.status !== 'CANCELLED';
       });
 
@@ -1033,6 +1039,51 @@ function registerP3Routes(app, deps) {
   app.post('/api/jobs', requireAuth, async (req, res) => {
     try {
       const b = req.body || {};
+      const isAdminCaller = String(req.user?.role || '').toUpperCase() === 'ADMIN';
+      let callerTier = String(req.user?.partnerTier || '').toUpperCase();
+      let callerRoleMode = String(req.user?.roleMode || '').toUpperCase();
+      let callerCat = '';
+
+      if (!isAdminCaller && callerTier !== 'TURNKEY_CONTRACTOR' && !['GIVER', 'BOTH'].includes(callerRoleMode)) {
+        // Re-verify against persisted Contractor profile in case user recently registered or upgraded
+        let dbPro = null;
+        if (getDbStatus().isMongoConnected && models.Contractor) {
+          const orClauses = [];
+          if (req.user?.contractorId) orClauses.push({ customId: req.user.contractorId });
+          if (req.user?.userId) orClauses.push({ userId: req.user.userId });
+          if (req.user?.phone) orClauses.push({ phone: req.user.phone });
+          if (orClauses.length > 0) {
+            dbPro = await models.Contractor.findOne({ $or: orClauses }).lean();
+          }
+        } else {
+          const localData = readLocalDb();
+          dbPro = (localData.contractors || []).find(
+            (c) =>
+              (req.user?.contractorId && (c.customId === req.user.contractorId || c.id === req.user.contractorId)) ||
+              (req.user?.userId && c.userId === req.user.userId) ||
+              (req.user?.phone && c.phone === req.user.phone)
+          );
+        }
+        if (dbPro) {
+          callerTier = String(dbPro.partnerTier || callerTier).toUpperCase();
+          callerRoleMode = String(dbPro.roleMode || callerRoleMode).toUpperCase();
+          callerCat = String(dbPro.category || '').toLowerCase();
+        }
+      }
+
+      const isTurnkeyAuthorized =
+        isAdminCaller ||
+        callerTier === 'TURNKEY_CONTRACTOR' ||
+        callerCat === 'turnkey_builder' ||
+        ['GIVER', 'BOTH'].includes(callerRoleMode);
+
+      if (!isTurnkeyAuthorized) {
+        return res.status(403).json({
+          error:
+            'जॉब / वैकेंसी और कस्टम फॉर्म केवल Turnkey में रजिस्टर्ड कंपनी व कॉन्ट्रैक्टर ही अपने डैशबोर्ड से पोस्ट कर सकते हैं।',
+        });
+      }
+
       const title = asStr(b.title || b.workType || '', 140).trim();
       const desc = asStr(b.description || '', 800).trim();
       if (!title && !desc) return res.status(400).json({ error: 'कार्य का शीर्षक या विवरण अनिवार्य है।' });
@@ -1054,12 +1105,18 @@ function registerP3Routes(app, deps) {
             .filter((f) => f.label.length > 0)
         : [];
 
-      const postKind = String(b.postKind || '').toUpperCase() === 'TURNKEY_HIRING' ? 'TURNKEY_HIRING' : 'CLIENT_WORK';
-      const rateType = ['FIXED', 'DAILY', 'PER_UNIT'].includes(String(b.rateType || '').toUpperCase())
+      const postKind =
+        isAdminCaller && String(b.postKind || '').toUpperCase() === 'CLIENT_WORK'
+          ? 'CLIENT_WORK'
+          : 'TURNKEY_HIRING';
+      const rateType = ['FIXED', 'DAILY', 'PER_UNIT', 'MONTHLY'].includes(String(b.rateType || '').toUpperCase())
         ? String(b.rateType).toUpperCase()
         : 'FIXED';
       const isAutoApprovedAdmin = req.user.role === 'ADMIN';
       const moderationStatus = isAutoApprovedAdmin ? 'APPROVED' : 'PENDING';
+      const cleanRequiredSkills = Array.isArray(b.requiredSkills)
+        ? b.requiredSkills.slice(0, 12).map((s) => asStr(s, 80).trim()).filter(Boolean)
+        : [];
 
       const job = {
         id: `job_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
@@ -1084,6 +1141,8 @@ function registerP3Routes(app, deps) {
         workersNeeded: Math.max(1, Math.min(500, Math.round(Number(b.workersNeeded) || 1))),
         rateType,
         rateDisplay: asStr(b.rateDisplay || '', 80),
+        projectDomainId: asStr(b.projectDomainId || '', 60),
+        requiredSkills: cleanRequiredSkills,
         customFormFields: cleanCustomFields,
         moderationStatus,
         adminReviewerNotes: '',

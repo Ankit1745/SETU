@@ -6,7 +6,7 @@ import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
 import { SetuIcon } from './SetuIcon';
 
-export type NavTabType = 'home' | 'quick' | 'estimator' | 'post_job' | 'bookings' | 'partner' | 'profile';
+export type NavTabType = 'home' | 'quick' | 'estimator' | 'jobs' | 'post_job' | 'bookings' | 'partner' | 'profile';
 
 interface HeaderProps {
   currentLocation: string;
@@ -59,7 +59,7 @@ export const Header: React.FC<HeaderProps> = ({
     >
       <View style={shellStyle}>
         <View style={[styles.topRow, isTightMobile && { gap: 6 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 }}>
+          <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }, isTightMobile && { gap: 6, flex: 1 }]}>
             <TouchableOpacity
               style={[styles.brandContainer, isTightMobile && { gap: 6 }]}
               activeOpacity={0.85}
@@ -80,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
                   backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : '#F1F5F9',
                   borderColor: colors.cardBorder,
                 },
+                isTightMobile && { maxWidth: 120, paddingHorizontal: 7 },
               ]}
               activeOpacity={0.8}
               onPress={onLocationPress}
@@ -103,9 +104,9 @@ export const Header: React.FC<HeaderProps> = ({
               ]}
             >
               {[
-                { id: 'home' as const, icon: 'compass', label: t.navExplore, color: colors.textSecondary },
+                { id: 'home' as const, icon: 'compass', label: pickLang(language, 'काम व कारीगर', 'Hire Pros', 'Hire Pros'), color: colors.textSecondary },
+                { id: 'jobs' as const, icon: 'briefcase', label: pickLang(language, 'नौकरियाँ (Jobs)', 'SETU Jobs', 'SETU Jobs'), color: '#7C3AED' },
                 { id: 'estimator' as const, icon: 'sparkles', label: t.navEstimator, color: '#EA580C' },
-                { id: 'post_job' as const, icon: 'plus', label: pickLang(language, 'काम पोस्ट', 'Post Job', 'Post Job'), color: '#059669' },
                 { id: 'bookings' as const, icon: 'receipt', label: t.navBookings, color: colors.textSecondary },
               ].map((navItem) => {
                 const isActive = activeTab === navItem.id;
@@ -375,6 +376,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     maxWidth: 155,
+    flexShrink: 1,
+    minWidth: 0,
   },
   locationChipText: {
     fontSize: 11.5,
@@ -408,6 +411,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
+    flexShrink: 0,
   },
   iconActionBtn: {
     position: 'relative',

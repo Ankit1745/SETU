@@ -318,8 +318,10 @@ export interface JobPostItem {
   workVolume?: string;
   durationDays?: number | null;
   workersNeeded?: number;
-  rateType?: 'FIXED' | 'DAILY' | 'PER_UNIT';
+  rateType?: 'FIXED' | 'DAILY' | 'PER_UNIT' | 'MONTHLY';
   rateDisplay?: string;
+  projectDomainId?: string;
+  requiredSkills?: string[];
   customFormFields?: JobCustomFormField[];
   moderationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
   adminReviewerNotes?: string;

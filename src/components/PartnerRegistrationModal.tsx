@@ -339,6 +339,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
   const switchPartnerTier = useCallback((nextTier: PartnerTierType, resetStep = true) => {
     setPartnerTier(nextTier);
+    setSelectedExtraServices([]);
     if (resetStep) setCurrentStep(1);
     if (nextTier === 'TURNKEY_CONTRACTOR') {
       const tk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) || TURNKEY_ATOZ_CATEGORIES[0];
@@ -1432,12 +1433,58 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       const activeTk =
                         TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) ||
                         TURNKEY_ATOZ_CATEGORIES[0];
+                      const activeTkGroup = visibleTurnkeyCategories.find((g) => g.id === selectedTurnkeyMainId) || visibleTurnkeyCategories[0];
+                      const siblingProjects = (activeTkGroup?.subcategories || []).filter((s) => s.id !== selectedTurnkeyId);
                       return (
-                        <View style={[styles.turnkeyCatCard, { borderColor: activeTk.color || '#6D28D9', backgroundColor: '#F5F3FF', marginTop: 8 }]}>
-                          <Text style={[styles.turnkeyCatTitle, { color: '#4C1D95' }]}>{activeTk.nameHi}</Text>
-                          <Text style={styles.turnkeyCatScope}>{activeTk.scopeSummaryHi}</Text>
-                          <Text style={styles.turnkeyCatRate}>बेंचमार्क दर: {activeTk.benchmarkRateHi}</Text>
-                        </View>
+                        <>
+                          <View style={[styles.turnkeyCatCard, { borderColor: activeTk.color || '#6D28D9', backgroundColor: '#F5F3FF', marginTop: 8 }]}>
+                            <Text style={[styles.turnkeyCatTitle, { color: '#4C1D95' }]}>{activeTk.nameHi}</Text>
+                            <Text style={styles.turnkeyCatScope}>{activeTk.scopeSummaryHi}</Text>
+                            <Text style={styles.turnkeyCatRate}>बेंचमार्क दर: {activeTk.benchmarkRateHi}</Text>
+                          </View>
+
+                          {siblingProjects.length > 0 && (
+                            <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                                5. {pickLang(
+                                  language,
+                                  `अतिरिक्त प्रोजेक्ट व जॉब श्रेणियाँ चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चुनी गईं` : ''}):`,
+                                  `Select Additional Project / Service Capabilities (Multi-Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} selected` : ''}):`,
+                                  `Aur Project / Services Chunein (Multiple Choice):`
+                                )}
+                              </Text>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                {siblingProjects.map((sub) => {
+                                  const chipId = sub.id;
+                                  const checked = selectedExtraServices.includes(chipId);
+                                  const chipLabel = pickLang(language, sub.nameHi, sub.nameEn, sub.nameEn);
+                                  return (
+                                    <TouchableOpacity
+                                      key={sub.id}
+                                      onPress={() =>
+                                        setSelectedExtraServices((prev) =>
+                                          prev.includes(chipId) ? prev.filter((x) => x !== chipId) : [...prev, chipId]
+                                        )
+                                      }
+                                      style={{
+                                        paddingHorizontal: 10,
+                                        paddingVertical: 6,
+                                        borderRadius: 999,
+                                        borderWidth: 1,
+                                        borderColor: checked ? '#6D28D9' : '#CBD5E1',
+                                        backgroundColor: checked ? '#6D28D9' : '#FFFFFF',
+                                      }}
+                                    >
+                                      <Text style={{ fontSize: 11, fontWeight: '800', color: checked ? '#FFFFFF' : '#1E293B' }}>
+                                        {checked ? '✓ ' : '+ '}{chipLabel}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  );
+                                })}
+                              </View>
+                            </View>
+                          )}
+                        </>
                       );
                     })()}
 
@@ -1493,17 +1540,17 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       );
                       if (dynamicSiblings.length === 0) return null;
                       return (
-                    <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
+                    <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 8 }}>
                       <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
                         {pickLang(
                           language,
-                          'इसी श्रेणी की अतिरिक्त सेवाएं चुनें (1 से अधिक चुन सकते हैं):',
-                          'Select Additional Services in This Category:',
-                          'Isi Category Me Aur Kaam Chunein:'
+                          `अतिरिक्त कौशल व सेवाएं चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चयनित` : ''}):`,
+                          `Select Additional Skills / Services (Multi-Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} selected` : ''}):`,
+                          `Aur Skills / Services Chunein (Multiple Choice):`
                         )}
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {dynamicSiblings.slice(0, 8).map((sub) => {
+                        {dynamicSiblings.map((sub) => {
                           const chipId = sub.id;
                           const checked = selectedExtraServices.includes(chipId) || selectedExtraServices.includes(sub.canonicalTradeId);
                           const chipLabel = pickLang(language, sub.nameHi, sub.nameEn, sub.nameEn);
@@ -1530,6 +1577,48 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             </TouchableOpacity>
                           );
                         })}
+                      </View>
+                      {/* Cross-category quick multi-skill chips */}
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginTop: 2 }}>
+                        {pickLang(language, 'अन्य विभागों के लोकप्रिय कौशल (यदि लागू हों):', 'Other Popular Multi-Trade Skills:', 'Doosri Categories Ki Skills (Optional):')}
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                        {[
+                          { id: 'plumber', label: pickLang(language, 'प्लंबर', 'Plumber', 'Plumber') },
+                          { id: 'electrician', label: pickLang(language, 'इलेक्ट्रीशियन', 'Electrician', 'Electrician') },
+                          { id: 'ac_tech', label: pickLang(language, 'AC / फ्रिज', 'AC & Appliance', 'AC / Fridge') },
+                          { id: 'carpenter', label: pickLang(language, 'बढ़ई / फर्नीचर', 'Carpenter', 'Carpenter') },
+                          { id: 'painter', label: pickLang(language, 'पेंटिंग / पुट्टी', 'Painter / Putty', 'Painter / Putty') },
+                          { id: 'mason', label: pickLang(language, 'राजमिस्त्री / टाइल्स', 'Mason & Tiles', 'Mistri / Tiles') },
+                          { id: 'welder', label: pickLang(language, 'वेल्डर / ग्रिल', 'Welder & Metal', 'Welder') },
+                          { id: 'solar_tech', label: pickLang(language, 'सोलर / CCTV', 'Solar & CCTV', 'Solar / CCTV') },
+                        ]
+                          .filter((ct) => ct.id !== resolvedCanonicalCat)
+                          .map((ct) => {
+                            const picked = selectedExtraServices.includes(ct.id);
+                            return (
+                              <TouchableOpacity
+                                key={ct.id}
+                                onPress={() =>
+                                  setSelectedExtraServices((prev) =>
+                                    prev.includes(ct.id) ? prev.filter((x) => x !== ct.id) : [...prev, ct.id]
+                                  )
+                                }
+                                style={{
+                                  paddingHorizontal: 9,
+                                  paddingVertical: 5,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: picked ? '#0F766E' : '#CBD5E1',
+                                  backgroundColor: picked ? '#CCFBF1' : '#FFFFFF',
+                                }}
+                              >
+                                <Text style={{ fontSize: 10.5, fontWeight: '800', color: picked ? '#115E59' : '#334155' }}>
+                                  {picked ? '✓ ' : '+ '}{ct.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
                       </View>
 
                       {EMERGENCY_QUICK_TRADES.has(resolvedCanonicalCat) && (
@@ -1604,6 +1693,53 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       language={language}
                       groups={visibleSupplyGroups}
                     />
+                    {(() => {
+                      const activeSupGrp =
+                        visibleSupplyGroups.find((g) => g.items.some((i) => i.id === vendorCategoryId)) ||
+                        visibleSupplyGroups[0];
+                      const extraSupItems = (activeSupGrp?.items || []).filter((i) => i.id !== vendorCategoryId);
+                      if (extraSupItems.length === 0) return null;
+                      return (
+                        <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
+                            {pickLang(
+                              language,
+                              `अतिरिक्त सामग्री श्रेणियाँ चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चयनित` : ''}):`,
+                              `Select Additional Supply Categories (Multi-Choice):`,
+                              `Aur Supply Categories Chunein (Multiple):`
+                            )}
+                          </Text>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                            {extraSupItems.map((supIt) => {
+                              const picked = selectedExtraServices.includes(supIt.id);
+                              const supLbl = pickLang(language, supIt.nameHi, supIt.nameEn || supIt.nameHi, supIt.nameEn || supIt.nameHi);
+                              return (
+                                <TouchableOpacity
+                                  key={supIt.id}
+                                  onPress={() =>
+                                    setSelectedExtraServices((prev) =>
+                                      prev.includes(supIt.id) ? prev.filter((x) => x !== supIt.id) : [...prev, supIt.id]
+                                    )
+                                  }
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 6,
+                                    borderRadius: 999,
+                                    borderWidth: 1,
+                                    borderColor: picked ? '#0F766E' : '#CBD5E1',
+                                    backgroundColor: picked ? '#0F766E' : '#FFFFFF',
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '800', color: picked ? '#FFFFFF' : '#1E293B' }}>
+                                    {picked ? '✓ ' : '+ '}{supLbl}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      );
+                    })()}
                   </>
                 )}
 

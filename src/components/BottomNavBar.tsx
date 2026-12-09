@@ -99,23 +99,29 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           </Text>
         </TouchableOpacity>
 
-        {/* 3. Post Job (Primary Construction Orange Action) */}
+        {/* 3. SETU Jobs (Company Vacancies & Apply) */}
         <TouchableOpacity
           style={styles.tabItem}
           activeOpacity={0.85}
-          onPress={() => onTabPress('post_job')}
+          onPress={() => onTabPress('jobs')}
         >
-          <View style={[styles.postJobCircle, activeTab === 'post_job' && [styles.postJobCircleActive, { transform: [{ scale: 1.1 }] }]]}>
-            <SetuIcon name="plus" size={18} color="#FFFFFF" strokeWidth={2.6} />
+          <View
+            style={[
+              styles.postJobCircle,
+              { backgroundColor: '#7C3AED' },
+              (activeTab === 'jobs' || activeTab === 'post_job') && [styles.postJobCircleActive, { backgroundColor: '#6D28D9', transform: [{ scale: 1.1 }] }],
+            ]}
+          >
+            <SetuIcon name="briefcase" size={16} color="#FFFFFF" strokeWidth={2.4} />
           </View>
           <Text
             style={[
               styles.tabLabel,
-              { color: activeTab === 'post_job' ? '#EA580C' : isDark ? '#FDBA74' : '#C2410C', fontWeight: '800' },
+              { color: activeTab === 'jobs' || activeTab === 'post_job' ? '#7C3AED' : isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '800' },
             ]}
             numberOfLines={1}
           >
-            {pickLang(language, 'काम पोस्ट', 'Post Job', 'Post Job')}
+            {pickLang(language, 'नौकरियाँ', 'SETU Jobs', 'SETU Jobs')}
           </Text>
         </TouchableOpacity>
 

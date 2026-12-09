@@ -574,6 +574,12 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   const walletBalance = (contractor as any).walletBalance ?? 0;
   const { dashboardTwoCol, horizontalPadding, shellStyle } = useResponsive();
   const modStatus = String((contractor as any).moderationStatus || (contractor.verified ? 'APPROVED' : 'PENDING')).toUpperCase();
+  const isTurnkeyPartner = Boolean(
+    String(contractor.partnerTier || currentUser?.partnerTier || '').toUpperCase() === 'TURNKEY_CONTRACTOR' ||
+      String(contractor.category || '').toLowerCase() === 'turnkey_builder' ||
+      ['GIVER', 'BOTH'].includes(String((contractor as any).roleMode || currentUser?.roleMode || '').toUpperCase()) ||
+      String(currentUser?.role || '').toUpperCase() === 'ADMIN'
+  );
 
   return (
     <ScrollView
@@ -621,67 +627,94 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
         </View>
       )}
 
-      {/* B2B / Turnkey Agency RoleMode Banner (Table B/C Parity: Work Giver / Taker / Both) */}
+      {/* Role-Specific Hub Banner: Exclusively gives Turnkey Companies the Job + Custom Form Builder */}
       {(() => {
         const rm = String((contractor as any).roleMode || currentUser?.roleMode || '').toUpperCase();
         const legal = (contractor as any).legalEntityType || currentUser?.legalEntityType || '';
         const ind = (contractor as any).industry || currentUser?.industry || '';
-        if (!rm && !legal) return null;
-        const rmLabel =
-          rm === 'GIVER'
-            ? tr('काम देने वाली एजेंसी (Work Giver / Sub-Contract Poster)', 'Work Giver (Hiring Teams)', 'Work Giver Agency')
-            : rm === 'BOTH'
-            ? tr('ठेकेदार + काम देने वाली एजेंसी (Both Taker & Giver)', 'Contractor & Work Giver (Both)', 'Both Taker & Giver')
-            : tr('काम लेने वाला पार्टनर (Service Provider / Taker)', 'Work Taker (Service Provider)', 'Work Taker Partner');
+        if (!isTurnkeyPartner && !rm && !legal) return null;
+        const rmLabel = isTurnkeyPartner
+          ? tr(
+              '🏢 टर्नकी कंपनी डैशबोर्ड — वैकेंसी व कस्टम फॉर्म बिल्डर',
+              '🏢 Turnkey Company Hub — Vacancy & Custom Form Builder',
+              '🏢 Turnkey Company Hub — Job & Form Builder'
+            )
+          : tr(
+              '🛠️ कुशल कारीगर / विशेषज्ञ डैशबोर्ड',
+              '🛠️ Skilled Pro / Specialist Hub',
+              '🛠️ Skilled Karigar Hub'
+            );
         return (
           <View
             style={{
-              backgroundColor: rm === 'GIVER' ? '#EEF2FF' : '#ECFEFF',
-              borderWidth: 1,
-              borderColor: rm === 'GIVER' ? '#C7D2FE' : '#A5F3FC',
-              borderRadius: 12,
-              padding: 11,
+              backgroundColor: isTurnkeyPartner ? '#EEF2FF' : '#ECFEFF',
+              borderWidth: 1.5,
+              borderColor: isTurnkeyPartner ? '#818CF8' : '#A5F3FC',
+              borderRadius: 14,
+              padding: 13,
               marginBottom: 12,
               flexDirection: 'row',
               justifyContent: 'space-between',
               alignItems: 'center',
               flexWrap: 'wrap',
-              gap: 8,
+              gap: 10,
             }}
           >
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
-                🏢 {rmLabel}
+            <View style={{ flex: 1, minWidth: 220 }}>
+              <Text style={{ fontSize: 13, fontWeight: '900', color: '#0F172A' }}>
+                {rmLabel}
               </Text>
-              {Boolean(legal || ind) && (
-                <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
-                  {[legal, ind].filter(Boolean).join(' • ')}
-                </Text>
-              )}
+              <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                {isTurnkeyPartner
+                  ? tr(
+                      `श्रेणी: ${contractor.subCategory || contractor.specialtyHindi || ind || 'टर्नकी प्रोजेक्ट'} • अपनी श्रेणी में जॉब निकालें व कस्टम आवेदन फॉर्म बनाएं।`,
+                      `Domain: ${contractor.subCategory || ind || 'Turnkey Company'} • Post category vacancies & screen applicants cleanly.`,
+                      `Category: ${contractor.subCategory || ind || 'Turnkey'} • Vacancy aur custom form yahan se banayein.`
+                    )
+                  : [legal, ind].filter(Boolean).join(' • ') ||
+                    tr(
+                      'टर्नकी कंपनियों की खुली वैकेंसी में सीधे आवेदन करें व ग्राहक बुकिंग संभालें।',
+                      'Apply directly to Turnkey Company vacancies or manage customer bookings.',
+                      'Turnkey companies ki jobs me apply karein ya customer bookings dekhein.'
+                    )}
+              </Text>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {(rm === 'GIVER' || rm === 'BOTH' || contractor.partnerTier === 'TURNKEY_CONTRACTOR') && (
-                <TouchableOpacity
-                  style={{ backgroundColor: '#4338CA', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
-                  onPress={() => {
-                    setJobBidsPortalTab('CREATE');
-                    setShowJobBidsPortal(true);
-                  }}
-                >
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
-                    + {tr('हायरिंग + कस्टम फॉर्म पोस्ट करें', 'Post Hiring + Custom Form', 'Post Hiring + Form')}
-                  </Text>
-                </TouchableOpacity>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
+              {isTurnkeyPartner && (
+                <>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#4338CA', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9 }}
+                    onPress={() => {
+                      setJobBidsPortalTab('CREATE');
+                      setShowJobBidsPortal(true);
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#FFFFFF' }}>
+                      📝 + {tr('नई जॉब / वैकेंसी + फॉर्म बनाएं', 'Post Job / Vacancy + Form', 'Post Job + Custom Form')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#4338CA', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 }}
+                    onPress={() => {
+                      setJobBidsPortalTab('MY_POSTS');
+                      setShowJobBidsPortal(true);
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#4338CA' }}>
+                      📋 {tr('मेरे पोस्ट व आवेदन', 'My Posts & Applicants', 'My Posts & Applicants')}
+                    </Text>
+                  </TouchableOpacity>
+                </>
               )}
               <TouchableOpacity
-                style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+                style={{ backgroundColor: '#0F172A', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 }}
                 onPress={() => {
                   setJobBidsPortalTab('OPEN_JOBS');
                   setShowJobBidsPortal(true);
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FACC15' }}>
-                  💼 {tr('SETU ओपन जॉब्स / ठेका लें', 'SETU Open Jobs / Bid', 'Open Jobs / Contract Lein')}
+                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FACC15' }}>
+                  💼 {isTurnkeyPartner ? tr('ओपन कॉन्ट्रैक्ट देखें', 'Browse Contracts / Bids', 'Open Jobs / Bids') : tr('कंपनी जॉब्स में आवेदन करें', 'Apply to Company Jobs', 'Company Jobs Me Apply Karein')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1813,8 +1846,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
         currentLocation={[contractor.locality, contractor.city].filter(Boolean).join(', ') || 'Bhopal'}
         currentUser={currentUser}
         language={language}
-        initialTab={jobBidsPortalTab}
+        initialTab={isTurnkeyPartner ? jobBidsPortalTab : 'OPEN_JOBS'}
         initialPostKind="TURNKEY_HIRING"
+        canCreateJob={isTurnkeyPartner}
+        contractorProfile={contractor}
         onJobAwarded={() => {
           void loadOpenJobs();
           onRefreshBookings?.();

@@ -35,27 +35,91 @@ interface JobBidsModalProps {
   language?: Language;
   initialTab?: OpenJobsTabType;
   initialPostKind?: 'CLIENT_WORK' | 'TURNKEY_HIRING';
+  canCreateJob?: boolean;
+  contractorProfile?: any;
   onJobAwarded?: () => void;
   onRequestLogin?: () => void;
 }
 
-const JOB_TRADE_PRESETS = [
-  { id: 'mason', hi: 'मकान / चिनाई / सिविल', en: 'Mason & Civil' },
-  { id: 'carpenter', hi: 'फर्नीचर / कारपेंटर', en: 'Carpenter' },
-  { id: 'electrician', hi: 'इलेक्ट्रिकल / वायरिंग', en: 'Electrical' },
-  { id: 'plumber', hi: 'प्लंबिंग / टंकी', en: 'Plumbing' },
-  { id: 'painter', hi: 'पेंटिंग / पुट्टी', en: 'Painting' },
-  { id: 'tiling', hi: 'टाइल्स / मार्बल', en: 'Tiles & Stone' },
-  { id: 'welder', hi: 'वेल्डिंग / फैब्रिकेशन', en: 'Welding & Metal' },
-  { id: 'all', hi: 'पूर्ण प्रोजेक्ट / टर्नकी', en: 'Turnkey A-to-Z' },
+const TURNKEY_VACANCY_DOMAINS: {
+  id: string;
+  catKey: string;
+  hi: string;
+  en: string;
+  roles: string[];
+}[] = [
+  {
+    id: 'audit_research',
+    catKey: 'audit_research',
+    hi: '📋 ऑडिट, TPI व असेसर (Audit / Assessor)',
+    en: '📋 Audit, TPI & Assessor',
+    roles: ['Assessor (ToA Certified)', 'Field Auditor', 'Mystery Shopper', 'Market Survey Enumerator', 'KYC / Stock Verifier', 'TPI Site QA Engineer', 'MIS Coordinator'],
+  },
+  {
+    id: 'building',
+    catKey: 'mason',
+    hi: '🏗️ निर्माण व इंटीरियर (Building / Civil)',
+    en: '🏗️ Building & Interiors',
+    roles: ['Site Engineer', 'Mason / राजमिस्त्री', 'Interior Carpenter', 'Painter / पुट्टी', 'Tile & Marble Layer', 'Waterproofing Specialist', 'Site Supervisor'],
+  },
+  {
+    id: 'engineering',
+    catKey: 'electrician',
+    hi: '⚡ इलेक्ट्रिकल, सोलर व HVAC',
+    en: '⚡ Electrical, Solar & HVAC',
+    roles: ['Solar PV Installer', 'Licensed Electrician', 'Plumber & Pipe Fitter', 'HVAC / AC Tech', 'Substation / DG Tech'],
+  },
+  {
+    id: 'digital',
+    catKey: 'digital',
+    hi: '💻 IT, सॉफ्टवेयर व डिजिटल',
+    en: '💻 IT & Digital Services',
+    roles: ['Web / App Developer', 'UI/UX Designer', 'Video Editor / Reel Maker', 'Digital Marketer', 'Data / MIS Analyst', 'Telecaller / Support'],
+  },
+  {
+    id: 'events',
+    catKey: 'events',
+    hi: '🎉 इवेंट, शादी व हॉस्पिटैलिटी',
+    en: '🎉 Events & Weddings',
+    roles: ['Event Coordinator', 'Stage & Pandal Decorator', 'Sound / DJ Technician', 'LED Lighting Crew', 'Photographer / Videographer'],
+  },
+  {
+    id: 'industrial',
+    catKey: 'welder',
+    hi: '🏭 इंडस्ट्रियल व फैब्रिकेशन',
+    en: '🏭 Industrial & Fabrication',
+    roles: ['PEB / Welder Fitter', 'Fabrication Foreman', 'Plant Commissioning Tech', 'Safety Officer (EHS)'],
+  },
+  {
+    id: 'managed',
+    catKey: 'managed',
+    hi: '🛡️ फैसिलिटी, सिक्योरिटी व लॉजिस्टिक्स',
+    en: '🛡️ Facility, Security & Fleet',
+    roles: ['Facility Supervisor', 'Security Guard', 'Housekeeping Crew', 'Delivery / Fleet Driver', 'Warehouse Loader'],
+  },
+  {
+    id: 'infrastructure',
+    catKey: 'infrastructure',
+    hi: '🛣️ रोड, पाइपलाइन व इन्फ्रास्ट्रक्चर',
+    en: '🛣️ Infrastructure & Pipelines',
+    roles: ['Total Station Surveyor', 'Pipeline Fitter', 'Highway Supervisor', 'Heavy Machine Operator'],
+  },
+  {
+    id: 'farm',
+    catKey: 'farm',
+    hi: '🌱 कृषि, ड्रिप व पॉलीहाउस',
+    en: '🌱 Agriculture & Irrigation',
+    roles: ['Drip Irrigation Tech', 'Polyhouse Installer', 'Solar Pump Tech', 'Agri Field Supervisor'],
+  },
 ];
 
 const QUICK_FORM_TEMPLATES: { id: string; labelHi: string; labelEn: string; fieldType: 'TEXT' | 'NUMBER' | 'SELECT'; options?: string[] }[] = [
   { id: 'exp', labelHi: 'कार्य अनुभव (साल)', labelEn: 'Work Experience (Years)', fieldType: 'NUMBER' },
-  { id: 'tools', labelHi: 'क्या अपने औज़ार / मशीन उपलब्ध हैं?', labelEn: 'Own Tools / Machine Available?', fieldType: 'SELECT', options: ['Yes / हाँ', 'No / नहीं'] },
+  { id: 'cert', labelHi: 'प्रमाणपत्र / लाइसेंस (जैसे ToA / ITI / डिग्री)', labelEn: 'Certification / License No. (e.g. ToA / ITI)', fieldType: 'TEXT' },
+  { id: 'tools', labelHi: 'क्या अपने औज़ार / लैपटॉप / बाइक उपलब्ध हैं?', labelEn: 'Own Tools / Laptop / Bike Available?', fieldType: 'SELECT', options: ['Yes / हाँ', 'No / नहीं'] },
+  { id: 'districts', labelHi: 'आप किन जिलों / शहरों में काम कर सकते हैं?', labelEn: 'Preferred Cities / Districts', fieldType: 'TEXT' },
   { id: 'team', labelHi: 'आपके साथ कितने लोग काम करेंगे?', labelEn: 'Team Size Available', fieldType: 'NUMBER' },
-  { id: 'rate_note', labelHi: 'आपकी प्रति दिन / प्रति वर्ग फुट दर', labelEn: 'Expected Rate Breakdown', fieldType: 'TEXT' },
-  { id: 'start', labelHi: 'कब से काम शुरू कर सकते हैं?', labelEn: 'Earliest Start Date', fieldType: 'TEXT' },
+  { id: 'start', labelHi: 'कब से काम शुरू कर सकते हैं?', labelEn: 'Earliest Joining Date', fieldType: 'TEXT' },
 ];
 
 export const JobBidsModal: React.FC<JobBidsModalProps> = ({
@@ -66,6 +130,8 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
   language = 'hi',
   initialTab = 'OPEN_JOBS',
   initialPostKind = 'TURNKEY_HIRING',
+  canCreateJob = false,
+  contractorProfile,
   onJobAwarded,
   onRequestLogin,
 }) => {
@@ -73,21 +139,54 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
   const { isDark, colors: themeColors } = useTheme();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 880 });
 
-  const [tab, setTab] = useState<OpenJobsTabType>(initialTab);
-  const [openFilterKind, setOpenFilterKind] = useState<'ALL' | 'TURNKEY_HIRING' | 'CLIENT_WORK'>('ALL');
+  const isTurnkeyCreator = Boolean(
+    canCreateJob &&
+      (String(currentUser?.role || '').toUpperCase() === 'ADMIN' ||
+        String(contractorProfile?.partnerTier || currentUser?.partnerTier || '').toUpperCase() === 'TURNKEY_CONTRACTOR' ||
+        String(contractorProfile?.category || '').toLowerCase() === 'turnkey_builder' ||
+        ['GIVER', 'BOTH'].includes(String(contractorProfile?.roleMode || currentUser?.roleMode || '').toUpperCase()))
+  );
+
+  const resolveInitialDomain = useCallback(() => {
+    const rawHints = [
+      contractorProfile?.industry,
+      contractorProfile?.category,
+      contractorProfile?.mainCategory,
+      contractorProfile?.subCategory,
+      currentUser?.industry,
+      currentUser?.subCategory,
+      currentUser?.tradeOrShop,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (/audit|tpi|assess|survey|mystery|research|pmc/.test(rawHints)) return 'audit_research';
+    if (/it|web|software|digital|marketing|design/.test(rawHints)) return 'digital';
+    if (/solar|elec|power|ev|hvac|plumb/.test(rawHints)) return 'engineering';
+    if (/event|wedding|decor|cater/.test(rawHints)) return 'events';
+    if (/indus|peb|steel|factory|cold/.test(rawHints)) return 'industrial';
+    if (/manag|facility|staff|security|logis/.test(rawHints)) return 'managed';
+    if (/infra|road|water|bridge/.test(rawHints)) return 'infrastructure';
+    if (/farm|agri|drip|poly/.test(rawHints)) return 'farm';
+    return 'building';
+  }, [contractorProfile, currentUser]);
+
+  const [tab, setTab] = useState<OpenJobsTabType>(isTurnkeyCreator ? initialTab : 'OPEN_JOBS');
+  const [openDomainFilter, setOpenDomainFilter] = useState<string>('ALL');
   const [openJobs, setOpenJobs] = useState<JobPostItem[]>([]);
   const [myJobs, setMyJobs] = useState<JobPostItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Create Requirement / Hiring Post State
-  const [postKind, setPostKind] = useState<'CLIENT_WORK' | 'TURNKEY_HIRING'>(initialPostKind);
+  // Create Requirement / Hiring Post State (Turnkey Dashboard Exclusive)
+  const [selectedDomainId, setSelectedDomainId] = useState<string>(() => resolveInitialDomain());
+  const [requiredSkills, setRequiredSkills] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('mason');
   const [workVolume, setWorkVolume] = useState('');
   const [durationDays, setDurationDays] = useState('');
   const [workersNeeded, setWorkersNeeded] = useState('2');
-  const [rateType, setRateType] = useState<'FIXED' | 'DAILY' | 'PER_UNIT'>('DAILY');
+  const [rateType, setRateType] = useState<'FIXED' | 'DAILY' | 'PER_UNIT' | 'MONTHLY'>('DAILY');
   const [budget, setBudget] = useState('');
   const [rateDisplay, setRateDisplay] = useState('');
   const [schedulePreference, setSchedulePreference] = useState('');
@@ -145,8 +244,11 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
-      setTab(initialTab);
-      setPostKind(initialPostKind);
+      setTab(isTurnkeyCreator ? initialTab : 'OPEN_JOBS');
+      const domId = resolveInitialDomain();
+      setSelectedDomainId(domId);
+      const matchedDom = TURNKEY_VACANCY_DOMAINS.find((d) => d.id === domId);
+      if (matchedDom) setCategory(matchedDom.catKey);
       void loadJobsData();
     });
     const unsubBack = pushBackHandler(
@@ -161,7 +263,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
       cancelled = true;
       if (typeof unsubBack === 'function') unsubBack();
     };
-  }, [visible, initialTab, initialPostKind, loadJobsData]);
+  }, [visible, initialTab, initialPostKind, isTurnkeyCreator, resolveInitialDomain, loadJobsData]);
 
   const handleAddPhoto = async () => {
     const picked = await pickImageFromGallery();
@@ -222,23 +324,32 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
     try {
       const cityPart = String(currentLocation || 'भोपाल').split(',')[0].trim();
       const numericBudget = budget.trim() ? Number(budget.replace(/[^0-9]/g, '')) : null;
-      const autoRateText =
-        rateDisplay.trim() ||
-        (numericBudget
-          ? `₹${numericBudget.toLocaleString('en-IN')}${rateType === 'DAILY' ? '/day' : rateType === 'PER_UNIT' ? '/unit' : ' Fixed'}`
-          : '');
       const res = await ApiService.createJobPost({
         title: title.trim(),
         category,
+        projectDomainId: selectedDomainId,
+        requiredSkills,
         city: cityPart,
         locality: currentLocation,
-        postKind,
-        posterCompany: currentUser?.tradeOrShop || currentUser?.name || '',
+        postKind: initialPostKind || 'TURNKEY_HIRING',
+        posterCompany: contractorProfile?.name || currentUser?.tradeOrShop || currentUser?.name || '',
         workVolume: workVolume.trim(),
         durationDays: durationDays.trim() ? Number(durationDays.replace(/[^0-9]/g, '')) : null,
         workersNeeded: Math.max(1, Number(workersNeeded.replace(/[^0-9]/g, '')) || 1),
         rateType,
-        rateDisplay: autoRateText,
+        rateDisplay:
+          rateDisplay.trim() ||
+          (numericBudget
+            ? `₹${numericBudget.toLocaleString('en-IN')}${
+                rateType === 'DAILY'
+                  ? '/day'
+                  : rateType === 'PER_UNIT'
+                  ? '/unit'
+                  : rateType === 'MONTHLY'
+                  ? '/month'
+                  : ' Fixed'
+              }`
+            : ''),
         budget: numericBudget,
         schedulePreference: schedulePreference.trim(),
         measurements: workVolume.trim(),
@@ -250,6 +361,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
       if (res?.success && res.job) {
         setMyJobs((prev) => [res.job, ...prev]);
         setTitle('');
+        setRequiredSkills([]);
         setWorkVolume('');
         setDurationDays('');
         setWorkersNeeded('2');
@@ -363,8 +475,26 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
   };
 
   const visibleOpenJobs = openJobs.filter((j) => {
-    if (openFilterKind === 'ALL') return true;
-    return (j.postKind || 'CLIENT_WORK') === openFilterKind;
+    if (openDomainFilter === 'ALL') return true;
+    const domId = String(j.projectDomainId || '').toLowerCase();
+    const cat = String(j.category || '').toLowerCase();
+    const txt = `${j.title || ''} ${j.posterCompany || ''} ${(j.requiredSkills || []).join(' ')}`.toLowerCase();
+    if (openDomainFilter === 'audit_research') {
+      return domId === 'audit_research' || cat === 'audit_research' || /audit|assessor|survey|mystery|tpi|kyc/.test(txt);
+    }
+    if (openDomainFilter === 'building') {
+      return domId === 'building' || ['mason', 'carpenter', 'painter', 'tiling'].includes(cat);
+    }
+    if (openDomainFilter === 'engineering') {
+      return domId === 'engineering' || ['electrician', 'plumber', 'solar', 'ac'].includes(cat);
+    }
+    if (openDomainFilter === 'digital') {
+      return domId === 'digital' || cat === 'digital' || /web|app|developer|video|design|it/.test(txt);
+    }
+    if (openDomainFilter === 'events') {
+      return domId === 'events' || domId === 'managed' || ['events', 'managed'].includes(cat);
+    }
+    return domId === openDomainFilter || cat === openDomainFilter;
   });
 
   return (
@@ -386,14 +516,22 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
           <View style={[styles.header, { backgroundColor: themeColors.surfaceAlt, borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: themeColors.text }]}>
-                💼 {tr('SETU ओपन जॉब्स व टर्नकी हायरिंग', 'SETU Open Jobs & Turnkey Hiring', 'SETU Open Jobs & Turnkey Hiring')}
+                💼 {isTurnkeyCreator
+                  ? tr('टर्नकी जॉब पोर्टल व कस्टम फॉर्म बिल्डर', 'Turnkey Vacancy & Custom Form Hub', 'Turnkey Vacancy & Form Builder')
+                  : tr('SETU ओपन जॉब्स व कंपनी रिक्तियाँ (Apply Now)', 'SETU Jobs & Turnkey Company Vacancies', 'SETU Jobs & Vacancies')}
               </Text>
               <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
-                {tr(
-                  'काम व टीम हायरिंग पोस्ट करें (Admin सत्यापित) या सक्रिय कामों के लिए आवेदन/बोली लगाएं',
-                  'Post verified team hiring or custom requirements, or apply to take open contracts',
-                  'Admin-approved hiring post karein ya contracts par apply karein'
-                )}
+                {isTurnkeyCreator
+                  ? tr(
+                      'अपनी कंपनी की श्रेणी में वैकेंसी निकालें, कस्टम सवाल जोड़ें और आवेदनों की जांच करें',
+                      'Publish category-matched vacancies with custom applicant forms & review candidates',
+                      'Apni category me vacancy aur custom form banakar candidates hire karein'
+                    )
+                  : tr(
+                      'पंजीकृत टर्नकी कंपनियों व एजेंसियों की लाइव वैकेंसी देखें और सीधे फॉर्म भरकर आवेदन करें',
+                      'Browse Admin-approved vacancies from registered Turnkey Companies & apply cleanly',
+                      'Registered Turnkey companies ki verified jobs me direct apply karein'
+                    )}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={{ padding: 6 }} accessibilityLabel="Close Open Jobs">
@@ -401,22 +539,30 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          {/* 3 Systematic Tabs */}
+          {/* Systematic Role-Aware Tabs (Create + My Posts ONLY for Turnkey Partners) */}
           <View style={[styles.tabs, { borderBottomColor: themeColors.cardBorder }]}>
-            {([
-              {
-                id: 'OPEN_JOBS' as const,
-                label: tr(`💼 ओपन जॉब्स (${openJobs.length})`, `💼 Open Jobs (${openJobs.length})`, `💼 Open Jobs (${openJobs.length})`),
-              },
-              {
-                id: 'CREATE' as const,
-                label: tr('📝 पोस्ट & फॉर्म बनाएं', '📝 Post Job + Form', '📝 Post Job + Form'),
-              },
-              {
-                id: 'MY_POSTS' as const,
-                label: tr(`📋 मेरे पोस्ट (${myJobs.length})`, `📋 My Posts (${myJobs.length})`, `📋 My Posts (${myJobs.length})`),
-              },
-            ]).map((tOpt) => {
+            {(isTurnkeyCreator
+              ? [
+                  {
+                    id: 'OPEN_JOBS' as const,
+                    label: tr(`💼 ओपन जॉब्स (${openJobs.length})`, `💼 Live Jobs (${openJobs.length})`, `💼 Live Jobs (${openJobs.length})`),
+                  },
+                  {
+                    id: 'CREATE' as const,
+                    label: tr('📝 वैकेंसी व फॉर्म बनाएं', '📝 Post Job + Form', '📝 Post Vacancy + Form'),
+                  },
+                  {
+                    id: 'MY_POSTS' as const,
+                    label: tr(`📋 मेरे पोस्ट (${myJobs.length})`, `📋 My Posts (${myJobs.length})`, `📋 My Posts (${myJobs.length})`),
+                  },
+                ]
+              : [
+                  {
+                    id: 'OPEN_JOBS' as const,
+                    label: tr(`💼 सभी लाइव जॉब्स व वैकेंसी (${openJobs.length})`, `💼 Live Company Vacancies (${openJobs.length})`, `💼 Live Company Jobs (${openJobs.length})`),
+                  },
+                ]
+            ).map((tOpt) => {
               const active = tab === tOpt.id;
               return (
                 <TouchableOpacity
@@ -443,17 +589,41 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
             {/* TAB 1: SETU OPEN JOBS BOARD */}
             {tab === 'OPEN_JOBS' && (
               <>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {!isTurnkeyCreator && (
+                  <View
+                    style={{
+                      backgroundColor: isDark ? 'rgba(124, 58, 237, 0.16)' : '#F5F3FF',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(167, 139, 250, 0.35)' : '#DDD6FE',
+                      borderRadius: 10,
+                      paddingHorizontal: 11,
+                      paddingVertical: 8,
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#DDD6FE' : '#5B21B6' }}>
+                      🏢 {tr(
+                        'जॉब व कस्टम फॉर्म केवल Turnkey कंपनी अपने डैशबोर्ड से पोस्ट करती है — यहाँ आप अपनी श्रेणी चुनकर सीधे आवेदन कर सकते हैं।',
+                        'Companies & agencies registered in Turnkey post these vacancies from their Dashboard — select a category below and apply directly.',
+                        'Turnkey companies apne Dashboard se jobs nikalti hain — aap yahan apni category chunkar apply kar sakte hain.'
+                      )}
+                    </Text>
+                  </View>
+                )}
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingVertical: 2 }}>
                   {([
-                    { id: 'ALL' as const, label: tr('सभी लाइव जॉब्स', 'All Live Jobs', 'All Live Jobs') },
-                    { id: 'TURNKEY_HIRING' as const, label: tr('🏢 टर्नकी हायरिंग / टीम', '🏢 Turnkey Hiring', '🏢 Turnkey Hiring') },
-                    { id: 'CLIENT_WORK' as const, label: tr('🏠 ग्राहक कॉन्ट्रैक्ट', '🏠 Client Contracts', '🏠 Client Contracts') },
+                    { id: 'ALL', label: tr('सभी श्रेणियाँ', 'All Categories', 'All Jobs') },
+                    { id: 'audit_research', label: tr('📋 ऑडिट व असेसर', '📋 Audit & Assessor', '📋 Audit / Assessor') },
+                    { id: 'building', label: tr('🏗️ निर्माण व कारीगर', '🏗️ Building & Civil', '🏗️ Building / Civil') },
+                    { id: 'engineering', label: tr('⚡ सोलर / बिजली / AC', '⚡ Solar & Electrical', '⚡ Solar / Elec') },
+                    { id: 'digital', label: tr('💻 IT व डिजिटल', '💻 IT & Digital', '💻 IT & Digital') },
+                    { id: 'events', label: tr('🎉 इवेंट व फैसिलिटी', '🎉 Events & Facility', '🎉 Events / Staff') },
                   ]).map((f) => {
-                    const act = openFilterKind === f.id;
+                    const act = openDomainFilter === f.id;
                     return (
                       <TouchableOpacity
                         key={f.id}
-                        onPress={() => setOpenFilterKind(f.id)}
+                        onPress={() => setOpenDomainFilter(f.id)}
                         style={{
                           paddingHorizontal: 12,
                           paddingVertical: 7,
@@ -469,7 +639,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                       </TouchableOpacity>
                     );
                   })}
-                </View>
+                </ScrollView>
 
                 {loading ? (
                   <ActivityIndicator size="large" color={themeColors.goldCta} style={{ marginVertical: 28 }} />
@@ -477,16 +647,25 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                   <View style={styles.emptyBox}>
                     <SetuIcon name="briefcase" size={32} color={themeColors.textMuted} />
                     <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
-                      {tr('अभी कोई स्वीकृत ओपन जॉब नहीं है', 'No approved open jobs listed yet', 'Abhi koi approved job nahi hai')}
+                      {tr('इस श्रेणी में अभी कोई लाइव वैकेंसी नहीं है', 'No live company vacancies in this category yet', 'Abhi koi approved vacancy nahi hai')}
                     </Text>
-                    <TouchableOpacity
-                      style={[styles.submitBtn, { backgroundColor: themeColors.goldCta }]}
-                      onPress={() => setTab('CREATE')}
-                    >
-                      <Text style={[styles.submitBtnText, { color: themeColors.goldCtaText }]}>
-                        + {tr('अपना रिक्वायरमेंट पोस्ट बनाएं', 'Post Hiring / Work Requirement', 'Requirement Post Banayein')}
-                      </Text>
-                    </TouchableOpacity>
+                    <Text style={{ fontSize: 12, color: themeColors.textMuted, textAlign: 'center', marginTop: 4 }}>
+                      {tr(
+                        'जैसे ही टर्नकी कंपनियाँ नई भर्ती पोस्ट करेंगी और Admin अनुमोदित करेगा, वे तुरंत यहाँ दिखेंगी।',
+                        'New Turnkey Company vacancies appear here immediately after Admin approval.',
+                        'Turnkey companies ke post Admin approve hote hi yahan dikhenge.'
+                      )}
+                    </Text>
+                    {isTurnkeyCreator && (
+                      <TouchableOpacity
+                        style={[styles.submitBtn, { backgroundColor: themeColors.goldCta, marginTop: 10 }]}
+                        onPress={() => setTab('CREATE')}
+                      >
+                        <Text style={[styles.submitBtnText, { color: themeColors.goldCtaText }]}>
+                          + {tr('अपनी कंपनी की वैकेंसी पोस्ट करें', 'Post Company Vacancy + Form', 'Company Vacancy Post Karein')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 ) : (
                   visibleOpenJobs.map((job) => {
@@ -560,6 +739,29 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                             </View>
                           )}
                         </View>
+
+                        {/* Required Specialist Roles / Multi-Skills Chips */}
+                        {Array.isArray(job.requiredSkills) && job.requiredSkills.length > 0 && (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                            {job.requiredSkills.map((sk, idx) => (
+                              <View
+                                key={`${sk}_${idx}`}
+                                style={{
+                                  backgroundColor: isDark ? 'rgba(250,204,21,0.16)' : '#FEF9C3',
+                                  borderColor: isDark ? 'rgba(250,204,21,0.35)' : '#FDE047',
+                                  borderWidth: 1,
+                                  paddingHorizontal: 7,
+                                  paddingVertical: 2,
+                                  borderRadius: 999,
+                                }}
+                              >
+                                <Text style={{ fontSize: 10.5, fontWeight: '800', color: isDark ? '#FACC15' : '#854D0E' }}>
+                                  ✦ {sk}
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        )}
 
                         {Boolean(job.description) && (
                           <Text style={[styles.jobDesc, { color: themeColors.textSecondary }]}>{job.description}</Text>
@@ -720,78 +922,95 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
               </>
             )}
 
-            {/* TAB 2: CREATE REQUIREMENT POST + CUSTOM FORM BUILDER */}
-            {tab === 'CREATE' && (
+            {/* TAB 2: CREATE VACANCY + CUSTOM FORM BUILDER (TURNKEY DASHBOARD EXCLUSIVE) */}
+            {tab === 'CREATE' && isTurnkeyCreator && (
               <View style={styles.formCard}>
-                {/* Turnkey Hiring vs Client Work Toggle */}
+                {/* 1. Company Domain Selection */}
                 <Text style={[styles.label, { color: themeColors.text }]}>
-                  {tr('पोस्ट प्रकार चुनें (Post Type)', 'Choose Post Type', 'Post Type Chunein')}
+                  1. {tr('कंपनी की मुख्य कार्य श्रेणी (Domain / Category)', 'Select Job Category / Domain', 'Category / Domain Chunein')}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  {([
-                    {
-                      id: 'TURNKEY_HIRING' as const,
-                      label: tr('🏢 टर्नकी हायरिंग (टीम / कारीगर चाहिए)', '🏢 Turnkey Hiring (Hire Team)', '🏢 Turnkey Hiring (Team Chahiye)'),
-                    },
-                    {
-                      id: 'CLIENT_WORK' as const,
-                      label: tr('🏠 काम / ठेका पोस्ट करें', '🏠 Post Client Work / Contract', '🏠 Client Contract Post Karein'),
-                    },
-                  ]).map((pk) => {
-                    const act = postKind === pk.id;
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+                  {TURNKEY_VACANCY_DOMAINS.map((dom) => {
+                    const active = selectedDomainId === dom.id;
                     return (
                       <TouchableOpacity
-                        key={pk.id}
-                        onPress={() => setPostKind(pk.id)}
-                        style={{
-                          flex: 1,
-                          paddingVertical: 9,
-                          paddingHorizontal: 10,
-                          borderRadius: 10,
-                          backgroundColor: act ? (pk.id === 'TURNKEY_HIRING' ? '#6D28D9' : '#2563EB') : themeColors.surfaceAlt,
-                          borderWidth: 1.5,
-                          borderColor: act ? (pk.id === 'TURNKEY_HIRING' ? '#6D28D9' : '#2563EB') : themeColors.cardBorder,
+                        key={dom.id}
+                        style={[
+                          styles.catChip,
+                          { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                          active && { backgroundColor: '#6D28D9', borderColor: '#6D28D9' },
+                        ]}
+                        onPress={() => {
+                          setSelectedDomainId(dom.id);
+                          setCategory(dom.catKey);
                         }}
                       >
-                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: act ? '#FFFFFF' : themeColors.text, textAlign: 'center' }}>
-                          {pk.label}
+                        <Text style={[styles.catChipText, { color: active ? '#FFFFFF' : themeColors.text }]}>
+                          {language === 'en' ? dom.en : dom.hi}
                         </Text>
                       </TouchableOpacity>
                     );
                   })}
-                </View>
+                </ScrollView>
 
-                <Text style={[styles.label, { color: themeColors.text }]}>{tr('शीर्षक *', 'Job / Hiring Title *', 'Job Title *')}</Text>
+                {/* 2. Dynamic Role & Multi-Skill Presets for Chosen Domain */}
+                {(() => {
+                  const activeDom =
+                    TURNKEY_VACANCY_DOMAINS.find((d) => d.id === selectedDomainId) || TURNKEY_VACANCY_DOMAINS[0];
+                  return (
+                    <View style={{ gap: 6 }}>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
+                        2. {tr('कौन-कौन से विशेषज्ञ / पद चाहिए? (Multiple Choice)', 'Select Roles / Skills Needed (Multi-Choice)', 'Kaunse Specialist Chahiye? (Multiple)')}
+                      </Text>
+                      <View style={styles.chipGrid}>
+                        {activeDom.roles.map((roleOpt) => {
+                          const picked = requiredSkills.includes(roleOpt);
+                          return (
+                            <TouchableOpacity
+                              key={roleOpt}
+                              style={[
+                                styles.catChip,
+                                { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                                picked && { backgroundColor: '#EAB308', borderColor: '#EAB308' },
+                              ]}
+                              onPress={() => {
+                                setRequiredSkills((prev) =>
+                                  prev.includes(roleOpt) ? prev.filter((x) => x !== roleOpt) : [...prev, roleOpt]
+                                );
+                                if (!title.trim()) {
+                                  setTitle(
+                                    language === 'en'
+                                      ? `Hiring: ${roleOpt}`
+                                      : `आवश्यकता: ${roleOpt}`
+                                  );
+                                }
+                              }}
+                            >
+                              <Text style={[styles.catChipText, { color: picked ? '#111827' : themeColors.text }]}>
+                                {picked ? '✓ ' : '+ '}{roleOpt}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  );
+                })()}
+
+                <Text style={[styles.label, { color: themeColors.text }]}>
+                  3. {tr('वैकेंसी / कार्य का शीर्षक *', 'Vacancy / Project Title *', 'Vacancy Title *')}
+                </Text>
                 <TextInput
                   style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                   value={title}
                   onChangeText={setTitle}
                   placeholder={
-                    postKind === 'TURNKEY_HIRING'
-                      ? tr('जैसे: 3 मंजिला विला साइट के लिए 4 राजमिस्त्री व 2 हेल्पर चाहिए', 'e.g. Need 4 Masons & 2 Helpers for 3-Floor Site', 'e.g. Villa site par 4 Mistri chahiye')
-                      : tr('जैसे: 2 BHK किचन मॉड्यूलर व टाइल्स का काम', 'e.g. 2 BHK Kitchen Renovation & Tiling', 'e.g. 2 BHK Modular Kitchen')
+                    selectedDomainId === 'audit_research'
+                      ? tr('जैसे: 15 जिलों में Skill Center ऑडिट के लिए 10 ToA असेसर चाहिए', 'e.g. Hiring 10 Certified Assessors for District Audits', 'e.g. Audit drive ke liye 10 Assessors chahiye')
+                      : tr('जैसे: 3 मंजिला प्रोजेक्ट के लिए साइट इंजीनियर व 4 राजमिस्त्री चाहिए', 'e.g. Need Site Engineer & 4 Masons for Turnkey Site', 'e.g. Site Engineer aur 4 Mistri chahiye')
                   }
                   placeholderTextColor={themeColors.textMuted}
                 />
-
-                <Text style={[styles.label, { color: themeColors.text }]}>{tr('श्रेणी चुनें', 'Trade / Category', 'Category')}</Text>
-                <View style={styles.chipGrid}>
-                  {JOB_TRADE_PRESETS.map((p) => (
-                    <TouchableOpacity
-                      key={p.id}
-                      style={[
-                        styles.catChip,
-                        { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
-                        category === p.id && { backgroundColor: '#0F172A', borderColor: '#0F172A' },
-                      ]}
-                      onPress={() => setCategory(p.id)}
-                    >
-                      <Text style={[styles.catChipText, { color: category === p.id ? '#FFFFFF' : themeColors.text }]}>
-                        {language === 'en' ? p.en : p.hi}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
 
                 {/* Kitna Kaam, Kitne Din, Kitne Log */}
                 <View style={styles.twoCol}>
@@ -839,11 +1058,12 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                 <Text style={[styles.label, { color: themeColors.text }]}>
                   {tr('कितने ₹ से है? (Pay Rate / Budget)', 'Pay Rate / Budget (₹)', 'Kitne ₹ Se Hai?')}
                 </Text>
-                <View style={{ flexDirection: 'row', gap: 6, marginBottom: 4 }}>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
                   {([
                     { id: 'DAILY' as const, label: tr('प्रति दिन ₹/day', 'Daily ₹/day', '₹/day') },
-                    { id: 'PER_UNIT' as const, label: tr('प्रति sq.ft / यूनिट', 'Per sq.ft / Unit', 'Per Unit') },
-                    { id: 'FIXED' as const, label: tr('कुल ठेका ₹ Fixed', 'Fixed Budget', 'Fixed ₹') },
+                    { id: 'PER_UNIT' as const, label: tr('प्रति ऑडिट / यूनिट', 'Per Audit / Unit', 'Per Audit / Unit') },
+                    { id: 'MONTHLY' as const, label: tr('मासिक वेतन ₹/mo', 'Monthly ₹/mo', 'Monthly ₹') },
+                    { id: 'FIXED' as const, label: tr('कुल पैकेज ₹ Fixed', 'Fixed Contract', 'Fixed ₹') },
                   ]).map((rt) => {
                     const act = rateType === rt.id;
                     return (
@@ -1061,8 +1281,8 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
               </View>
             )}
 
-            {/* TAB 3: MY POSTS, APPROVAL STATUS & APPLICANTS / CUSTOM ANSWERS */}
-            {tab === 'MY_POSTS' && (
+            {/* TAB 3: MY POSTS, APPROVAL STATUS & APPLICANTS (TURNKEY DASHBOARD EXCLUSIVE) */}
+            {tab === 'MY_POSTS' && isTurnkeyCreator && (
               <>
                 {loading ? (
                   <ActivityIndicator size="large" color={themeColors.goldCta} style={{ marginVertical: 24 }} />

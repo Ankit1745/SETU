@@ -250,7 +250,7 @@ function AppContent() {
   const [bottomTab, setBottomTab] = useState<NavTabType>(() => {
     if (initialHash.includes('quick')) return 'quick';
     if (hashMatchesTag(initialHash, 'ai') || hashMatchesTag(initialHash, 'ai-video') || initialHash.includes('estimator')) return 'estimator';
-    if (initialHash.includes('post_job')) return 'post_job';
+    if (initialHash.includes('jobs') || initialHash.includes('post_job')) return 'jobs';
     if (initialHash.includes('bookings')) return 'bookings';
     if (initialHash.includes('partner')) return 'partner';
     if (initialHash.includes('profile')) return 'profile';
@@ -567,8 +567,8 @@ function AppContent() {
         setBottomTab('bookings');
       } else if (h.includes('quick')) {
         setBottomTab('quick');
-      } else if (h.includes('post_job') || h.includes('post-job')) {
-        setBottomTab('post_job');
+      } else if (h.includes('jobs') || h.includes('post_job') || h.includes('post-job')) {
+        setBottomTab('jobs');
       } else if (hashMatchesTag(h, 'ai') || hashMatchesTag(h, 'ai-video') || h.includes('estimator')) {
         setBottomTab('estimator');
       } else if (h.includes('partner')) {
@@ -1297,7 +1297,7 @@ function AppContent() {
       setShowQuickModalDirectly(true);
     } else if (tab === 'estimator') {
       setShowEstimatorDirectly(true);
-    } else if (tab === 'post_job') {
+    } else if (tab === 'jobs' || tab === 'post_job') {
       setShowQuickModalDirectly(false);
       setShowEstimatorDirectly(false);
       setShow3DVideoStudio(false);
@@ -1747,7 +1747,7 @@ function AppContent() {
         initialSourceMode={studio3DPrefill?.sourceMode}
         onPostDesignAsJob={(prefill) => {
           setShow3DVideoStudio(false);
-          setBottomTab('post_job');
+          setBottomTab('home');
           setCurrentRole('CUSTOMER');
           setOpenPostJobSignal({
             nonce: Date.now(),

@@ -315,9 +315,9 @@ export function initWebBackHandler(): () => void {
 
 export interface ScreenState {
   currentRole: 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
-  bottomTab: 'home' | 'quick' | 'estimator' | 'post_job' | 'partner' | 'bookings' | 'profile';
+  bottomTab: 'home' | 'quick' | 'estimator' | 'jobs' | 'post_job' | 'partner' | 'bookings' | 'profile';
   isGuestBrowsing: boolean;
-  activeModal?: '' | 'quick' | 'estimator' | 'ai-video' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'cart' | 'post_job' | 'rates' | 'bookings' | 'category';
+  activeModal?: '' | 'quick' | 'estimator' | 'ai-video' | 'partner' | 'onboarding' | 'profile' | 'location' | 'notifications' | 'cart' | 'jobs' | 'post_job' | 'rates' | 'bookings' | 'category';
   partnerRegistrationType?: 'CONTRACTOR' | 'VENDOR';
   partnerTier?: 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER';
   adminTab?: 'OVERVIEW' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';

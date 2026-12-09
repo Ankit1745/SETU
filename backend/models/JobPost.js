@@ -24,10 +24,12 @@ const JobPostSchema = new mongoose.Schema({
   workersNeeded: { type: Number, default: 1 },
   rateType: {
     type: String,
-    enum: ['FIXED', 'DAILY', 'PER_UNIT'],
+    enum: ['FIXED', 'DAILY', 'PER_UNIT', 'MONTHLY'],
     default: 'FIXED',
   },
   rateDisplay: { type: String, default: '' },
+  projectDomainId: { type: String, default: '' },
+  requiredSkills: [{ type: String }],
   customFormFields: [
     {
       id: { type: String },
