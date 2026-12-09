@@ -2138,11 +2138,24 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     });
   },
 
-  getJobs: async (params?: { mine?: boolean; category?: string }) => {
+  getJobs: async (params?: { mine?: boolean; category?: string; postKind?: string }) => {
     const qs = new URLSearchParams();
     if (params?.mine) qs.set('mine', 'true');
     if (params?.category) qs.set('category', params.category);
+    if (params?.postKind) qs.set('postKind', params.postKind);
     return ApiService.requestJson(`/jobs?${qs.toString()}`, { headers: ApiService.getHeaders() });
+  },
+
+  getAdminJobs: async () => {
+    return ApiService.requestJson('/admin/jobs', { headers: ApiService.getHeaders() });
+  },
+
+  moderateAdminJob: async (jobId: string, action: 'APPROVE' | 'REJECT', notes = '') => {
+    return ApiService.requestJson(`/admin/jobs/${encodeURIComponent(jobId)}/moderate`, {
+      method: 'POST',
+      headers: ApiService.getHeaders(),
+      body: JSON.stringify({ action, notes }),
+    });
   },
 
   createJobPost: async (payload: any) => {

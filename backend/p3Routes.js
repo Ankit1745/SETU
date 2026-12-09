@@ -973,18 +973,19 @@ function registerP3Routes(app, deps) {
   });
 
   // ---------------------------------------------------------------------------
-  // 5. Multi-Bid Open Job Posts & Bid Comparison Workflow
+  // 5. Multi-Bid Open Job Posts, Turnkey Hiring Requirements & Admin Approval Workflow
   // ---------------------------------------------------------------------------
   app.get('/api/jobs', optionalAuth, async (req, res) => {
     try {
       const mine = req.query.mine === 'true';
       const category = asStr(req.query.category || '', 60).trim();
+      const postKind = asStr(req.query.postKind || '', 40).trim().toUpperCase();
       let jobs = [];
       let bids = [];
       if (getDbStatus().isMongoConnected && models.JobPost) {
         [jobs, bids] = await Promise.all([
-          models.JobPost.find().sort({ createdAt: -1 }).limit(120).lean(),
-          models.Bid.find().sort({ createdAt: -1 }).limit(400).lean(),
+          models.JobPost.find().sort({ createdAt: -1 }).limit(150).lean(),
+          models.Bid.find().sort({ createdAt: -1 }).limit(500).lean(),
         ]);
       } else {
         const localData = readLocalDb();
@@ -995,6 +996,12 @@ function registerP3Routes(app, deps) {
       const filtered = jobs.filter((j) => {
         if (mine && req.user) {
           return j.customerId === req.user.userId || (req.user.phone && j.customerPhone === req.user.phone);
+        }
+        // Admin-approval gate: public SETU Open Jobs only shows APPROVED (or legacy unmoderated) posts
+        const mod = String(j.moderationStatus || 'APPROVED').toUpperCase();
+        if (req.user?.role !== 'ADMIN' && mod !== 'APPROVED') return false;
+        if (postKind && postKind !== 'ALL' && String(j.postKind || 'CLIENT_WORK').toUpperCase() !== postKind) {
+          return false;
         }
         if (category && category !== 'all' && j.category !== category) return false;
         return j.status !== 'CANCELLED';
@@ -1007,6 +1014,8 @@ function registerP3Routes(app, deps) {
         return {
           ...j,
           id: jId,
+          moderationStatus: j.moderationStatus || 'APPROVED',
+          postKind: j.postKind || 'CLIENT_WORK',
           customerPhone: isJobOwner ? j.customerPhone : maskPhoneStr(j.customerPhone),
           bids: jobBids.map((b) => ({
             ...b,
@@ -1027,12 +1036,37 @@ function registerP3Routes(app, deps) {
       const title = asStr(b.title || b.workType || '', 140).trim();
       const desc = asStr(b.description || '', 800).trim();
       if (!title && !desc) return res.status(400).json({ error: 'कार्य का शीर्षक या विवरण अनिवार्य है।' });
+
+      const cleanCustomFields = Array.isArray(b.customFormFields)
+        ? b.customFormFields
+            .slice(0, 12)
+            .map((f, idx) => ({
+              id: asStr(f?.id || `field_${idx + 1}`, 40),
+              label: asStr(f?.label || '', 120).trim(),
+              fieldType: ['TEXT', 'NUMBER', 'SELECT'].includes(String(f?.fieldType || '').toUpperCase())
+                ? String(f.fieldType).toUpperCase()
+                : 'TEXT',
+              required: Boolean(f?.required),
+              options: Array.isArray(f?.options)
+                ? f.options.slice(0, 8).map((o) => asStr(o, 60)).filter(Boolean)
+                : [],
+            }))
+            .filter((f) => f.label.length > 0)
+        : [];
+
+      const postKind = String(b.postKind || '').toUpperCase() === 'TURNKEY_HIRING' ? 'TURNKEY_HIRING' : 'CLIENT_WORK';
+      const rateType = ['FIXED', 'DAILY', 'PER_UNIT'].includes(String(b.rateType || '').toUpperCase())
+        ? String(b.rateType).toUpperCase()
+        : 'FIXED';
+      const isAutoApprovedAdmin = req.user.role === 'ADMIN';
+      const moderationStatus = isAutoApprovedAdmin ? 'APPROVED' : 'PENDING';
+
       const job = {
         id: `job_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
         customId: '',
         customerId: req.user.userId || req.user.setuId,
         customerPhone: req.user.phone || '',
-        customerName: asStr(b.customerName || req.user.name || 'SETU ग्राहक', 100),
+        customerName: asStr(b.customerName || req.user.name || 'SETU पार्टनर', 100),
         title: title || desc.slice(0, 60),
         category: asStr(b.category || 'all', 50),
         subCategory: asStr(b.subCategory || '', 100),
@@ -1040,8 +1074,21 @@ function registerP3Routes(app, deps) {
         city: asStr(b.city || 'भोपाल', 60),
         locality: asStr(b.locality || '', 100),
         budget: b.budget !== undefined && b.budget !== null && Number(b.budget) > 0 ? Math.round(Number(b.budget)) : null,
+        postKind,
+        posterRole: req.user.role || 'CUSTOMER',
+        posterCompany: asStr(b.posterCompany || req.user.tradeOrShop || req.user.name || '', 120),
+        workVolume: asStr(b.workVolume || b.measurements || '', 160),
+        durationDays: b.durationDays !== undefined && b.durationDays !== null && Number(b.durationDays) > 0
+          ? Math.round(Number(b.durationDays))
+          : null,
+        workersNeeded: Math.max(1, Math.min(500, Math.round(Number(b.workersNeeded) || 1))),
+        rateType,
+        rateDisplay: asStr(b.rateDisplay || '', 80),
+        customFormFields: cleanCustomFields,
+        moderationStatus,
+        adminReviewerNotes: '',
         schedulePreference: asStr(b.schedulePreference || '', 100),
-        measurements: asStr(b.measurements || '', 160),
+        measurements: asStr(b.measurements || b.workVolume || '', 160),
         materialNeeds: asStr(b.materialNeeds || '', 200),
         photos: Array.isArray(b.photos) ? b.photos.slice(0, 6).map((p) => asStr(p, 300)) : [],
         status: 'OPEN',
@@ -1059,28 +1106,142 @@ function registerP3Routes(app, deps) {
         writeLocalDb(localData);
       }
 
-      await emitNotification(
-        { getDbStatus, models, readLocalDb, writeLocalDb },
-        {
-          type: 'NEW_OPEN_JOB',
-          title: `📢 नया खुला कार्य: ${job.title}`,
-          message: `${job.locality || job.city}${job.budget ? ` • बजट ₹${job.budget.toLocaleString('en-IN')}` : ''}`,
-          targetRole: 'CONTRACTOR',
-          meta: { jobPostId: job.customId, category: job.category },
-        }
-      );
+      if (moderationStatus === 'APPROVED') {
+        await emitNotification(
+          { getDbStatus, models, readLocalDb, writeLocalDb },
+          {
+            type: 'NEW_OPEN_JOB',
+            title: `📢 नया खुला कार्य: ${job.title}`,
+            message: `${job.locality || job.city}${job.budget ? ` • ₹${job.budget.toLocaleString('en-IN')}` : ''}`,
+            targetRole: 'CONTRACTOR',
+            meta: { jobPostId: job.customId, category: job.category, postKind },
+          }
+        );
+      } else {
+        await emitNotification(
+          { getDbStatus, models, readLocalDb, writeLocalDb },
+          {
+            type: 'ADMIN_JOB_APPROVAL',
+            title: `📝 नया जॉब अप्रूवल प्रतीक्षित (${postKind === 'TURNKEY_HIRING' ? 'Turnkey Hiring' : 'Open Job'})`,
+            message: `${job.customerName}: "${job.title}" (${job.city}) — Admin अनुमोदन के लिए तैयार`,
+            targetRole: 'ADMIN',
+            meta: { jobPostId: job.customId, category: job.category, postKind },
+          }
+        );
+      }
       return res.json({ success: true, job });
     } catch (err) {
       return res.status(500).json({ error: err.message });
     }
   });
 
-  app.post('/api/jobs/:id/bids', requireAuth, requireRole('CONTRACTOR', 'ADMIN'), async (req, res) => {
+  app.get('/api/admin/jobs', requireAuth, requireRole('ADMIN'), async (_req, res) => {
+    try {
+      let jobs = [];
+      let bids = [];
+      if (getDbStatus().isMongoConnected && models.JobPost) {
+        [jobs, bids] = await Promise.all([
+          models.JobPost.find().sort({ createdAt: -1 }).limit(180).lean(),
+          models.Bid.find().sort({ createdAt: -1 }).limit(500).lean(),
+        ]);
+      } else {
+        const localData = readLocalDb();
+        jobs = localData.jobPosts || [];
+        bids = localData.bids || [];
+      }
+      const hydrated = jobs.map((j) => {
+        const jId = j.customId || j.id;
+        return {
+          ...j,
+          id: jId,
+          moderationStatus: j.moderationStatus || 'APPROVED',
+          postKind: j.postKind || 'CLIENT_WORK',
+          bidsCount: bids.filter((b) => b.jobPostId === jId).length,
+        };
+      });
+      return res.json({ success: true, count: hydrated.length, data: hydrated });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/admin/jobs/:id/moderate', requireAuth, requireRole('ADMIN'), async (req, res) => {
+    try {
+      const jobId = req.params.id;
+      const action = String(req.body?.action || '').toUpperCase();
+      const notes = asStr(req.body?.notes || '', 300).trim();
+      if (!['APPROVE', 'REJECT'].includes(action)) {
+        return res.status(400).json({ error: 'Invalid action (use APPROVE or REJECT).' });
+      }
+      const nextStatus = action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+      let job = null;
+      if (getDbStatus().isMongoConnected && models.JobPost) {
+        job = await models.JobPost.findOne(buildIdQuery(jobId));
+        if (!job) return res.status(404).json({ error: 'जॉब पोस्ट नहीं मिली।' });
+        job.moderationStatus = nextStatus;
+        job.adminReviewerNotes = notes;
+        job.moderatedAt = new Date();
+        job.updatedAt = new Date();
+        await job.save();
+      } else {
+        const localData = readLocalDb();
+        job = (localData.jobPosts || []).find((x) => x.id === jobId || x.customId === jobId);
+        if (!job) return res.status(404).json({ error: 'जॉब पोस्ट नहीं मिली।' });
+        job.moderationStatus = nextStatus;
+        job.adminReviewerNotes = notes;
+        job.moderatedAt = new Date().toISOString();
+        job.updatedAt = new Date().toISOString();
+        writeLocalDb(localData);
+      }
+
+      if (nextStatus === 'APPROVED') {
+        await emitNotification(
+          { getDbStatus, models, readLocalDb, writeLocalDb },
+          {
+            type: 'NEW_OPEN_JOB',
+            title: `📢 SETU Open Jobs में नया कार्य: ${job.title}`,
+            message: `${job.locality || job.city}${job.rateDisplay ? ` • ${job.rateDisplay}` : job.budget ? ` • ₹${Number(job.budget).toLocaleString('en-IN')}` : ''}`,
+            targetRole: 'CONTRACTOR',
+            meta: { jobPostId: job.customId || job.id, postKind: job.postKind || 'CLIENT_WORK' },
+          }
+        );
+      }
+
+      if (job.customerId || job.customerPhone) {
+        await emitNotification(
+          { getDbStatus, models, readLocalDb, writeLocalDb },
+          {
+            type: nextStatus === 'APPROVED' ? 'JOB_APPROVED' : 'JOB_REJECTED',
+            title: nextStatus === 'APPROVED' ? `✅ आपका जॉब पोस्ट लाइव हो गया!` : `⚠️ जॉब पोस्ट अस्वीकृत`,
+            message:
+              nextStatus === 'APPROVED'
+                ? `"${job.title}" अब SETU Open Jobs में लाइव है और आवेदन आ सकते हैं।`
+                : `"${job.title}" अस्वीकृत हुआ${notes ? `: ${notes}` : ''}`,
+            targetRole: job.posterRole || 'CUSTOMER',
+            targetUserId: job.customerId || '',
+            targetPhone: job.customerPhone || '',
+            meta: { jobPostId: job.customId || job.id },
+          }
+        );
+      }
+
+      await recordAdminAudit(req.user, `JOB_${nextStatus}`, 'JOB_POST', job.customId || job.id, {
+        title: job.title,
+        notes,
+      });
+
+      return res.json({ success: true, job });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/jobs/:id/bids', requireAuth, async (req, res) => {
     try {
       const jobId = req.params.id;
       const b = req.body || {};
       const amount = Math.round(Number(b.amount) || 0);
-      if (amount <= 0) return res.status(400).json({ error: 'मान्य बोली राशि (> 0) दर्ज करें।' });
+      if (amount <= 0) return res.status(400).json({ error: 'मान्य बोली / दर राशि (> 0) दर्ज करें।' });
 
       let job = null;
       let localData = null;
@@ -1091,9 +1252,24 @@ function registerP3Routes(app, deps) {
         job = (localData.jobPosts || []).find((x) => x.id === jobId || x.customId === jobId);
       }
       if (!job) return res.status(404).json({ error: 'जॉब पोस्ट नहीं मिली।' });
+      if (job.moderationStatus && job.moderationStatus !== 'APPROVED') {
+        return res.status(403).json({ error: 'यह जॉब अभी Admin स्वीकृति की प्रतीक्षा में है।' });
+      }
+      if (job.customerId && job.customerId === req.user.userId && req.user.role !== 'ADMIN') {
+        return res.status(400).json({ error: 'आप अपने ही जॉब पोस्ट पर आवेदन नहीं कर सकते।' });
+      }
+      if (job.postKind !== 'TURNKEY_HIRING' && !['CONTRACTOR', 'VENDOR', 'ADMIN'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'ग्राहक कॉन्ट्रैक्ट पर बोली केवल पंजीकृत कारीगर या टर्नकी ठेकेदार ही भेज सकते हैं।' });
+      }
       if (['AWARDED', 'CLOSED', 'CANCELLED'].includes(job.status)) {
         return res.status(409).json({ error: 'यह कार्य पहले ही आवंटित या बंद हो चुका है।' });
       }
+
+      const rawAnswers = b.applicantAnswers && typeof b.applicantAnswers === 'object' ? b.applicantAnswers : {};
+      const cleanAnswers = {};
+      Object.entries(rawAnswers).slice(0, 15).forEach(([k, v]) => {
+        cleanAnswers[asStr(k, 80)] = asStr(String(v ?? ''), 240);
+      });
 
       const bid = {
         id: `bid_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
@@ -1101,8 +1277,10 @@ function registerP3Routes(app, deps) {
         jobPostId: job.customId || job.id,
         contractorId: req.user.contractorId || req.user.userId,
         contractorUserId: req.user.userId,
-        contractorName: asStr(b.contractorName || req.user.name || 'SETU ठेकेदार', 120),
+        contractorName: asStr(b.contractorName || req.user.name || 'SETU पार्टनर / आवेदक', 120),
         contractorPhone: req.user.phone || '',
+        applicantRole: req.user.role || 'CONTRACTOR',
+        applicantAnswers: cleanAnswers,
         amount,
         unitType: asStr(b.unitType || 'package', 40),
         estimatedDays: Math.max(1, Number(b.estimatedDays) || 2),

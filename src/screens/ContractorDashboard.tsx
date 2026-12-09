@@ -24,6 +24,7 @@ import { pickImageFromGallery, capturePhotoFromCamera, pickVideoFromGallery } fr
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { RATE_UNIT_CATALOG, computeLocalUnitConversions } from '../../shared/rateUnits';
 import { PartnerChatModal } from '../components/PartnerChatModal';
+import { JobBidsModal, OpenJobsTabType } from '../components/JobBidsModal';
 import { triggerSetuBuzz, isSoundMuted, setSoundMuted } from '../utils/soundHaptics';
 
 interface ContractorDashboardProps {
@@ -147,6 +148,9 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   const [openJobs, setOpenJobs] = useState<JobPostItem[]>([]);
   const [loadingOpenJobs, setLoadingOpenJobs] = useState(false);
   const [bidDrafts, setBidDrafts] = useState<Record<string, { amount: string; days: string; scope: string; warranty: string; matInc: boolean }>>({});
+  const [bidAnswers, setBidAnswers] = useState<Record<string, Record<string, string>>>({});
+  const [showJobBidsPortal, setShowJobBidsPortal] = useState(false);
+  const [jobBidsPortalTab, setJobBidsPortalTab] = useState<OpenJobsTabType>('OPEN_JOBS');
   const [quoteInputs, setQuoteInputs] = useState<Record<string, { labor: string; mat: string; note: string }>>({});
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
   const [slotInputs, setSlotInputs] = useState<Record<string, string>>({});
@@ -655,18 +659,32 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                 </Text>
               )}
             </View>
-            {(rm === 'GIVER' || rm === 'BOTH') && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {(rm === 'GIVER' || rm === 'BOTH' || contractor.partnerTier === 'TURNKEY_CONTRACTOR') && (
+                <TouchableOpacity
+                  style={{ backgroundColor: '#4338CA', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+                  onPress={() => {
+                    setJobBidsPortalTab('CREATE');
+                    setShowJobBidsPortal(true);
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
+                    + {tr('हायरिंग + कस्टम फॉर्म पोस्ट करें', 'Post Hiring + Custom Form', 'Post Hiring + Form')}
+                  </Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
-                style={{ backgroundColor: '#4338CA', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
                 onPress={() => {
-                  if (typeof window !== 'undefined') window.location.hash = '#/post_job';
+                  setJobBidsPortalTab('OPEN_JOBS');
+                  setShowJobBidsPortal(true);
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FFFFFF' }}>
-                  + {tr('काम पोस्ट करें / टीम हायर करें', 'Post Work / Hire', '+ Post Job')}
+                <Text style={{ fontSize: 11, fontWeight: '800', color: '#FACC15' }}>
+                  💼 {tr('SETU ओपन जॉब्स / ठेका लें', 'SETU Open Jobs / Bid', 'Open Jobs / Contract Lein')}
                 </Text>
               </TouchableOpacity>
-            )}
+            </View>
           </View>
         );
       })()}
@@ -1360,17 +1378,67 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                   </View>
                 ) : (
                   openJobs.map((oj) => {
-                    const bd = bidDrafts[oj.id] || { amount: String(oj.budget || ''), days: '5', scope: '', warranty: '1 वर्ष कारीगरी वारंटी', matInc: false };
+                    const bd = bidDrafts[oj.id] || {
+                      amount: String(oj.budget || ''),
+                      days: String(oj.durationDays || '5'),
+                      scope: '',
+                      warranty: '1 वर्ष कारीगरी वारंटी',
+                      matInc: false,
+                    };
+                    const jobAnswers = bidAnswers[oj.id] || {};
                     const myBid = (oj.bids || []).find((b) => b.contractorId === contractor.id);
+                    const isTurnkeyHiring = oj.postKind === 'TURNKEY_HIRING';
                     return (
                       <View key={oj.id} style={styles.jobItemCard}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
+                          <View
+                            style={{
+                              backgroundColor: isTurnkeyHiring ? '#EDE9FE' : '#DBEAFE',
+                              paddingHorizontal: 7,
+                              paddingVertical: 2,
+                              borderRadius: 6,
+                            }}
+                          >
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: isTurnkeyHiring ? '#5B21B6' : '#1D4ED8' }}>
+                              {isTurnkeyHiring
+                                ? tr('👷 टर्नकी हायरिंग', '👷 Turnkey Hiring', '👷 Turnkey Hiring')
+                                : tr('🏠 ग्राहक ठेका', '🏠 Client Contract', '🏠 Client Contract')}
+                            </Text>
+                          </View>
+                          {!!oj.posterCompany && (
+                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#475569' }}>
+                              🏢 {oj.posterCompany}
+                            </Text>
+                          )}
+                        </View>
                         <Text style={styles.jobWorkTitle}>📢 {oj.title}</Text>
-                        <Text style={styles.jobLocation}>📍 {oj.locality || oj.city} • बजट: {oj.budget ? `₹${oj.budget.toLocaleString('en-IN')}` : 'खुला'} • {oj.status}</Text>
+                        <Text style={styles.jobLocation}>
+                          📍 {oj.locality || oj.city} • {oj.rateDisplay || (oj.budget ? `₹${oj.budget.toLocaleString('en-IN')}` : tr('खुला भाव', 'Open Rate', 'Open Rate'))} • {oj.status}
+                        </Text>
+                        {(oj.workVolume || oj.durationDays || oj.workersNeeded) && (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 4 }}>
+                            {!!oj.workVolume && (
+                              <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#0F172A' }}>📐 {oj.workVolume}</Text>
+                              </View>
+                            )}
+                            {!!oj.durationDays && (
+                              <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#0F172A' }}>⏳ {oj.durationDays} {tr('दिन', 'Days', 'Days')}</Text>
+                              </View>
+                            )}
+                            {!!oj.workersNeeded && (
+                              <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
+                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#0F172A' }}>👥 {oj.workersNeeded} {tr('कर्मी', 'Workers', 'Team')}</Text>
+                              </View>
+                            )}
+                          </View>
+                        )}
                         {!!oj.description && <Text style={styles.jobDesc}>{oj.description}</Text>}
                         {myBid ? (
                           <View style={[styles.statusPill, { backgroundColor: '#EFF6FF', marginTop: 6 }]}>
                             <Text style={[styles.statusPillText, { color: '#1D4ED8' }]}>
-                              ✓ आपकी बोली भेजी जा चुकी है: ₹{myBid.amount} ({myBid.status})
+                              ✓ {tr('आपकी बोली/आवेदन भेजा जा चुका है:', 'Your quote/application sent:', 'Aapki quote bheji ja chuki hai:')} ₹{myBid.amount} ({myBid.status})
                             </Text>
                           </View>
                         ) : (
@@ -1379,32 +1447,103 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                               <TextInput
                                 style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
                                 keyboardType="numeric"
-                                placeholder="आपकी बोली ₹"
+                                placeholder={tr('आपकी बोली ₹', 'Your Quote ₹', 'Aapki Boli ₹')}
                                 value={bd.amount}
                                 onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, amount: v } }))}
                               />
                               <TextInput
                                 style={[styles.rateInput, { width: 70 }]}
                                 keyboardType="numeric"
-                                placeholder="दिन"
+                                placeholder={tr('दिन', 'Days', 'Days')}
                                 value={bd.days}
                                 onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, days: v } }))}
                               />
                             </View>
                             <TextInput
                               style={[styles.rateInput, { textAlign: 'left' }]}
-                              placeholder="स्कोप, सामग्री व वारंटी सारांश..."
+                              placeholder={tr('स्कोप, टीम व वारंटी सारांश...', 'Scope, team & warranty note...', 'Scope, team aur warranty...')}
                               value={bd.scope}
                               onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, scope: v } }))}
                             />
+                            {Array.isArray(oj.customFormFields) && oj.customFormFields.length > 0 && (
+                              <View style={{ backgroundColor: '#F8FAFC', borderRadius: 8, padding: 8, borderWidth: 1, borderColor: '#CBD5E1', gap: 6 }}>
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: '#4338CA' }}>
+                                  📋 {tr('हायरिंग आवश्यकता फॉर्म (सवाल भरें)', 'Requirement Form Questions', 'Requirement Form Sawal')}
+                                </Text>
+                                {oj.customFormFields.map((fld) => {
+                                  const fVal = jobAnswers[fld.id] || '';
+                                  return (
+                                    <View key={fld.id} style={{ gap: 4 }}>
+                                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#0F172A' }}>
+                                        {fld.label} {fld.required ? '*' : ''}
+                                      </Text>
+                                      {fld.fieldType === 'SELECT' && Array.isArray(fld.options) && fld.options.length > 0 ? (
+                                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                                          {fld.options.map((opt) => {
+                                            const picked = fVal === opt;
+                                            return (
+                                              <TouchableOpacity
+                                                key={opt}
+                                                onPress={() =>
+                                                  setBidAnswers((prev) => ({
+                                                    ...prev,
+                                                    [oj.id]: { ...(prev[oj.id] || {}), [fld.id]: opt },
+                                                  }))
+                                                }
+                                                style={{
+                                                  paddingHorizontal: 9,
+                                                  paddingVertical: 5,
+                                                  borderRadius: 6,
+                                                  backgroundColor: picked ? '#4338CA' : '#FFFFFF',
+                                                  borderWidth: 1,
+                                                  borderColor: picked ? '#4338CA' : '#CBD5E1',
+                                                }}
+                                              >
+                                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: picked ? '#FFFFFF' : '#0F172A' }}>{opt}</Text>
+                                              </TouchableOpacity>
+                                            );
+                                          })}
+                                        </View>
+                                      ) : (
+                                        <TextInput
+                                          style={[styles.rateInput, { textAlign: 'left', backgroundColor: '#FFFFFF' }]}
+                                          keyboardType={fld.fieldType === 'NUMBER' ? 'numeric' : 'default'}
+                                          placeholder={tr('उत्तर लिखें...', 'Enter answer...', 'Jawab likhein...')}
+                                          value={fVal}
+                                          onChangeText={(txt) =>
+                                            setBidAnswers((prev) => ({
+                                              ...prev,
+                                              [oj.id]: { ...(prev[oj.id] || {}), [fld.id]: txt },
+                                            }))
+                                          }
+                                        />
+                                      )}
+                                    </View>
+                                  );
+                                })}
+                              </View>
+                            )}
                             <TouchableOpacity
                               style={styles.acceptBtn}
                               onPress={async () => {
                                 const amt = Number(bd.amount);
                                 if (!Number.isFinite(amt) || amt <= 0) {
-                                  showAppAlert('बोली राशि भरें', 'कृपया वैध बोली राशि (₹ > 0) दर्ज करें।');
+                                  showAppAlert(tr('बोली राशि भरें', 'Enter Quote Amount', 'Rate Bharein'), tr('कृपया वैध बोली राशि (₹ > 0) दर्ज करें।', 'Please enter a valid quote amount.', 'Valid quote ₹ > 0 darj karein.'));
                                   return;
                                 }
+                                if (Array.isArray(oj.customFormFields)) {
+                                  const missing = oj.customFormFields.find((f) => f.required && !(jobAnswers[f.id] || '').trim());
+                                  if (missing) {
+                                    showAppAlert(tr('आवश्यक जानकारी', 'Required Question', 'Form Required'), `${missing.label}`);
+                                    return;
+                                  }
+                                }
+                                const answersPayload: Record<string, string> = {};
+                                (oj.customFormFields || []).forEach((f) => {
+                                  if ((jobAnswers[f.id] || '').trim()) {
+                                    answersPayload[f.label] = jobAnswers[f.id].trim();
+                                  }
+                                });
                                 const r = await ApiService.submitJobBid(oj.id, {
                                   contractorId: contractor.id,
                                   amount: amt,
@@ -1412,16 +1551,20 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                   scopeSummary: bd.scope.trim() || 'मानक स्कोप व गुणवत्तापूर्ण कार्य',
                                   warrantyText: bd.warranty,
                                   materialIncluded: bd.matInc,
+                                  applicantRole: contractor.partnerTier || 'CONTRACTOR',
+                                  applicantAnswers: answersPayload,
                                 });
                                 if (r?.success) {
                                   await loadOpenJobs();
-                                  showAppToast('✅ बोली जमा हुई!', 'ग्राहक को आपका कोटेशन दिख गया है।', 'success');
+                                  showAppToast('✅ बोली / आवेदन जमा हुआ!', 'पोस्टर को आपका कोटेशन व विवरण दिख गया है।', 'success');
                                 } else {
                                   showAppAlert('त्रुटि', r?.error || 'बोली भेजी नहीं जा सकी।');
                                 }
                               }}
                             >
-                              <Text style={styles.acceptBtnText}>📨 कोटेशन / बोली भेजें</Text>
+                              <Text style={styles.acceptBtnText}>
+                                📨 {isTurnkeyHiring ? tr('टीम/जॉब के लिए आवेदन भेजें', 'Apply for Turnkey Job', 'Job Apply Karein') : tr('कोटेशन / बोली भेजें', 'Send Quote / Bid', 'Quote Bhejein')}
+                              </Text>
                             </TouchableOpacity>
                           </View>
                         )}
@@ -1660,6 +1803,22 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
         peerName={chatJob?.name || 'Customer'}
         onClose={() => setChatJob(null)}
         currentUser={currentUser}
+      />
+      <JobBidsModal
+        visible={showJobBidsPortal}
+        onClose={() => {
+          setShowJobBidsPortal(false);
+          void loadOpenJobs();
+        }}
+        currentLocation={[contractor.locality, contractor.city].filter(Boolean).join(', ') || 'Bhopal'}
+        currentUser={currentUser}
+        language={language}
+        initialTab={jobBidsPortalTab}
+        initialPostKind="TURNKEY_HIRING"
+        onJobAwarded={() => {
+          void loadOpenJobs();
+          onRefreshBookings?.();
+        }}
       />
       </View>
     </ScrollView>

@@ -283,10 +283,20 @@ export interface BidItem {
   inclusions?: string;
   warrantyText?: string;
   materialIncluded?: boolean;
+  applicantRole?: string;
+  applicantAnswers?: Record<string, string>;
   shortlisted?: boolean;
   questions?: Array<{ senderRole: string; senderName: string; text: string; createdAt: string }>;
   status: 'SUBMITTED' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
   createdAt?: string;
+}
+
+export interface JobCustomFormField {
+  id: string;
+  label: string;
+  fieldType: 'TEXT' | 'NUMBER' | 'SELECT';
+  required?: boolean;
+  options?: string[];
 }
 
 export interface JobPostItem {
@@ -302,6 +312,17 @@ export interface JobPostItem {
   city: string;
   locality?: string;
   budget: number | null;
+  postKind?: 'CLIENT_WORK' | 'TURNKEY_HIRING';
+  posterRole?: string;
+  posterCompany?: string;
+  workVolume?: string;
+  durationDays?: number | null;
+  workersNeeded?: number;
+  rateType?: 'FIXED' | 'DAILY' | 'PER_UNIT';
+  rateDisplay?: string;
+  customFormFields?: JobCustomFormField[];
+  moderationStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+  adminReviewerNotes?: string;
   schedulePreference?: string;
   measurements?: string;
   materialNeeds?: string;
@@ -311,6 +332,7 @@ export interface JobPostItem {
   awardedContractorId?: string;
   linkedBookingId?: string;
   bids?: BidItem[];
+  bidsCount?: number;
   createdAt?: string;
 }
 

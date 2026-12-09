@@ -14,6 +14,8 @@ const BidSchema = new mongoose.Schema({
   inclusions: { type: String, default: '' },
   warrantyText: { type: String, default: '' },
   materialIncluded: { type: Boolean, default: false },
+  applicantRole: { type: String, default: 'CONTRACTOR' },
+  applicantAnswers: { type: mongoose.Schema.Types.Mixed, default: {} },
   shortlisted: { type: Boolean, default: false },
   questions: [
     {

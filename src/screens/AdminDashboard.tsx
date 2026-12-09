@@ -22,7 +22,8 @@ import { PortalDialogBackdrop } from '../components/FullPageOverlay';
 import { SERVICE_CATEGORIES, PROJECT_SERVICE_CATEGORIES } from '../data/serviceCatalog';
 import { supplyGroups } from '../data/supplyCatalog';
 import { buildDefaultCategoryConfig, PlatformCategoryConfig } from '../../shared/categoryPolicy';
-import { getCategoryVisibilityConfig, setCategoryVisibilityConfig } from '../utils/categoryConfigStore';
+import { setCategoryVisibilityConfig, getCategoryVisibilityConfig } from '../utils/categoryConfigStore';
+import { JobPostItem } from '../data/mockData';
 
 const renderFormattedHeroMarkdown = (rawText: string, baseStyle: any, boldColor = '#FFFFFF') => {
   const lines = String(rawText || '').split('\n');
@@ -223,6 +224,10 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
   const [inspectedKyc, setInspectedKyc] = useState<KycApplication | null>(null);
   const [inspectedDocDataUrl, setInspectedDocDataUrl] = useState<string | null>(null);
   const [inspectedDocLoading, setInspectedDocLoading] = useState(false);
+  const [adminJobs, setAdminJobs] = useState<JobPostItem[]>([]);
+  const [adminJobFilter, setAdminJobFilter] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [jobModNotesMap, setJobModNotesMap] = useState<Record<string, string>>({});
+  const [jobModLock, setJobModLock] = useState<Record<string, boolean>>({});
   const [disputeNotesMap, setDisputeNotesMap] = useState<Record<string, string>>({});
   const [opsAuditLogs, setOpsAuditLogs] = useState<any[]>([]);
   const [opsReconcil, setOpsReconcil] = useState<any>(null);
@@ -298,9 +303,15 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
   const loadLiveMetrics = useCallback(async () => {
     try {
-      const data = await ApiService.getAdminMetrics();
+      const [data, jobsRes] = await Promise.all([
+        ApiService.getAdminMetrics(),
+        ApiService.getAdminJobs().catch(() => null),
+      ]);
       if (data && data.success) {
         applyAdminPayload(data);
+      }
+      if (jobsRes && jobsRes.success && Array.isArray(jobsRes.data)) {
+        setAdminJobs(jobsRes.data);
       }
     } catch (err) {
       console.log('Error loading admin metrics:', err);
@@ -367,10 +378,11 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
     let cancelled = false;
     const poll = async () => {
       try {
-        const [data, ctrl, seedRes] = await Promise.all([
+        const [data, ctrl, seedRes, jobsRes] = await Promise.all([
           ApiService.getAdminMetrics(),
           ApiService.getAdminSystemControl(),
           ApiService.getAdminSampleSeedStatus().catch(() => null),
+          ApiService.getAdminJobs().catch(() => null),
         ]);
         if (!cancelled && data && data.success) {
           applyAdminPayload(data);
@@ -380,6 +392,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
         }
         if (!cancelled && seedRes && seedRes.success) {
           setSampleSeedState(seedRes);
+        }
+        if (!cancelled && jobsRes && jobsRes.success && Array.isArray(jobsRes.data)) {
+          setAdminJobs(jobsRes.data);
         }
       } catch {
         // non-fatal polling error
@@ -1761,6 +1776,225 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             </Text>
             <Text style={styles.metricSub}>लाइव डेटाबेस गणना</Text>
           </View>
+        </View>
+
+        {/* SETU Open Jobs & Turnkey Hiring Approval Desk */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+              <Ionicons name="briefcase" size={18} color="#7C3AED" />
+              <Text style={styles.sectionTitle}>
+                📢 {pickLang(
+                  language,
+                  `SETU ओपन जॉब्स व टर्नकी हायरिंग अप्रूवल (${adminJobs.filter((j) => (j.moderationStatus || 'APPROVED') === 'PENDING').length} लंबित)`,
+                  `Open Jobs & Turnkey Hiring Approval (${adminJobs.filter((j) => (j.moderationStatus || 'APPROVED') === 'PENDING').length} Pending)`,
+                  `Open Jobs & Hiring Approval (${adminJobs.filter((j) => (j.moderationStatus || 'APPROVED') === 'PENDING').length} Pending)`
+                )}
+              </Text>
+            </View>
+            <TouchableOpacity style={styles.refreshPill} onPress={loadLiveMetrics} activeOpacity={0.8}>
+              <Ionicons name="refresh" size={13} color="#FFFFFF" />
+              <Text style={styles.refreshPillText}>रिफ्रेश</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.sectionSub}>
+            {pickLang(
+              language,
+              'टर्नकी कॉन्ट्रैक्टर व ग्राहकों के पोस्ट किए गए जॉब्स/हायरिंग रिक्वायरमेंट की जांच कर Approve या Reject करें — Approve होते ही SETU Open Jobs पर लाइव दिखेगा।',
+              'Review Turnkey Hiring posts, volume/days/rate & custom form questions. Approved posts go live immediately on SETU Open Jobs.',
+              'Turnkey hiring aur customer jobs check karke Approve/Reject karein.'
+            )}
+          </Text>
+
+          <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
+            {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((st) => {
+              const cnt =
+                st === 'ALL'
+                  ? adminJobs.length
+                  : adminJobs.filter((j) => (j.moderationStatus || 'APPROVED') === st).length;
+              return (
+                <TouchableOpacity
+                  key={st}
+                  style={[styles.targetChip, adminJobFilter === st && styles.targetChipActive]}
+                  onPress={() => setAdminJobFilter(st)}
+                >
+                  <Text style={[styles.targetChipText, adminJobFilter === st && { color: '#FFFFFF' }]}>
+                    {st} ({cnt})
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {(() => {
+            const list = [...adminJobs]
+              .filter((j) => adminJobFilter === 'ALL' || (j.moderationStatus || 'APPROVED') === adminJobFilter)
+              .sort((a, b) => {
+                const aPend = (a.moderationStatus || 'APPROVED') === 'PENDING' ? 0 : 1;
+                const bPend = (b.moderationStatus || 'APPROVED') === 'PENDING' ? 0 : 1;
+                return aPend - bPend;
+              });
+            if (list.length === 0) {
+              return (
+                <Text style={{ fontSize: 12, color: '#64748B', paddingVertical: 8 }}>
+                  {pickLang(language, 'इस श्रेणी में कोई जॉब पोस्ट नहीं है।', 'No job posts in this filter.', 'Is filter me koi job post nahi hai.')}
+                </Text>
+              );
+            }
+            return list.map((j) => {
+              const modSt = j.moderationStatus || 'APPROVED';
+              const isTurnkeyHiring = j.postKind === 'TURNKEY_HIRING';
+              const locked = Boolean(jobModLock[j.id]);
+              return (
+                <View key={j.id} style={styles.kycCard}>
+                  <View style={styles.kycTopRow}>
+                    <View style={{ flex: 1 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                        <View
+                          style={{
+                            backgroundColor: isTurnkeyHiring ? '#EDE9FE' : '#DBEAFE',
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                            borderRadius: 6,
+                          }}
+                        >
+                          <Text style={{ fontSize: 10, fontWeight: '900', color: isTurnkeyHiring ? '#5B21B6' : '#1D4ED8' }}>
+                            {isTurnkeyHiring ? '🏢 TURNKEY HIRING' : '🏠 CLIENT WORK'}
+                          </Text>
+                        </View>
+                        <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#475569' }}>
+                          {j.posterCompany || j.customerName} ({j.posterRole || 'USER'})
+                        </Text>
+                      </View>
+                      <Text style={styles.kycName}>{j.title}</Text>
+                      <Text style={styles.kycDate}>
+                        📍 {[j.locality, j.city].filter(Boolean).join(', ') || 'Bhopal'} • 📂 {j.category} • 💬 {j.bidsCount ?? (j.bids?.length || 0)} Bids
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
+                        {!!j.workVolume && (
+                          <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#0F172A' }}>📐 {j.workVolume}</Text>
+                          </View>
+                        )}
+                        {!!j.durationDays && (
+                          <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#0F172A' }}>⏳ {j.durationDays} Days</Text>
+                          </View>
+                        )}
+                        {!!j.workersNeeded && (
+                          <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '700', color: '#0F172A' }}>👥 {j.workersNeeded} Workers</Text>
+                          </View>
+                        )}
+                        {(j.rateDisplay || j.budget) && (
+                          <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5 }}>
+                            <Text style={{ fontSize: 10, fontWeight: '800', color: '#047857' }}>
+                              💰 {j.rateDisplay || `₹${Number(j.budget).toLocaleString('en-IN')}`} ({j.rateType || 'FIXED'})
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      {!!j.description && (
+                        <Text style={[styles.kycDoc, { marginTop: 4 }]} numberOfLines={3}>
+                          {j.description}
+                        </Text>
+                      )}
+                      {Array.isArray(j.customFormFields) && j.customFormFields.length > 0 && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
+                          <Text style={{ fontSize: 10, fontWeight: '800', color: '#4338CA', width: '100%' }}>
+                            📋 Custom Form Questions ({j.customFormFields.length}):
+                          </Text>
+                          {j.customFormFields.map((cf) => (
+                            <View key={cf.id} style={{ backgroundColor: '#EEF2FF', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '700', color: '#4338CA' }}>
+                                • {cf.label} ({cf.fieldType}{cf.required ? '*' : ''})
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </View>
+                    <View
+                      style={[
+                        styles.kycStatusBadge,
+                        {
+                          backgroundColor:
+                            modSt === 'APPROVED' ? '#DCFCE7' : modSt === 'REJECTED' ? '#FEE2E2' : '#FEF3C7',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.kycStatusText,
+                          {
+                            color: modSt === 'APPROVED' ? '#166534' : modSt === 'REJECTED' ? '#B91C1C' : '#92400E',
+                          },
+                        ]}
+                      >
+                        {modSt}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <TextInput
+                    style={[styles.adminInput, { marginTop: 8, marginBottom: 6 }]}
+                    value={jobModNotesMap[j.id] ?? j.adminReviewerNotes ?? ''}
+                    onChangeText={(txt) => setJobModNotesMap((p) => ({ ...p, [j.id]: txt }))}
+                    placeholder="Admin टिप्पणी / अनुमोदन नोट लिखें..."
+                  />
+
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity
+                      style={[styles.resolveBtn, { flex: 1, backgroundColor: '#059669', opacity: locked ? 0.6 : 1 }]}
+                      disabled={locked}
+                      onPress={async () => {
+                        setJobModLock((p) => ({ ...p, [j.id]: true }));
+                        try {
+                          const notes = (jobModNotesMap[j.id] || '').trim();
+                          const res = await ApiService.moderateAdminJob(j.id, 'APPROVE', notes);
+                          if (res?.success) {
+                            setAdminJobs((prev) =>
+                              prev.map((x) => (x.id === j.id ? { ...x, moderationStatus: 'APPROVED', adminReviewerNotes: notes } : x))
+                            );
+                            showAppToast('✅ जॉब पोस्ट लाइव हुआ', 'SETU Open Jobs में प्रकाशित हो गया।', 'success');
+                          } else {
+                            showAppAlert('त्रुटि', res?.error || 'Approval failed');
+                          }
+                        } finally {
+                          setJobModLock((p) => ({ ...p, [j.id]: false }));
+                        }
+                      }}
+                    >
+                      <Text style={styles.resolveBtnText}>✓ Approve & Go Live</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.resolveBtn, { flex: 1, backgroundColor: '#DC2626', opacity: locked ? 0.6 : 1 }]}
+                      disabled={locked}
+                      onPress={async () => {
+                        setJobModLock((p) => ({ ...p, [j.id]: true }));
+                        try {
+                          const notes = (jobModNotesMap[j.id] || '').trim();
+                          const res = await ApiService.moderateAdminJob(j.id, 'REJECT', notes);
+                          if (res?.success) {
+                            setAdminJobs((prev) =>
+                              prev.map((x) => (x.id === j.id ? { ...x, moderationStatus: 'REJECTED', adminReviewerNotes: notes } : x))
+                            );
+                            showAppToast('🚫 जॉब अस्वीकृत', 'पोस्टर को नोट भेज दिया गया है।', 'info');
+                          } else {
+                            showAppAlert('त्रुटि', res?.error || 'Rejection failed');
+                          }
+                        } finally {
+                          setJobModLock((p) => ({ ...p, [j.id]: false }));
+                        }
+                      }}
+                    >
+                      <Text style={styles.resolveBtnText}>✗ Reject</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              );
+            });
+          })()}
         </View>
 
         {/* Dual Workspace: KYC Desk & Dispute Arbitration side-by-side on Desktop */}

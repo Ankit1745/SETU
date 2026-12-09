@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, webSnapScrollProps } from '../theme/ThemeContext';
+import { useResponsive } from '../hooks/useResponsive';
 
 interface HorizontalScrollChipsProps {
   children: React.ReactNode;
@@ -30,6 +31,7 @@ export const HorizontalScrollChips: React.FC<HorizontalScrollChipsProps> = ({
   arrowColor,
 }) => {
   const { colors } = useTheme();
+  const { isTabletOrDesktop } = useResponsive();
   const effectiveArrowColor = arrowColor || colors.text;
   const scrollRef = useRef<any>(null);
   const [scrollX, setScrollX] = useState(0);
@@ -66,7 +68,7 @@ export const HorizontalScrollChips: React.FC<HorizontalScrollChipsProps> = ({
 
   return (
     <View style={[styles.wrap, containerStyle]} {...webKeyProps}>
-      {canScrollLeft && (
+      {isTabletOrDesktop && canScrollLeft && (
         <TouchableOpacity
           onPress={() => scrollBy(-stepPx)}
           style={[styles.arrowBtn, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
@@ -99,7 +101,7 @@ export const HorizontalScrollChips: React.FC<HorizontalScrollChipsProps> = ({
         {children}
       </ScrollView>
 
-      {canScrollRight && (
+      {isTabletOrDesktop && canScrollRight && (
         <TouchableOpacity
           onPress={() => scrollBy(stepPx)}
           style={[styles.arrowBtn, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}
