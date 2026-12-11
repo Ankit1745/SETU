@@ -10,6 +10,7 @@ import {
   Image,
   ActivityIndicator,
   RefreshControl,
+  Linking,
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { Contractor, JobPostItem, JobRequest, PortfolioPhoto } from '../data/mockData';
@@ -25,10 +26,12 @@ import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { RATE_UNIT_CATALOG, computeLocalUnitConversions } from '../../shared/rateUnits';
 import { PartnerChatModal } from '../components/PartnerChatModal';
 import { JobBidsModal, OpenJobsTabType } from '../components/JobBidsModal';
+import { doesJobMatchSpecialist, doesSpecialistMatchTurnkey } from '../utils/skillMatching';
 import { triggerSetuBuzz, isSoundMuted, setSoundMuted } from '../utils/soundHaptics';
 
 interface ContractorDashboardProps {
   contractor: Contractor;
+  allContractors?: Contractor[];
   onUpdateContractorProfile: (updated: Partial<Contractor>) => void;
   jobRequests: JobRequest[];
   onUpdateJobRequestStatus: (
@@ -45,6 +48,7 @@ interface ContractorDashboardProps {
 
 export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
   contractor,
+  allContractors = [],
   onUpdateContractorProfile,
   jobRequests,
   onUpdateJobRequestStatus,
@@ -169,13 +173,13 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
 
   useEffect(() => {
     let alive = true;
-    if (leadTab === 'OPEN_BIDS') {
+    if (contractor?.id || leadTab === 'OPEN_BIDS') {
       ApiService.getJobs({ category: 'all' }).then((res) => {
         if (alive && res?.success && Array.isArray(res.data)) setOpenJobs(res.data);
       }).catch(() => {});
     }
     return () => { alive = false; };
-  }, [leadTab]);
+  }, [contractor?.id, leadTab]);
 
   const handleSaveCalendarAndAvailability = async () => {
     const res = await ApiService.updateContractorCalendar(contractor.id, {
@@ -580,6 +584,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       ['GIVER', 'BOTH'].includes(String((contractor as any).roleMode || currentUser?.roleMode || '').toUpperCase()) ||
       String(currentUser?.role || '').toUpperCase() === 'ADMIN'
   );
+  const matchedJobs = openJobs.filter((j) => doesJobMatchSpecialist(j, contractor));
+  const matchedSpecialists = isTurnkeyPartner
+    ? allContractors.filter((p) => doesSpecialistMatchTurnkey(p, contractor)).slice(0, 6)
+    : [];
 
   return (
     <ScrollView
@@ -721,6 +729,147 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           </View>
         );
       })()}
+
+      {/* Dedicated Skill/Tag Cross-Match Hub: Turnkey sees Matched Specialists; Karigar/Specialist sees Matched SETU Jobs */}
+      {isTurnkeyPartner ? (
+        <View
+          style={{
+            backgroundColor: themeColors.surface,
+            borderWidth: 1.5,
+            borderColor: '#4F46E5',
+            borderRadius: 14,
+            padding: 13,
+            marginBottom: 12,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <Text style={{ fontSize: 13.5, fontWeight: '900', color: themeColors.text }}>
+              🎯 {tr(
+                `आपके प्रोजेक्ट क्षेत्र के मैचिंग विशेषज्ञ / कारीगर (${matchedSpecialists.length})`,
+                `Matched Specialists & Karigars for Your Domain (${matchedSpecialists.length})`,
+                `Aapke Kaam Ke Matched Specialists (${matchedSpecialists.length})`
+              )}
+            </Text>
+            <View style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
+              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#4338CA' }}>
+                {tr('स्किल व टैग से ऑटो-मैच', 'Auto Skill & Tag Match', 'Skill & Tag Match')}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ fontSize: 11.5, color: themeColors.textMuted }}>
+            {tr(
+              'आपकी कंपनी की श्रेणी (जैसे ऑडिट, निर्माण, सोलर या डिजिटल) से मेल खाने वाले सत्यापित विशेषज्ञ यहाँ तुरंत दिखते हैं।',
+              'Verified specialists whose skills & tags match your Turnkey company domain appear here automatically.',
+              'Aapki category aur tags se match karne wale verified specialists yahan dikhte hain.'
+            )}
+          </Text>
+          {matchedSpecialists.length === 0 ? (
+            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#4338CA' }}>
+              {tr(
+                'अभी इस क्षेत्र में कोई अतिरिक्त कारीगर सूचीबद्ध नहीं है — आप ऊपर "+ नई जॉब / वैकेंसी" निकालकर विशेषज्ञों को आमंत्रित कर सकते हैं।',
+                'No standalone specialists matched yet — use "+ Post Job / Vacancy + Form" above to hire specialists in your domain.',
+                'Upar "+ Post Job + Form" se vacancy banakar specialists ko aamantrit karein.'
+              )}
+            </Text>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              {matchedSpecialists.map((sp) => (
+                <View
+                  key={sp.id}
+                  style={{
+                    width: 210,
+                    backgroundColor: themeColors.surfaceAlt,
+                    borderWidth: 1,
+                    borderColor: themeColors.cardBorder,
+                    borderRadius: 12,
+                    padding: 10,
+                    gap: 4,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: '900', color: themeColors.text }} numberOfLines={1}>
+                    {sp.name}
+                  </Text>
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#4338CA' }} numberOfLines={1}>
+                    {sp.specialtyHindi || sp.subCategory || sp.category}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: themeColors.textMuted }} numberOfLines={1}>
+                    📍 {sp.locality || sp.city} • {sp.experienceYears || 2}+ {tr('साल', 'yrs', 'yrs')}
+                  </Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.verified }}>
+                      {sp.dailyWageRate && sp.dailyWageRate > 0
+                        ? `₹${sp.dailyWageRate}/दिन`
+                        : sp.contractUnitRate && sp.contractUnitRate > 0
+                        ? `₹${sp.contractUnitRate}`
+                        : sp.rateRangeHi || tr('दर चर्चा पर', 'Rate on Call', 'Rate on Call')}
+                    </Text>
+                    {Boolean(sp.phone) && (
+                      <TouchableOpacity
+                        style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
+                        onPress={() => void Linking.openURL(`tel:${sp.phone}`)}
+                      >
+                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                          📞 {tr('संपर्क', 'Call', 'Call')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      ) : (
+        <View
+          style={{
+            backgroundColor: themeColors.surface,
+            borderWidth: 1.5,
+            borderColor: '#7C3AED',
+            borderRadius: 14,
+            padding: 13,
+            marginBottom: 12,
+            gap: 8,
+          }}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <Text style={{ fontSize: 14, fontWeight: '900', color: themeColors.text }}>
+              💼 {tr(
+                'कंपनी नौकरियाँ व काम (SETU Jobs — आपके कौशल अनुसार)',
+                'Company Vacancies & Work (Matched to Your Skills)',
+                'Company Jobs & Work (Skill Matched)'
+              )}
+            </Text>
+            <View style={{ backgroundColor: matchedJobs.length > 0 ? '#DCFCE7' : '#F3E8FF', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 }}>
+              <Text style={{ fontSize: 11, fontWeight: '900', color: matchedJobs.length > 0 ? '#15803D' : '#6D28D9' }}>
+                🎯 {matchedJobs.length} {tr('मैचिंग जॉब्स लाइव', 'Matched Jobs', 'Matched Jobs')}
+              </Text>
+            </View>
+          </View>
+          <Text style={{ fontSize: 12, color: themeColors.textMuted, lineHeight: 17 }}>
+            {tr(
+              'बड़ी कंपनियाँ व टर्नकी ठेकेदार आपकी स्किल (जैसे ऑडिट, बिजली, पलंबर, निर्माण, IT या इवेंट) के अनुसार सीधे भर्ती निकालते हैं। आवेदन बहुत आसान है — नीचे बटन दबाएँ और अपनी दर भेजें।',
+              'Verified Turnkey Companies post open vacancies tailored to your trade & tags. Tap below to inspect matched roles and apply directly.',
+              'Turnkey companies aapki skill aur tags ke hisab se vacancies nikalti hain. Niche tap karke seedhe apply karein.'
+            )}
+          </Text>
+          <TouchableOpacity
+            style={{ backgroundColor: '#7C3AED', paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, alignItems: 'center' }}
+            onPress={() => {
+              setJobBidsPortalTab('OPEN_JOBS');
+              setShowJobBidsPortal(true);
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
+              💼 {tr(
+                `मैचिंग जॉब्स देखें व आवेदन करें (${matchedJobs.length || openJobs.length}) →`,
+                `Browse & Apply to Matched Jobs (${matchedJobs.length || openJobs.length}) →`,
+                `Matched Jobs Dekhein & Apply Karein (${matchedJobs.length || openJobs.length}) →`
+              )}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Dedicated Karigar Live Nearby Quick Service Alerts (Alert Crimson #DC2626 ONLY for 15-min urgent leads) */}
       <View style={[styles.sectionContainer, { marginBottom: 12, borderWidth: 1.5, borderColor: '#DC2626', backgroundColor: themeColors.surface }]}>
@@ -1410,7 +1559,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                     <Text style={styles.emptyJobsText}>अभी कोई नया खुला जॉब उपलब्ध नहीं है।</Text>
                   </View>
                 ) : (
-                  openJobs.map((oj) => {
+                  [...openJobs]
+                    .sort((a, b) => (doesJobMatchSpecialist(b, contractor) ? 1 : 0) - (doesJobMatchSpecialist(a, contractor) ? 1 : 0))
+                    .map((oj) => {
+                    const isSkillMatch = doesJobMatchSpecialist(oj, contractor);
                     const bd = bidDrafts[oj.id] || {
                       amount: String(oj.budget || ''),
                       days: String(oj.durationDays || '5'),
@@ -1422,8 +1574,21 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                     const myBid = (oj.bids || []).find((b) => b.contractorId === contractor.id);
                     const isTurnkeyHiring = oj.postKind === 'TURNKEY_HIRING';
                     return (
-                      <View key={oj.id} style={styles.jobItemCard}>
+                      <View
+                        key={oj.id}
+                        style={[
+                          styles.jobItemCard,
+                          isSkillMatch && { borderColor: '#16A34A', borderWidth: 1.5 },
+                        ]}
+                      >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
+                          {isSkillMatch && (
+                            <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '900', color: '#15803D' }}>
+                                🎯 {tr('आपके कौशल से मैच', 'Skill Matched', 'Skill Match')}
+                              </Text>
+                            </View>
+                          )}
                           <View
                             style={{
                               backgroundColor: isTurnkeyHiring ? '#EDE9FE' : '#DBEAFE',
@@ -1850,6 +2015,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
         initialPostKind="TURNKEY_HIRING"
         canCreateJob={isTurnkeyPartner}
         contractorProfile={contractor}
+        specialistContractor={isTurnkeyPartner ? undefined : contractor}
         onJobAwarded={() => {
           void loadOpenJobs();
           onRefreshBookings?.();

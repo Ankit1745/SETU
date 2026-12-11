@@ -105,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               {[
                 { id: 'home' as const, icon: 'compass', label: pickLang(language, 'काम व कारीगर', 'Hire Pros', 'Hire Pros'), color: colors.textSecondary },
-                { id: 'jobs' as const, icon: 'briefcase', label: pickLang(language, 'नौकरियाँ (Jobs)', 'SETU Jobs', 'SETU Jobs'), color: '#7C3AED' },
+                { id: 'quick' as const, icon: 'zap', label: pickLang(language, '15 मिनट विज़िट', 'Quick 15m', 'Quick 15m'), color: '#16A34A' },
                 { id: 'estimator' as const, icon: 'sparkles', label: t.navEstimator, color: '#EA580C' },
                 { id: 'bookings' as const, icon: 'receipt', label: t.navBookings, color: colors.textSecondary },
               ].map((navItem) => {
@@ -119,6 +119,8 @@ export const Header: React.FC<HeaderProps> = ({
                         backgroundColor:
                           navItem.id === 'estimator'
                             ? '#EA580C'
+                            : navItem.id === 'quick'
+                            ? '#16A34A'
                             : isDark
                             ? '#1E293B'
                             : '#0F172A',
@@ -249,6 +251,24 @@ export const Header: React.FC<HeaderProps> = ({
               </TouchableOpacity>
             )}
 
+            {isTabletOrDesktop && (
+              <TouchableOpacity
+                style={[
+                  styles.partnerSoftBtn,
+                  {
+                    borderColor: '#EA580C',
+                    backgroundColor: isDark ? 'rgba(234,88,12,0.16)' : '#FFF7ED',
+                  },
+                ]}
+                onPress={onOpenWorkWithUs}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.partnerSoftBtnText}>
+                  {pickLang(language, 'पार्टनर पोर्टल', 'Partner Portal', 'Partner Portal')}
+                </Text>
+              </TouchableOpacity>
+            )}
+
             {user ? (
               <TouchableOpacity
                 style={[
@@ -284,23 +304,6 @@ export const Header: React.FC<HeaderProps> = ({
                     {pickLang(language, 'लॉगिन', 'Login', 'Login')}
                   </Text>
                 </TouchableOpacity>
-                {isTabletOrDesktop && (
-                  <TouchableOpacity
-                    style={[
-                      styles.partnerSoftBtn,
-                      {
-                        borderColor: '#EA580C',
-                        backgroundColor: isDark ? 'rgba(234,88,12,0.16)' : '#FFF7ED',
-                      },
-                    ]}
-                    onPress={onOpenWorkWithUs}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.partnerSoftBtnText}>
-                      {pickLang(language, 'पार्टनर जुड़ें', 'Join as Pro', 'Join as Pro')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
               </View>
             )}
           </View>

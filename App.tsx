@@ -656,11 +656,13 @@ function AppContent() {
   // 3B. Load Logged-In Karigar / Contractor Own Profile (works even while PENDING Admin approval!)
   React.useEffect(() => {
     const cid = currentUser?.contractorId;
-    if (!cid || !ApiService.getAuthToken()) {
-      setOwnContractorProfile(null);
-      return;
-    }
     let cancelled = false;
+    if (!cid || !ApiService.getAuthToken()) {
+      Promise.resolve().then(() => {
+        if (!cancelled) setOwnContractorProfile(null);
+      });
+      return () => { cancelled = true; };
+    }
     void ApiService.getContractorById(cid).then((res) => {
       if (!cancelled && res?.success && res.contractor) {
         const doc = res.contractor;
@@ -1302,10 +1304,8 @@ function AppContent() {
       setShowEstimatorDirectly(false);
       setShow3DVideoStudio(false);
       setShowBookingsModal(false);
-      setShowWorkWithUsModal(false);
       setShowProfileModal(false);
-      setCurrentRole('CUSTOMER');
-      setOpenPostJobSignal({ nonce: Date.now() });
+      setShowWorkWithUsModal(true);
     } else if (tab === 'bookings') {
       setShowBookingsModal(true);
     } else if (tab === 'partner') {
@@ -1373,20 +1373,39 @@ function AppContent() {
     <SafeAreaView style={[styles.safeArea, { backgroundColor: themeColors.headerBg }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-      {/* Dedicated Isolated Workspace Top Bar for Partner (Karigar/Vendor) or Super Admin */}
+      {/* Dedicated Isolated Workspace Top Bar for Partner (Karigar/Turnkey/Vendor) or Super Admin */}
       {currentRole !== 'CUSTOMER' ? (
         <View style={[styles.partnerTopBanner, { backgroundColor: themeColors.headerBg, borderBottomWidth: 1, borderBottomColor: themeColors.headerBorder }]}>
           <View style={[styles.partnerTopBannerInner, shellStyle]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={[styles.partnerRoleTag, currentRole === 'ADMIN' ? { backgroundColor: '#DC2626' } : currentRole === 'VENDOR' ? { backgroundColor: '#0F766E' } : { backgroundColor: '#EA580C' }]}>
-                <Text style={styles.partnerRoleTagText}>
-                  {currentRole === 'CONTRACTOR'
-                    ? pickLang(language, '👷 कारीगर कार्यक्षेत्र', '👷 Karigar Workspace', '👷 Karigar Workspace')
+              {(() => {
+                const isTurnkeyActive = Boolean(
+                  ownContractorProfile?.partnerTier === 'TURNKEY_CONTRACTOR' ||
+                    currentUser?.partnerTier === 'TURNKEY_CONTRACTOR' ||
+                    ownContractorProfile?.category === 'turnkey_builder'
+                );
+                const badgeBg =
+                  currentRole === 'ADMIN'
+                    ? '#DC2626'
                     : currentRole === 'VENDOR'
-                    ? pickLang(language, '🏪 सप्लायर स्टोर', '🏪 Supplier Store', '🏪 Supplier Store')
-                    : pickLang(language, '🛡️ सुपर एडमिन कक्ष', '🛡️ Super Admin Hub', '🛡️ Super Admin Hub')}
-                </Text>
-              </View>
+                    ? '#0F766E'
+                    : isTurnkeyActive
+                    ? '#4338CA'
+                    : '#EA580C';
+                return (
+                  <View style={[styles.partnerRoleTag, { backgroundColor: badgeBg }]}>
+                    <Text style={styles.partnerRoleTagText}>
+                      {currentRole === 'CONTRACTOR'
+                        ? isTurnkeyActive
+                          ? pickLang(language, '🏢 टर्नकी कंपनी पोर्टल', '🏢 Turnkey Company Portal', '🏢 Turnkey Portal')
+                          : pickLang(language, '👷 कारीगर व विशेषज्ञ पोर्टल', '👷 Karigar & Specialist Portal', '👷 Karigar Portal')
+                        : currentRole === 'VENDOR'
+                        ? pickLang(language, '🏪 सप्लायर स्टोर पोर्टल', '🏪 Supplier Store Portal', '🏪 Supplier Portal')
+                        : pickLang(language, '🛡️ सुपर एडमिन डैशबोर्ड', '🛡️ Super Admin Dashboard', '🛡️ Super Admin Hub')}
+                    </Text>
+                  </View>
+                );
+              })()}
               {currentUser?.name && !isCompactPhone && (
                 <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
                   {currentUser.name}
@@ -1395,6 +1414,44 @@ function AppContent() {
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  borderRadius: 10,
+                  borderWidth: 1,
+                  borderColor: themeColors.cardBorder,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                  padding: 2,
+                  gap: 2,
+                }}
+              >
+                {([
+                  { id: 'hi', label: 'हिं' },
+                  { id: 'en', label: 'EN' },
+                  { id: 'hinglish', label: 'Hing' },
+                ] as const).map((opt) => {
+                  const active = language === opt.id;
+                  return (
+                    <TouchableOpacity
+                      key={opt.id}
+                      onPress={() => handleSetLanguage(opt.id)}
+                      activeOpacity={0.85}
+                      style={{
+                        paddingHorizontal: 6,
+                        paddingVertical: 4,
+                        borderRadius: 7,
+                        backgroundColor: active ? '#EA580C' : 'transparent',
+                      }}
+                    >
+                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.textSecondary }}>
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               <TouchableOpacity
                 style={{
                   width: 34,
@@ -1592,6 +1649,7 @@ function AppContent() {
           return (
             <ContractorDashboard
               contractor={matchedPro}
+              allContractors={contractors}
               onUpdateContractorProfile={handleUpdateContractorProfile}
               jobRequests={jobRequests}
               onUpdateJobRequestStatus={handleUpdateJobRequestStatus}

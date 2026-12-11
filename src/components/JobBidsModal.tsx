@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ApiService } from '../services/api';
-import { JobCustomFormField, JobPostItem } from '../data/mockData';
+import { Contractor, JobCustomFormField, JobPostItem } from '../data/mockData';
 import { Language, pickLang } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../hooks/useResponsive';
@@ -23,6 +23,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
+import { doesJobMatchSpecialist } from '../utils/skillMatching';
 import { SetuIcon } from './SetuIcon';
 
 export type OpenJobsTabType = 'OPEN_JOBS' | 'CREATE' | 'MY_POSTS';
@@ -37,6 +38,8 @@ interface JobBidsModalProps {
   initialPostKind?: 'CLIENT_WORK' | 'TURNKEY_HIRING';
   canCreateJob?: boolean;
   contractorProfile?: any;
+  specialistContractor?: Contractor;
+  initialDomainFilter?: string;
   onJobAwarded?: () => void;
   onRequestLogin?: () => void;
 }
@@ -132,6 +135,8 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
   initialPostKind = 'TURNKEY_HIRING',
   canCreateJob = false,
   contractorProfile,
+  specialistContractor,
+  initialDomainFilter,
   onJobAwarded,
   onRequestLogin,
 }) => {
@@ -146,6 +151,8 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
         String(contractorProfile?.category || '').toLowerCase() === 'turnkey_builder' ||
         ['GIVER', 'BOTH'].includes(String(contractorProfile?.roleMode || currentUser?.roleMode || '').toUpperCase()))
   );
+
+  const activeSpecialist = specialistContractor || (!isTurnkeyCreator ? contractorProfile : undefined);
 
   const resolveInitialDomain = useCallback(() => {
     const rawHints = [
@@ -172,7 +179,9 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
   }, [contractorProfile, currentUser]);
 
   const [tab, setTab] = useState<OpenJobsTabType>(isTurnkeyCreator ? initialTab : 'OPEN_JOBS');
-  const [openDomainFilter, setOpenDomainFilter] = useState<string>('ALL');
+  const [openDomainFilter, setOpenDomainFilter] = useState<string>(
+    initialDomainFilter || (activeSpecialist && !isTurnkeyCreator ? 'MATCHED' : 'ALL')
+  );
   const [openJobs, setOpenJobs] = useState<JobPostItem[]>([]);
   const [myJobs, setMyJobs] = useState<JobPostItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -245,6 +254,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
     Promise.resolve().then(() => {
       if (cancelled) return;
       setTab(isTurnkeyCreator ? initialTab : 'OPEN_JOBS');
+      setOpenDomainFilter(initialDomainFilter || (activeSpecialist && !isTurnkeyCreator ? 'MATCHED' : 'ALL'));
       const domId = resolveInitialDomain();
       setSelectedDomainId(domId);
       const matchedDom = TURNKEY_VACANCY_DOMAINS.find((d) => d.id === domId);
@@ -263,7 +273,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
       cancelled = true;
       if (typeof unsubBack === 'function') unsubBack();
     };
-  }, [visible, initialTab, initialPostKind, isTurnkeyCreator, resolveInitialDomain, loadJobsData]);
+  }, [visible, initialTab, initialPostKind, initialDomainFilter, activeSpecialist, isTurnkeyCreator, resolveInitialDomain, loadJobsData]);
 
   const handleAddPhoto = async () => {
     const picked = await pickImageFromGallery();
@@ -474,28 +484,38 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
     }
   };
 
-  const visibleOpenJobs = openJobs.filter((j) => {
-    if (openDomainFilter === 'ALL') return true;
-    const domId = String(j.projectDomainId || '').toLowerCase();
-    const cat = String(j.category || '').toLowerCase();
-    const txt = `${j.title || ''} ${j.posterCompany || ''} ${(j.requiredSkills || []).join(' ')}`.toLowerCase();
-    if (openDomainFilter === 'audit_research') {
-      return domId === 'audit_research' || cat === 'audit_research' || /audit|assessor|survey|mystery|tpi|kyc/.test(txt);
-    }
-    if (openDomainFilter === 'building') {
-      return domId === 'building' || ['mason', 'carpenter', 'painter', 'tiling'].includes(cat);
-    }
-    if (openDomainFilter === 'engineering') {
-      return domId === 'engineering' || ['electrician', 'plumber', 'solar', 'ac'].includes(cat);
-    }
-    if (openDomainFilter === 'digital') {
-      return domId === 'digital' || cat === 'digital' || /web|app|developer|video|design|it/.test(txt);
-    }
-    if (openDomainFilter === 'events') {
-      return domId === 'events' || domId === 'managed' || ['events', 'managed'].includes(cat);
-    }
-    return domId === openDomainFilter || cat === openDomainFilter;
-  });
+  const visibleOpenJobs = openJobs
+    .filter((j) => {
+      if (openDomainFilter === 'MATCHED') {
+        return activeSpecialist ? doesJobMatchSpecialist(j, activeSpecialist) : true;
+      }
+      if (openDomainFilter === 'ALL') return true;
+      const domId = String(j.projectDomainId || '').toLowerCase();
+      const cat = String(j.category || '').toLowerCase();
+      const txt = `${j.title || ''} ${j.posterCompany || ''} ${(j.requiredSkills || []).join(' ')}`.toLowerCase();
+      if (openDomainFilter === 'audit_research') {
+        return domId === 'audit_research' || cat === 'audit_research' || /audit|assessor|survey|mystery|tpi|kyc/.test(txt);
+      }
+      if (openDomainFilter === 'building') {
+        return domId === 'building' || ['mason', 'carpenter', 'painter', 'tiling'].includes(cat);
+      }
+      if (openDomainFilter === 'engineering') {
+        return domId === 'engineering' || ['electrician', 'plumber', 'solar', 'ac'].includes(cat);
+      }
+      if (openDomainFilter === 'digital') {
+        return domId === 'digital' || cat === 'digital' || /web|app|developer|video|design|it/.test(txt);
+      }
+      if (openDomainFilter === 'events') {
+        return domId === 'events' || domId === 'managed' || ['events', 'managed'].includes(cat);
+      }
+      return domId === openDomainFilter || cat === openDomainFilter;
+    })
+    .sort((a, b) => {
+      if (!activeSpecialist) return 0;
+      const aMatch = doesJobMatchSpecialist(a, activeSpecialist) ? 1 : 0;
+      const bMatch = doesJobMatchSpecialist(b, activeSpecialist) ? 1 : 0;
+      return bMatch - aMatch;
+    });
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -595,16 +615,24 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                       backgroundColor: isDark ? 'rgba(124, 58, 237, 0.16)' : '#F5F3FF',
                       borderWidth: 1,
                       borderColor: isDark ? 'rgba(167, 139, 250, 0.35)' : '#DDD6FE',
-                      borderRadius: 10,
-                      paddingHorizontal: 11,
-                      paddingVertical: 8,
+                      borderRadius: 12,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      gap: 4,
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '700', color: isDark ? '#DDD6FE' : '#5B21B6' }}>
-                      🏢 {tr(
-                        'जॉब व कस्टम फॉर्म केवल Turnkey कंपनी अपने डैशबोर्ड से पोस्ट करती है — यहाँ आप अपनी श्रेणी चुनकर सीधे आवेदन कर सकते हैं।',
-                        'Companies & agencies registered in Turnkey post these vacancies from their Dashboard — select a category below and apply directly.',
-                        'Turnkey companies apne Dashboard se jobs nikalti hain — aap yahan apni category chunkar apply kar sakte hain.'
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#EDE9FE' : '#5B21B6' }}>
+                      💼 {tr(
+                        'कारीगर व विशेषज्ञ जॉब गाइड (आसान हिंदी निर्देश):',
+                        'Skilled Karigar & Specialist Job Guide:',
+                        'Karigar & Specialist Job Guide:'
+                      )}
+                    </Text>
+                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#DDD6FE' : '#4C1D95', lineHeight: 17 }}>
+                      {tr(
+                        '1️⃣ ऊपर "🎯 मेरे कौशल से मैच" चुनें — यहाँ वही काम दिखते हैं जो आपकी स्किल व श्रेणी से जुड़ते हैं।\n2️⃣ किसी भी पोस्ट पर "आवेदन करें (Apply)" दबाकर अपनी दर व अनुभव भरें — कंपनी आपसे सीधे संपर्क करेगी।',
+                        '1️⃣ Select "Matched to My Skills" to view vacancies tailored to your trade & tags.\n2️⃣ Tap Apply on any post to submit your rate and answers directly to the hiring Turnkey Company.',
+                        '1️⃣ "Matched to My Skills" chunein.\n2️⃣ Kisi bhi post par Apply dabakar apni rate aur sawalon ka jawab bhejein.'
                       )}
                     </Text>
                   </View>
@@ -612,6 +640,9 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
 
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingVertical: 2 }}>
                   {([
+                    ...(activeSpecialist
+                      ? [{ id: 'MATCHED', label: tr('🎯 मेरे कौशल से मैच', '🎯 Matched to My Skills', '🎯 Skill Matched') }]
+                      : []),
                     { id: 'ALL', label: tr('सभी श्रेणियाँ', 'All Categories', 'All Jobs') },
                     { id: 'audit_research', label: tr('📋 ऑडिट व असेसर', '📋 Audit & Assessor', '📋 Audit / Assessor') },
                     { id: 'building', label: tr('🏗️ निर्माण व कारीगर', '🏗️ Building & Civil', '🏗️ Building / Civil') },
@@ -672,12 +703,17 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                     const isTurnkeyHiring = job.postKind === 'TURNKEY_HIRING';
                     const isApplyingHere = applyingJobId === job.id;
                     const customFields = Array.isArray(job.customFormFields) ? job.customFormFields : [];
+                    const isSkillMatch = Boolean(activeSpecialist && doesJobMatchSpecialist(job, activeSpecialist));
                     return (
                       <View
                         key={job.id}
                         style={[
                           styles.jobCard,
-                          { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                          {
+                            backgroundColor: themeColors.surfaceAlt,
+                            borderColor: isSkillMatch ? '#16A34A' : themeColors.cardBorder,
+                            borderWidth: isSkillMatch ? 1.5 : 1,
+                          },
                         ]}
                       >
                         <View style={styles.jobHeader}>
@@ -697,6 +733,13 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                     : tr('🏠 ग्राहक कार्य', '🏠 Client Contract', '🏠 Client Work')}
                                 </Text>
                               </View>
+                              {isSkillMatch && (
+                                <View style={{ backgroundColor: isDark ? 'rgba(22,163,74,0.22)' : '#DCFCE7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                                  <Text style={{ fontSize: 10, fontWeight: '900', color: '#15803D' }}>
+                                    🎯 {tr('आपके कौशल से मैच', 'Skill Matched', 'Skill Match')}
+                                  </Text>
+                                </View>
+                              )}
                               {customFields.length > 0 && (
                                 <View style={{ backgroundColor: isDark ? 'rgba(59,130,246,0.2)' : '#EFF6FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
                                   <Text style={{ fontSize: 10, fontWeight: '800', color: themeColors.trustBlue }}>

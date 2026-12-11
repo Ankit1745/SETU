@@ -99,29 +99,29 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
           </Text>
         </TouchableOpacity>
 
-        {/* 3. SETU Jobs (Company Vacancies & Apply) */}
+        {/* 3. Quick 15m Emergency / Instant Visit (Customer Only) */}
         <TouchableOpacity
           style={styles.tabItem}
           activeOpacity={0.85}
-          onPress={() => onTabPress('jobs')}
+          onPress={() => onTabPress('quick')}
         >
           <View
             style={[
               styles.postJobCircle,
-              { backgroundColor: '#7C3AED' },
-              (activeTab === 'jobs' || activeTab === 'post_job') && [styles.postJobCircleActive, { backgroundColor: '#6D28D9', transform: [{ scale: 1.1 }] }],
+              { backgroundColor: '#16A34A' },
+              activeTab === 'quick' && [styles.postJobCircleActive, { backgroundColor: '#15803D', transform: [{ scale: 1.1 }] }],
             ]}
           >
-            <SetuIcon name="briefcase" size={16} color="#FFFFFF" strokeWidth={2.4} />
+            <SetuIcon name="zap" size={16} color="#FFFFFF" strokeWidth={2.4} />
           </View>
           <Text
             style={[
               styles.tabLabel,
-              { color: activeTab === 'jobs' || activeTab === 'post_job' ? '#7C3AED' : isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '800' },
+              { color: activeTab === 'quick' ? '#16A34A' : isDark ? '#86EFAC' : '#15803D', fontWeight: '800' },
             ]}
             numberOfLines={1}
           >
-            {pickLang(language, 'नौकरियाँ', 'SETU Jobs', 'SETU Jobs')}
+            {pickLang(language, '15 मिनट सेवा', 'Quick 15m', 'Quick 15m')}
           </Text>
         </TouchableOpacity>
 

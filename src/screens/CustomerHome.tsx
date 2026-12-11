@@ -33,7 +33,6 @@ import { MegaContractModal } from '../components/MegaContractModal';
 import { RateSurveyModal } from '../components/RateSurveyModal';
 import { SetuAIStudioModal, SetuBookingPrefill } from '../components/SetuAIStudioModal';
 import { CompareProsModal } from '../components/CompareProsModal';
-import { JobBidsModal } from '../components/JobBidsModal';
 import { SupplyCartModal } from '../components/SupplyCartModal';
 import { PartnerChatModal } from '../components/PartnerChatModal';
 import { scoreSearchMatch } from '../../shared/searchNormalizer';
@@ -42,6 +41,7 @@ import { COLORS } from '../theme/colors';
 import { Language, TRANSLATIONS, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { FullPageOverlay, PortalDialogBackdrop } from '../components/FullPageOverlay';
 import { SetuIcon } from '../components/SetuIcon';
+import { matchesTurnkeyCategory } from '../utils/skillMatching';
 import { AIVoiceFormAssistant } from '../components/AIVoiceFormAssistant';
 import { AiPhotoProblemDealWidget } from '../components/AiPhotoProblemDealWidget';
 import { getSetuLogo } from '../constants/logos';
@@ -159,11 +159,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   onOpen3DVideoStudio,
   openPostJobSignal,
 }) => {
-  const isTurnkeyUser = Boolean(
-    String(currentUser?.role || '').toUpperCase() === 'ADMIN' ||
-      String(currentUser?.partnerTier || '').toUpperCase() === 'TURNKEY_CONTRACTOR' ||
-      ['GIVER', 'BOTH'].includes(String(currentUser?.roleMode || '').toUpperCase())
-  );
   const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
   const langSafe = (hiText?: string, enText?: string) => {
     if (language === 'hi') return hiText || enText || '';
@@ -237,9 +232,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const [showSavedOnly, setShowSavedOnly] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
-  const [showJobBidsModal, setShowJobBidsModal] = useState(false);
-  const [jobBidsInitialTab, setJobBidsInitialTab] = useState<'OPEN_JOBS' | 'CREATE' | 'MY_POSTS'>('OPEN_JOBS');
-  const [jobBidsInitialKind, setJobBidsInitialKind] = useState<'CLIENT_WORK' | 'TURNKEY_HIRING'>('TURNKEY_HIRING');
   const [supplyCart, setSupplyCart] = useState<SupplyCartItem[]>(() => {
     try {
       const raw = safeLocalGet('setu_supply_cart');
@@ -438,9 +430,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           'info'
         );
       } else {
-        setJobBidsInitialTab('OPEN_JOBS');
-        setJobBidsInitialKind('TURNKEY_HIRING');
-        setShowJobBidsModal(true);
+        onOpenWorkWithUs?.();
       }
     }, 0);
     return () => clearTimeout(timer);
@@ -589,11 +579,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       setShowRateSurveyModal(!isRoot && h.includes('rates'));
       setShowPostTaskModal(false);
       setShowCategoryModal(!isRoot && h.includes('category'));
-      setShowJobBidsModal(!isRoot && (h === '#/jobs' || h.startsWith('#/jobs/') || h.startsWith('#/jobs?') || h.includes('post_job')));
       if (isRoot) {
         setShowQuickModal(false);
         setShowSetuAI(false);
-        setShowJobBidsModal(false);
         onCloseEstimatorDirectly?.();
         onCloseQuickModalDirectly?.();
       }
@@ -688,14 +676,21 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     }
     if (selectedNeed === 'MATERIALS' && (!c.recommendedMaterials || c.recommendedMaterials.length === 0)) return false;
 
-    // 2. Cascading Main Category / Subcategory / Trade filter (supports multiple services)
-    if (selectedSubCategory) {
+    // 2. Cascading Main Category / Subcategory / Trade filter (supports multiple services & all 9 Turnkey groups)
+    if (marketFlow === 'TURNKEY' && (selectedMainCategory !== 'all' || selectedSubCategory)) {
+      const mainObj =
+        selectedMainCategory !== 'all'
+          ? getMainCategoryById(selectedMainCategory, PROJECT_SERVICE_CATEGORIES)
+          : null;
+      if (!matchesTurnkeyCategory(c, mainObj, selectedSubCategory)) {
+        return false;
+      }
+    } else if (selectedSubCategory) {
       if (!allProSubs.has(selectedSubCategory.id) && !allProCanonicals.includes(selectedSubCategory.canonicalTradeId)) {
         return false;
       }
     } else if (selectedMainCategory !== 'all') {
-      const activePool = marketFlow === 'TURNKEY' ? PROJECT_SERVICE_CATEGORIES : SERVICE_CATEGORIES;
-      const mainObj = getMainCategoryById(selectedMainCategory, activePool);
+      const mainObj = getMainCategoryById(selectedMainCategory, SERVICE_CATEGORIES);
       const allowedCanonicals = mainObj.subcategories.map((s) => s.canonicalTradeId);
       const matchesMainField = c.mainCategory === selectedMainCategory;
       const matchesCanonical = allProCanonicals.some((pc) => allowedCanonicals.includes(pc));
@@ -965,71 +960,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         ]}
       >
         <View style={shellStyle}>
-          {/* Clear 2-Part Mode Switcher: Part 1 Normal Service Hire vs Part 2 SETU Jobs */}
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: themeColors.surface,
-              borderColor: themeColors.cardBorder,
-              borderWidth: 1,
-              borderRadius: 14,
-              padding: 4,
-              gap: 6,
-              marginBottom: 12,
-            }}
-          >
-            <View
-              style={{
-                flex: 1,
-                minHeight: 40,
-                backgroundColor: '#0F172A',
-                borderRadius: 10,
-                paddingHorizontal: 10,
-                paddingVertical: 8,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-              }}
-            >
-              <Text style={{ fontSize: isTabletOrDesktop ? 12 : 11.5, fontWeight: '900', color: '#FFFFFF' }} numberOfLines={1}>
-                🛠️ {isTabletOrDesktop
-                  ? tr('पार्ट 1: क्विक व प्रोफ़ाइल हायर (Normal)', 'Part 1: Quick & Profile Hire', 'Part 1: Normal Hire')
-                  : tr('सामान्य सेवा / हायर', 'Normal Hire', 'Normal Hire')}
-              </Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => {
-                setJobBidsInitialTab('OPEN_JOBS');
-                setJobBidsInitialKind('TURNKEY_HIRING');
-                setShowJobBidsModal(true);
-              }}
-              activeOpacity={0.85}
-              style={{
-                flex: 1,
-                minHeight: 40,
-                backgroundColor: isDark ? 'rgba(124,58,237,0.2)' : '#F5F3FF',
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: '#7C3AED',
-                paddingHorizontal: 10,
-                paddingVertical: 8,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-              }}
-            >
-              <Ionicons name="briefcase-outline" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
-              <Text style={{ fontSize: isTabletOrDesktop ? 12 : 11.5, fontWeight: '900', color: isDark ? '#DDD6FE' : '#5B21B6' }} numberOfLines={1}>
-                💼 {isTabletOrDesktop
-                  ? tr('पार्ट 2: कंपनी जॉब्स (Apply)', 'Part 2: SETU Jobs (Apply)', 'Part 2: SETU Jobs')
-                  : tr('SETU जॉब्स (Apply)', 'SETU Jobs', 'SETU Jobs')}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
           {/* Hero Row: 3D Spotlight + Search Card side-by-side on Desktop */}
           <View style={isSplitDesktop ? styles.heroSplitRow : undefined}>
             {/* 🌟 HERO BRAND SPOTLIGHT CARD (3D Layered Preview Card, Zero Blank Whitespace) */}
@@ -1360,6 +1290,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
               onPress={() => {
                 setMarketFlow('SERVICES');
+                setSelectedTierFilter('SKILLED_WORKER');
                 scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
               }}
               activeOpacity={0.88}
@@ -1369,7 +1300,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
-                  {tr('प्रोफ़ाइल से हायर करें', 'Hire from Profiles', 'Profile Se Hire Karein')}
+                  {tr('👷 कारीगर व विशेषज्ञ', '👷 Skilled Karigar', '👷 Skilled Karigar')}
                 </Text>
                 <Text style={{ fontSize: 10.5, color: isDark ? '#4ADE80' : '#065F46', fontWeight: '700' }} numberOfLines={1}>
                   {tr('सीधा बुक व कॉल करें', 'Book verified pros', 'Seedha book & call karein')}
@@ -1393,21 +1324,23 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 gap: 10,
               }}
               onPress={() => {
-                setJobBidsInitialTab('OPEN_JOBS');
-                setJobBidsInitialKind('TURNKEY_HIRING');
-                setShowJobBidsModal(true);
+                setMarketFlow('TURNKEY');
+                setSelectedTierFilter('TURNKEY_CONTRACTOR');
+                setSelectedMainCategory('all');
+                setSelectedSubCategory(null);
+                scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
               }}
               activeOpacity={0.88}
             >
               <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="briefcase-outline" size={18} color="#FFFFFF" />
+                <Ionicons name="business-outline" size={18} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
-                  {tr('💼 SETU जॉब्स (Apply)', '💼 SETU Jobs', '💼 SETU Jobs')}
+                  {tr('🏢 टर्नकी कंपनियाँ', '🏢 Turnkey Agencies', '🏢 Turnkey Agencies')}
                 </Text>
                 <Text style={{ fontSize: 10.5, color: isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '700' }} numberOfLines={1}>
-                  {tr('कंपनी वैकेंसी व आवेदन', 'Company vacancies', 'Company jobs me apply')}
+                  {tr('A-to-Z प्रोजेक्ट व ठेका', 'A-to-Z full contracts', 'A-to-Z full contracts')}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -1468,8 +1401,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 <Text style={{ fontSize: 11.5, fontWeight: '700', color: themeColors.text }}>
                   {tr(
                     `अन्य सुविधाएं (कार्ट ${supplyCart.reduce((s, i) => s + i.qty, 0)} • सहेजे गए ${favouriteIds.length})`,
-                    `More Options (Bids • Cart ${supplyCart.reduce((s, i) => s + i.qty, 0)} • Saved ${favouriteIds.length})`,
-                    `Aur Options (Bids • Cart ${supplyCart.reduce((s, i) => s + i.qty, 0)} • Saved ${favouriteIds.length})`
+                    `More Options (Cart ${supplyCart.reduce((s, i) => s + i.qty, 0)} • Saved ${favouriteIds.length})`,
+                    `Aur Options (Cart ${supplyCart.reduce((s, i) => s + i.qty, 0)} • Saved ${favouriteIds.length})`
                   )}
                 </Text>
                 <Ionicons name={showToolsRow ? 'chevron-up' : 'chevron-down'} size={15} color={themeColors.textMuted} />
@@ -1478,25 +1411,23 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
             {(isTabletOrDesktop || showToolsRow) && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: isTabletOrDesktop ? 0 : 6 }}>
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
-                    borderWidth: 1,
-                    borderColor: isDark ? 'rgba(96,165,250,0.35)' : '#BFDBFE',
-                    paddingHorizontal: 10,
-                    paddingVertical: 6,
-                    borderRadius: 10,
-                  }}
-                  onPress={() => {
-                    setJobBidsInitialTab('OPEN_JOBS');
-                    setJobBidsInitialKind('TURNKEY_HIRING');
-                    setShowJobBidsModal(true);
-                  }}
-                >
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>
-                    💼 {tr('कंपनी जॉब्स व वैकेंसी', 'SETU Jobs & Vacancies', 'SETU Company Jobs')}
-                  </Text>
-                </TouchableOpacity>
+                {onOpenWorkWithUs && (
+                  <TouchableOpacity
+                    style={{
+                      backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(96,165,250,0.35)' : '#BFDBFE',
+                      paddingHorizontal: 10,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                    }}
+                    onPress={() => onOpenWorkWithUs()}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>
+                      💼 {tr('पार्टनर पोर्टल (कारीगर / कंपनी)', 'Partner Portal (Jobs & Onboarding)', 'Partner Portal')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                   style={{
@@ -1683,7 +1614,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             })}
           </View>
 
-          {/* Turnkey Projects Info & Action Strip (Post Job/Form strictly exclusive to registered Turnkey Partners) */}
+          {/* Verified Turnkey Agencies Strip (Customer Profile Hire Only — Jobs live strictly inside Partner Portal) */}
           {marketFlow === 'TURNKEY' && (
             <View
               style={{
@@ -1693,67 +1624,44 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 borderColor: isDark ? 'rgba(167,139,250,0.35)' : '#DDD6FE',
                 padding: 12,
                 marginBottom: 10,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
                 gap: 8,
               }}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+              <View style={{ flex: 1, minWidth: 220 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: isDark ? '#E9D5FF' : '#4C1D95' }}>
-                  🏢 {tr('टर्नकी कंपनियाँ — प्रोफ़ाइल से सीधा हायर करें या कंपनी जॉब्स देखें', 'Turnkey Companies — Hire from Profiles or Browse Vacancies', 'Turnkey Companies — Profile Hire ya Vacancies Dekhein')}
+                  🏢 {tr('सत्यापित टर्नकी कंपनियाँ — प्रोफ़ाइल से सीधे प्रोजेक्ट बुक करें', 'Verified Turnkey Agencies — Book Full Projects Directly', 'Verified Turnkey Agencies — Seedhe Book Karein')}
                 </Text>
-                <Text style={{ fontSize: 10.5, fontWeight: '700', color: isDark ? '#C4B5FD' : '#6D28D9' }}>
-                  {tr('वैकेंसी व कस्टम फॉर्म केवल टर्नकी डैशबोर्ड से', 'Only Turnkey Companies post vacancies', 'Post Job sirf Turnkey Partners ke liye')}
+                <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#C4B5FD' : '#6D28D9', marginTop: 2 }}>
+                  {tr('ऊपर 9 श्रेणियों में से अपनी ज़रूरत चुनें और कंपनी प्रोफ़ाइल से सीधा कोटेशन लें।', 'Select any of the 9 project domains above to compare verified turnkey contractors.', 'Upar 9 categories me se apna project area chunein.')}
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {onOpenWorkWithUs && (
                 <TouchableOpacity
-                  onPress={() => {
-                    setJobBidsInitialTab('OPEN_JOBS');
-                    setJobBidsInitialKind('TURNKEY_HIRING');
-                    setShowJobBidsModal(true);
-                  }}
+                  onPress={() => onOpenWorkWithUs()}
                   style={{
-                    flexGrow: 1,
-                    minHeight: 40,
-                    backgroundColor: '#7C3AED',
+                    minHeight: 38,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
                     borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: '#7C3AED',
                     paddingHorizontal: 12,
-                    paddingVertical: 8,
+                    paddingVertical: 7,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 6,
                   }}
                 >
-                  <Ionicons name="briefcase-outline" size={14} color="#FFFFFF" />
-                  <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#FFFFFF' }}>
-                    {tr('💼 कंपनी की जॉब्स / वैकेंसी देखें', 'Browse Company Vacancies (Apply)', 'Company Jobs Dekhein')}
+                  <Ionicons name="business-outline" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
+                  <Text style={{ fontSize: 11.5, fontWeight: '900', color: isDark ? '#C4B5FD' : '#6D28D9' }}>
+                    {tr('🏢 पार्टनर पोर्टल खोलें →', 'Open Partner Portal →', 'Partner Portal →')}
                   </Text>
                 </TouchableOpacity>
-                {!isTurnkeyUser && onOpenWorkWithUs && (
-                  <TouchableOpacity
-                    onPress={() => onOpenWorkWithUs()}
-                    style={{
-                      flexGrow: 1,
-                      minHeight: 40,
-                      backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      borderColor: '#7C3AED',
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Ionicons name="business-outline" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
-                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: isDark ? '#C4B5FD' : '#6D28D9' }}>
-                      {tr('🏢 टर्नकी कंपनी रजिस्टर करें (Post Jobs)', 'Register Turnkey Company to Post Jobs', 'Turnkey Company Register Karein')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
+              )}
             </View>
           )}
 
@@ -3517,19 +3425,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         }}
         onBookContractor={(c) => handleOpenBooking(c)}
         language={language}
-      />
-
-      <JobBidsModal
-        visible={showJobBidsModal}
-        onClose={() => setShowJobBidsModal(false)}
-        currentLocation={currentLocation}
-        currentUser={currentUser}
-        language={language}
-        initialTab={isTurnkeyUser ? jobBidsInitialTab : 'OPEN_JOBS'}
-        initialPostKind={jobBidsInitialKind}
-        canCreateJob={isTurnkeyUser}
-        onJobAwarded={() => onRefreshBookings?.()}
-        onRequestLogin={onRequestLogin}
       />
 
       <SupplyCartModal

@@ -28,7 +28,6 @@ import { SetuIcon } from './SetuIcon';
 import {
   CONTRACTOR_ROLE_MODES,
   LEGAL_ENTITY_TYPES,
-  COMPANY_INDUSTRIES,
   SELLER_SCALES,
   getEntityKycRuleForContractor,
   getSellerScaleMeta,
@@ -37,6 +36,11 @@ import {
   LegalEntityType,
   SellerScaleType,
 } from '../../shared/kycValidators';
+import {
+  resolveTurnkeyDomainKey,
+  resolveTurnkeyRateProfileId,
+  resolveTurnkeyIndustrySync,
+} from '../utils/skillMatching';
 
 const EMERGENCY_QUICK_TRADES = new Set(['plumber', 'electrician', 'ac_repair', 'carpenter']);
 import {
@@ -72,7 +76,12 @@ interface PartnerRegDraft {
   avatarUrl?: string;
   selectedMainCatId?: string;
   selectedSubCatId?: string;
+  selectedTurnkeyMainId?: string;
   selectedTurnkeyId?: string;
+  selectedExtraServices?: string[];
+  roleMode?: ContractorRoleMode;
+  legalEntityType?: LegalEntityType;
+  neededWorkersScope?: string;
   customSkillText?: string;
   vendorCategoryId?: string;
   storeName?: string;
@@ -177,11 +186,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [phone, setPhone] = useState(initialMatchedDraft?.phone || '');
   const [optionalEmail, setOptionalEmail] = useState('');
   const [optionalPassword, setOptionalPassword] = useState('');
-  const [roleMode, setRoleMode] = useState<ContractorRoleMode>('TAKER');
-  const [legalEntityType, setLegalEntityType] = useState<LegalEntityType>('INDIVIDUAL');
-  const [companyIndustryId, setCompanyIndustryId] = useState<string>(COMPANY_INDUSTRIES[0].id);
-  const [companySubId, setCompanySubId] = useState<string>(COMPANY_INDUSTRIES[0].subs[0].id);
-  const [neededWorkersScope, setNeededWorkersScope] = useState<string>('');
+  const [roleMode, setRoleMode] = useState<ContractorRoleMode>(
+    (initialMatchedDraft?.roleMode as ContractorRoleMode) || (resolvedIncomingTier === 'TURNKEY_CONTRACTOR' ? 'BOTH' : 'TAKER')
+  );
+  const [legalEntityType, setLegalEntityType] = useState<LegalEntityType>(
+    (initialMatchedDraft?.legalEntityType as LegalEntityType) || (resolvedIncomingTier === 'TURNKEY_CONTRACTOR' ? 'SOLE_PROPRIETORSHIP' : 'INDIVIDUAL')
+  );
+  const [neededWorkersScope, setNeededWorkersScope] = useState<string>(initialMatchedDraft?.neededWorkersScope || '');
   const [sellerScale, setSellerScale] = useState<SellerScaleType>('UNREGISTERED');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [confirmBankAccount, setConfirmBankAccount] = useState('');
@@ -199,6 +210,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     initialMatchedDraft?.selectedTurnkeyId || TURNKEY_ATOZ_CATEGORIES[0].id
   );
   const [selectedTurnkeyMainId, setSelectedTurnkeyMainId] = useState<string>(() => {
+    if (initialMatchedDraft?.selectedTurnkeyMainId) return initialMatchedDraft.selectedTurnkeyMainId;
     const matched = findProjectItemById(initialMatchedDraft?.selectedTurnkeyId);
     return matched ? `project_${matched.group.id}` : PROJECT_SERVICE_CATEGORIES[0]?.id || 'project_building';
   });
@@ -229,7 +241,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [city, setCity] = useState(initialMatchedDraft?.city || '');
   const [locality, setLocality] = useState(initialMatchedDraft?.locality || '');
   const [pinCode, setPinCode] = useState(initialMatchedDraft?.pinCode || '');
-  const [selectedExtraServices, setSelectedExtraServices] = useState<string[]>([]);
+  const [selectedExtraServices, setSelectedExtraServices] = useState<string[]>(
+    Array.isArray(initialMatchedDraft?.selectedExtraServices) ? initialMatchedDraft.selectedExtraServices : []
+  );
   const [quickServiceEnabled, setQuickServiceEnabled] = useState(false);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
 
@@ -248,9 +262,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [aadhaarPhotoUrl, setAadhaarPhotoUrl] = useState('');
   const [isUploading, setIsUploading] = useState(false);
 
-  // STEP 3: Experience, Tools & Dynamic Trade Rate Card
+  // STEP 3: Experience, Tools & Domain-Adaptive Rate Card (Fixed: Audit/IT/Events use real non-sqft rates)
+  const activeTurnkeyDomain = resolveTurnkeyDomainKey(`${selectedTurnkeyMainId} ${selectedTurnkeyId}`);
   const activeTradeProfile = getTradeRateProfile(
-    partnerTier === 'TURNKEY_CONTRACTOR' ? 'turnkey_builder' : resolvedCanonicalCat || selectedTrade
+    partnerTier === 'TURNKEY_CONTRACTOR'
+      ? resolveTurnkeyRateProfileId(selectedTurnkeyMainId, selectedTurnkeyId)
+      : resolvedCanonicalCat || selectedTrade
   );
   const activeArchetype = resolvePartnerArchetype(
     partnerTier,
@@ -304,19 +321,22 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const [supplierWorkingHours, setSupplierWorkingHours] = useState('09:00 AM - 08:00 PM');
   const [supplierDefaultMoq, setSupplierDefaultMoq] = useState('1');
 
-  const applySelectedTurnkey = useCallback((tk: TurnkeyProjectCategory) => {
+  const applySelectedTurnkey = useCallback((tk: TurnkeyProjectCategory, domainMainId?: string) => {
+    const resolvedDomain = domainMainId || selectedTurnkeyMainId;
+    const domKey = resolveTurnkeyDomainKey(`${resolvedDomain} ${tk.id}`);
     setSelectedTurnkeyId(tk.id);
     setResolvedCanonicalCat('turnkey_builder');
     setSelectedTrade(`${tk.nameHi} (${tk.nameEn})`);
-    const prof = getTradeRateProfile('turnkey_builder');
+    const rateProfileId = resolveTurnkeyRateProfileId(resolvedDomain, tk.id);
+    const prof = getTradeRateProfile(rateProfileId);
     const firstMode = prof.rateModes[0];
     setSelectedPrimaryModeId(firstMode.id);
     setThekaUnitLabel(firstMode.unitHi);
-    setIncludesMaterialSupply(true);
+    setIncludesMaterialSupply(!['audit_research', 'digital'].includes(domKey));
     setIsTeamThekedar(true);
     if (teamSize === '1') setTeamSize('8');
     setTradeFieldValues({});
-  }, [teamSize]);
+  }, [selectedTurnkeyMainId, teamSize]);
 
   const applySelectedSubcategory = useCallback((main: MainServiceCategory, sub: ServiceSubcategoryItem) => {
     setSelectedMainCatId(main.id);
@@ -342,9 +362,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     setSelectedExtraServices([]);
     if (resetStep) setCurrentStep(1);
     if (nextTier === 'TURNKEY_CONTRACTOR') {
+      const firstGrp = visibleTurnkeyCategories[0] || PROJECT_SERVICE_CATEGORIES[0];
       const tk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) || TURNKEY_ATOZ_CATEGORIES[0];
-      applySelectedTurnkey(tk);
+      if (!selectedTurnkeyMainId && firstGrp) setSelectedTurnkeyMainId(firstGrp.id);
+      applySelectedTurnkey(tk, selectedTurnkeyMainId || firstGrp?.id);
       setQuickServiceEnabled(false);
+      setRoleMode('BOTH');
       setLegalEntityType('SOLE_PROPRIETORSHIP');
     } else if (nextTier === 'SKILLED_WORKER') {
       const main = visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
@@ -355,7 +378,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       setIncludesMaterialSupply(true);
       setQuickServiceEnabled(false);
     }
-  }, [applySelectedSubcategory, applySelectedTurnkey, selectedMainCatId, selectedSubCatId, selectedTurnkeyId]);
+  }, [applySelectedSubcategory, applySelectedTurnkey, selectedMainCatId, selectedSubCatId, selectedTurnkeyId, selectedTurnkeyMainId, visibleKarigarCategories, visibleTurnkeyCategories]);
+
+  const switchPartnerTierRef = useRef(switchPartnerTier);
+  useEffect(() => {
+    switchPartnerTierRef.current = switchPartnerTier;
+  }, [switchPartnerTier]);
 
   const prevVisibleRef = useRef<boolean>(false);
   const prevIncomingTierRef = useRef<PartnerTierType>(resolvedIncomingTier);
@@ -368,19 +396,19 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
     const draft = readPartnerDraft();
     const canKeepStep = draft && draft.partnerTier === resolvedIncomingTier;
-    if (!canKeepStep && !fullName.trim()) {
+    if (!canKeepStep) {
       const timer = setTimeout(() => {
-        switchPartnerTier(resolvedIncomingTier, true);
+        switchPartnerTierRef.current(resolvedIncomingTier, true);
       }, 0);
       return () => clearTimeout(timer);
-    } else if (tierChanged && !canKeepStep) {
+    } else if (tierChanged) {
       const timer = setTimeout(() => {
         setPartnerTier(resolvedIncomingTier);
         setCurrentStep(1);
       }, 0);
       return () => clearTimeout(timer);
     }
-  }, [visible, resolvedIncomingTier, switchPartnerTier, fullName]);
+  }, [visible, resolvedIncomingTier]);
 
   useEffect(() => {
     if (!visible) return;
@@ -394,7 +422,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
           avatarUrl,
           selectedMainCatId,
           selectedSubCatId,
+          selectedTurnkeyMainId,
           selectedTurnkeyId,
+          selectedExtraServices,
+          roleMode,
+          legalEntityType,
+          neededWorkersScope,
           customSkillText,
           vendorCategoryId,
           storeName,
@@ -437,7 +470,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     avatarUrl,
     selectedMainCatId,
     selectedSubCatId,
+    selectedTurnkeyMainId,
     selectedTurnkeyId,
+    selectedExtraServices,
+    roleMode,
+    legalEntityType,
+    neededWorkersScope,
     customSkillText,
     vendorCategoryId,
     storeName,
@@ -739,11 +777,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             scrollViewRef.current?.scrollTo({ y: 0, animated: true });
             return;
           }
-          // FE-14 & FE-07: Require ONLY selectedPrimaryModeId fields + validate positive rate (> 0) with inline error & scroll
+          // FE-14 & FE-07: Check BOTH alwaysMandatory and mandatoryWhenModes cleanly across all domain rate schemas
           for (const field of activeTradeProfile.contractorFields) {
-            const matchesSelectedPrimary = Boolean(
-              field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId)
-            );
+            const matchesSelectedPrimary =
+              Boolean(field.alwaysMandatory) ||
+              Boolean(field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId));
             const rawVal = (tradeFieldValues[field.key] || '').trim();
 
             if (matchesSelectedPrimary && !rawVal) {
@@ -875,6 +913,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
     const parsedMinBudget = Math.max(0, parseInt(minProjectBudget.replace(/\D/g, ''), 10) || 0);
 
+    const turnkeySync = resolveTurnkeyIndustrySync(selectedTurnkeyMainId, selectedTurnkeyId);
     const newPartner = {
       name: fullName.trim(),
       phone: cleanPhone,
@@ -885,7 +924,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       roleMode: partnerTier === 'TURNKEY_CONTRACTOR' ? roleMode : 'TAKER',
       legalEntityType: partnerTier === 'TURNKEY_CONTRACTOR' ? legalEntityType : 'INDIVIDUAL',
       sellerScale: partnerTier === 'SUPPLIER' ? sellerScale : undefined,
-      industry: partnerTier === 'TURNKEY_CONTRACTOR' ? companyIndustryId : undefined,
+      industry:
+        partnerTier === 'TURNKEY_CONTRACTOR'
+          ? selectedTurnkeyMainId.replace(/^project_/, '') || turnkeySync.industryId
+          : undefined,
       neededWorkersScope: partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? neededWorkersScope.trim() : undefined,
       registrationNumber: registrationNumber.trim().toUpperCase() || undefined,
       tradeLicenseUrl: tradeLicenseUrl || undefined,
@@ -895,8 +937,26 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       minProjectBudget: partnerTier === 'TURNKEY_CONTRACTOR' ? parsedMinBudget || 50000 : 0,
       category: partnerType === 'VENDOR' ? vendorCategoryId : resolvedCategory,
       supplyCategoryId: partnerType === 'VENDOR' ? vendorCategoryId : undefined,
-      services: Array.from(new Set([resolvedCategory, ...selectedExtraServices].filter(Boolean))),
-      subCategories: Array.from(new Set([displaySubLabel, ...selectedExtraServices].filter(Boolean))),
+      services: Array.from(
+        new Set(
+          [
+            resolvedCategory,
+            partnerTier === 'TURNKEY_CONTRACTOR' ? selectedTurnkeyMainId : '',
+            partnerTier === 'TURNKEY_CONTRACTOR' ? activeTurnkey.id : '',
+            partnerTier === 'TURNKEY_CONTRACTOR' ? turnkeySync.canonicalTradeId : '',
+            ...selectedExtraServices,
+          ].filter(Boolean)
+        )
+      ),
+      subCategories: Array.from(
+        new Set(
+          [
+            displaySubLabel,
+            partnerTier === 'TURNKEY_CONTRACTOR' ? activeTurnkey.id : '',
+            ...selectedExtraServices,
+          ].filter(Boolean)
+        )
+      ),
       quickServiceEnabled:
         partnerTier === 'SKILLED_WORKER' && EMERGENCY_QUICK_TRADES.has(resolvedCategory)
           ? quickServiceEnabled
@@ -1280,13 +1340,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     <View style={styles.turnkeyInfoBanner}>
                       <MaterialCommunityIcons name="crown-outline" size={18} color="#5B21B6" />
                       <Text style={styles.turnkeyInfoText}>
-                        🏢 टर्नकी एजेंसी / कंपनी (5-Step B2B/B2C): चुनें कि आपको काम लेना है, देना है या दोनों, और अपनी कानूनी इकाई व इंडस्ट्री चुनें।
+                        🏢 टर्नकी एजेंसी / कंपनी (आसान हिंदी गाइड): पहले बताएं आप काम लेंगे, टीम हायर करेंगे या दोनों — बाकी सवाल आपकी चुनी श्रेणी के अनुसार अपने आप सेट हो जाएंगे।
                       </Text>
                     </View>
 
-                    {/* TABLE B Step 1: Role Mode (Giver / Taker / Both) */}
+                    {/* 1. Role Mode */}
                     <Text style={styles.label}>
-                      1. आपकी कंपनी / एजेंसी क्या करना चाहती है? (Role Mode)<Text style={styles.reqStar}> *</Text>
+                      1. आपकी कंपनी / एजेंसी SETU पर क्या करना चाहती है?<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <View style={{ gap: 6, marginBottom: 12 }}>
                       {CONTRACTOR_ROLE_MODES.map((rm) => {
@@ -1312,11 +1372,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       })}
                     </View>
 
-                    {/* TABLE B Step 2: 9 Legal Entity Types (TPI/Audit sits in Industry, NOT here!) */}
+                    {/* 2. Legal Entity Type + Live KYC Requirement Guide */}
                     <Text style={styles.label}>
-                      2. कानूनी प्रारूप (Legal Entity Type — 9 प्रकार)<Text style={styles.reqStar}> *</Text>
+                      2. संस्था / फर्म का प्रकार चुनें (Company Type)<Text style={styles.reqStar}> *</Text>
                     </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
                       {LEGAL_ENTITY_TYPES.map((ent) => {
                         const active = legalEntityType === ent.id;
                         return (
@@ -1339,77 +1399,29 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         );
                       })}
                     </View>
-
-                    {/* TABLE B Step 3: 2-Level Industry -> Sub-category */}
-                    <Text style={styles.label}>
-                      3. मुख्य इंडस्ट्री व उप-श्रेणी (2-Level Industry)<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                      {COMPANY_INDUSTRIES.map((ind) => {
-                        const active = companyIndustryId === ind.id;
-                        return (
-                          <TouchableOpacity
-                            key={ind.id}
-                            onPress={() => {
-                              setCompanyIndustryId(ind.id);
-                              const firstSub = ind.subs[0];
-                              if (firstSub) {
-                                setCompanySubId(firstSub.id);
-                                setResolvedCanonicalCat(firstSub.canonicalTradeId);
-                                setSelectedTrade(`${ind.labelHi} — ${firstSub.labelHi}`);
-                              }
-                            }}
-                            style={{
-                              paddingHorizontal: 10,
-                              paddingVertical: 7,
-                              borderRadius: 10,
-                              borderWidth: 1,
-                              borderColor: active ? '#0F766E' : '#CBD5E1',
-                              backgroundColor: active ? '#CCFBF1' : '#F8FAFC',
-                            }}
-                          >
-                            <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#115E59' : '#334155' }}>
-                              {ind.labelHi}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
                     {(() => {
-                      const activeInd = COMPANY_INDUSTRIES.find((x) => x.id === companyIndustryId) || COMPANY_INDUSTRIES[0];
+                      const previewRule = getEntityKycRuleForContractor(legalEntityType);
                       return (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                          {activeInd.subs.map((sub) => {
-                            const active = companySubId === sub.id;
-                            return (
-                              <TouchableOpacity
-                                key={sub.id}
-                                onPress={() => {
-                                  setCompanySubId(sub.id);
-                                  setResolvedCanonicalCat(sub.canonicalTradeId);
-                                  setSelectedTrade(`${activeInd.labelHi} — ${sub.labelHi}`);
-                                }}
-                                style={{
-                                  paddingHorizontal: 10,
-                                  paddingVertical: 6,
-                                  borderRadius: 999,
-                                  borderWidth: 1,
-                                  borderColor: active ? '#EA580C' : '#CBD5E1',
-                                  backgroundColor: active ? '#EA580C' : '#FFFFFF',
-                                }}
-                              >
-                                <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
-                                  {sub.labelHi}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
+                        <View style={{ backgroundColor: '#ECFDF5', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#A7F3D0', marginBottom: 12 }}>
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#065F46' }}>
+                            📋 अगले चरण (KYC) में आवश्यक:{' '}
+                            {[
+                              previewRule.aadhaar === 'MANDATORY' ? '12-अंक आधार *' : '',
+                              previewRule.pan === 'MANDATORY' ? 'PAN कार्ड *' : '',
+                              previewRule.gstin === 'MANDATORY' ? 'GSTIN *' : '',
+                              previewRule.regNo === 'MANDATORY' ? 'CIN / कंपनी रजि. नं. *' : '',
+                              previewRule.bank === 'MANDATORY' ? 'कंपनी बैंक खाता *' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' • ') || 'केवल आधार कार्ड'}
+                          </Text>
                         </View>
                       );
                     })()}
 
+                    {/* 3. Single Unified A-to-Z Project Category Selector (Auto-syncs industry & Step 3 form!) */}
                     <Text style={styles.label}>
-                      4. टर्नकी प्रोजेक्ट कार्य श्रेणी (Project Catalog)<Text style={styles.reqStar}> *</Text>
+                      3. आपकी मुख्य श्रेणी व विशेषज्ञ क्षेत्र चुनें (A-to-Z Domain)<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <CascadingCategoryDropdowns
                       selectedMainId={selectedTurnkeyMainId}
@@ -1420,11 +1432,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       onChangeMain={(main, defaultSub) => {
                         setSelectedTurnkeyMainId(main.id);
                         const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === defaultSub.id);
-                        if (matchTk) applySelectedTurnkey(matchTk);
+                        if (matchTk) applySelectedTurnkey(matchTk, main.id);
                       }}
                       onChangeSub={(sub) => {
                         const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === sub.id);
-                        if (matchTk) applySelectedTurnkey(matchTk);
+                        if (matchTk) applySelectedTurnkey(matchTk, selectedTurnkeyMainId);
                       }}
                       onChangeCustomWork={setCustomSkillText}
                     />
@@ -1440,16 +1452,16 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           <View style={[styles.turnkeyCatCard, { borderColor: activeTk.color || '#6D28D9', backgroundColor: '#F5F3FF', marginTop: 8 }]}>
                             <Text style={[styles.turnkeyCatTitle, { color: '#4C1D95' }]}>{activeTk.nameHi}</Text>
                             <Text style={styles.turnkeyCatScope}>{activeTk.scopeSummaryHi}</Text>
-                            <Text style={styles.turnkeyCatRate}>बेंचमार्क दर: {activeTk.benchmarkRateHi}</Text>
+                            <Text style={styles.turnkeyCatRate}>बाजार मानक: {activeTk.benchmarkRateHi}</Text>
                           </View>
 
                           {siblingProjects.length > 0 && (
                             <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
                               <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
-                                5. {pickLang(
+                                4. {pickLang(
                                   language,
                                   `अतिरिक्त प्रोजेक्ट व जॉब श्रेणियाँ चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चुनी गईं` : ''}):`,
-                                  `Select Additional Project / Service Capabilities (Multi-Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} selected` : ''}):`,
+                                  `Select Additional Project Capabilities (Multi-Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} selected` : ''}):`,
                                   `Aur Project / Services Chunein (Multiple Choice):`
                                 )}
                               </Text>
@@ -1488,31 +1500,35 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       );
                     })()}
 
-                    <View style={[styles.toggleCard, { marginTop: 10 }]}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.toggleTitle}>सामग्री (Material) सहित पूर्ण टर्नकी ठेका लेते हैं?</Text>
-                        <Text style={styles.toggleSub}>
-                          {includesMaterialSupply
-                            ? 'हाँ — सभी सामग्री, कारीगर टीम व गुणवत्ता प्रबंधन मेरी जिम्मेदारी'
-                            : 'केवल निष्पादन, लेबर टीम व सुपरविज़न अनुबंध'}
-                        </Text>
-                      </View>
-                      <Switch
-                        value={includesMaterialSupply}
-                        onValueChange={setIncludesMaterialSupply}
-                        trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
-                        thumbColor={includesMaterialSupply ? '#6D28D9' : '#94A3B8'}
-                      />
-                    </View>
+                    {!['audit_research', 'digital'].includes(activeTurnkeyDomain) && roleMode !== 'GIVER' && (
+                      <>
+                        <View style={[styles.toggleCard, { marginTop: 10 }]}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.toggleTitle}>क्या आप सामग्री (Material) सहित ठेका लेते हैं?</Text>
+                            <Text style={styles.toggleSub}>
+                              {includesMaterialSupply
+                                ? 'हाँ — सभी सामग्री, कारीगर टीम व गुणवत्ता प्रबंधन मेरी जिम्मेदारी'
+                                : 'केवल लेबर, तकनीकी निष्पादन व सुपरविज़न अनुबंध'}
+                            </Text>
+                          </View>
+                          <Switch
+                            value={includesMaterialSupply}
+                            onValueChange={setIncludesMaterialSupply}
+                            trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
+                            thumbColor={includesMaterialSupply ? '#6D28D9' : '#94A3B8'}
+                          />
+                        </View>
 
-                    <Text style={styles.label}>न्यूनतम प्रोजेक्ट बजट (₹ जिसमें आप ठेका लेते हैं):</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="उदा. 50000"
-                      keyboardType="numeric"
-                      value={minProjectBudget}
-                      onChangeText={setMinProjectBudget}
-                    />
+                        <Text style={styles.label}>न्यूनतम प्रोजेक्ट बजट (₹ जिसमें आप काम लेते हैं — ऐच्छिक):</Text>
+                        <TextInput
+                          style={styles.input}
+                          placeholder="उदा. 50000"
+                          keyboardType="numeric"
+                          value={minProjectBudget}
+                          onChangeText={setMinProjectBudget}
+                        />
+                      </>
+                    )}
                   </View>
                 ) : partnerType === 'CONTRACTOR' ? (
                 <>
@@ -2268,12 +2284,20 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       onChangeText={setExperienceYears}
                     />
 
-                    {/* Solo vs Team */}
+                    {/* Solo vs Domain-Adapted Team */}
                     <View style={styles.toggleCard}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.toggleTitle}>क्या आपके पास अपनी लेबर टीम है? (ठेकेदार)</Text>
+                        <Text style={styles.toggleTitle}>
+                          {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
+                            ? 'क्या आपके पास प्रमाणित विशेषज्ञ / असेसर पैनल जुड़ा है?'
+                            : 'क्या आपके पास अपनी काम करने वाली टीम है?'}
+                        </Text>
                         <Text style={styles.toggleSub}>
-                          {isTeamThekedar
+                          {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
+                            ? isTeamThekedar
+                              ? 'हाँ, हमारे साथ कई प्रमाणित विशेषज्ञ / टीम सदस्य काम करते हैं'
+                              : 'नहीं, हम मुख्य रूप से स्वतंत्र रूप से कार्य करते हैं'
+                            : isTeamThekedar
                             ? 'हाँ, मैं टीम के साथ बड़े प्रोजेक्ट्स का ठेका लेता हूँ'
                             : 'नहीं, मैं मुख्य रूप से अकेले काम करता हूँ'}
                         </Text>
@@ -2288,10 +2312,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                     {isTeamThekedar && (
                       <View style={{ marginTop: 8 }}>
-                        <Text style={styles.label}>आपकी टीम में कितने कारीगर/लेबर हैं?</Text>
+                        <Text style={styles.label}>
+                          {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
+                            ? 'आपकी टीम / नेटवर्क में कितने विशेषज्ञ जुड़े हैं?'
+                            : 'आपकी टीम में कितने कारीगर/सदस्य हैं?'}
+                        </Text>
                         <TextInput
                           style={styles.input}
-                          placeholder="उदा. 4-6 लोग"
+                          placeholder="उदा. 4-10 लोग"
                           keyboardType="numeric"
                           value={teamSize}
                           onChangeText={setTeamSize}

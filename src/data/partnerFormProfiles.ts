@@ -48,10 +48,24 @@ export function resolvePartnerArchetype(
   subCategoryId: string = ''
 ): PartnerWorkArchetype {
   if (partnerTier === 'SUPPLIER') return 'SUPPLIER_VENDOR_STORE';
-  if (partnerTier === 'TURNKEY_CONTRACTOR') return 'TURNKEY_COMPANY_AGENCY';
-
   const main = String(mainCategoryId || '').toLowerCase();
   const sub = String(subCategoryId || '').toLowerCase();
+
+  if (partnerTier === 'TURNKEY_CONTRACTOR') {
+    if (main.includes('audit') || sub.includes('audit') || sub.includes('assess') || sub.includes('survey') || sub.includes('mystery') || sub.includes('tpi')) {
+      return 'ASSESSOR_AUDITOR_SURVEY';
+    }
+    if (main.includes('digital') || sub.includes('software') || sub.includes('web') || sub.includes('marketing') || sub.includes('ecommerce')) {
+      return 'DIGITAL_LEGAL_PROPERTY';
+    }
+    if (main.includes('event') || sub.includes('wedding') || sub.includes('cater') || sub.includes('corporate_event')) {
+      return 'EVENT_WEDDING_MEDIA';
+    }
+    if (main.includes('farm') || sub.includes('agri') || sub.includes('drip') || sub.includes('poly')) {
+      return 'AGRI_LOGISTICS_CARE';
+    }
+    return 'TURNKEY_COMPANY_AGENCY';
+  }
 
   if (main === 'audit_assessment' || sub.includes('assessor') || sub.includes('audit') || sub.includes('mystery') || sub.includes('research')) {
     return 'ASSESSOR_AUDITOR_SURVEY';
