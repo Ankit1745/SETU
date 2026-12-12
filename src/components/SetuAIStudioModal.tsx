@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   Platform,
   KeyboardAvoidingView,
-  Pressable,
 } from 'react-native';
 import { showAppAlert } from '../utils/appAlert';
 import { Ionicons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
@@ -372,8 +371,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const [protectedObjects, setProtectedObjects] = useState<string[]>(
     initialBootProject.protectedObjects || []
   );
-  const [customProtectedInput, setCustomProtectedInput] = useState<string>('');
-  const [placementConfirmed, setPlacementConfirmed] = useState<boolean>(true);
+  const placementConfirmed = true;
   const [measurementLabel, setMeasurementLabel] = useState<string>(
     initialBootProject.measurements || ''
   );
@@ -434,7 +432,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
-  const [autoSpeakEnabled, setAutoSpeakEnabled] = useState<boolean>(true);
+  const [autoSpeakEnabled, setAutoSpeakEnabled] = useState<boolean>(false);
 
   const scrollRef = useRef<any>(null);
   const isSendingRef = useRef<boolean>(false);
@@ -444,7 +442,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const recognitionRef = useRef<any>(null);
   const lastHandledPromptRef = useRef<string>('');
   const ttsActiveRef = useRef<boolean>(false);
-  const autoSpeakEnabledRef = useRef<boolean>(true);
+  const autoSpeakEnabledRef = useRef<boolean>(false);
   const speakingMsgIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -839,7 +837,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     setApprovedVersionId('');
   };
 
-  const handleAttachPhoto = async (source: 'camera' | 'gallery') => {
+  const handleAttachPhoto = useCallback(async (source: 'camera' | 'gallery') => {
     const picked =
       source === 'camera' ? await capturePhotoFromCamera() : await pickImageFromGallery();
     if (!picked) return;
@@ -854,17 +852,18 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     setSceneContextPrompt('');
     setTargetZone('');
     setProtectedObjects([]);
+    const nowMs = new Date().getTime();
     const origVer: DesignVersion = {
-      id: `orig_${Date.now()}`,
+      id: `orig_${nowMs}`,
       label: 'Original',
       kind: 'original',
       imageUri: photoB64,
-      createdAt: Date.now(),
+      createdAt: nowMs,
     };
     setDesignVersions([origVer]);
     setCurrentVersionIdx(0);
     setApprovedVersionId('');
-  };
+  }, [currentProjectId]);
 
   const triggerInPlaceEdit = useCallback(
     async (
@@ -1393,22 +1392,26 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         );
         const needsTextRender = Boolean(
           !isObsStage &&
-            payload.visualPreviewReady === true &&
-            payload.textRenderRequired === true &&
+            !isRepairStage &&
             !needsInPlaceEdit &&
             !hasActivePhotoFlag &&
             !payload.editedImageBase64 &&
             !payload.renderedImageUrl &&
-            payload.photorealisticPrompt
+            ((payload.visualPreviewReady === true && payload.textRenderRequired === true && payload.photorealisticPrompt) ||
+              aiEngineMode === 'CREATE_IMAGE')
         );
         const turnSiteUri = needsInPlaceEdit ? (photoToSendUri || designVersions[0]?.imageUri || activeSitePhotoUri || undefined) : undefined;
         const assistantId = 'a_' + Date.now();
         const fallbackPlanForPhotoEdit = payload.visualPlan || {
           designType: (payload.productPickerProjectType || effectiveActiveProject || 'custom') as any,
-          title: isEn ? 'Custom Photo Makeover' : 'फोटो के अंदर नया डिज़ाइन',
-          finishLabel: isEn ? 'Room Structure Locked' : 'कमरे की दीवारें व साइज सुरक्षित',
-          dimensionsLabel: isEn ? 'As Per Photo' : 'फोटो के अनुसार',
-          afterCaption: isEn ? 'Edited directly inside your uploaded photo' : 'आपकी असली फोटो के अंदर नया बदलाव',
+          title: isEn ? 'Custom Design Preview' : 'कस्टम डिज़ाइन प्रीव्यू',
+          finishLabel: photoToSendB64
+            ? (isEn ? 'Room Structure Locked' : 'कमरे की दीवारें व साइज सुरक्षित')
+            : (isEn ? 'Concept Preview' : 'कॉन्सेप्ट रेंडर'),
+          dimensionsLabel: isEn ? 'As Requested' : 'आपकी मांग अनुसार',
+          afterCaption: photoToSendB64
+            ? (isEn ? 'Edited directly inside your uploaded photo' : 'आपकी असली फोटो के अंदर नया बदलाव')
+            : (isEn ? 'AI visual concept' : 'AI डिज़ाइन प्रीव्यू'),
         };
         const assistantMsg: ChatMessage = {
           id: assistantId,
@@ -1424,7 +1427,13 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
                 isEditingInPhoto: true,
               }
             : needsTextRender
-            ? { ...payload, isEditingInPhoto: true, isTextRenderLoading: true }
+            ? {
+                ...payload,
+                visualPreviewReady: true,
+                visualPlan: fallbackPlanForPhotoEdit,
+                isEditingInPhoto: true,
+                isTextRenderLoading: true,
+              }
             : payload,
         };
         setMessages((prev) => {
@@ -1628,14 +1637,14 @@ ${itemsText || '• साइट विज़िट पर तय किया �
   useResponsive();
 
   return (
-    <FullPageOverlay visible={visible} onRequestClose={onClose} backgroundColor="#020617" zIndex={1300}>
-      <View style={[styles.container, { maxWidth: 1020, width: '100%', alignSelf: 'center', flex: 1 }]}>
+    <FullPageOverlay visible={visible} onRequestClose={onClose} backgroundColor="#0B0F17" zIndex={1300}>
+      <View style={[styles.container, { maxWidth: 860, width: '100%', alignSelf: 'center', flex: 1 }]}>
           <KeyboardAvoidingView
             style={{ flex: 1 }}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 20 : 0}
           >
-        {/* Clean Master Karigar Header */}
+        {/* Clean 1-Row ChatGPT / Gemini Header */}
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
             <View style={styles.headerLeft}>
@@ -1644,59 +1653,47 @@ ${itemsText || '• साइट विज़िट पर तय किया �
               </View>
               <View style={styles.brandRow}>
                 <Text style={styles.brandName}>SETU AI</Text>
-                <View style={styles.expertPill}>
-                  <Text style={styles.expertPillText} numberOfLines={1}>
-                    {actorRole === 'ADMIN'
-                      ? 'Admin AI'
-                      : actorRole === 'PARTNER'
-                      ? isEn ? 'Partner AI' : 'पार्टनर AI'
-                      : isEn ? 'Customer AI' : 'ग्राहक AI'}
+                <TouchableOpacity
+                  style={styles.headerLocChip}
+                  onPress={onOpenLocationPicker}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons name="location-outline" size={12} color="#94A3B8" />
+                  <Text style={styles.headerLocText} numberOfLines={1}>
+                    {cityLabel}
                   </Text>
-                </View>
+                  {onOpenLocationPicker ? <Ionicons name="chevron-down" size={11} color="#64748B" /> : null}
+                </TouchableOpacity>
+                {customerBudget > 0 && (
+                  <TouchableOpacity
+                    style={[styles.headerBudgetChip, styles.headerBudgetChipActive]}
+                    onPress={() => setShowBudgetDrawer((v) => !v)}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.headerBudgetTextActive} numberOfLines={1}>
+                      ₹{customerBudget.toLocaleString('en-IN')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
 
             <View style={styles.headerActions}>
               <TouchableOpacity
-                style={[styles.voiceToggleChip, { maxWidth: 74 }, showProjectDrawer && { borderColor: '#38BDF8', backgroundColor: '#0C4A6E' }]}
-                onPress={() => {
-                  setProjectsList(listAiProjects());
-                  setShowProjectDrawer((v) => !v);
-                }}
-                activeOpacity={0.8}
-                accessibilityLabel="Projects"
-              >
-                <Ionicons name="folder-open-outline" size={13} color="#38BDF8" />
-                <Text style={[styles.voiceToggleText, { color: '#E0F2FE', flexShrink: 1 }]} numberOfLines={1}>
-                  {currentProjectName}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.voiceToggleChip,
-                  autoSpeakEnabled ? styles.voiceToggleChipActive : styles.voiceToggleChipMuted,
-                ]}
+                style={styles.iconCircleBtn}
                 onPress={toggleAutoSpeak}
-                activeOpacity={0.8}
+                activeOpacity={0.75}
                 accessibilityLabel={autoSpeakEnabled ? 'Mute AI Voice' : 'Enable AI Voice'}
               >
                 <Ionicons
-                  name={autoSpeakEnabled ? 'volume-high' : 'volume-mute'}
-                  size={13}
-                  color={autoSpeakEnabled ? '#FBBF24' : '#94A3B8'}
+                  name={autoSpeakEnabled ? 'volume-high' : 'volume-mute-outline'}
+                  size={17}
+                  color={autoSpeakEnabled ? '#FACC15' : '#94A3B8'}
                 />
-                <Text
-                  style={[
-                    styles.voiceToggleText,
-                    { color: autoSpeakEnabled ? '#FDE68A' : '#94A3B8' },
-                  ]}
-                >
-                  {autoSpeakEnabled ? 'ON' : isEn ? 'Mute' : 'म्यूट'}
-                </Text>
               </TouchableOpacity>
               {messages.length > 0 && (
-                <TouchableOpacity style={styles.iconCircleBtn} onPress={handleResetChat} activeOpacity={0.8}>
-                  <Ionicons name="refresh" size={16} color="#CBD5E1" />
+                <TouchableOpacity style={styles.iconCircleBtn} onPress={handleResetChat} activeOpacity={0.75} accessibilityLabel="New Chat">
+                  <Ionicons name="create-outline" size={17} color="#CBD5E1" />
                 </TouchableOpacity>
               )}
               <TouchableOpacity
@@ -1708,41 +1705,12 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   setSpeakingMsgId(null);
                   onClose();
                 }}
-                activeOpacity={0.8}
+                activeOpacity={0.75}
                 accessibilityLabel="Close AI Studio"
               >
-                <Ionicons name="close" size={18} color="#FFFFFF" />
+                <Ionicons name="close" size={19} color="#F8FAFC" />
               </TouchableOpacity>
             </View>
-          </View>
-
-          <View style={styles.headerSubRow}>
-            <TouchableOpacity
-              style={styles.headerLocChip}
-              onPress={onOpenLocationPicker}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="location" size={12} color="#F59E0B" />
-              <Text style={styles.headerLocText} numberOfLines={1}>
-                {cityLabel}
-              </Text>
-              {onOpenLocationPicker ? (
-                <Ionicons name="chevron-down" size={12} color="#94A3B8" />
-              ) : null}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.headerBudgetChip, customerBudget > 0 && styles.headerBudgetChipActive]}
-              onPress={() => setShowBudgetDrawer((v) => !v)}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="wallet-outline" size={12} color={customerBudget > 0 ? '#34D399' : '#CBD5E1'} />
-              <Text style={[styles.headerBudgetText, customerBudget > 0 && styles.headerBudgetTextActive]} numberOfLines={1}>
-                {customerBudget > 0
-                  ? `₹${customerBudget.toLocaleString('en-IN')}`
-                  : pickLang(language, 'बजट सेट', 'Set Budget', 'Budget Set')}
-              </Text>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -1894,17 +1862,17 @@ ${itemsText || '• साइट विज़िट पर तय किया �
               </View>
               <Text style={styles.welcomeTitle}>
                 {actorRole === 'PARTNER'
-                  ? pickLang(language, 'नमस्ते पार्टनर! क्या मदद चाहिए?', 'Hi Partner! How can SETU AI help?', 'Hi Partner! Kya madad chahiye?')
+                  ? pickLang(language, 'नमस्ते पार्टनर! क्या मदद चाहिए?', 'Hi Partner, how can SETU help?', 'Hi Partner! Kya madad chahiye?')
                   : actorRole === 'ADMIN'
-                  ? pickLang(language, 'SETU एडमिन AI सहायक', 'SETU Admin AI Assistant', 'SETU Admin AI')
-                  : pickLang(language, 'नमस्ते! आपको क्या काम करवाना है?', 'Hi! What work do you need?', 'Namaste! Kya kaam karwana hai?')}
+                  ? pickLang(language, 'SETU एडमिन AI', 'SETU Admin AI', 'SETU Admin AI')
+                  : pickLang(language, 'क्या बनवाना या जानना है?', 'What are we building today?', 'Aaj kya banwana hai?')}
               </Text>
               <Text style={styles.welcomeSub}>
                 {pickLang(
                   language,
-                  'नीचे + बटन से फोटो, वीडियो कॉल, 3D नक्शा या खर्च अनुमान चुनें — या सीधा लिखें।',
-                  'Tap + below for Photo, Video Call, 3D Model or Cost Estimate — or just type.',
-                  'Neeche + se Photo, Video Call, 3D Studio ya Kharch chunein — ya sidhe likhein.'
+                  'लिखें, बोलें, या + से कमरे की फोटो भेजकर तुरंत डिज़ाइन व खर्च देखें।',
+                  'Type, speak, or attach a room photo via + for instant help, edits & 3D.',
+                  'Likhein, bolein ya + se photo bhejkar turant design aur kharch dekhein.'
                 )}
               </Text>
 
@@ -1913,42 +1881,35 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   ? [
                       {
                         icon: '📋',
-                        text: isEn
-                          ? 'Make 3-tier quotation for a 10x8 modular kitchen'
-                          : '10x8 मॉड्यूलर किचन का ग्राहक कोटेशन तैयार करो',
+                        text: pickLang(language, '10x8 किचन कोटेशन', '10x8 kitchen quote', 'Kitchen quote banayein'),
+                        prompt: isEn ? 'Make 3-tier quotation for a 10x8 modular kitchen' : '10x8 मॉड्यूलर किचन का कोटेशन बनाओ',
                       },
                       {
                         icon: '🧱',
-                        text: isEn
-                          ? 'Check today Cement, Sand & Plywood Mandi prices'
-                          : 'आज का सीमेंट, रेत और प्लाईवुड मंडी भाव बताओ',
+                        text: pickLang(language, 'आज का मंडी भाव', 'Today mandi rates', 'Aaj ka mandi rate'),
+                        prompt: isEn ? 'Today Cement, Sand and Plywood prices' : 'आज का सीमेंट, रेत और प्लाईवुड रेट बताओ',
                       },
                       {
                         icon: '📐',
-                        text: isEn
-                          ? 'Open 3D Video Studio to show client design'
-                          : 'ग्राहक को दिखाने के लिए 3D नक्शा व वीडियो बनाओ',
+                        text: pickLang(language, '3D वीडियो स्टूडियो', '3D Video Studio', '3D Studio kholein'),
                         open3d: true,
                       },
                     ]
                   : [
                       {
-                        icon: '🔧',
-                        text: isEn
-                          ? 'Plumber / Electrician / AC repair rate today'
-                          : 'नल, बिजली या AC रिपेयर का आज का रेट क्या है?',
+                        icon: '💰',
+                        text: pickLang(language, 'रेट और खर्च जानें', 'Rates & cost quote', 'Rate aur kharch jaanein'),
+                        prompt: isEn ? 'Plumber, Electrician and Modular Kitchen rates today' : 'मॉड्यूलर किचन, पेंट और कारीगर रेट बताओ',
                       },
                       {
-                        icon: '🛏️',
-                        text: isEn
-                          ? '30k budget double bed or wardrobe quotation'
-                          : '₹30,000 बजट में डबल बेड या अलमारी का खर्च बताओ',
+                        icon: '📸',
+                        text: pickLang(language, 'फोटो में डिज़ाइन बदलें', 'Redesign my photo', 'Photo me design badlein'),
+                        openGallery: true,
                       },
                       {
-                        icon: '🏢',
-                        text: isEn
-                          ? 'Full home construction / interior contractor'
-                          : 'पूरे घर निर्माण या रिनोवेशन के लिए ठेकेदार बताओ',
+                        icon: '🎬',
+                        text: pickLang(language, '3D नक्शा व वीडियो', '3D Home Studio', '3D Naksha & Video'),
+                        open3d: true,
                       },
                     ]
                 ).map((s: any, idx) => (
@@ -1958,39 +1919,34 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     onPress={() => {
                       if (s.open3d && onOpen3DVideoStudio) {
                         onClose();
-                        onOpen3DVideoStudio(activeSitePhotoBase64 || pendingPhotoBase64 || undefined, s.text, 'photo');
+                        onOpen3DVideoStudio(activeSitePhotoBase64 || pendingPhotoBase64 || undefined, s.prompt || s.text, 'photo');
+                      } else if (s.openGallery) {
+                        void handleAttachPhoto('gallery');
                       } else {
-                        handleSendMessage(s.text);
+                        handleSendMessage(s.prompt || s.text);
                       }
                     }}
-                    activeOpacity={0.85}
+                    activeOpacity={0.8}
                   >
                     <Text style={styles.starterIcon}>{s.icon}</Text>
                     <Text style={styles.starterText}>{s.text}</Text>
-                    <Ionicons name="arrow-forward" size={14} color="#94A3B8" />
                   </TouchableOpacity>
                 ))}
                 {onOpenPartnerRegistration && actorRole !== 'ADMIN' && (
                   <TouchableOpacity
-                    style={[styles.starterChip, { borderColor: '#EA580C', backgroundColor: 'rgba(234, 88, 12, 0.14)' }]}
+                    style={styles.starterChip}
                     onPress={() => {
                       setAiOnboardStep('CHOOSE_TIER');
                       setAiOnboardError('');
                       setAiOnboardResult(null);
                       scrollToBottom();
                     }}
-                    activeOpacity={0.85}
+                    activeOpacity={0.8}
                   >
                     <Text style={styles.starterIcon}>👷</Text>
-                    <Text style={[styles.starterText, { color: '#FDBA74', fontWeight: '800' }]}>
-                      {pickLang(
-                        language,
-                        'कारीगर / ठेकेदार / सप्लायर ID बनवाएं (AI मदद से)',
-                        'Create Karigar / Contractor / Store ID with AI',
-                        'Karigar / Contractor / Store ID AI Se Banwayein'
-                      )}
+                    <Text style={styles.starterText}>
+                      {pickLang(language, 'कारीगर / कंपनी ID बनवाएं', 'Create Partner ID', 'Partner ID Banwayein')}
                     </Text>
-                    <Ionicons name="arrow-forward" size={14} color="#FB923C" />
                   </TouchableOpacity>
                 )}
               </View>
@@ -2051,26 +2007,6 @@ ${itemsText || '• साइट विज़िट पर तय किया �
 
               return (
                 <View key={msg.id} style={styles.assistantMsgRow}>
-                  <View style={styles.assistantHeaderBar}>
-                    <View style={styles.miniSetuBadge}>
-                      <Text style={styles.miniSetuText}>SETU</Text>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.ttsBtn}
-                      onPress={() => speakText(msg.id, msg.text)}
-                      activeOpacity={0.75}
-                    >
-                      <Ionicons
-                        name={speakingMsgId === msg.id ? 'volume-high' : 'volume-medium-outline'}
-                        size={15}
-                        color="#94A3B8"
-                      />
-                      <Text style={styles.ttsText}>
-                        {speakingMsgId === msg.id ? (isEn ? 'Stop' : 'रुकें') : isEn ? 'Listen' : 'सुनें'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
                   <View style={styles.assistantCard}>
                     {p?.isSafetyHazard && p?.safetyMessage ? (
                       <View style={styles.hazardBanner}>
@@ -2785,6 +2721,24 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       </TouchableOpacity>
                     ) : null}
 
+                    {/* Quiet Inline Footer Actions (ChatGPT/Gemini Style) */}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 }}>
+                      <TouchableOpacity
+                        style={styles.ttsBtn}
+                        onPress={() => speakText(msg.id, msg.text)}
+                        activeOpacity={0.75}
+                      >
+                        <Ionicons
+                          name={speakingMsgId === msg.id ? 'stop-circle-outline' : 'volume-medium-outline'}
+                          size={15}
+                          color={speakingMsgId === msg.id ? '#FACC15' : '#64748B'}
+                        />
+                        <Text style={[styles.ttsText, speakingMsgId === msg.id && { color: '#FACC15' }]}>
+                          {speakingMsgId === msg.id ? (isEn ? 'Stop' : 'रुकें') : isEn ? 'Listen' : 'सुनें'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
                     {/* Contextual Follow-up Chips */}
                     {p?.quickReplies && p.quickReplies.length > 0 ? (
                       <View style={styles.quickRepliesWrap}>
@@ -3159,180 +3113,44 @@ ${itemsText || '• साइट विज़िट पर तय किया �
         {/* Bottom Clean Chat Composer with Zone, Protection & Attachment Controls */}
         <View style={styles.composerWrap}>
           {(pendingPhotoUri || activeSitePhotoUri) ? (
-            <View style={styles.activePhotoCard}>
-              <View style={styles.pendingPhotoStrip}>
-                <Pressable
-                  onPress={(e: any) => {
-                    const lx = Number(e?.nativeEvent?.locationX ?? -1);
-                    if (lx >= 0) {
-                      const ratio = lx / 56;
-                      const pickedZone =
-                        ratio < 0.35 ? 'Left Wall' : ratio > 0.65 ? 'Right Wall' : 'Center';
-                      setTargetZone(pickedZone);
-                    }
+            <View style={styles.pendingPhotoStrip}>
+              <Image
+                source={{ uri: pendingPhotoUri || activeSitePhotoUri }}
+                style={styles.pendingThumb}
+                resizeMode="cover"
+              />
+              <Text style={styles.pendingPhotoLabel} numberOfLines={1}>
+                {pendingPhotoUri
+                  ? pickLang(language, 'फोटो जुड़ी — बताएं इसमें क्या बदलना है', 'Photo ready — describe edits or ask', 'Photo ready — likhein kya badalna hai')
+                  : pickLang(language, 'आपकी कमरे की फोटो सक्रिय है', 'Room photo active in chat', 'Room photo active hai')}
+              </Text>
+              {onOpen3DVideoStudio && (
+                <TouchableOpacity
+                  style={{ backgroundColor: 'rgba(250,204,21,0.14)', paddingHorizontal: 9, paddingVertical: 5, borderRadius: 999 }}
+                  onPress={() => {
+                    const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
+                    const promptHint = inputText.trim() || sceneContextPrompt || undefined;
+                    onClose();
+                    onOpen3DVideoStudio(photo, promptHint, 'photo');
                   }}
                 >
-                  <Image
-                    source={{ uri: pendingPhotoUri || activeSitePhotoUri }}
-                    style={styles.pendingThumbLarge}
-                    resizeMode="contain"
-                  />
-                </Pressable>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.pendingPhotoLabel} numberOfLines={2}>
-                    {pendingPhotoUri
-                      ? isEn
-                        ? 'Photo ready — mark target area & protected objects, or type instructions'
-                        : 'फोटो तैयार — नीचे काम की जगह व सुरक्षित वस्तु चुनें या सीधा लिखें'
-                      : isEn
-                      ? 'Active room memory — tap Replace or × Clear to switch rooms cleanly'
-                      : 'कमरे की फोटो सक्रिय है — नई जगह के लिए बदलें या × दबाएं'}
-                  </Text>
-                  <View style={[styles.photoActionMiniRow, { flexWrap: 'wrap' }]}>
-                    <TouchableOpacity
-                      style={[styles.photoMiniBtn, { backgroundColor: '#EAB308', borderColor: '#CA8A04' }]}
-                      onPress={() =>
-                        handleSendMessage(
-                          inputText.trim() ||
-                            (isEn
-                              ? 'Redesign this photo cleanly with modern interior style and generate a new AI photo image'
-                              : 'इस फोटो का आधुनिक डिज़ाइन बनाकर नई AI इमेज जनरेट करो'),
-                          lastSelectedProducts,
-                          Math.floor(Math.random() * 900000) + 100
-                        )
-                      }
-                    >
-                      <Text style={[styles.photoMiniBtnText, { color: '#111827', fontWeight: '900' }]}>
-                        ✨ {pickLang(language, 'AI फोटो बनाएं', 'AI Image', 'AI Image')}
-                      </Text>
-                    </TouchableOpacity>
-                    {onOpen3DVideoStudio && (
-                      <TouchableOpacity
-                        style={[styles.photoMiniBtn, { backgroundColor: '#1E293B', borderColor: '#FACC15' }]}
-                        onPress={() => {
-                          const photo = activeSitePhotoBase64 || pendingPhotoBase64 || undefined;
-                          const promptHint = inputText.trim() || sceneContextPrompt || undefined;
-                          onClose();
-                          onOpen3DVideoStudio(photo, promptHint);
-                        }}
-                      >
-                        <Text style={[styles.photoMiniBtnText, { color: '#FACC15', fontWeight: '800' }]}>
-                          🎬 {pickLang(language, '3D वीडियो', '3D Video', '3D Video')}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity
-                      style={styles.photoMiniBtn}
-                      onPress={() => handleAttachPhoto('gallery')}
-                    >
-                      <Text style={styles.photoMiniBtnText}>🔄 {isEn ? 'Replace' : 'फोटो बदलें'}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.photoMiniBtn, { borderColor: '#EF4444' }]}
-                      onPress={() => {
-                        if (pendingPhotoUri && !activeSitePhotoUri) {
-                          setPendingPhotoUri('');
-                          setPendingPhotoBase64('');
-                        } else {
-                          handleClearActiveSitePhoto();
-                        }
-                      }}
-                    >
-                      <Text style={[styles.photoMiniBtnText, { color: '#FCA5A5' }]}>
-                        ✕ {isEn ? 'Remove' : 'हटाएं'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-
-              {/* Target Zone Selector & Protected Objects Strip */}
-              <View style={styles.zoneProtectWrap}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, alignItems: 'center' }}>
-                  <Text style={styles.zoneMiniLabel}>{isEn ? 'Zone:' : 'जगह:'}</Text>
-                  {['Left Wall', 'Center', 'Right Wall', 'Full Wall'].map((z) => {
-                    const act = targetZone === z;
-                    return (
-                      <TouchableOpacity
-                        key={z}
-                        style={[styles.zoneChipBtn, act && styles.zoneChipBtnActive]}
-                        onPress={() => setTargetZone(act ? '' : z)}
-                      >
-                        <Text style={[styles.zoneChipText, act && { color: '#0F172A', fontWeight: '900' }]}>
-                          {z}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, alignItems: 'center', marginTop: 4 }}>
-                  <Text style={styles.zoneMiniLabel}>{isEn ? 'Keep safe:' : 'बचाएं:'}</Text>
-                  {['Window', 'Sink', 'Kettle', 'Door', 'Tiles'].map((obj) => {
-                    const isProt = protectedObjects.includes(obj);
-                    return (
-                      <TouchableOpacity
-                        key={obj}
-                        style={[styles.protChipBtn, isProt && styles.protChipBtnActive]}
-                        onPress={() =>
-                          setProtectedObjects((prev) =>
-                            isProt ? prev.filter((x) => x !== obj) : [...prev, obj]
-                          )
-                        }
-                      >
-                        <Text style={[styles.protChipText, isProt && { color: '#064E3B', fontWeight: '900' }]}>
-                          {isProt ? `✓ ${obj}` : `+ ${obj}`}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                  <TouchableOpacity
-                    style={[styles.protChipBtn, placementConfirmed && { borderColor: '#38BDF8', backgroundColor: '#0C4A6E' }]}
-                    onPress={() => setPlacementConfirmed((v) => !v)}
-                  >
-                    <Text style={{ color: '#E0F2FE', fontSize: 10, fontWeight: '800' }}>
-                      {placementConfirmed ? '✓ Placement Confirmed' : 'Confirm Placement'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.customProtRow}>
-                  <TextInput
-                    style={styles.customProtInput}
-                    value={customProtectedInput}
-                    onChangeText={setCustomProtectedInput}
-                    placeholder={isEn ? '+ Protect custom object / Add approx size (e.g. 8x7 ft)' : '+ सुरक्षित वस्तु या साइज लिखें (जैसे blue window / 8x7 ft)'}
-                    placeholderTextColor="#64748B"
-                    onSubmitEditing={() => {
-                      const v = customProtectedInput.trim();
-                      if (v) {
-                        if (/\d+\s*[x×*]\s*\d+|ft|फीट|inch/i.test(v)) {
-                          setMeasurementLabel(v);
-                        } else if (!protectedObjects.includes(v)) {
-                          setProtectedObjects((prev) => [...prev, v]);
-                        }
-                        setCustomProtectedInput('');
-                      }
-                    }}
-                  />
-                  {customProtectedInput.trim() ? (
-                    <TouchableOpacity
-                      style={styles.projBtnSmall}
-                      onPress={() => {
-                        const v = customProtectedInput.trim();
-                        if (/\d+\s*[x×*]\s*\d+|ft|फीट|inch/i.test(v)) {
-                          setMeasurementLabel(v);
-                        } else if (!protectedObjects.includes(v)) {
-                          setProtectedObjects((prev) => [...prev, v]);
-                        }
-                        setCustomProtectedInput('');
-                      }}
-                    >
-                      <Text style={styles.projBtnSmallText}>{isEn ? 'Add' : 'जोड़ें'}</Text>
-                    </TouchableOpacity>
-                  ) : null}
-                </View>
-              </View>
+                  <Text style={{ color: '#FACC15', fontSize: 11, fontWeight: '800' }}>3D</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={{ padding: 5 }}
+                onPress={() => {
+                  if (pendingPhotoUri && !activeSitePhotoUri) {
+                    setPendingPhotoUri('');
+                    setPendingPhotoBase64('');
+                  } else {
+                    handleClearActiveSitePhoto();
+                  }
+                }}
+                accessibilityLabel="Remove photo"
+              >
+                <Ionicons name="close-circle" size={19} color="#94A3B8" />
+              </TouchableOpacity>
             </View>
           ) : null}
 
@@ -3389,6 +3207,13 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   title: pickLang(language, 'खर्च, रेट व कोटेशन (BOQ)', 'Cost & Rate Estimate', 'Kharch & Rate Estimate'),
                   sub: pickLang(language, 'लेबर + मटेरियल का पक्का हिसाब', '3-tier quotation & Mandi rates', 'Labor + material ka exact hisaab'),
                 },
+                {
+                  id: 'projects',
+                  icon: 'folder-open-outline' as const,
+                  color: '#38BDF8',
+                  title: pickLang(language, 'सेव प्रोजेक्ट्स / चैट्स', 'Saved Projects', 'Saved Projects'),
+                  sub: pickLang(language, `मौजूदा: ${currentProjectName}`, `Current: ${currentProjectName}`, `Current: ${currentProjectName}`),
+                },
                 ...(onOpenPartnerRegistration
                   ? [
                       {
@@ -3437,6 +3262,9 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     } else if (item.id === 'cost_boq') {
                       setAiEngineMode('COST_BOQ');
                       setShowBudgetDrawer(true);
+                    } else if (item.id === 'projects') {
+                      setProjectsList(listAiProjects());
+                      setShowProjectDrawer((v) => !v);
                     } else if (item.id === 'partner_id') {
                       setAiOnboardStep('CHOOSE_TIER');
                       scrollToBottom();
@@ -3684,17 +3512,16 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: '100%',
     overflow: 'hidden',
-    backgroundColor: '#020617',
+    backgroundColor: '#0B0F17',
   },
   header: {
     flexDirection: 'column',
-    gap: 7,
-    paddingTop: Platform.OS === 'ios' ? 48 : 12,
-    paddingBottom: 10,
-    paddingHorizontal: 12,
-    backgroundColor: '#0F172A',
+    paddingTop: Platform.OS === 'ios' ? 48 : 10,
+    paddingBottom: 9,
+    paddingHorizontal: 14,
+    backgroundColor: '#0B0F17',
     borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    borderBottomColor: 'rgba(148, 163, 184, 0.12)',
   },
   headerTopRow: {
     flexDirection: 'row',
@@ -3907,34 +3734,34 @@ const styles = StyleSheet.create({
   },
   welcomeWrap: {
     alignItems: 'center',
-    paddingTop: 22,
-    paddingHorizontal: 10,
+    paddingTop: 42,
+    paddingHorizontal: 12,
   },
   welcomeAvatar: {
-    width: 68,
-    height: 68,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     overflow: 'hidden',
-    borderWidth: 2,
-    borderColor: '#F59E0B',
-    marginBottom: 12,
+    marginBottom: 14,
   },
   welcomeAvatarImg: {
     width: '100%',
     height: '100%',
   },
   welcomeTitle: {
-    color: '#FFFFFF',
-    fontSize: 21,
-    fontWeight: '900',
-    marginBottom: 7,
+    color: '#F8FAFC',
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 8,
+    textAlign: 'center',
   },
   welcomeSub: {
     color: '#94A3B8',
-    fontSize: 12.5,
-    lineHeight: 19,
+    fontSize: 13.5,
+    lineHeight: 20,
     textAlign: 'center',
-    marginBottom: 12,
+    maxWidth: 480,
+    marginBottom: 22,
   },
   welcomeVoiceBtn: {
     flexDirection: 'row',
@@ -3953,40 +3780,42 @@ const styles = StyleSheet.create({
   },
   starterStack: {
     width: '100%',
-    gap: 9,
+    maxWidth: 620,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
   },
   starterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#0F172A',
+    gap: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
     borderWidth: 1,
-    borderColor: '#1E293B',
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    borderRadius: 13,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 999,
   },
   starterIcon: {
-    fontSize: 17,
+    fontSize: 15,
   },
   starterText: {
-    flex: 1,
     color: '#E2E8F0',
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: 13,
+    fontWeight: '600',
   },
   userMsgRow: {
     alignItems: 'flex-end',
-    marginBottom: 14,
+    marginBottom: 16,
   },
   userBubble: {
-    maxWidth: '84%',
+    maxWidth: '80%',
     backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 16,
-    borderBottomRightRadius: 4,
-    padding: 10,
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
   userAttachedThumb: {
     width: 210,
@@ -4027,29 +3856,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
     paddingVertical: 3,
-    backgroundColor: '#0F172A',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#1E293B',
   },
   ttsText: {
-    color: '#94A3B8',
-    fontSize: 10.5,
-    fontWeight: '700',
+    color: '#64748B',
+    fontSize: 11,
+    fontWeight: '600',
   },
   assistantCard: {
     width: '100%',
     minWidth: 0,
     maxWidth: '100%',
-    overflow: 'hidden',
-    backgroundColor: '#0F172A',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 16,
-    borderTopLeftRadius: 4,
-    padding: 12,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 2,
+    paddingVertical: 4,
   },
   hazardBanner: {
     flexDirection: 'row',
@@ -4068,9 +3888,9 @@ const styles = StyleSheet.create({
   },
   assistantText: {
     color: '#F1F5F9',
-    fontSize: 13.5,
-    lineHeight: 20.5,
-    fontWeight: '500',
+    fontSize: 15,
+    lineHeight: 23,
+    fontWeight: '400',
   },
   quoteCtaCard: {
     backgroundColor: 'rgba(6, 78, 59, 0.45)',
@@ -4344,25 +4164,25 @@ const styles = StyleSheet.create({
   quickRepliesWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 10,
+    gap: 7,
+    marginTop: 8,
   },
   quickReplyPill: {
-    backgroundColor: '#1E1B4B',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderWidth: 1,
-    borderColor: '#6366F1',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 16,
+    borderColor: 'rgba(148, 163, 184, 0.16)',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
   },
   quickReplyQuotePill: {
-    backgroundColor: '#064E3B',
-    borderColor: '#10B981',
+    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+    borderColor: 'rgba(16, 185, 129, 0.35)',
   },
   quickReplyText: {
-    color: '#E0E7FF',
-    fontSize: 11.5,
-    fontWeight: '800',
+    color: '#E2E8F0',
+    fontSize: 12,
+    fontWeight: '600',
   },
   loadingRow: {
     flexDirection: 'row',
@@ -4376,58 +4196,57 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   composerWrap: {
-    backgroundColor: '#0F172A',
-    borderTopWidth: 1,
-    borderTopColor: '#1E293B',
-    paddingHorizontal: 10,
-    paddingTop: 8,
+    backgroundColor: '#0B0F17',
+    paddingHorizontal: 12,
+    paddingTop: 6,
     paddingBottom: Platform.select({
-      web: 'max(12px, env(safe-area-inset-bottom, 12px))' as any,
+      web: 'max(14px, env(safe-area-inset-bottom, 14px))' as any,
       ios: 24,
-      default: 12,
+      default: 14,
     }),
   },
   pendingPhotoStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#1E293B',
-    borderRadius: 10,
-    padding: 6,
+    gap: 10,
+    backgroundColor: '#161E2E',
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: 'rgba(148, 163, 184, 0.16)',
   },
   pendingThumb: {
-    width: 36,
-    height: 36,
-    borderRadius: 6,
+    width: 44,
+    height: 44,
+    borderRadius: 10,
   },
   pendingPhotoLabel: {
     flex: 1,
-    color: '#FBBF24',
-    fontSize: 11,
-    fontWeight: '700',
+    color: '#CBD5E1',
+    fontSize: 12,
+    fontWeight: '600',
   },
   composerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#1E293B',
-    borderRadius: 22,
+    backgroundColor: '#161E2E',
+    borderRadius: 24,
     paddingHorizontal: 6,
     paddingVertical: 5,
     borderWidth: 1,
-    borderColor: '#334155',
+    borderColor: 'rgba(148, 163, 184, 0.16)',
   },
   geminiComposerShell: {
-    backgroundColor: '#1E293B',
-    borderRadius: 22,
-    paddingHorizontal: 12,
+    backgroundColor: '#161E2E',
+    borderRadius: 26,
+    paddingHorizontal: 14,
     paddingTop: 10,
     paddingBottom: 8,
     borderWidth: 1,
-    borderColor: 'rgba(148, 163, 184, 0.25)',
+    borderColor: 'rgba(148, 163, 184, 0.18)',
     gap: 6,
   },
   composerToolRow: {
@@ -4549,13 +4368,20 @@ const styles = StyleSheet.create({
   composerInput: {
     width: '100%',
     minWidth: 0,
-    color: '#FFFFFF',
-    fontSize: 13.5,
-    lineHeight: 19,
-    minHeight: 38,
-    maxHeight: 96,
+    color: '#F8FAFC',
+    fontSize: 15,
+    lineHeight: 22,
+    minHeight: 40,
+    maxHeight: 110,
     paddingVertical: 4,
     paddingHorizontal: 4,
+    ...Platform.select({
+      web: {
+        outlineStyle: 'none',
+        boxShadow: 'none',
+        borderWidth: 0,
+      } as any,
+    }),
   },
   sendBtn: {
     width: 36,

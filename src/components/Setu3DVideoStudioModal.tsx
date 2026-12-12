@@ -25,7 +25,9 @@ import {
   stopSetuVoicePlayback,
 } from '../utils/setuVoice';
 import {
+  animateStudioItemGroup,
   buildRealisticStudioItemMesh,
+  clamp01,
   getStudioActiveStepAtTime,
   getStudioSeekTimeForStep,
   getStudioStepStartSec,
@@ -175,7 +177,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const isNightRef = useRef<boolean>(false);
   const orbitYawRef = useRef<number>(0.72);
   const orbitPitchRef = useRef<number>(0.54);
-  const audioCtxRef = useRef<any>(null);
+  const voiceActiveRef = useRef<boolean>(true);
   const activeAudioElRef = useRef<any>(null);
   const narrationSeqRef = useRef<number>(0);
 
@@ -186,6 +188,10 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   useEffect(() => {
     totalStepsRef.current = totalStepsCount;
   }, [totalStepsCount]);
+
+  useEffect(() => {
+    voiceActiveRef.current = voiceActive;
+  }, [voiceActive]);
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -496,7 +502,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         const heightPx = Math.max(300, hostEl.clientHeight || 400);
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#E2E8F0');
+        scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#EEF2F7');
 
         const camera = new THREE.PerspectiveCamera(42, widthPx / heightPx, 0.1, 450);
         renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -506,7 +512,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       if (THREE.ACESFilmicToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 1.12;
       if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.domElement.style.width = '100%';
       renderer.domElement.style.height = '100%';
@@ -515,32 +521,38 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       renderer.domElement.style.touchAction = 'none';
       hostEl.appendChild(renderer.domElement);
 
-      // 3-Point Studio Lighting + Warm Ceiling Glow
-      const hemi = new THREE.HemisphereLight(0xffffff, 0x475569, isNightRef.current ? 0.42 : 0.95);
+      // Clean Bright Architectural Studio 3-Point Lighting + Expanded Shadow Frustum
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x64748b, isNightRef.current ? 0.5 : 1.25);
       scene.add(hemi);
-      const sun = new THREE.DirectionalLight(0xfffbeb, isNightRef.current ? 0.35 : 1.45);
+      const sun = new THREE.DirectionalLight(0xfffdf7, isNightRef.current ? 0.45 : 1.85);
       sun.position.set(22, 34, 24);
       sun.castShadow = true;
       sun.shadow.mapSize.width = 2048;
       sun.shadow.mapSize.height = 2048;
+      sun.shadow.camera.left = -28;
+      sun.shadow.camera.right = 28;
+      sun.shadow.camera.top = 28;
+      sun.shadow.camera.bottom = -28;
+      sun.shadow.camera.near = 1;
+      sun.shadow.camera.far = 95;
       sun.shadow.bias = -0.0004;
       scene.add(sun);
 
-      const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.45);
-      fillLight.position.set(-20, 14, 18);
+      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.72);
+      fillLight.position.set(-20, 16, 18);
       scene.add(fillLight);
 
-      const warmLight1 = new THREE.PointLight(0xffb74d, isNightRef.current ? 3.2 : 0.45, 36);
+      const warmLight1 = new THREE.PointLight(0xffb74d, isNightRef.current ? 3.5 : 0.45, 42);
       warmLight1.position.set(0, 8.5, 0);
       scene.add(warmLight1);
 
       const pal = blueprint?.palette || {};
       const tileTex = makeCanvasTexture(THREE, 'tile', pal.floorHex || '#F1F5F9');
-      const woodTex = makeCanvasTexture(THREE, 'wood', pal.cabinetHex || '#92400E');
+      const woodTex = makeCanvasTexture(THREE, 'wood', pal.cabinetHex || '#B8844F');
       const plasterTex = makeCanvasTexture(THREE, 'plaster', pal.wallHex || '#F8FAFC');
       const fabricTex = makeCanvasTexture(THREE, 'fabric', '#3B82F6');
 
-      const matPlatform = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.92 });
+      const matPlatform = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92 });
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), matPlatform);
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.04;
@@ -651,7 +663,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           const autoStep = getStudioActiveStepAtTime(tVal, totalStepsRef.current);
           if (autoStep !== activeStepRef.current) {
             setActiveStepView(autoStep);
-            if (!voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
+            if (!voiceActiveRef.current) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
           }
         }
 
@@ -660,26 +672,26 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           : activeStepRef.current;
 
         const night = isNightRef.current;
-        scene.background = new THREE.Color(night ? '#0B1120' : '#E2E8F0');
-        hemi.intensity = night ? 0.38 : 0.95;
-        sun.intensity = night ? 0.35 : 1.45;
-        warmLight1.intensity = night ? 3.5 : 0.45;
+        scene.background = new THREE.Color(night ? '#0B1120' : '#EEF2F7');
+        hemi.intensity = night ? 0.46 : 1.25;
+        sun.intensity = night ? 0.42 : 1.85;
+        warmLight1.intensity = night ? 3.6 : 0.45;
 
         if (isPlayingRef.current && !dragging) {
           if (blueprint?.mode === 'plot_to_home') {
-            orbitYawRef.current += dt * 0.24;
+            orbitYawRef.current += dt * 0.22;
           } else {
-            // Smooth cutaway front-right sweep (0.32..1.24 rad) so existing walls frame the room without blocking view
-            const sway = 0.78 + Math.sin(timelineRef.current * 0.22) * 0.44;
-            orbitYawRef.current += (sway - orbitYawRef.current) * Math.min(1, dt * 3.5);
+            // Smooth cutaway front-right sweep (0.34..1.20 rad) so walls frame room without blocking view
+            const sway = 0.77 + Math.sin(timelineRef.current * 0.2) * 0.42;
+            orbitYawRef.current += (sway - orbitYawRef.current) * Math.min(1, dt * 3.0);
           }
         }
-        const radius = Math.max(20, maxSpan * 1.54);
+        const radius = Math.max(21, maxSpan * 1.62);
         const camX = Math.cos(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
-        const camY = Math.max(5.5, radius * Math.sin(orbitPitchRef.current));
+        const camY = Math.max(6.0, radius * Math.sin(orbitPitchRef.current));
         const camZ = Math.sin(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
         camera.position.set(camX, camY, camZ);
-        camera.lookAt(0, 3.2, 0);
+        camera.lookAt(0, 3.0, 0);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
         const orderedStepNums = Object.keys(stepGroups).map(Number).sort((a, b) => a - b);
@@ -695,28 +707,22 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
             const cutawayHidden =
               !isPlotView &&
               ((isWallOrOpening && camDot > 1.5) || isRoofCover);
-            const thresholdT = isPlayingRef.current ? baseStart + (grp.userData.staggerDelay || 0) : 0;
-            const visibleNow =
-              !cutawayHidden &&
-              (isLockedShell ||
-                (stepNum <= curStepLimit && (!isPlayingRef.current || timelineRef.current >= thresholdT || stepNum < curStepLimit)));
-            grp.visible = visibleNow;
-            if (visibleNow) {
-              if (isLockedShell) {
-                grp.position.y = grp.userData.targetY;
-              } else {
-                grp.position.y += (grp.userData.targetY - grp.position.y) * 0.22;
-              }
-              if (itType === 'cove_light') {
-                grp.traverse((child: any) => {
-                  if (child.isMesh && child.material && typeof child.material.emissiveIntensity === 'number') {
-                    child.material.emissiveIntensity = night ? 2.2 : 0.85;
-                  }
-                });
-              }
-            } else {
-              grp.position.y = grp.userData.targetY + 5.5;
+            if (cutawayHidden) {
+              grp.visible = false;
+              return;
             }
+            const thresholdT = isPlayingRef.current ? baseStart + (grp.userData.staggerDelay || 0) * 0.55 : 0;
+            let revealP = 0;
+            if (isLockedShell) {
+              revealP = 1;
+            } else if (!isPlayingRef.current) {
+              revealP = stepNum <= curStepLimit ? 1 : 0;
+            } else if (stepNum < curStepLimit) {
+              revealP = 1;
+            } else if (stepNum === curStepLimit) {
+              revealP = clamp01((timelineRef.current - thresholdT) / 1.55);
+            }
+            animateStudioItemGroup(grp, revealP, grp.userData.targetY, night);
           });
         });
 
@@ -1352,7 +1358,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                     ))}
                   </View>
 
-                  <View style={[styles.rowGap, { marginTop: 8 }]}>
+                  <View style={[styles.rowGap, { marginTop: 8, alignItems: 'flex-end' }]}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.fieldLabel}>Width ({unitMode})</Text>
                       <TextInput
@@ -1371,6 +1377,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         onChangeText={(v) => setLengthInput(v.replace(/[^0-9.]/g, ''))}
                       />
                     </View>
+                    <TouchableOpacity
+                      style={[styles.presetBtn, { paddingVertical: 10, paddingHorizontal: 10, marginBottom: 1 }]}
+                      onPress={() => setUnitMode((u) => (u === 'ft' ? 'm' : 'ft'))}
+                    >
+                      <Text style={styles.presetBtnText}>{unitMode === 'ft' ? 'ft ⇄ m' : 'm ⇄ ft'}</Text>
+                    </TouchableOpacity>
                   </View>
                   {mode === 'plot_to_home' && (
                     <View style={[styles.rowGap, { marginTop: 6 }]}>
@@ -1487,7 +1499,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               ) : null}
 
               {/* 3D WebGL Canvas + Animated 2D Isometric Architectural Timelapse Canvas */}
-              <View style={[styles.canvasCard, isSplitDesktop && { height: 430 }]}>
+              <View style={[styles.canvasCard, isSplitDesktop && { height: 470 }]}>
                 <View ref={canvasMountRef} style={styles.canvasMount} />
                 {webGlFailed && Platform.OS === 'web' && (
                   <View
@@ -1553,6 +1565,21 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                       : pickLang(language, 'शाम की लाइट', 'Warm Lights', 'Night Lights')}
                   </Text>
                 </TouchableOpacity>
+
+                {/* Smooth Continuous Timeline Progress Scrubber */}
+                <View style={styles.timelineProgressTrack}>
+                  <View
+                    style={[
+                      styles.timelineProgressFill,
+                      {
+                        width: `${Math.min(
+                          100,
+                          Math.max(4, Math.round((timelineSec / Math.max(1, getStudioTotalDurationSec(totalStepsCount))) * 100))
+                        )}%` as any,
+                      },
+                    ]}
+                  />
+                </View>
               </View>
 
               {/* Adaptive Step 1 -> N Interactive Step Pills */}
@@ -2002,12 +2029,24 @@ const styles = StyleSheet.create({
   canvasCard: {
     position: 'relative',
     width: '100%',
-    height: 330,
+    height: 365,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#0F172A',
+    backgroundColor: '#EEF2F7',
     borderWidth: 1,
     borderColor: '#CBD5E1',
+  },
+  timelineProgressTrack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 4,
+    backgroundColor: 'rgba(15, 23, 42, 0.25)',
+  },
+  timelineProgressFill: {
+    height: 4,
+    backgroundColor: '#EAB308',
   },
   canvasMount: {
     width: '100%',

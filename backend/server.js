@@ -687,9 +687,9 @@ function safeParseAiJson(rawText = '') {
 const STANDARD_GEMINI_MODELS = [
   cleanSecret(process.env.GEMINI_MODEL),
   'gemini-2.5-flash',
+  'gemini-flash-latest',
   'gemini-2.5-flash-lite',
-  'gemini-3.5-flash-lite',
-  'gemini-3.6-flash',
+  'gemini-flash-lite-latest',
   'gemma-4-26b-a4b-it',
 ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
 
@@ -4900,7 +4900,16 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
         ? buildCatalogReply(latestUserMsg, language)
         : null;
 
-    if ((preDirectoryHit?.replyText || preCatalogHit) && (!preQuoteCheck || /(?:किस हिसाब|कैसे|policy|ta\/da|मानक दर|ऑडिट|असेसर|किस श्रेणी)/i.test(latestUserMsg))) {
+    const hasConfiguredLlmForChat = Boolean(
+      !isSovereignOnlyActive() &&
+        (cleanSecret(process.env.GEMINI_API_KEY) ||
+          cleanSecret(process.env.GROQ_API_KEY) ||
+          cleanSecret(process.env.OPENAI_API_KEY) ||
+          cleanSecret(process.env.OPENROUTER_API_KEY) ||
+          cleanSecret(process.env.POLLINATIONS_API_KEY))
+    );
+    const explicitCatalogListAsk = /(?:skill catalog|service categories|हुनर श्रेणी|काम की श्रेणी|audit.*ta\/da|असेसर.*ता\/दा|किस श्रेणी)/i.test(latestUserMsg);
+    if ((preDirectoryHit?.replyText || (preCatalogHit && (!hasConfiguredLlmForChat || explicitCatalogListAsk))) && (!preQuoteCheck || explicitCatalogListAsk)) {
       return res.json({
         success: true,
         engine: 'SETU Neural Master AI',
@@ -6294,6 +6303,48 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
     }
 
     const selfOnlyMode = process.env.SETU_SELF_AI_ONLY === 'true' || body.preferSelfEngine === true;
+    const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
+    if (!selfOnlyMode && apiKey.length >= 10 && !/your_/i.test(apiKey) && process.env.ENABLE_PAID_NANO_BANANA !== 'false') {
+      for (const gModel of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation', 'gemini-3.1-flash-image']) {
+        const started = Date.now();
+        try {
+          const gRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey,
+              },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: `${safePrompt}, realistic interior photography, sharp natural textures, no text overlay` }] }],
+                generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
+              }),
+              signal: AbortSignal.timeout(25000),
+            }
+          );
+          if (gRes.ok) {
+            const gJson = await gRes.json().catch(() => null);
+            const imgPart = (gJson?.candidates?.[0]?.content?.parts || []).find(
+              (pt) => pt?.inlineData?.data || pt?.inline_data?.data
+            );
+            const inlineObj = imgPart?.inlineData || imgPart?.inline_data;
+            if (inlineObj?.data) {
+              const outMime = inlineObj.mimeType || inlineObj.mime_type || 'image/png';
+              recordProviderOutcome('render', `gemini-${gModel}`, true, Date.now() - started);
+              return res.json({
+                success: true,
+                engine: `SETU Studio Render (${gModel})`,
+                renderedImageBase64: `data:${outMime};base64,${inlineObj.data}`,
+              });
+            }
+          }
+        } catch (gErr) {
+          console.warn(`Gemini render-design (${gModel}) skipped:`, gErr.message);
+        }
+      }
+    }
+
     const pollKey = cleanSecret(process.env.POLLINATIONS_API_KEY);
     const renderCandidates = selfOnlyMode
       ? []

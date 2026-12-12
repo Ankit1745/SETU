@@ -153,15 +153,20 @@ function buildCatalogReply(query, language) {
 
   if (skillMatch && (pricing.test(text) || /किस हिसाब|कैसे|policy|ta\/da|bhav|rate|bio|details|कहाँ/.test(text))) {
     const { item, group } = skillMatch;
-    const modes = (group.billingModeIds || []).map((id) => skillCatalog.billingModes?.[id]?.[isEn ? 0 : 1] || id).join(' • ');
+    if (isEn) {
+      const enTitle = item.nameEn || group.nameEn;
+      const enRate = String(item.rateRangeHi || 'Contact SETU Pro for exact quote')
+        .replace(/₹/g, 'INR ')
+        .replace(/[^\x00-\x7F]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return `**${enTitle}**: Typical India market range is **${enRate || 'quote-based'}**. Share your room size or attach a photo for a 3-way labor + material breakdown.`;
+    }
     const lines = [
-      `**${isEn ? item.nameEn : item.nameHi}** (${isEn ? group.nameEn : group.nameHi})`,
-      item.rateRangeHi ? `💰 **${isEn ? 'Standard India Rates' : 'मानक दरें'}:** ${item.rateRangeHi}` : '',
-      item.billingBasisHi ? `📏 **${isEn ? 'Billing' : 'बिलिंग'}:** ${item.billingBasisHi}` : '',
-      (item.daNoteHi || group.daPolicyHi)
-        ? `🚕 **TA/DA:** ${item.daNoteHi || group.daPolicyHi}`
-        : '',
-      modes ? `📋 **${isEn ? 'Units' : 'इकाइयाँ'}:** ${modes}` : '',
+      `**${item.nameHi || item.nameEn}**`,
+      item.rateRangeHi ? `💰 **मानक दर:** ${item.rateRangeHi}` : '',
+      item.billingBasisHi ? `📏 **नाप/तरीका:** ${item.billingBasisHi}` : '',
+      '💡 सटीक खर्च जानने के लिए बस अपनी जगह का साइज या फोटो भेजें।',
     ].filter(Boolean);
     return lines.join('\n');
   }
