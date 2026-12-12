@@ -502,9 +502,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         const heightPx = Math.max(300, hostEl.clientHeight || 400);
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#EEF2F7');
+        scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#F8FAFC');
 
-        const camera = new THREE.PerspectiveCamera(42, widthPx / heightPx, 0.1, 450);
+        const camera = new THREE.PerspectiveCamera(37, widthPx / heightPx, 0.1, 450);
         renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
         setWebGlFailed(false);
       renderer.setSize(widthPx, heightPx);
@@ -546,21 +546,25 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       warmLight1.position.set(0, 8.5, 0);
       scene.add(warmLight1);
 
-      const pal = blueprint?.palette || {};
-      const tileTex = makeCanvasTexture(THREE, 'tile', pal.floorHex || '#F1F5F9');
-      const woodTex = makeCanvasTexture(THREE, 'wood', pal.cabinetHex || '#B8844F');
-      const plasterTex = makeCanvasTexture(THREE, 'plaster', pal.wallHex || '#F8FAFC');
-      const fabricTex = makeCanvasTexture(THREE, 'fabric', '#3B82F6');
+      const tileTex = makeCanvasTexture(THREE, 'tile', '#FFFFFF');
+      const woodTex = makeCanvasTexture(THREE, 'wood', '#FFFFFF');
+      const plasterTex = makeCanvasTexture(THREE, 'plaster', '#FFFFFF');
+      const fabricTex = makeCanvasTexture(THREE, 'fabric', '#FFFFFF');
 
-      const matPlatform = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.92 });
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), matPlatform);
+      const matPlatform = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), matPlatform);
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.04;
       ground.receiveShadow = true;
       scene.add(ground);
 
-      const grid = new THREE.GridHelper(60, 30, 0x94a3b8, 0xcbd5e1);
+      const gridSpan = Math.max(24, Number(blueprint?.dimensions?.widthFt || widthFt) + 10);
+      const grid = new THREE.GridHelper(gridSpan, 14, 0xcbd5e1, 0xe2e8f0);
       grid.position.y = -0.01;
+      if (grid.material) {
+        grid.material.transparent = true;
+        grid.material.opacity = 0.28;
+      }
       scene.add(grid);
 
       const maxStepsInData = Math.max(
@@ -672,26 +676,26 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           : activeStepRef.current;
 
         const night = isNightRef.current;
-        scene.background = new THREE.Color(night ? '#0B1120' : '#EEF2F7');
-        hemi.intensity = night ? 0.46 : 1.25;
-        sun.intensity = night ? 0.42 : 1.85;
+        scene.background = new THREE.Color(night ? '#0B1120' : '#F8FAFC');
+        hemi.intensity = night ? 0.5 : 1.32;
+        sun.intensity = night ? 0.44 : 1.9;
         warmLight1.intensity = night ? 3.6 : 0.45;
 
         if (isPlayingRef.current && !dragging) {
           if (blueprint?.mode === 'plot_to_home') {
             orbitYawRef.current += dt * 0.22;
           } else {
-            // Smooth cutaway front-right sweep (0.34..1.20 rad) so walls frame room without blocking view
-            const sway = 0.77 + Math.sin(timelineRef.current * 0.2) * 0.42;
+            // Smooth cutaway front-right sweep (0.36..1.18 rad) so walls frame room without blocking view
+            const sway = 0.77 + Math.sin(timelineRef.current * 0.2) * 0.41;
             orbitYawRef.current += (sway - orbitYawRef.current) * Math.min(1, dt * 3.0);
           }
         }
-        const radius = Math.max(21, maxSpan * 1.62);
+        const radius = Math.max(15.5, maxSpan * 1.24);
         const camX = Math.cos(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
-        const camY = Math.max(6.0, radius * Math.sin(orbitPitchRef.current));
+        const camY = Math.max(5.5, radius * Math.sin(orbitPitchRef.current));
         const camZ = Math.sin(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
         camera.position.set(camX, camY, camZ);
-        camera.lookAt(0, 3.0, 0);
+        camera.lookAt(0, 3.6, 0);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
         const orderedStepNums = Object.keys(stepGroups).map(Number).sort((a, b) => a - b);
@@ -701,7 +705,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           list.forEach((grp) => {
             const isLockedShell = Boolean(grp.userData.locked || stepNum === 1);
             const itType = String(grp.userData.itemType || '');
-            const isWallOrOpening = /^wall_|^door$|^window$|^shop_shutter$/.test(itType);
+            const isWallOrOpening = /^wall_|^door$|^window$|^shop_shutter$|^column$/.test(itType);
             const camDot = grp.position.x * camX + grp.position.z * camZ;
             const isRoofCover = (itType === 'roof_slab' || itType === 'ceiling_frame') && grp.userData.targetY >= 7.2 && camY > 5.2;
             const cutawayHidden =
@@ -1498,8 +1502,39 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 </View>
               ) : null}
 
-              {/* 3D WebGL Canvas + Animated 2D Isometric Architectural Timelapse Canvas */}
-              <View style={[styles.canvasCard, isSplitDesktop && { height: 470 }]}>
+              {/* Clean Header & Live Cost Strip ABOVE Canvas (zero overlap with 3D model) */}
+              <View style={styles.hudBarAboveCanvas}>
+                <View style={styles.hudBarLeft}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <Text style={styles.hudBarTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
+                    <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                      <Text style={{ fontSize: 10, fontWeight: '900', color: '#FFFFFF' }}>
+                        {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={styles.hudBarSub} numberOfLines={2}>
+                    {blueprint?.spaceCalculation
+                      ? pickLang(
+                          language,
+                          blueprint.spaceCalculation.summaryHi || 'जगह व दीवार लॉक',
+                          blueprint.spaceCalculation.summaryEn || 'Walls & clearance locked',
+                          blueprint.spaceCalculation.summaryHing || 'Walls & space locked'
+                        )
+                      : pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
+                  </Text>
+                </View>
+
+                <View style={styles.hudBarCostBox}>
+                  <Text style={styles.costLabel}>
+                    {pickLang(language, 'अनुमानित बजट', 'ESTIMATED COST', 'ESTIMATED COST')}
+                  </Text>
+                  <Text style={styles.costValue}>{formatInrCompact(liveTickingCost)}</Text>
+                </View>
+              </View>
+
+              {/* 3D WebGL Canvas + Clean Building Step Pill */}
+              <View style={[styles.canvasCard, isSplitDesktop && { height: 520 }]}>
                 <View ref={canvasMountRef} style={styles.canvasMount} />
                 {webGlFailed && Platform.OS === 'web' && (
                   <View
@@ -1524,34 +1559,25 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   </View>
                 )}
 
-                <View style={styles.overlayTopRow}>
-                  <View style={styles.overlayTopLeft}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                      <Text style={styles.hudTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
-                      <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
-                        <Text style={{ fontSize: 9, fontWeight: '900', color: '#FFFFFF' }}>
-                          {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
-                        </Text>
-                      </View>
-                    </View>
-                    <Text style={styles.hudSub} numberOfLines={2}>
-                      {blueprint?.spaceCalculation
-                        ? pickLang(
-                            language,
-                            blueprint.spaceCalculation.summaryHi || 'जगह व दीवार लॉक',
-                            blueprint.spaceCalculation.summaryEn || 'Walls & clearance locked',
-                            blueprint.spaceCalculation.summaryHing || 'Walls & space locked'
-                          )
-                        : pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
-                    </Text>
-                  </View>
-
-                  <View style={styles.overlayCostCard}>
-                    <Text style={styles.costLabel}>
-                      {pickLang(language, 'अनुमानित बजट', 'ESTIMATED COST', 'ESTIMATED COST')}
-                    </Text>
-                    <Text style={styles.costValue}>{formatInrCompact(liveTickingCost)}</Text>
-                  </View>
+                {/* Clear Active-Step Live Pill (shows exact piece building now) */}
+                <View style={styles.activeBuildFloatPill}>
+                  <Text style={styles.activeBuildFloatText} numberOfLines={1}>
+                    {(() => {
+                      const itemsNow = (blueprint?.sceneItems3D || [])
+                        .filter((it: any) => Number(it.step) === activeStepView)
+                        .map((it: any) => it.label)
+                        .filter(Boolean)
+                        .slice(0, 2);
+                      const fallbackTitle = activeStepObj?.title || `Step ${activeStepView}`;
+                      const itemSummary = itemsNow.length > 0 ? itemsNow.join(' + ') : fallbackTitle;
+                      return pickLang(
+                        language,
+                        `चरण ${activeStepView}/${totalStepsCount}: ${itemSummary}`,
+                        `Step ${activeStepView}/${totalStepsCount}: ${itemSummary}`,
+                        `Step ${activeStepView}/${totalStepsCount}: ${itemSummary}`
+                      );
+                    })()}
+                  </Text>
                 </View>
 
                 <TouchableOpacity
@@ -2029,12 +2055,62 @@ const styles = StyleSheet.create({
   canvasCard: {
     position: 'relative',
     width: '100%',
-    height: 365,
+    height: 410,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#EEF2F7',
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#E2E8F0',
+  },
+  hudBarAboveCanvas: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  hudBarLeft: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  hudBarTitle: {
+    color: '#0F172A',
+    fontSize: 13.5,
+    fontWeight: '900',
+  },
+  hudBarSub: {
+    color: '#475569',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  hudBarCostBox: {
+    flexShrink: 0,
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    alignItems: 'flex-end',
+  },
+  activeBuildFloatPill: {
+    position: 'absolute',
+    bottom: 12,
+    left: 10,
+    maxWidth: '62%',
+    backgroundColor: 'rgba(15, 23, 42, 0.84)',
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: 99,
+  },
+  activeBuildFloatText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
   },
   timelineProgressTrack: {
     position: 'absolute',

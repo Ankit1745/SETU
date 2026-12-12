@@ -58,10 +58,10 @@ export interface ThreeTexturePack {
  */
 function refineMaterialHex(rawHex: string, type: string): string {
   const h = String(rawHex || '').toUpperCase();
-  if (h === '#78350F') return '#B8844F'; // warm golden oak instead of dark maroon
-  if (h === '#92400E') return '#8E5A31'; // warm walnut finish
-  if (h === '#0F172A' && !/shop_shutter|sink_counter|tv_unit/.test(type)) return '#2E3A4B';
-  if (h === '#CBD5E1' && /wall_/.test(type)) return '#EDF1F6';
+  if (h === '#78350F' || h === '#7F1D1D' || h === '#9A3412') return '#D2A373'; // warm light oak
+  if (h === '#92400E' || h === '#8E5A31') return '#C4915C'; // warm natural teak
+  if (h === '#0F172A' && !/shop_shutter|sink_counter|tv_unit/.test(type)) return '#334155';
+  if ((h === '#CBD5E1' || h === '#94A3B8') && /wall_/.test(type)) return '#F1F5F9';
   return rawHex || '#CBD5E1';
 }
 
@@ -177,7 +177,7 @@ export function buildRealisticStudioItemMesh(
     }
   } else if (type === 'staircase') {
     animKind = 'stepped_wave';
-    const stepMat = makeMat('#C5935B');
+    const stepMat = makeMat('#D2A373');
     const riserMat = makeMat('#F8FAFC', { noMap: true });
     const railMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.35 });
     const glassMat = new THREE.MeshStandardMaterial({ color: '#7DD3FC', transparent: true, opacity: 0.38, roughness: 0.12 });
@@ -311,12 +311,28 @@ export function buildRealisticStudioItemMesh(
 export function animateStudioItemGroup(grp: any, pRaw: number, targetY: number, isNight: boolean) {
   const p = clamp01(pRaw);
   const kind = grp?.userData?.animKind || 'furniture_settle';
+  const itemType = String(grp?.userData?.itemType || '');
 
   if (p <= 0.001) {
     grp.visible = false;
     return;
   }
   grp.visible = true;
+
+  // Subtle warm highlight while piece is actively building (clears seamlessly on completion)
+  if (itemType !== 'cove_light' && itemType !== 'floor' && itemType !== 'wall_back' && itemType !== 'wall_left') {
+    const highlightStrength = p > 0.03 && p < 0.94 ? (1 - p) * 0.35 : 0;
+    grp.traverse((ch: any) => {
+      if (ch.isMesh && ch.material && ch.material.emissive && !ch.material.userDataStaticEmissive) {
+        if (highlightStrength > 0.01) {
+          ch.material.emissive.setHex(0xf59e0b);
+          ch.material.emissiveIntensity = highlightStrength;
+        } else if (ch.material.emissiveIntensity > 0 && itemType !== 'tv_unit' && itemType !== 'desk' && itemType !== 'water_feature') {
+          ch.material.emissiveIntensity = 0;
+        }
+      }
+    });
+  }
 
   if (kind === 'extrude_up') {
     const e = easeOutCubic(p);
