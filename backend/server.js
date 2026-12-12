@@ -107,6 +107,7 @@ const {
 } = require('./localDemoAccounts');
 const { registerP3Routes, isDemoRecord } = require('./p3Routes');
 const { sendTransactionalSms, registerAdminExtraRoutes } = require('./adminExtraRoutes');
+const { registerAdminAgentRoutes } = require('./adminAgentRoutes');
 const { scoreSearchMatch, normalizeSearchQuery } = require('../shared/searchNormalizer');
 let MsEdgeTTSPkg = null;
 try {
@@ -8035,6 +8036,20 @@ registerAdminExtraRoutes(app, {
   recordAdminAuditFn,
   asStr,
   syncRagIndexFromDb,
+});
+
+registerAdminAgentRoutes(app, {
+  getDbStatus,
+  models,
+  readLocalDb,
+  writeLocalDb,
+  requireAuth,
+  requireRole,
+  cleanSecret,
+  asStr,
+  gatherAdminControlState,
+  recordAdminAuditFn,
+  emitNotification,
 });
 
 // Serve frontend dist if available (NEVER hijack /api or missing /uploads paths!)

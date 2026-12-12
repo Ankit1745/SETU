@@ -19,6 +19,7 @@ import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { SetuIcon } from '../components/SetuIcon';
 import { PortalDialogBackdrop } from '../components/FullPageOverlay';
+import { AdminAgentConsole } from '../components/AdminAgentConsole';
 import { SERVICE_CATEGORIES, PROJECT_SERVICE_CATEGORIES } from '../data/serviceCatalog';
 import { supplyGroups } from '../data/supplyCatalog';
 import { buildDefaultCategoryConfig, PlatformCategoryConfig } from '../../shared/categoryPolicy';
@@ -1701,6 +1702,14 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                 </TouchableOpacity>
               </View>
             </View>
+
+            <AdminAgentConsole
+              language={language}
+              onRefreshAdmin={() => {
+                void loadSystemControl();
+                void loadLiveMetrics();
+              }}
+            />
           </View>
         )}
 

@@ -1994,6 +1994,107 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     );
   },
 
+  // 20B. Controlled Admin AI Coding, PR & Autonomous Ops Employee
+  getAdminAgentConfig: async () => {
+    return ApiService.requestJson('/admin/agent/config', { headers: ApiService.getHeaders() }, 12000);
+  },
+
+  saveAdminAgentConfig: async (payload: {
+    githubRepo?: string;
+    baseBranch?: string;
+    githubToken?: string;
+    geminiApiKey?: string;
+    groqApiKey?: string;
+    openRouterApiKey?: string;
+    cerebrasApiKey?: string;
+  }) => {
+    return ApiService.requestJson(
+      '/admin/agent/config',
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify(payload),
+      },
+      15000
+    );
+  },
+
+  listAdminAgentFiles: async (prefix = '') => {
+    return ApiService.requestJson(
+      `/admin/agent/files${prefix ? `?path=${encodeURIComponent(prefix)}` : ''}`,
+      { headers: ApiService.getHeaders() },
+      15000
+    );
+  },
+
+  readAdminAgentFile: async (path: string) => {
+    return ApiService.requestJson(
+      `/admin/agent/file?path=${encodeURIComponent(path)}`,
+      { headers: ApiService.getHeaders() },
+      15000
+    );
+  },
+
+  generateAdminAgentCode: async (payload: {
+    instruction: string;
+    targetPaths?: string[];
+    mode?: string;
+  }) => {
+    return ApiService.requestJson(
+      '/admin/agent/code',
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify(payload),
+      },
+      30000
+    );
+  },
+
+  createAdminAgentPr: async (payload: {
+    title: string;
+    description: string;
+    edits: { path: string; action: 'EDIT' | 'CREATE'; reasonHi?: string; newContent: string }[];
+  }) => {
+    return ApiService.requestJson(
+      '/admin/agent/pr',
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify(payload),
+      },
+      30000
+    );
+  },
+
+  listAdminAgentPrs: async () => {
+    return ApiService.requestJson('/admin/agent/prs', { headers: ApiService.getHeaders() }, 15000);
+  },
+
+  decideAdminAgentPr: async (prNumber: number, action: 'MERGE' | 'CLOSE') => {
+    return ApiService.requestJson(
+      `/admin/agent/pr/${encodeURIComponent(String(prNumber))}/decision`,
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify({ action }),
+      },
+      20000
+    );
+  },
+
+  getAdminAgentDailyReport: async () => {
+    return ApiService.requestJson('/admin/agent/daily-report', { headers: ApiService.getHeaders() }, 15000);
+  },
+
+  runAdminAgentDailyAudit: async () => {
+    return ApiService.requestJson(
+      '/admin/agent/daily-audit',
+      { method: 'POST', headers: ApiService.getHeaders() },
+      25000
+    );
+  },
+
   deleteAdminContractor: async (id: string) => {
     return ApiService.requestJson(
       `/admin/contractors/${encodeURIComponent(id)}`,
