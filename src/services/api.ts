@@ -2007,6 +2007,8 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
     groqApiKey?: string;
     openRouterApiKey?: string;
     cerebrasApiKey?: string;
+    localOllamaUrl?: string;
+    localOllamaModel?: string;
   }) => {
     return ApiService.requestJson(
       '/admin/agent/config',
@@ -2017,6 +2019,26 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       },
       15000
     );
+  },
+
+  toggleAdminAgentKillSwitch: async (active: boolean, reason = '') => {
+    return ApiService.requestJson(
+      '/admin/agent/kill-switch',
+      {
+        method: 'POST',
+        headers: ApiService.getHeaders(),
+        body: JSON.stringify({ active, reason }),
+      },
+      12000
+    );
+  },
+
+  getAdminAgentAuditLogs: async () => {
+    return ApiService.requestJson('/admin/agent/audit-logs', { headers: ApiService.getHeaders() }, 12000);
+  },
+
+  downloadAdminAgentBackup: async () => {
+    return ApiService.requestJson('/admin/agent/backup', { headers: ApiService.getHeaders() }, 25000);
   },
 
   listAdminAgentFiles: async (prefix = '') => {

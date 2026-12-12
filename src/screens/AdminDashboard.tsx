@@ -19,53 +19,14 @@ import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { SetuIcon } from '../components/SetuIcon';
 import { PortalDialogBackdrop } from '../components/FullPageOverlay';
-import { AdminAgentConsole } from '../components/AdminAgentConsole';
+import { AdminAgentConsole, PendingHeroSignal } from '../components/AdminAgentConsole';
 import { SERVICE_CATEGORIES, PROJECT_SERVICE_CATEGORIES } from '../data/serviceCatalog';
 import { supplyGroups } from '../data/supplyCatalog';
 import { buildDefaultCategoryConfig, PlatformCategoryConfig } from '../../shared/categoryPolicy';
 import { setCategoryVisibilityConfig, getCategoryVisibilityConfig } from '../utils/categoryConfigStore';
 import { JobPostItem } from '../data/mockData';
 
-const renderFormattedHeroMarkdown = (rawText: string, baseStyle: any, boldColor = '#FFFFFF') => {
-  const lines = String(rawText || '').split('\n');
-  return lines.map((line, lineIdx) => {
-    const trimmed = line.trim();
-    const isHeading = /^#{1,3}\s+/.test(trimmed);
-    const cleanLine = isHeading ? trimmed.replace(/^#{1,3}\s+/, '') : line;
-    const segments = cleanLine.split(/(\*\*[^*]+\*\*)/g);
-    return (
-      <Text
-        key={lineIdx}
-        style={[
-          baseStyle,
-          isHeading && { fontWeight: '900', fontSize: 13.5, color: '#FDE68A', marginTop: 4, marginBottom: 2 },
-          lineIdx < lines.length - 1 && { marginBottom: 3 },
-        ]}
-      >
-        {segments.map((seg, segIdx) => {
-          if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
-            return (
-              <Text key={segIdx} style={{ fontWeight: '900', color: boldColor }}>
-                {seg.slice(2, -2)}
-              </Text>
-            );
-          }
-          return seg;
-        })}
-      </Text>
-    );
-  });
-};
-
 type AdminTab = 'OVERVIEW' | 'CATEGORIES' | 'OPERATIONS' | 'SYSTEM_APIS' | 'DIRECTORY' | 'HERO_AI';
-
-interface HeroMessage {
-  id: string;
-  role: 'user' | 'hero';
-  text: string;
-  actions?: { id: string; label: string }[];
-  score?: number;
-}
 
 interface KycApplication {
   id: string;
@@ -130,12 +91,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
   const [sampleSeedState, setSampleSeedState] = useState<{ seeded: boolean; counts?: { contractors: number; materials: number } } | null>(null);
   const [seedToggling, setSeedToggling] = useState(false);
 
-  // Admin RAG Sovereign & Teach New Rule state
+  // Admin RAG Sovereign & Unified Agent Signal
   const [sovereignPending, setSovereignPending] = useState(false);
-  const [teachTopic, setTeachTopic] = useState('');
-  const [teachContent, setTeachContent] = useState('');
-  const [teachRate, setTeachRate] = useState('');
-  const [teachSaving, setTeachSaving] = useState(false);
+  const [pendingHeroSignal, setPendingHeroSignal] = useState<PendingHeroSignal | null>(null);
 
     // Admin Partner & Service Category Visibility Editor State
   const [catSectionTab, setCatSectionTab] = useState<'SKILLS' | 'TURNKEY' | 'SUPPLY'>('SKILLS');
@@ -254,16 +212,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
     if (rOv?.success && Array.isArray(rOv.data)) setOpsRateOverrides(rOv.data);
   }, []);
 
-  // Exclusive Private Admin Personal AI ("SETU-HERO") state
-  const [heroInput, setHeroInput] = useState('');
-  const [heroLoading, setHeroLoading] = useState(false);
-  const [heroMessages, setHeroMessages] = useState<HeroMessage[]>([
-    {
-      id: 'hero_welcome',
-      role: 'hero',
-      text: '🛡️ नमस्ते बॉस (Super Admin)! मैं **SETU-HERO** हूँ — आपका व्यक्तिगत COO, कोड ऑडिटर और ऑटो-फिक्स कमांडर (केवल आपकी आज्ञा का पालन करने वाला)।\n\nमैं आपकी पूरी वेबसाइट का कोड पढ़ सकता हूँ, डेटाबेस/KYC ऑटो-फिक्स कर सकता हूँ, इन-हाउस RAG को नए रेट सिखा सकता हूँ और बिज़नेस को 10x बढ़ाने का ठोस प्लान दे सकता हूँ।',
-    },
-  ]);
+  // Unified SETU AI Agent console manages its own state inside AdminAgentConsole
 
   const applyAdminPayload = useCallback((data: any) => {
     setLiveMetrics(data.metrics || {});
@@ -452,40 +401,6 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
     }
   };
 
-  const handleTeachRagRule = async () => {
-    if (teachTopic.trim().length < 2 || teachContent.trim().length < 6) {
-      showAppAlert('अधूरी जानकारी', 'कृपया नियम का विषय और कम से कम 6 अक्षरों की विस्तृत जानकारी लिखें।');
-      return;
-    }
-    setTeachSaving(true);
-    try {
-      const res = await ApiService.teachAdminRagRule({
-        topic: teachTopic.trim(),
-        contentHi: teachContent.trim(),
-        rateBenchmark: teachRate.trim() || undefined,
-      });
-      if (res?.success) {
-        showAppToast('🧠 AI ने नया नियम सीख लिया!', `कुल RAG डॉक्यूमेंट्स: ${res.totalDocs || 'अपडेटेड'}`, 'success');
-        setHeroMessages((prev) => [
-          ...prev,
-          {
-            id: `teach_${Date.now()}`,
-            role: 'hero',
-            text: `✅ बॉस! मैंने नया नियम/रेट हमेशा के लिए RAG मेमोरी में सेव कर लिया है:\n• विषय: ${teachTopic.trim()}\n• विवरण: ${teachContent.trim()}${teachRate.trim() ? `\n• मानक रेट: ${teachRate.trim()}` : ''}\n\nअब SETU Customer AI और SETU-HERO दोनों इसी नियम के अनुसार जवाब देंगे।`,
-          },
-        ]);
-        setTeachTopic('');
-        setTeachContent('');
-        setTeachRate('');
-        void loadSystemControl();
-      } else {
-        showAppAlert('त्रुटि', res?.error || 'नया नियम सेव नहीं हो सका।');
-      }
-    } finally {
-      setTeachSaving(false);
-    }
-  };
-
   const handleSendBroadcast = async () => {
     if (!broadcastTitle.trim() || !broadcastMsg.trim()) {
       setBroadcastError(
@@ -519,59 +434,6 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
       }
     } finally {
       setSendingBroadcast(false);
-    }
-  };
-
-  const handleAskHeroAI = async (queryText?: string, executeAction?: string) => {
-    const cmd = (queryText ?? heroInput).trim();
-    if (!cmd && !executeAction) return;
-    if (executeAction === 'CHECK_SMS_BALANCE') {
-      await handleCheckSmsBalance();
-    }
-    const userMsgText = cmd || `कार्रवाई: ${executeAction}`;
-    setHeroMessages((prev) => [
-      ...prev,
-      { id: `u_${Date.now()}`, role: 'user', text: userMsgText },
-    ]);
-    if (!queryText) setHeroInput('');
-    setHeroLoading(true);
-    try {
-      const res = await ApiService.askAdminHeroAI(cmd || 'system audit', executeAction);
-      if (res?.success) {
-        setHeroMessages((prev) => [
-          ...prev,
-          {
-            id: `h_${Date.now()}`,
-            role: 'hero',
-            text: res.replyText,
-            actions: res.actions || [],
-            score: res.audit?.overallScore,
-          },
-        ]);
-        if (
-          executeAction === 'RESET_AI_CIRCUITS' ||
-          executeAction === 'RUN_DEEP_AUDIT' ||
-          executeAction === 'AUTO_FIX_DATABASE' ||
-          executeAction === 'AUTO_APPROVE_VALID_KYC' ||
-          executeAction === 'REBUILD_RAG_INDEX'
-        ) {
-          void loadSystemControl();
-          void loadLiveMetrics();
-        }
-      } else {
-        showAppAlert('SETU-HERO त्रुटि', res?.error || 'एडमिन AI से संपर्क नहीं हो सका।');
-      }
-    } catch (err: any) {
-      setHeroMessages((prev) => [
-        ...prev,
-        {
-          id: `h_err_${Date.now()}`,
-          role: 'hero',
-          text: err?.message || '⚠️ एडमिन AI सर्वर से अभी संपर्क नहीं हो सका — कृपया कनेक्शन जांचें और दोबारा प्रयास करें।',
-        },
-      ]);
-    } finally {
-      setHeroLoading(false);
     }
   };
 
@@ -1362,7 +1224,11 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                     style={[styles.adminActionBtn, { backgroundColor: '#D97706' }]}
                     onPress={() => {
                       setActiveTab('HERO_AI');
-                      void handleAskHeroAI('डेटाबेस और RAG इंडेक्स ऑटो-फिक्स और सिंक करो', 'AUTO_FIX_DATABASE');
+                      setPendingHeroSignal({
+                        nonce: Date.now(),
+                        prompt: 'डेटाबेस और RAG इंडेक्स ऑटो-फिक्स और सिंक करो',
+                        action: 'AUTO_FIX_DATABASE',
+                      });
                     }}
                   >
                     <Text style={styles.adminActionBtnText}>🔧 ऑटो-फिक्स DB & RAG सिंक</Text>
@@ -1524,193 +1390,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
         {/* TAB 4: EXCLUSIVE PRIVATE ADMIN PERSONAL AI ("SETU-HERO") */}
         {activeTab === 'HERO_AI' && (
-          <View style={styles.heroConsoleCard}>
-            <View style={styles.heroHeaderRow}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <View style={styles.heroAvatar}>
-                  <SetuIcon name="shield-check" size={18} color="#F59E0B" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Text style={styles.heroTitle}>
-                      {pickLang(language, 'SETU-HERO • प्राइवेट AI कमांडर (COO)', 'SETU-HERO • Admin AI Commander', 'SETU-HERO • Admin AI Commander')}
-                    </Text>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 4,
-                        backgroundColor: systemControlError ? '#450A0A' : '#064E3B',
-                        paddingHorizontal: 7,
-                        paddingVertical: 2,
-                        borderRadius: 99,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: 4,
-                          backgroundColor: systemControlError ? '#EF4444' : '#10B981',
-                        }}
-                      />
-                      <Text style={{ fontSize: 10, fontWeight: '800', color: systemControlError ? '#FCA5A5' : '#6EE7B7' }}>
-                        {systemControlError ? 'Offline' : 'Online'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.heroSub}>
-                    {pickLang(
-                      language,
-                      'वेबसाइट कोड ऑडिट, डेटाबेस ऑटो-फिक्स, RAG ज्ञान व बिज़नेस ग्रोथ प्लानर',
-                      'Code Audit, Database Auto-Fix, RAG Knowledge & Business Growth Console',
-                      'Code Audit, DB Auto-Fix, RAG Knowledge aur Growth Console'
-                    )}
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity
-                onPress={handleToggleSovereign}
-                disabled={sovereignPending}
-                style={{
-                  backgroundColor: systemControl?.integrations?.ai?.sovereignOnly ? '#065F46' : '#1E293B',
-                  borderWidth: 1,
-                  borderColor: systemControl?.integrations?.ai?.sovereignOnly ? '#10B981' : '#F59E0B',
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 99,
-                }}
-              >
-                <Text style={{ color: '#FDE68A', fontSize: 10, fontWeight: '900' }}>
-                  {systemControl?.integrations?.ai?.sovereignOnly ? 'Self-RAG ONLY' : 'RAG + Gemini'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Quick One-Tap Admin & Auto-Fix Commands */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
-              <View style={{ flexDirection: 'row', gap: 6 }}>
-                {[
-                  { label: '👑 बिज़नेस ग्रोथ प्लान', q: 'बिज़नेस को तेज़ी से आगे बढ़ाने और कमाई 10x करने का बेस्ट प्लान बताओ' },
-                  { label: '🛡️ फुल कोड रीड & ऑडिट', q: 'वेबसाइट का पूरा कोड रीड और सुरक्षा ऑडिट करो', act: 'RUN_DEEP_AUDIT' },
-                  { label: '🔧 ऑटो-फिक्स डेटाबेस', q: 'डेटाबेस की कमियां व टियर अपने-आप ठीक करो', act: 'AUTO_FIX_DATABASE' },
-                  { label: '🧠 RAG इंडेक्स रिबिल्ड', q: 'RAG नॉलेज इंडेक्स को अभी ताज़ा रिबिल्ड करो', act: 'REBUILD_RAG_INDEX' },
-                  { label: '✅ वैध KYC ऑटो-स्वीकृत', q: 'सभी पूर्ण और वैध KYC आवेदनों को तुरंत सत्यापित करो', act: 'AUTO_APPROVE_VALID_KYC' },
-                  { label: '🐞 बग व एरर जांच', q: 'कौन से बग या API एरर आ रहे हैं' },
-                  { label: '💼 खाते, एस्क्रो & KYC', q: 'अकाउंट, एस्क्रो और KYC का पूरा हिसाब दो' },
-                ].map((chip, i) => (
-                  <TouchableOpacity
-                    key={i}
-                    style={styles.heroQuickChip}
-                    onPress={() => void handleAskHeroAI(chip.q, (chip as any).act)}
-                  >
-                    <Text style={styles.heroQuickChipText}>{chip.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-
-            {/* Messages Thread */}
-            <View style={{ gap: 10 }}>
-              {heroMessages.map((msg) => (
-                <View
-                  key={msg.id}
-                  style={msg.role === 'user' ? styles.heroUserBubble : styles.heroBotBubble}
-                >
-                  {typeof msg.score === 'number' && (
-                    <View style={styles.scorePill}>
-                      <Text style={styles.scorePillText}>SECURITY SCORE: {msg.score}/100</Text>
-                    </View>
-                  )}
-                  <View style={{ flex: 1 }}>
-                    {msg.role === 'user' ? (
-                      <Text style={styles.heroUserText}>{msg.text}</Text>
-                    ) : (
-                      renderFormattedHeroMarkdown(msg.text, styles.heroBotText, '#FFFFFF')
-                    )}
-                  </View>
-                  {Array.isArray(msg.actions) && msg.actions.length > 0 && (
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                      {msg.actions.map((act) => (
-                        <TouchableOpacity
-                          key={act.id}
-                          style={styles.heroExecBtn}
-                          onPress={() => void handleAskHeroAI(act.label, act.id)}
-                        >
-                          <Text style={styles.heroExecBtnText}>{act.label}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              ))}
-              {heroLoading && <ActivityIndicator color="#F59E0B" style={{ marginVertical: 8 }} />}
-            </View>
-
-            {/* Command Input */}
-            <View style={styles.heroInputRow}>
-              <TextInput
-                style={styles.heroTextInput}
-                placeholder="बॉस आदेश दें (जैसे: कोड ऑडिट करो / ऑटो फिक्स करो / बिज़नेस प्लान दो)..."
-                placeholderTextColor="#94A3B8"
-                value={heroInput}
-                onChangeText={setHeroInput}
-                onSubmitEditing={() => void handleAskHeroAI()}
-              />
-              <TouchableOpacity style={styles.heroSendBtn} onPress={() => void handleAskHeroAI()}>
-                <Ionicons name="send" size={16} color="#0F172A" />
-              </TouchableOpacity>
-            </View>
-
-            {/* Direct Teach SETU AI & HERO AI RAG Memory Form */}
-            <View style={styles.teachRagBox}>
-              <Text style={styles.teachRagTitle}>🎓 दोनों AI (Customer SETU & SETU-HERO) को नया नियम / रेट सिखाएँ</Text>
-              <Text style={styles.teachRagSub}>
-                यहाँ जो भी नया रेट, शहर ऑफर या नियम जोड़ेंगे, वह तुरंत MongoDB + RAG में सेव होकर दोनों AI को याद हो जाएगा:
-              </Text>
-              <TextInput
-                style={styles.teachRagInput}
-                placeholder="विषय (जैसे: इंदौर 10x10 छत वॉटरप्रूफिंग या सोलर सब्सिडी)"
-                placeholderTextColor="#64748B"
-                value={teachTopic}
-                onChangeText={setTeachTopic}
-              />
-              <TextInput
-                style={[styles.teachRagInput, { minHeight: 56 }]}
-                placeholder="AI को सिखाने वाला सटीक नियम / विवरण (हिंदी या Hinglish में)..."
-                placeholderTextColor="#64748B"
-                multiline
-                value={teachContent}
-                onChangeText={setTeachContent}
-              />
-              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-                <TextInput
-                  style={[styles.teachRagInput, { flex: 1, marginTop: 0 }]}
-                  placeholder="मानक रेट (ऐच्छिक: जैसे ₹45/sq.ft)"
-                  placeholderTextColor="#64748B"
-                  value={teachRate}
-                  onChangeText={setTeachRate}
-                />
-                <TouchableOpacity
-                  style={styles.teachRagBtn}
-                  onPress={handleTeachRagRule}
-                  disabled={teachSaving}
-                >
-                  <Text style={styles.teachRagBtnText}>
-                    {teachSaving ? 'सेव हो रहा...' : '🧠 AI को सिखाएँ'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <AdminAgentConsole
-              language={language}
-              onRefreshAdmin={() => {
-                void loadSystemControl();
-                void loadLiveMetrics();
-              }}
-            />
-          </View>
+          <AdminAgentConsole
+            language={language}
+            systemControl={systemControl}
+            systemControlError={systemControlError}
+            sovereignPending={sovereignPending}
+            onToggleSovereign={handleToggleSovereign}
+            onCheckSmsBalance={() => void handleCheckSmsBalance()}
+            pendingSignal={pendingHeroSignal}
+            onRefreshAdmin={() => {
+              void loadSystemControl();
+              void loadLiveMetrics();
+            }}
+          />
         )}
 
         {/* TAB 1: EXISTING FINANCIAL OVERVIEW, KYC DESK, DISPUTES & AI LEARNING */}
@@ -2904,167 +2596,5 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
-  },
-  heroConsoleCard: {
-    backgroundColor: '#0F172A',
-    borderRadius: 18,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: '#F59E0B',
-  },
-  heroHeaderRow: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
-    paddingBottom: 10,
-  },
-  heroAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(245, 158, 11, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
-  },
-  heroSub: {
-    color: '#94A3B8',
-    fontSize: 10.5,
-    marginTop: 2,
-  },
-  heroQuickChip: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 99,
-  },
-  heroQuickChipText: {
-    color: '#FDE68A',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  heroUserBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#2563EB',
-    padding: 10,
-    borderRadius: 12,
-    maxWidth: '85%',
-  },
-  heroUserText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  heroBotBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.25)',
-    padding: 12,
-    borderRadius: 12,
-    width: '100%',
-  },
-  heroBotText: {
-    color: '#F1F5F9',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  scorePill: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(34, 197, 94, 0.2)',
-    borderColor: '#22C55E',
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    marginBottom: 6,
-  },
-  scorePillText: {
-    color: '#86EFAC',
-    fontSize: 10,
-    fontWeight: '900',
-  },
-  heroExecBtn: {
-    backgroundColor: '#F59E0B',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  heroExecBtnText: {
-    color: '#0F172A',
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  heroInputRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 12,
-    alignItems: 'center',
-  },
-  heroTextInput: {
-    flex: 1,
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    color: '#FFFFFF',
-    fontSize: 12.5,
-  },
-  heroSendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#F59E0B',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  teachRagBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#0F172A',
-    borderWidth: 1,
-    borderColor: '#334155',
-    gap: 8,
-  },
-  teachRagTitle: {
-    color: '#FDE68A',
-    fontSize: 12.5,
-    fontWeight: '900',
-  },
-  teachRagSub: {
-    color: '#94A3B8',
-    fontSize: 11,
-    lineHeight: 15,
-  },
-  teachRagInput: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    color: '#F8FAFC',
-    fontSize: 12,
-  },
-  teachRagBtn: {
-    backgroundColor: '#10B981',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  teachRagBtnText: {
-    color: '#064E3B',
-    fontSize: 12,
-    fontWeight: '900',
   },
 });

@@ -6,8 +6,12 @@
 const crypto = require('crypto');
 const {
   maskTokenHint,
+  getRuntimeHardwareProfile,
   loadAgentConfig,
   saveAgentConfig,
+  loadKillSwitchState,
+  saveKillSwitchState,
+  buildSafeSystemBackup,
   listRepoFilesSmart,
   readRepoFileSmart,
   generateAdminCodeProposal,
@@ -79,18 +83,111 @@ function registerAdminAgentRoutes(app, deps) {
     emitNotification,
   } = deps;
 
-  // 1. Safe Agent Config Read (Returns masked status only — NEVER leaks tokens!)
+  const enforceKillSwitch = async (res) => {
+    const ks = await loadKillSwitchState({ getDbStatus, models, readLocalDb });
+    if (ks.active) {
+      res.status(423).json({
+        success: false,
+        killSwitchActive: true,
+        error: '🚨 Emergency Kill Switch सक्रिय है — सुरक्षा के लिए सभी AI कोड व बदलाव कार्य रोके गए हैं।',
+      });
+      return true;
+    }
+    return false;
+  };
+
+  // 0A. Real Emergency Kill Switch Status & Toggle
+  app.get('/api/admin/agent/kill-switch', requireAuth, requireRole('ADMIN'), async (_req, res) => {
+    try {
+      const ks = await loadKillSwitchState({ getDbStatus, models, readLocalDb });
+      return res.json({ success: true, killSwitch: ks });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err?.message || 'Kill switch status failed' });
+    }
+  });
+
+  app.post('/api/admin/agent/kill-switch', requireAuth, requireRole('ADMIN'), async (req, res) => {
+    try {
+      const active = Boolean(req.body?.active);
+      const reason = asStr(req.body?.reason || '', 180).trim();
+      const actor = String(req.user?.setuId || req.user?.user || 'ADMIN');
+      const ks = await saveKillSwitchState(
+        { getDbStatus, models, readLocalDb, writeLocalDb },
+        active,
+        reason,
+        actor
+      );
+      if (typeof recordAdminAuditFn === 'function') {
+        await recordAdminAuditFn(
+          req.user,
+          active ? 'EMERGENCY_KILL_SWITCH_ON' : 'EMERGENCY_KILL_SWITCH_OFF',
+          'SYSTEM',
+          'admin_agent_kill_switch_v1',
+          { reason: ks.reason }
+        );
+      }
+      return res.json({ success: true, killSwitch: ks });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err?.message || 'Kill switch update failed' });
+    }
+  });
+
+  // 0B. Master Audit Logs & 1-Click Safe DB Snapshot Backup
+  app.get('/api/admin/agent/audit-logs', requireAuth, requireRole('ADMIN'), async (_req, res) => {
+    try {
+      let logs = [];
+      if (getDbStatus().isMongoConnected && models.AdminAudit) {
+        logs = await models.AdminAudit.find().sort({ createdAt: -1 }).limit(30).lean();
+      } else {
+        const localData = readLocalDb();
+        logs = Array.isArray(localData.adminAudits) ? localData.adminAudits.slice(0, 30) : [];
+      }
+      return res.json({ success: true, logs });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err?.message || 'Audit log fetch failed' });
+    }
+  });
+
+  app.get('/api/admin/agent/backup', requireAuth, requireRole('ADMIN'), async (req, res) => {
+    try {
+      const [state, cfg] = await Promise.all([
+        gatherAdminControlState(),
+        loadAgentConfig({ getDbStatus, models, readLocalDb, cleanSecret }),
+      ]);
+      const backup = buildSafeSystemBackup(state, {
+        githubRepo: cfg.github.repo,
+        baseBranch: cfg.github.baseBranch,
+        localOllamaModel: cfg.localAi?.ollamaModel || '',
+      });
+      if (typeof recordAdminAuditFn === 'function') {
+        await recordAdminAuditFn(req.user, 'ADMIN_BACKUP_EXPORTED', 'DATABASE', 'snapshot', {
+          counts: backup.counts,
+        });
+      }
+      return res.json({ success: true, backup });
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err?.message || 'Backup export failed' });
+    }
+  });
+
+  // 1. Safe Agent Config Read (Returns masked status + Hardware Profile + Kill Switch — NEVER leaks tokens!)
   app.get('/api/admin/agent/config', requireAuth, requireRole('ADMIN'), async (_req, res) => {
     try {
-      const cfg = await loadAgentConfig({ getDbStatus, models, readLocalDb, cleanSecret });
+      const [cfg, killSwitch] = await Promise.all([
+        loadAgentConfig({ getDbStatus, models, readLocalDb, cleanSecret }),
+        loadKillSwitchState({ getDbStatus, models, readLocalDb }),
+      ]);
       return res.json({
         success: true,
+        hardware: getRuntimeHardwareProfile(),
+        killSwitch,
         github: {
           configured: cfg.github.configured,
           repo: cfg.github.repo,
           baseBranch: cfg.github.baseBranch,
           tokenHint: maskTokenHint(cfg.github.token),
         },
+        localAi: cfg.localAi,
         providers: {
           geminiConfigured: Boolean(cfg.llmKeys.gemini),
           geminiHint: maskTokenHint(cfg.llmKeys.gemini),
@@ -101,6 +198,7 @@ function registerAdminAgentRoutes(app, deps) {
           cerebrasConfigured: Boolean(cfg.llmKeys.cerebras),
           cerebrasHint: maskTokenHint(cfg.llmKeys.cerebras),
           githubModelsActive: Boolean(cfg.llmKeys.githubModels),
+          localOllamaConfigured: Boolean(cfg.localAi?.configured),
         },
         updatedAt: cfg.updatedAt,
       });
@@ -109,7 +207,7 @@ function registerAdminAgentRoutes(app, deps) {
     }
   });
 
-  // 2. Save Agent GitHub Repo / Encrypted Tokens (Strictly ADMIN)
+  // 2. Save Agent GitHub Repo / Encrypted Tokens / Local Ollama URL (Strictly ADMIN)
   app.post('/api/admin/agent/config', requireAuth, requireRole('ADMIN'), async (req, res) => {
     try {
       const body = req.body || {};
@@ -124,6 +222,8 @@ function registerAdminAgentRoutes(app, deps) {
           groqApiKey: asStr(body.groqApiKey || '', 260),
           openRouterApiKey: asStr(body.openRouterApiKey || '', 260),
           cerebrasApiKey: asStr(body.cerebrasApiKey || '', 260),
+          localOllamaUrl: typeof body.localOllamaUrl === 'string' ? asStr(body.localOllamaUrl, 200) : undefined,
+          localOllamaModel: asStr(body.localOllamaModel || '', 80),
         },
         actor
       );
@@ -142,6 +242,7 @@ function registerAdminAgentRoutes(app, deps) {
           baseBranch: fresh.github.baseBranch,
           tokenHint: maskTokenHint(fresh.github.token),
         },
+        localAi: fresh.localAi,
       });
     } catch (err) {
       return res.status(500).json({ success: false, error: err?.message || 'Config save failed' });
@@ -183,6 +284,7 @@ function registerAdminAgentRoutes(app, deps) {
   // 5. Generate Code Patch / Security Audit / Feature Proposal (Preview only — NEVER mutates main directly)
   app.post('/api/admin/agent/code', requireAuth, requireRole('ADMIN'), async (req, res) => {
     try {
+      if (await enforceKillSwitch(res)) return;
       const instruction = asStr(req.body?.instruction || '', 2500).trim();
       const targetPaths = Array.isArray(req.body?.targetPaths) ? req.body.targetPaths.slice(0, 4) : [];
       const mode = asStr(req.body?.mode || 'CODE', 32).toUpperCase();
@@ -216,6 +318,7 @@ function registerAdminAgentRoutes(app, deps) {
   // 6. Push Proposed Code Edits to Isolated Branch + Open GitHub Pull Request (Admin Review Gate)
   app.post('/api/admin/agent/pr', requireAuth, requireRole('ADMIN'), async (req, res) => {
     try {
+      if (await enforceKillSwitch(res)) return;
       const title = asStr(req.body?.title || 'SETU Admin Agent Update', 120).trim();
       const description = asStr(req.body?.description || '', 1500).trim();
       const edits = Array.isArray(req.body?.edits) ? req.body.edits.slice(0, 5) : [];
@@ -255,6 +358,7 @@ function registerAdminAgentRoutes(app, deps) {
   // 8. Admin-Confirmed Merge or Reject/Close of Agent PR
   app.post('/api/admin/agent/pr/:number/decision', requireAuth, requireRole('ADMIN'), async (req, res) => {
     try {
+      if (await enforceKillSwitch(res)) return;
       const action = String(req.body?.action || '').toUpperCase() === 'CLOSE' ? 'CLOSE' : 'MERGE';
       const cfg = await loadAgentConfig({ getDbStatus, models, readLocalDb, cleanSecret });
       const result = await mergeOrCloseAgentPullRequest({
@@ -293,6 +397,7 @@ function registerAdminAgentRoutes(app, deps) {
   // 10. Run Fresh Site Audit + KYC Access Triage + Business Discovery On Demand
   app.post('/api/admin/agent/daily-audit', requireAuth, requireRole('ADMIN'), async (req, res) => {
     try {
+      if (await enforceKillSwitch(res)) return;
       const state = await gatherAdminControlState();
       const report = await buildDailyAgentReport(state, 'ADMIN_ON_DEMAND');
       await persistDailyReport(
@@ -319,6 +424,7 @@ function registerAdminAgentRoutes(app, deps) {
       return res.status(401).json({ success: false, error: 'Unauthorized agent webhook.' });
     }
     try {
+      if (await enforceKillSwitch(res)) return;
       const state = await gatherAdminControlState();
       const report = await buildDailyAgentReport(state, 'GITHUB_DAILY_CRON');
       report.ciSummary = {

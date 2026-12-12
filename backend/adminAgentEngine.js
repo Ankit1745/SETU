@@ -11,6 +11,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const { validateAadhaarVerhoeff, INDIAN_MOBILE_REGEX } = require('../shared/kycValidators');
 const { buildAdminSecurityAndAuditReport } = require('./adminHeroEngine');
@@ -119,12 +120,25 @@ async function loadAgentConfig({ getDbStatus, models, readLocalDb, cleanSecret }
     cleanSecret(process.env.GITHUB_BASE_BRANCH || '') ||
     'main';
 
+  const localOllamaUrl =
+    String(stored.localOllamaUrl || '').trim() ||
+    cleanSecret(process.env.LOCAL_OLLAMA_URL || '');
+  const localOllamaModel =
+    String(stored.localOllamaModel || '').trim() ||
+    cleanSecret(process.env.LOCAL_OLLAMA_MODEL || '') ||
+    'qwen2.5-coder:1.5b';
+
   return {
     github: {
       token: githubToken,
       repo: githubRepo,
       baseBranch,
       configured: Boolean(githubToken && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(githubRepo)),
+    },
+    localAi: {
+      ollamaUrl: localOllamaUrl,
+      ollamaModel: localOllamaModel,
+      configured: Boolean(localOllamaUrl),
     },
     llmKeys: {
       gemini: decryptSecret(stored.geminiKeyEnc) || cleanSecret(process.env.GEMINI_API_KEY || ''),
@@ -134,6 +148,8 @@ async function loadAgentConfig({ getDbStatus, models, readLocalDb, cleanSecret }
       cerebras:
         decryptSecret(stored.cerebrasKeyEnc) || cleanSecret(process.env.CEREBRAS_API_KEY || ''),
       githubModels: githubToken,
+      localOllamaUrl,
+      localOllamaModel,
     },
     updatedAt: stored.updatedAt || null,
   };
@@ -185,6 +201,15 @@ async function saveAgentConfig(
   }
   if (typeof updates.cerebrasApiKey === 'string' && updates.cerebrasApiKey.trim()) {
     next.cerebrasKeyEnc = encryptSecret(updates.cerebrasApiKey.trim());
+  }
+  if (typeof updates.localOllamaUrl === 'string') {
+    const cleanUrl = updates.localOllamaUrl.trim().replace(/\/+$/, '');
+    if (!cleanUrl || /^https?:\/\/[A-Za-z0-9.:_-]+/i.test(cleanUrl)) {
+      next.localOllamaUrl = cleanUrl;
+    }
+  }
+  if (typeof updates.localOllamaModel === 'string' && updates.localOllamaModel.trim()) {
+    next.localOllamaModel = updates.localOllamaModel.trim().slice(0, 80);
   }
 
   if (getDbStatus().isMongoConnected && models.PlatformConfig) {
@@ -388,11 +413,76 @@ async function callOpenAiCompatibleText({ endpointUrl, apiKey, model, systemProm
   return { ok: true, text: content };
 }
 
+function getRuntimeHardwareProfile() {
+  const totalRamMb = Math.round(os.totalmem() / (1024 * 1024));
+  const freeRamMb = Math.round(os.freemem() / (1024 * 1024));
+  const cpus = os.cpus() || [];
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  return {
+    platform: os.platform(),
+    arch: os.arch(),
+    isServerless,
+    environmentLabelHi: isServerless
+      ? 'Vercel क्लाउड सर्वर (ऑफ़लाइन लैपटॉप AI सिर्फ़ लोकल PC पर चलता है)'
+      : 'लोकल कंप्यूटर / सर्वर (Local Laptop AI समर्थित)',
+    cpuModel: cpus[0]?.model || 'CPU',
+    cpuCores: cpus.length || 1,
+    totalRamMb,
+    freeRamMb,
+    localLlmReady: !isServerless && freeRamMb >= 1000,
+    recommendedLaptopModel: totalRamMb <= 10240 ? 'qwen2.5-coder:1.5b' : 'qwen2.5-coder:7b',
+  };
+}
+
+function isSafeOllamaUrl(rawUrl = '') {
+  try {
+    const u = new URL(rawUrl.trim());
+    if (!['http:', 'https:'].includes(u.protocol)) return false;
+    const h = u.hostname.toLowerCase();
+    // Allow localhost/loopback ONLY when NOT running on multi-tenant serverless; allow HTTPS tunnels anywhere
+    if (h === 'localhost' || h === '127.0.0.1') {
+      return !Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+    }
+    return u.protocol === 'https:' && !/^(10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Multi-Provider Free Admin Coding & Strategy Router (Zero artificial topic blocks; ₹0 cascade)
+ * Multi-Provider Free Admin Coding & Strategy Router (Zero artificial topic blocks; ₹0 cascade + Optional 8GB Local Ollama)
  */
 async function callAdminAgentLlm({ systemPrompt, userPrompt, llmKeys }) {
   const attempts = [];
+  const hw = getRuntimeHardwareProfile();
+
+  // 0. Optional Local / Tunnel Ollama Engine (Adaptive RAM Guard: only if >= 1000 MB free RAM when local)
+  if (llmKeys?.localOllamaUrl && isSafeOllamaUrl(llmKeys.localOllamaUrl)) {
+    const isLocalLoop = /127\.0\.0\.1|localhost/i.test(llmKeys.localOllamaUrl);
+    if (!isLocalLoop || hw.localLlmReady) {
+      try {
+        const res = await callOpenAiCompatibleText({
+          endpointUrl: `${llmKeys.localOllamaUrl.replace(/\/$/, '')}/v1/chat/completions`,
+          apiKey: '',
+          model: llmKeys.localOllamaModel || 'qwen2.5-coder:1.5b',
+          systemPrompt,
+          userPrompt: userPrompt.slice(0, 12000),
+          timeoutMs: 28000,
+        });
+        if (res.ok) {
+          const parsed = parseLooseJson(res.text);
+          if (parsed) return { ok: true, provider: `Local Ollama (${llmKeys.localOllamaModel || '1.5b'})`, parsed, attempts };
+          attempts.push('local-ollama: non-JSON output');
+        } else {
+          attempts.push(`local-ollama: ${res.error}`);
+        }
+      } catch (e) {
+        attempts.push(`local-ollama: ${e.message}`);
+      }
+    } else {
+      attempts.push(`local-ollama: skipped (free RAM ${hw.freeRamMb}MB < 1000MB)`);
+    }
+  }
 
   // 1. Google Gemini Free Tier (Best 1M context window for code files)
   if (llmKeys?.gemini && !/your_gemini/i.test(llmKeys.gemini)) {
@@ -910,12 +1000,87 @@ async function buildDailyAgentReport(snapshot = {}, source = 'ADMIN_MANUAL') {
   };
 }
 
+async function loadKillSwitchState({ getDbStatus, models, readLocalDb }) {
+  const fallback = { active: false, reason: '', updatedAt: null, updatedBy: '' };
+  try {
+    if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+      const doc = await models.PlatformConfig.findOne({ key: 'admin_agent_kill_switch_v1' }).lean();
+      if (doc && doc.value) return { ...fallback, ...doc.value };
+    }
+    const localData = readLocalDb();
+    if (localData?.platformConfig?.adminAgentKillSwitch) {
+      return { ...fallback, ...localData.platformConfig.adminAgentKillSwitch };
+    }
+  } catch {}
+  return fallback;
+}
+
+async function saveKillSwitchState(
+  { getDbStatus, models, readLocalDb, writeLocalDb },
+  active,
+  reason = '',
+  actorName = 'ADMIN'
+) {
+  const next = {
+    active: Boolean(active),
+    reason: String(reason || (active ? 'Owner Emergency Pause Activated' : 'Resumed by Owner')).slice(0, 200),
+    updatedAt: new Date().toISOString(),
+    updatedBy: actorName,
+  };
+  if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+    await models.PlatformConfig.updateOne(
+      { key: 'admin_agent_kill_switch_v1' },
+      { $set: { key: 'admin_agent_kill_switch_v1', value: next, updatedBy: actorName, updatedAt: new Date() } },
+      { upsert: true }
+    );
+  }
+  const localData = readLocalDb();
+  if (!localData.platformConfig || typeof localData.platformConfig !== 'object') {
+    localData.platformConfig = {};
+  }
+  localData.platformConfig.adminAgentKillSwitch = next;
+  writeLocalDb(localData);
+  return next;
+}
+
+function buildSafeSystemBackup(snapshot = {}, configSummary = {}) {
+  const cleanUsers = (snapshot.users || []).map(({ passwordHash: _p, ...u }) => u);
+  const cleanBookings = (snapshot.bookings || []).map(({ completionOtp: _o, ...b }) => b);
+  return {
+    schemaVersion: 'setu-backup-v1',
+    exportedAt: new Date().toISOString(),
+    dbEngine: snapshot.dbStatus?.engine || 'SETU DB',
+    counts: {
+      users: cleanUsers.length,
+      contractors: (snapshot.contractors || []).length,
+      suppliers: (snapshot.suppliers || []).length,
+      materials: (snapshot.materials || []).length,
+      bookings: cleanBookings.length,
+      kycApplications: (snapshot.kycApplications || []).length,
+    },
+    configSummary,
+    data: {
+      users: cleanUsers,
+      contractors: snapshot.contractors || [],
+      suppliers: snapshot.suppliers || [],
+      materials: snapshot.materials || [],
+      bookings: cleanBookings,
+      kycApplications: snapshot.kycApplications || [],
+      disputes: snapshot.disputes || [],
+    },
+  };
+}
+
 module.exports = {
   normalizeRepoPath,
   isAllowedRepoPath,
   maskTokenHint,
+  getRuntimeHardwareProfile,
   loadAgentConfig,
   saveAgentConfig,
+  loadKillSwitchState,
+  saveKillSwitchState,
+  buildSafeSystemBackup,
   listRepoFilesSmart,
   readRepoFileSmart,
   generateAdminCodeProposal,

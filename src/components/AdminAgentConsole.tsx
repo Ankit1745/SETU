@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,11 +10,13 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { ApiService } from '../services/api';
 import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 
-type AgentSubMode = 'CODE' | 'OPS' | 'PRS' | 'CONFIG';
+type MainAgentTab = 'CHAT' | 'ACCESS' | 'UPDATES' | 'SYSTEM';
+type AskIntentMode = 'AUTO' | 'CODE' | 'SECURITY' | 'BUSINESS';
 
 interface CodeEditItem {
   path: string;
@@ -22,78 +25,157 @@ interface CodeEditItem {
   newContent: string;
 }
 
-interface CodeProposal {
-  provider: string;
-  inspectedFiles: string[];
-  summaryHi: string;
-  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH';
-  prTitle: string;
-  filesToEdit: CodeEditItem[];
+interface UnifiedChatMessage {
+  id: string;
+  role: 'user' | 'bot';
+  text: string;
+  provider?: string;
+  score?: number;
+  actions?: { id: string; label: string }[];
+  prTitle?: string;
+  filesToEdit?: CodeEditItem[];
   securityNotes?: string[];
-  upgradeIdeas?: string[];
+}
+
+export interface PendingHeroSignal {
+  nonce: number;
+  prompt: string;
+  action?: string;
+  mode?: AskIntentMode;
 }
 
 interface AdminAgentConsoleProps {
   language?: Language;
+  systemControl?: any;
+  systemControlError?: string;
+  sovereignPending?: boolean;
+  onToggleSovereign?: () => void;
+  onCheckSmsBalance?: () => void;
   onRefreshAdmin?: () => void;
+  pendingSignal?: PendingHeroSignal | null;
 }
+
+const renderMarkdownText = (rawText: string, baseStyle: any, boldColor = '#FFFFFF') => {
+  const lines = String(rawText || '').split('\n');
+  return lines.map((line, lineIdx) => {
+    const trimmed = line.trim();
+    const isHeading = /^#{1,3}\s+/.test(trimmed);
+    const cleanLine = isHeading ? trimmed.replace(/^#{1,3}\s+/, '') : line;
+    const segments = cleanLine.split(/(\*\*[^*]+\*\*)/g);
+    return (
+      <Text
+        key={lineIdx}
+        style={[
+          baseStyle,
+          isHeading && { fontWeight: '900', fontSize: 13.5, color: '#FDE68A', marginTop: 4, marginBottom: 2 },
+          lineIdx < lines.length - 1 && { marginBottom: 3 },
+        ]}
+      >
+        {segments.map((seg, segIdx) => {
+          if (seg.startsWith('**') && seg.endsWith('**') && seg.length > 4) {
+            return (
+              <Text key={segIdx} style={{ fontWeight: '900', color: boldColor }}>
+                {seg.slice(2, -2)}
+              </Text>
+            );
+          }
+          return seg;
+        })}
+      </Text>
+    );
+  });
+};
 
 export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
   language = 'hi',
+  systemControl,
+  systemControlError = '',
+  sovereignPending = false,
+  onToggleSovereign,
+  onCheckSmsBalance,
   onRefreshAdmin,
+  pendingSignal,
 }) => {
   const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
-  const [subMode, setSubMode] = useState<AgentSubMode>('CODE');
+  const [activeTab, setActiveTab] = useState<MainAgentTab>('CHAT');
 
-  // Config & Provider Health State
-  const [configLoading, setConfigLoading] = useState(false);
+  // Unified Chat + Gemini/SETU-AI Style Composer State
+  const [askMode, setAskMode] = useState<AskIntentMode>('AUTO');
+  const [showModePicker, setShowModePicker] = useState(false);
+  const [showPlusMenu, setShowPlusMenu] = useState(false);
+  const [showFilePicker, setShowFilePicker] = useState(false);
+  const [showTeachDrawer, setShowTeachDrawer] = useState(false);
+  const [inputText, setInputText] = useState('');
+  const [busyChat, setBusyChat] = useState(false);
+  const [messages, setMessages] = useState<UnifiedChatMessage[]>([
+    {
+      id: 'welcome_setu_os',
+      role: 'bot',
+      provider: 'SETU AI कर्मचारी',
+      text:
+        'नमस्ते बॉस! मैं आपका **SETU AI कर्मचारी** हूँ।\n' +
+        '• नीचे लिखकर **कोई भी काम, कोड बदलाव, वेबसाइट सुरक्षा जाँच या बिज़नेस सलाह** लें।\n' +
+        '• आपकी मर्ज़ी के बिना **कोई भी बदलाव लाइव नहीं होगा** और डेटाबेस/लैपटॉप सुरक्षित रहेंगे।',
+    },
+  ]);
+
+  // Teach AI Form State (inside + drawer so main screen stays clutter-free)
+  const [teachTopic, setTeachTopic] = useState('');
+  const [teachContent, setTeachContent] = useState('');
+  const [teachRate, setTeachRate] = useState('');
+  const [teachSaving, setTeachSaving] = useState(false);
+
+  // Code Context & PR State
+  const [repoFiles, setRepoFiles] = useState<string[]>([]);
+  const [fileSearch, setFileSearch] = useState('');
+  const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [expandedDiffMsgId, setExpandedDiffMsgId] = useState<string | null>(null);
+  const [creatingPrForId, setCreatingPrForId] = useState<string | null>(null);
+
+  // Access Triage, Updates (PRs), Config, Hardware, Kill Switch, Audit Logs & Backup
   const [agentCfg, setAgentCfg] = useState<any>(null);
+  const [killSwitch, setKillSwitch] = useState<{ active: boolean; reason?: string }>({ active: false });
+  const [killBusy, setKillBusy] = useState(false);
+  const [dailyReport, setDailyReport] = useState<any>(null);
+  const [auditBusy, setAuditBusy] = useState(false);
+  const [kycBusyId, setKycBusyId] = useState<Record<string, boolean>>({});
+  const [prs, setPrs] = useState<any[]>([]);
+  const [prsLoading, setPrsLoading] = useState(false);
+  const [prActionBusy, setPrActionBusy] = useState<Record<number, boolean>>({});
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [backupDownloading, setBackupDownloading] = useState(false);
+  const [backupPreview, setBackupPreview] = useState<string>('');
+
+  // Settings Inputs
   const [githubRepoInput, setGithubRepoInput] = useState('Ankit1745/SETU');
   const [baseBranchInput, setBaseBranchInput] = useState('main');
   const [githubTokenInput, setGithubTokenInput] = useState('');
   const [geminiKeyInput, setGeminiKeyInput] = useState('');
   const [groqKeyInput, setGroqKeyInput] = useState('');
   const [openRouterKeyInput, setOpenRouterKeyInput] = useState('');
-  const [cerebrasKeyInput, setCerebrasKeyInput] = useState('');
+  const [localOllamaUrlInput, setLocalOllamaUrlInput] = useState('');
+  const [localOllamaModelInput, setLocalOllamaModelInput] = useState('qwen2.5-coder:1.5b');
   const [savingCfg, setSavingCfg] = useState(false);
 
-  // Code Agent State
-  const [repoFiles, setRepoFiles] = useState<string[]>([]);
-  const [fileSearch, setFileSearch] = useState('');
-  const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
-  const [previewedFile, setPreviewedFile] = useState<{ path: string; content: string; lineCount: number } | null>(null);
-  const [instruction, setInstruction] = useState('');
-  const [codingBusy, setCodingBusy] = useState(false);
-  const [proposal, setProposal] = useState<CodeProposal | null>(null);
-  const [creatingPr, setCreatingPr] = useState(false);
-
-  // PR Control State
-  const [prs, setPrs] = useState<any[]>([]);
-  const [prsLoading, setPrsLoading] = useState(false);
-  const [prActionBusy, setPrActionBusy] = useState<Record<number, boolean>>({});
-
-  // Daily Report & KYC Access Triage State
-  const [dailyReport, setDailyReport] = useState<any>(null);
-  const [auditBusy, setAuditBusy] = useState(false);
-  const [kycBusyId, setKycBusyId] = useState<Record<string, boolean>>({});
-
   const loadConfigAndFiles = useCallback(async () => {
-    setConfigLoading(true);
-    try {
-      const [cfgRes, filesRes] = await Promise.all([
-        ApiService.getAdminAgentConfig().catch(() => null),
-        ApiService.listAdminAgentFiles().catch(() => null),
-      ]);
-      if (cfgRes?.success) {
-        setAgentCfg(cfgRes);
-        if (cfgRes.github?.repo) setGithubRepoInput(cfgRes.github.repo);
-        if (cfgRes.github?.baseBranch) setBaseBranchInput(cfgRes.github.baseBranch);
-      }
-      if (filesRes?.success && Array.isArray(filesRes.files)) {
-        setRepoFiles(filesRes.files);
-      }
-    } finally {
-      setConfigLoading(false);
+    const [cfgRes, filesRes, logsRes] = await Promise.all([
+      ApiService.getAdminAgentConfig().catch(() => null),
+      ApiService.listAdminAgentFiles().catch(() => null),
+      ApiService.getAdminAgentAuditLogs().catch(() => null),
+    ]);
+    if (cfgRes?.success) {
+      setAgentCfg(cfgRes);
+      if (cfgRes.killSwitch) setKillSwitch(cfgRes.killSwitch);
+      if (cfgRes.github?.repo) setGithubRepoInput(cfgRes.github.repo);
+      if (cfgRes.github?.baseBranch) setBaseBranchInput(cfgRes.github.baseBranch);
+      if (cfgRes.localAi?.ollamaUrl) setLocalOllamaUrlInput(cfgRes.localAi.ollamaUrl);
+      if (cfgRes.localAi?.ollamaModel) setLocalOllamaModelInput(cfgRes.localAi.ollamaModel);
+    }
+    if (filesRes?.success && Array.isArray(filesRes.files)) {
+      setRepoFiles(filesRes.files);
+    }
+    if (logsRes?.success && Array.isArray(logsRes.logs)) {
+      setAuditLogs(logsRes.logs);
     }
   }, []);
 
@@ -107,7 +189,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
         setDailyReport(res.report);
         if (forceFresh) {
           showAppToast(
-            pickLang(language, 'दैनिक ऑडिट पूरा हुआ', 'Daily Audit Complete', 'Daily Audit Complete'),
+            pickLang(language, 'वेबसाइट जाँच पूरी', 'Site Check Complete', 'Audit Complete'),
             pickLang(
               language,
               `सुरक्षा स्कोर: ${res.report.securityScore}/100`,
@@ -117,6 +199,8 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
             'success'
           );
         }
+      } else if (forceFresh && res?.error) {
+        showAppAlert('Audit Notice', res.error);
       }
     } finally {
       setAuditBusy(false);
@@ -148,113 +232,209 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
     };
   }, [loadConfigAndFiles, loadDailyReport, loadPullRequests]);
 
-  const handleToggleSelectedFile = (filePath: string) => {
-    setSelectedPaths((prev) => {
-      if (prev.includes(filePath)) return prev.filter((x) => x !== filePath);
-      if (prev.length >= 4) {
-        return [...prev.slice(1), filePath];
-      }
-      return [...prev, filePath];
-    });
+  const shouldUseCodingEngine = (cmd: string, mode: AskIntentMode, executeAction?: string) => {
+    if (executeAction) return false;
+    if (mode === 'CODE' || mode === 'SECURITY') return true;
+    if (mode === 'BUSINESS') return false;
+    if (selectedPaths.length > 0) return true;
+    const low = cmd.toLowerCase();
+    // Ops shortcuts go fast via SETU-HERO Ops handler; coding/feature/protection edits go to Coding Agent
+    if (/^(?:सिखाओ|सीखो|teach|learn|याद रख)/i.test(low)) return false;
+    return /(?:feature|फीचर|code|कोड|button|बटन|page|पेज|design|डिज़ाइन|बदलाव|जोड़ो|हटाओ|fix.*bug|बग ठीक|hacking|हैकिंग|protect|प्रोटेक्ट|patch|पैच|add |remove |create |edit )/.test(
+      low
+    );
   };
 
-  const handleInspectFile = async (filePath: string) => {
-    const res = await ApiService.readAdminAgentFile(filePath);
-    if (res?.success) {
-      setPreviewedFile({ path: res.path, content: res.content, lineCount: res.lineCount });
-      if (!selectedPaths.includes(filePath)) {
-        handleToggleSelectedFile(filePath);
+  const handleSendUnified = useCallback(
+    async (overridePrompt?: string, executeAction?: string, overrideMode?: AskIntentMode) => {
+      const cmd = (overridePrompt ?? inputText).trim();
+      if (!cmd && !executeAction) return;
+      if (executeAction === 'CHECK_SMS_BALANCE') {
+        onCheckSmsBalance?.();
       }
-    } else {
-      showAppAlert(tr('फ़ाइल त्रुटि', 'File Error', 'File Error'), res?.error || 'Unable to read file');
-    }
+      const modeToUse = overrideMode ?? askMode;
+      const userBubbleText = cmd || `कार्रवाई: ${executeAction}`;
+      setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: 'user', text: userBubbleText }]);
+      if (!overridePrompt) setInputText('');
+      setShowPlusMenu(false);
+      setShowModePicker(false);
+      setBusyChat(true);
+
+      try {
+        if (shouldUseCodingEngine(cmd, modeToUse, executeAction)) {
+          const res = await ApiService.generateAdminAgentCode({
+            instruction: cmd,
+            targetPaths: selectedPaths,
+            mode: modeToUse === 'SECURITY' ? 'SECURITY' : 'CODE',
+          });
+          if (res?.success) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `b_${Date.now()}`,
+                role: 'bot',
+                provider: res.provider,
+                text: res.summaryHi || 'विश्लेषण तैयार है।',
+                prTitle: res.prTitle,
+                filesToEdit: Array.isArray(res.filesToEdit) ? res.filesToEdit : [],
+                securityNotes: Array.isArray(res.securityNotes) ? res.securityNotes : [],
+              },
+            ]);
+          } else {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `b_err_${Date.now()}`,
+                role: 'bot',
+                text: res?.error || '⚠️ एजेंट अभी अनुरोध पूरा नहीं कर सका।',
+              },
+            ]);
+          }
+        } else {
+          const res = await ApiService.askAdminHeroAI(cmd || 'system audit', executeAction);
+          if (res?.success) {
+            setMessages((prev) => [
+              ...prev,
+              {
+                id: `b_${Date.now()}`,
+                role: 'bot',
+                provider: 'SETU-HERO Ops Engine',
+                text: res.replyText,
+                score: res.audit?.overallScore,
+                actions: res.actions || [],
+              },
+            ]);
+            if (
+              executeAction &&
+              ['RESET_AI_CIRCUITS', 'RUN_DEEP_AUDIT', 'AUTO_FIX_DATABASE', 'AUTO_APPROVE_VALID_KYC', 'REBUILD_RAG_INDEX'].includes(
+                executeAction
+              )
+            ) {
+              onRefreshAdmin?.();
+              void loadDailyReport(false);
+            }
+          } else {
+            showAppAlert('SETU AI त्रुटि', res?.error || 'संपर्क नहीं हो सका।');
+          }
+        }
+      } catch (err: any) {
+        setMessages((prev) => [
+          ...prev,
+          { id: `b_err_${Date.now()}`, role: 'bot', text: err?.message || '⚠️ सर्वर से संपर्क नहीं हो सका।' },
+        ]);
+      } finally {
+        setBusyChat(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [askMode, inputText, selectedPaths]
+  );
+
+  useEffect(() => {
+    if (!pendingSignal || !pendingSignal.nonce) return;
+    const t = setTimeout(() => {
+      setActiveTab('CHAT');
+      void handleSendUnified(pendingSignal.prompt, pendingSignal.action, pendingSignal.mode);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [pendingSignal, handleSendUnified]);
+
+  const handleToggleKillSwitch = () => {
+    const nextState = !killSwitch.active;
+    showAppAlert(
+      nextState ? '🔴 Emergency Kill Switch चालू करें?' : '🟢 AI सिस्टम पुनः चालू करें?',
+      nextState
+        ? 'इसे दबाते ही AI के सभी कोड बदलाव, PR और ऑटोमेशन तुरंत रुक जाएंगे। (आपकी लाइव वेबसाइट चलती रहेगी)'
+        : 'AI एजेंट फिर से आपकी आज्ञा अनुसार काम करना शुरू कर देगा।',
+      [
+        { text: 'रद्द करें', style: 'cancel' },
+        {
+          text: nextState ? '🔴 हाँ, रोक दें' : '🟢 हाँ, चालू करें',
+          style: nextState ? 'destructive' : 'default',
+          onPress: async () => {
+            setKillBusy(true);
+            try {
+              const res = await ApiService.toggleAdminAgentKillSwitch(
+                nextState,
+                nextState ? 'Owner activated Emergency Kill Switch' : 'Owner resumed SETU AI Agent'
+              );
+              if (res?.success && res.killSwitch) {
+                setKillSwitch(res.killSwitch);
+                showAppToast(
+                  res.killSwitch.active ? '🚨 AI सिस्टम रोका गया' : '🟢 AI सिस्टम सक्रिय',
+                  res.killSwitch.reason || '',
+                  res.killSwitch.active ? 'info' : 'success'
+                );
+                void loadConfigAndFiles();
+              }
+            } finally {
+              setKillBusy(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
-  const handleRunCodeAgent = async (overrideInstruction?: string, overridePaths?: string[], mode = 'CODE') => {
-    const cmd = (overrideInstruction ?? instruction).trim();
-    if (cmd.length < 4) {
-      showAppAlert(
-        tr('निर्देश लिखें', 'Enter Instruction', 'Instruction Likhein'),
-        tr('कृपया लिखें कि कोड में क्या जोड़ना, हटाना या सुरक्षित करना है।', 'Describe the feature, fix, or security audit you need.', 'Likhein kya code banana ya fix karna hai.')
-      );
-      return;
-    }
-    setCodingBusy(true);
-    try {
-      const res = await ApiService.generateAdminAgentCode({
-        instruction: cmd,
-        targetPaths: overridePaths ?? selectedPaths,
-        mode,
-      });
-      if (res?.success) {
-        setProposal(res);
-      } else {
-        showAppAlert(tr('Agent त्रुटि', 'Agent Error', 'Agent Error'), res?.error || 'Could not generate response');
-      }
-    } finally {
-      setCodingBusy(false);
-    }
-  };
-
-  const handleCreateDraftPr = async () => {
-    if (!proposal || !Array.isArray(proposal.filesToEdit) || proposal.filesToEdit.length === 0) {
-      showAppAlert(tr('कोई पैच नहीं', 'No Edits', 'No Edits'), tr('PR बनाने के लिए कोड बदलाव (filesToEdit) आवश्यक हैं।', 'Generate file edits first before opening a PR.', 'Pehle code patch generate karein.'));
-      return;
-    }
+  const handleSendPatchToPr = async (msg: UnifiedChatMessage) => {
+    if (!msg.filesToEdit || msg.filesToEdit.length === 0) return;
     if (!agentCfg?.github?.configured) {
-      setSubMode('CONFIG');
+      setActiveTab('SYSTEM');
       showAppAlert(
-        tr('GitHub Token आवश्यक', 'Configure GitHub First', 'GitHub Setup Karein'),
-        tr('कृपया पहले "🔑 Agent Keys" में GitHub Repo और Personal Access Token सेव करें।', 'Save your GitHub Repo & Token in Agent Keys first.', 'Agent Keys me GitHub Token save karein.')
+        tr('पहले GitHub जोड़ें', 'Connect GitHub First', 'GitHub Jodein'),
+        tr(
+          'बदलाव भेजने के लिए नीचे Settings में एक बार GitHub Token सेव करें।',
+          'Save your GitHub Repo & Token in Settings first so updates can be previewed safely.',
+          'Settings me GitHub Token save karein.'
+        )
       );
       return;
     }
-    setCreatingPr(true);
+    setCreatingPrForId(msg.id);
     try {
       const res = await ApiService.createAdminAgentPr({
-        title: proposal.prTitle || 'SETU Admin Agent Update',
-        description: proposal.summaryHi || '',
-        edits: proposal.filesToEdit,
+        title: msg.prTitle || 'SETU AI Update',
+        description: msg.text.slice(0, 1200),
+        edits: msg.filesToEdit,
       });
       if (res?.success && res.pr) {
         showAppToast(
-          `🚀 PR #${res.pr.number} तैयार!`,
-          tr('Vercel Preview बनेगा — केवल आपके मर्ज करने पर ही लाइव होगा।', 'PR opened cleanly — merge in PR Control to go live.', 'PR ban gaya — Merge karne par hi live hoga.'),
+          `✅ बदलाव तैयार (#${res.pr.number})`,
+          'अब "🛠️ बदलाव लाइव करें" टैब में जाकर देखें व Approve दबाएँ।',
           'success'
         );
-        setSubMode('PRS');
+        setActiveTab('UPDATES');
         void loadPullRequests();
       } else {
-        showAppAlert(tr('PR विफल', 'PR Failed', 'PR Failed'), res?.error || 'Could not create Pull Request.');
+        showAppAlert('त्रुटि', res?.error || 'PR नहीं बन सका।');
       }
     } finally {
-      setCreatingPr(false);
+      setCreatingPrForId(null);
     }
   };
 
   const handlePrDecision = (prNumber: number, action: 'MERGE' | 'CLOSE') => {
     const isMerge = action === 'MERGE';
     showAppAlert(
+      isMerge ? `✅ बदलाव #${prNumber} लाइव करें?` : `❌ बदलाव #${prNumber} रद्द करें?`,
       isMerge
-        ? tr(`PR #${prNumber} लाइव मर्ज करें?`, `Merge PR #${prNumber} to Live?`, `PR #${prNumber} Merge Karein?`)
-        : tr(`PR #${prNumber} बंद करें?`, `Close PR #${prNumber}?`, `PR #${prNumber} Close Karein?`),
-      isMerge
-        ? tr('मर्ज करते ही यह बदलाव मुख्य ब्रांच (main) में जाकर Vercel पर लाइव हो जाएगा।', 'This pushes the approved PR onto your main branch and triggers Vercel live deploy.', 'Merge karte hi main branch par live deploy hoga.')
-        : tr('यह प्रस्तावित PR अस्वीकार होकर बंद हो जाएगा।', 'This discards the draft PR cleanly.', 'Ye PR close ho jayega.'),
+        ? 'मंज़ूर करते ही यह नया सुधार आपकी मुख्य वेबसाइट पर अपने-आप अपडेट हो जाएगा।'
+        : 'यह प्रस्तावित बदलाव हटा दिया जाएगा।',
       [
-        { text: tr('रद्द करें', 'Cancel', 'Cancel'), style: 'cancel' },
+        { text: 'नहीं', style: 'cancel' },
         {
-          text: isMerge ? tr('✅ हाँ, मर्ज करें', '✅ Approve & Merge', '✅ Approve & Merge') : tr('❌ बंद करें', 'Close PR', 'Close PR'),
+          text: isMerge ? '✅ हाँ, लाइव करें' : 'हाँ, रद्द करें',
           style: isMerge ? 'default' : 'destructive',
           onPress: async () => {
             setPrActionBusy((p) => ({ ...p, [prNumber]: true }));
             try {
               const res = await ApiService.decideAdminAgentPr(prNumber, action);
               if (res?.success) {
-                showAppToast(tr('अपडेट सफल', 'PR Updated', 'PR Updated'), res.message || 'Done', 'success');
+                showAppToast(isMerge ? '🚀 लाइव अपडेट शुरू!' : '🗑️ बदलाव रद्द', res.message || '', 'success');
                 void loadPullRequests();
+                void loadConfigAndFiles();
               } else {
-                showAppAlert(tr('विफल', 'Error', 'Error'), res?.error || 'Action failed');
+                showAppAlert('विफल', res?.error || 'कार्रवाई पूरी नहीं हो सकी।');
               }
             } finally {
               setPrActionBusy((p) => ({ ...p, [prNumber]: false }));
@@ -270,22 +450,91 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
     try {
       const note =
         decision === 'APPROVED'
-          ? 'Approved via SETU AI Employee Triage'
+          ? 'Approved via SETU AI Access Manager'
           : item.reasonsHi?.join(', ') || 'Needs KYC Correction';
       const res = await ApiService.actionKyc(item.id, decision, item.phone, note);
       if (res?.success) {
         showAppToast(
-          decision === 'APPROVED' ? '✅ KYC स्वीकृत' : '❌ KYC होल्ड/अस्वीकृत',
+          decision === 'APPROVED' ? '✅ Allow हो गया' : '🚫 रोक दिया गया',
           `${item.name} (${item.phone})`,
           'success'
         );
         void loadDailyReport(true);
         onRefreshAdmin?.();
       } else {
-        showAppAlert('KYC Error', res?.error || 'Could not update KYC');
+        showAppAlert('KYC त्रुटि', res?.error || 'अपडेट नहीं हो सका।');
       }
     } finally {
       setKycBusyId((p) => ({ ...p, [item.id]: false }));
+    }
+  };
+
+  const handleTeachRagRule = async () => {
+    if (teachTopic.trim().length < 2 || teachContent.trim().length < 6) {
+      showAppAlert('अधूरी जानकारी', 'कृपया विषय और कम से कम 6 अक्षरों की जानकारी लिखें।');
+      return;
+    }
+    setTeachSaving(true);
+    try {
+      const res = await ApiService.teachAdminRagRule({
+        topic: teachTopic.trim(),
+        contentHi: teachContent.trim(),
+        rateBenchmark: teachRate.trim() || undefined,
+      });
+      if (res?.success) {
+        showAppToast('🧠 नया नियम याद हो गया!', `कुल RAG ज्ञान: ${res.ragStats?.totalDocs || 'अपडेटेड'}`, 'success');
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `teach_${Date.now()}`,
+            role: 'bot',
+            provider: 'SETU Memory Engine',
+            text: `✅ मैंने नया नियम याद कर लिया है:\n• **विषय:** ${teachTopic.trim()}\n• **विवरण:** ${teachContent.trim()}`,
+          },
+        ]);
+        setTeachTopic('');
+        setTeachContent('');
+        setTeachRate('');
+        setShowTeachDrawer(false);
+        onRefreshAdmin?.();
+      } else {
+        showAppAlert('त्रुटि', res?.error || 'सेव नहीं हो सका।');
+      }
+    } finally {
+      setTeachSaving(false);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setBackupDownloading(true);
+    try {
+      const res = await ApiService.downloadAdminAgentBackup();
+      if (res?.success && res.backup) {
+        const jsonStr = JSON.stringify(res.backup, null, 2);
+        if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `setu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        } else {
+          setBackupPreview(jsonStr.slice(0, 1500));
+        }
+        showAppToast(
+          '📥 बैकअप तैयार!',
+          `${res.backup.counts?.users || 0} यूज़र, ${res.backup.counts?.contractors || 0} पार्टनर सेव।`,
+          'success'
+        );
+        void loadConfigAndFiles();
+      } else {
+        showAppAlert('बैकअप त्रुटि', res?.error || 'बैकअप डाउनलोड नहीं हो सका।');
+      }
+    } finally {
+      setBackupDownloading(false);
     }
   };
 
@@ -299,22 +548,18 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
         geminiApiKey: geminiKeyInput.trim() || undefined,
         groqApiKey: groqKeyInput.trim() || undefined,
         openRouterApiKey: openRouterKeyInput.trim() || undefined,
-        cerebrasApiKey: cerebrasKeyInput.trim() || undefined,
+        localOllamaUrl: localOllamaUrlInput.trim(),
+        localOllamaModel: localOllamaModelInput.trim() || 'qwen2.5-coder:1.5b',
       });
       if (res?.success) {
         setGithubTokenInput('');
         setGeminiKeyInput('');
         setGroqKeyInput('');
         setOpenRouterKeyInput('');
-        setCerebrasKeyInput('');
-        showAppToast(
-          tr('कुंजियाँ सुरक्षित सेव हुईं', 'Agent Keys Saved', 'Keys Saved'),
-          tr('सभी टोकन सर्वर पर एन्क्रिप्टेड सेव हैं।', 'All tokens encrypted cleanly at rest.', 'Tokens safely encrypted.'),
-          'success'
-        );
+        showAppToast('🔐 सेटिंग्स सुरक्षित सेव हुईं', 'सभी कुंजियाँ एन्क्रिप्टेड सेव हैं।', 'success');
         void loadConfigAndFiles();
       } else {
-        showAppAlert('Save Error', res?.error || 'Failed to save config');
+        showAppAlert('त्रुटि', res?.error || 'सेव विफल');
       }
     } finally {
       setSavingCfg(false);
@@ -323,109 +568,235 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
 
   const filteredFiles = repoFiles
     .filter((f) => (!fileSearch.trim() ? true : f.toLowerCase().includes(fileSearch.trim().toLowerCase())))
-    .slice(0, 18);
+    .slice(0, 16);
+
+  const openPrCount = prs.filter((p) => p.state === 'open').length;
+  const pendingKycCount = dailyReport?.kycTriage?.totalPending ?? 0;
+  const hw = agentCfg?.hardware;
 
   return (
-    <View style={styles.wrap}>
-      {/* Banner Header */}
-      <View style={styles.bannerRow}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.bannerTitle}>
-            🤖 {tr('SETU स्व-कोडिंग, सुरक्षा व कर्मचारी एजेंट (आपका कंट्रोल)', 'SETU Self-Coding, Security & Ops Employee Agent', 'SETU Admin Coding & Ops Agent')}
-          </Text>
-          <Text style={styles.bannerSub}>
-            {tr(
-              'कोड लिखें, फीचर जोड़ें/हटाएं, KYC जाँचें और Draft PR बनाएं — आपके "Approve" बिना कुछ भी लाइव नहीं होगा।',
-              'Write code, add/remove features, audit KYC access & open GitHub Draft PRs — nothing goes live without your explicit approval.',
-              'Code likhein, feature jodein/hatayein, KYC check karein aur PR banayein — aapke Approve ke bina live nahi hoga.'
-            )}
-          </Text>
-        </View>
-        {agentCfg?.github?.configured ? (
-          <View style={styles.ghReadyPill}>
-            <Text style={styles.ghReadyText}>✅ GitHub: {agentCfg.github.repo}</Text>
+    <View style={styles.consoleCard}>
+      {/* CLEAN UNIFIED HEADER + KILL SWITCH */}
+      <View style={styles.topHeader}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <View style={styles.avatar}>
+            <Ionicons name="shield-checkmark" size={20} color="#F59E0B" />
           </View>
-        ) : (
-          <TouchableOpacity style={styles.ghSetupPill} onPress={() => setSubMode('CONFIG')}>
-            <Text style={styles.ghSetupText}>🔑 {tr('GitHub जोड़ें', 'Connect GitHub', 'Connect GitHub')}</Text>
+          <View style={{ flex: 1 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <Text style={styles.titleText}>
+                {tr('🤖 SETU AI • आपका निजी कर्मचारी', '🤖 SETU AI • Personal Employee', '🤖 SETU AI • Boss Agent')}
+              </Text>
+              <View style={[styles.statusBadge, { backgroundColor: systemControlError ? '#450A0A' : '#064E3B' }]}>
+                <View style={[styles.dot, { backgroundColor: systemControlError ? '#EF4444' : '#10B981' }]} />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: systemControlError ? '#FCA5A5' : '#6EE7B7' }}>
+                  {systemControlError ? 'Offline' : 'Online'}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.subText} numberOfLines={1}>
+              {hw
+                ? `💻 ${hw.cpuCores} Core • ${Math.round((hw.totalRamMb || 8192) / 1024)} GB RAM (${hw.freeRamMb} MB Free)`
+                : tr('आसान हिंदी कमांड, KYC जाँच, बैकअप व सुरक्षित कोड बदलाव', 'Simple commands, KYC check, backups & safe updates', 'Easy commands & safe updates')}
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          {onToggleSovereign && (
+            <TouchableOpacity
+              onPress={onToggleSovereign}
+              disabled={sovereignPending}
+              style={[
+                styles.topPillBtn,
+                {
+                  backgroundColor: systemControl?.integrations?.ai?.sovereignOnly ? '#065F46' : '#1E293B',
+                  borderColor: systemControl?.integrations?.ai?.sovereignOnly ? '#10B981' : '#475569',
+                },
+              ]}
+            >
+              <Text style={{ color: '#FDE68A', fontSize: 10.5, fontWeight: '900' }}>
+                {systemControl?.integrations?.ai?.sovereignOnly ? '🔒 Self-RAG' : '🌐 Smart AI'}
+              </Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={handleToggleKillSwitch}
+            disabled={killBusy}
+            style={[
+              styles.topPillBtn,
+              {
+                backgroundColor: killSwitch.active ? '#DC2626' : '#450A0A',
+                borderColor: '#EF4444',
+              },
+            ]}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '900' }}>
+              {killSwitch.active ? '▶ AI चालू करें (Stopped)' : '🔴 Kill Switch'}
+            </Text>
           </TouchableOpacity>
-        )}
+        </View>
       </View>
 
-      {/* 4 Sub-Tabs */}
+      {killSwitch.active && (
+        <View style={styles.killAlertBanner}>
+          <Text style={{ color: '#FECACA', fontSize: 12, fontWeight: '800' }}>
+            🚨 Emergency Kill Switch चालू है: AI कोई कोड बदलाव, ऑडिट या बदलाव लागू नहीं करेगा। लाइव वेबसाइट सामान्य चल रही है।
+          </Text>
+        </View>
+      )}
+
+      {/* 4 SIMPLE PLAIN-HINDI TABS */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 10 }}>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ flexDirection: 'row', gap: 7 }}>
           {([
-            { id: 'CODE' as AgentSubMode, label: tr('🧑‍💻 कोड व फीचर एजेंट', '🧑‍💻 Code & Feature Agent', '🧑‍💻 Code Agent') },
-            { id: 'OPS' as AgentSubMode, label: tr(`👔 कर्मचारी (KYC: ${dailyReport?.kycTriage?.totalPending ?? 0})`, `👔 Ops & KYC (${dailyReport?.kycTriage?.totalPending ?? 0})`, `👔 Employee & KYC`) },
-            { id: 'PRS' as AgentSubMode, label: tr(`🔀 PR कंट्रोल (${prs.filter((p) => p.state === 'open').length})`, `🔀 PR Approval (${prs.filter((p) => p.state === 'open').length})`, `🔀 PR Merge (${prs.filter((p) => p.state === 'open').length})`) },
-            { id: 'CONFIG' as AgentSubMode, label: tr('🔑 Agent Keys & GitHub', '🔑 Keys & GitHub', '🔑 Agent Keys') },
+            { id: 'CHAT' as MainAgentTab, label: tr('💬 पूछें / काम कराएँ', '💬 Ask & Work', '💬 Ask & Work') },
+            { id: 'ACCESS' as MainAgentTab, label: tr(`✅ किसे Allow करें (${pendingKycCount})`, `✅ Access Check (${pendingKycCount})`, `✅ Access (${pendingKycCount})`) },
+            { id: 'UPDATES' as MainAgentTab, label: tr(`🛠️ बदलाव लाइव करें (${openPrCount})`, `🛠️ Approve Updates (${openPrCount})`, `🛠️ Updates (${openPrCount})`) },
+            { id: 'SYSTEM' as MainAgentTab, label: tr('⚙️ बैकअप व लैपटॉप AI', '⚙️ Backup & Settings', '⚙️ Backup & Keys') },
           ]).map((tab) => {
-            const act = subMode === tab.id;
+            const act = activeTab === tab.id;
             return (
               <TouchableOpacity
                 key={tab.id}
-                onPress={() => setSubMode(tab.id)}
-                style={[styles.subTabBtn, act && styles.subTabBtnActive]}
+                onPress={() => setActiveTab(tab.id)}
+                style={[styles.mainTabBtn, act && styles.mainTabBtnActive]}
               >
-                <Text style={[styles.subTabText, act && styles.subTabTextActive]}>{tab.label}</Text>
+                <Text style={[styles.mainTabText, act && styles.mainTabTextActive]}>{tab.label}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
       </ScrollView>
 
-      {/* MODE 1: CODE & FEATURE AGENT */}
-      {subMode === 'CODE' && (
+      {/* TAB 1: UNIFIED CHATGPT/SETU-AI STYLE WORKSPACE */}
+      {activeTab === 'CHAT' && (
         <View style={{ gap: 10 }}>
+          {/* Quick 1-Tap Hindi Action Starters */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {[
-                {
-                  label: tr('✨ नया फीचर जोड़ें', '✨ Add Feature', '✨ Add Feature'),
-                  prompt: 'CustomerHome पर कारीगर प्रोफ़ाइल की विश्वसनीयता व 15-मिनट सेवा का साफ बैज और बेहतर बनाएं',
-                  mode: 'CODE',
-                },
-                {
-                  label: tr('🛡️ साइट प्रोटेक्शन ऑडिट', '🛡️ Site Security Audit', '🛡️ Security Audit'),
-                  prompt: 'backend/server.js में ऑथेंटिकेशन, रेट लिमिटिंग और पब्लिक API सुरक्षा की पूरी समीक्षा करें और आवश्यक हार्डनिंग पैच सुझाएं',
-                  mode: 'SECURITY',
-                },
-                {
-                  label: tr('🗑️ कचरा / डुप्लीकेट हटाएं', '🗑️ Clean Clutter', '🗑️ Clean Code'),
-                  prompt: 'कोडबेस में अनावश्यक दोहराव या कन्फ्यूज़िंग टेक्स्ट हटाकर यूजर इंटरफ़ेस और सरल करें',
-                  mode: 'CODE',
-                },
-              ].map((preset, idx) => (
+                { label: tr('🔍 वेबसाइट & सुरक्षा जाँचें', '🔍 Audit Site & Security', '🔍 Site Check'), prompt: 'वेबसाइट का पूरा कोड रीड और सुरक्षा ऑडिट करो', mode: 'AUTO' as AskIntentMode, act: 'RUN_DEEP_AUDIT' },
+                { label: tr('✨ नया फीचर / डिज़ाइन बदलें', '✨ Add Feature / UI Change', '✨ Feature Add/Edit'), prompt: 'CustomerHome पर कारीगर प्रोफ़ाइल की विश्वसनीयता व 15-मिनट सेवा कार्ड और साफ व आकर्षक बनाएं', mode: 'CODE' as AskIntentMode },
+                { label: tr('🔧 डेटाबेस & RAG ठीक करें', '🔧 Auto-Fix DB & RAG', '🔧 Fix DB & RAG'), prompt: 'डेटाबेस की कमियां व टियर अपने-आप ठीक करो', mode: 'AUTO' as AskIntentMode, act: 'AUTO_FIX_DATABASE' },
+                { label: tr('📈 आज का बिज़नेस प्लान', '📈 Business Growth Plan', '📈 Business Plan'), prompt: 'बिज़नेस को तेज़ी से आगे बढ़ाने और कमाई बढ़ाने का आसान प्लान बताओ', mode: 'BUSINESS' as AskIntentMode },
+              ].map((chip, idx) => (
                 <TouchableOpacity
                   key={idx}
-                  style={styles.presetChip}
-                  onPress={() => {
-                    setInstruction(preset.prompt);
-                    void handleRunCodeAgent(preset.prompt, undefined, preset.mode);
-                  }}
+                  style={styles.quickChip}
+                  onPress={() => void handleSendUnified(chip.prompt, chip.act, chip.mode)}
                 >
-                  <Text style={styles.presetChipText}>{preset.label}</Text>
+                  <Text style={styles.quickChipText}>{chip.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           </ScrollView>
 
-          {/* Repo File Context Picker */}
-          <View style={styles.boxDark}>
-            <Text style={styles.labelLight}>
-              📂 {tr('कोडबेस फ़ाइलें (अधिकतम 4 संदर्भ फ़ाइलें चुनें या टैप कर पढ़ें):', 'Target Repo Files (tap to include or inspect):', 'Repo Files (click to attach or inspect):')}
-            </Text>
-            <TextInput
-              style={styles.inputDark}
-              placeholder={tr('फ़ाइल खोजें (जैसे CustomerHome, server.js, kyc)...', 'Search repo files...', 'Search files...')}
-              placeholderTextColor="#64748B"
-              value={fileSearch}
-              onChangeText={setFileSearch}
-            />
-            {configLoading ? (
-              <ActivityIndicator color="#F59E0B" style={{ marginVertical: 6 }} />
-            ) : (
+          {/* Messages Thread */}
+          <View style={{ gap: 9 }}>
+            {messages.map((msg) => (
+              <View key={msg.id} style={msg.role === 'user' ? styles.userBubble : styles.botBubble}>
+                {msg.role === 'bot' && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                    {Boolean(msg.provider) && (
+                      <Text style={{ fontSize: 10, fontWeight: '900', color: '#FACC15' }}>⚡ {msg.provider}</Text>
+                    )}
+                    {typeof msg.score === 'number' && (
+                      <View style={styles.scoreBadge}>
+                        <Text style={{ color: '#86EFAC', fontSize: 10, fontWeight: '900' }}>SCORE {msg.score}/100</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {msg.role === 'user' ? (
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '700' }}>{msg.text}</Text>
+                ) : (
+                  renderMarkdownText(msg.text, styles.botText, '#FFFFFF')
+                )}
+
+                {Array.isArray(msg.actions) && msg.actions.length > 0 && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                    {msg.actions.map((act) => (
+                      <TouchableOpacity
+                        key={act.id}
+                        style={styles.inlineActionBtn}
+                        onPress={() => void handleSendUnified(act.label, act.id)}
+                      >
+                        <Text style={{ color: '#0F172A', fontSize: 11, fontWeight: '900' }}>{act.label}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+
+                {Array.isArray(msg.filesToEdit) && msg.filesToEdit.length > 0 && (
+                  <View style={styles.patchWrap}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ color: '#93C5FD', fontSize: 11.5, fontWeight: '900', flex: 1 }}>
+                        🛠️ {msg.filesToEdit.length} फ़ाइल सुधार तैयार ({msg.filesToEdit.map((f) => f.path).join(', ')})
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setExpandedDiffMsgId((p) => (p === msg.id ? null : msg.id))}
+                        style={{ paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#1E293B', borderRadius: 6 }}
+                      >
+                        <Text style={{ color: '#FDE68A', fontSize: 10.5, fontWeight: '800' }}>
+                          {expandedDiffMsgId === msg.id ? '▲ कोड छुपाएं' : '▼ कोड देखें'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    {expandedDiffMsgId === msg.id && (
+                      <View style={{ gap: 6, marginTop: 6 }}>
+                        {msg.filesToEdit.map((ed, i) => (
+                          <View key={i} style={styles.codePreviewBox}>
+                            <Text style={{ color: '#FACC15', fontSize: 11, fontWeight: '800' }}>
+                              [{ed.action}] {ed.path}
+                            </Text>
+                            <ScrollView style={{ maxHeight: 130 }} nestedScrollEnabled>
+                              <Text style={styles.monoText}>{ed.newContent.slice(0, 2600)}</Text>
+                            </ScrollView>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                    <TouchableOpacity
+                      style={[styles.greenBtn, creatingPrForId === msg.id && { opacity: 0.7 }]}
+                      onPress={() => void handleSendPatchToPr(msg)}
+                      disabled={creatingPrForId === msg.id}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+                        {creatingPrForId === msg.id
+                          ? 'बदलाव तैयार हो रहा...'
+                          : '🚀 बदलाव रिव्यू / लाइव के लिए भेजें (Safe Preview)'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            ))}
+            {busyChat && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
+                <ActivityIndicator color="#F59E0B" />
+                <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '700' }}>SETU AI काम कर रहा है...</Text>
+              </View>
+            )}
+          </View>
+
+          {/* Optional Clean + Drawers (Hidden by default until Admin taps +) */}
+          {showFilePicker && (
+            <View style={styles.drawerBox}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>📂 फ़ाइल चुनें (वैकल्पिक):</Text>
+                <TouchableOpacity onPress={() => setShowFilePicker(false)}>
+                  <Text style={{ color: '#FCA5A5', fontSize: 11, fontWeight: '800' }}>✕ बंद करें</Text>
+                </TouchableOpacity>
+              </View>
+              <TextInput
+                style={styles.inputDark}
+                placeholder="खोजें (जैसे CustomerHome, server.js)..."
+                placeholderTextColor="#64748B"
+                value={fileSearch}
+                onChangeText={setFileSearch}
+              />
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                 <View style={{ flexDirection: 'row', gap: 6 }}>
                   {filteredFiles.map((f) => {
@@ -434,10 +805,13 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                       <TouchableOpacity
                         key={f}
                         style={[styles.fileChip, sel && styles.fileChipActive]}
-                        onPress={() => handleToggleSelectedFile(f)}
-                        onLongPress={() => void handleInspectFile(f)}
+                        onPress={() =>
+                          setSelectedPaths((prev) =>
+                            prev.includes(f) ? prev.filter((x) => x !== f) : prev.length >= 4 ? [...prev.slice(1), f] : [...prev, f]
+                          )
+                        }
                       >
-                        <Text style={[styles.fileChipText, sel && { color: '#0F172A' }]}>
+                        <Text style={{ color: sel ? '#0F172A' : '#E2E8F0', fontSize: 10.5, fontWeight: '700' }}>
                           {sel ? '✓ ' : ''}{f}
                         </Text>
                       </TouchableOpacity>
@@ -445,298 +819,293 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                   })}
                 </View>
               </ScrollView>
-            )}
-            {selectedPaths.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {selectedPaths.map((p) => (
-                  <TouchableOpacity
-                    key={p}
-                    onPress={() => void handleInspectFile(p)}
-                    style={{ backgroundColor: '#1E293B', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 }}
-                  >
-                    <Text style={{ fontSize: 10.5, color: '#93C5FD', fontWeight: '700' }}>👁️ {p}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
+            </View>
+          )}
 
-          {previewedFile && (
-            <View style={styles.boxDark}>
+          {showTeachDrawer && (
+            <View style={styles.drawerBox}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ color: '#FDE68A', fontSize: 11.5, fontWeight: '900' }}>
-                  📄 {previewedFile.path} ({previewedFile.lineCount} lines)
-                </Text>
-                <TouchableOpacity onPress={() => setPreviewedFile(null)}>
-                  <Text style={{ color: '#FCA5A5', fontSize: 11, fontWeight: '800' }}>✕ Close</Text>
+                <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>🎓 AI को नया रेट या नियम सिखाएँ:</Text>
+                <TouchableOpacity onPress={() => setShowTeachDrawer(false)}>
+                  <Text style={{ color: '#FCA5A5', fontSize: 11, fontWeight: '800' }}>✕ बंद करें</Text>
                 </TouchableOpacity>
               </View>
-              <ScrollView style={{ maxHeight: 170 }} nestedScrollEnabled>
-                <Text style={styles.monoPreview}>
-                  {previewedFile.content.slice(0, 4500)}
-                  {previewedFile.content.length > 4500 ? '\n... (preview capped)' : ''}
-                </Text>
-              </ScrollView>
-            </View>
-          )}
-
-          {/* Instruction Composer */}
-          <TextInput
-            style={[styles.inputDark, { minHeight: 74, textAlignVertical: 'top' }]}
-            multiline
-            placeholder={tr(
-              'बॉस आदेश लिखें (जैसे: CustomerHome में नया रेफरल कार्ड जोड़ें / इस बग का कोड पैच बनाएं / वेबसाइट की सुरक्षा जांचें)...',
-              'Tell your Engineering Agent what to code, add, remove, or harden...',
-              'Likhein kya code banana, hatana ya protect karna hai...'
-            )}
-            placeholderTextColor="#94A3B8"
-            value={instruction}
-            onChangeText={setInstruction}
-          />
-          <TouchableOpacity
-            style={styles.primaryGoldBtn}
-            onPress={() => void handleRunCodeAgent()}
-            disabled={codingBusy}
-          >
-            {codingBusy ? (
-              <ActivityIndicator color="#0F172A" />
-            ) : (
-              <Text style={styles.primaryGoldText}>
-                ⚡ {tr('कोड व सुरक्षा प्रस्ताव तैयार करें (Preview Only)', 'Generate Code Patch & Security Plan', 'Code Patch Generate Karein')}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          {/* Code Proposal Preview */}
-          {proposal && (
-            <View style={styles.proposalCard}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-                <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>
-                  🧠 {proposal.provider}
-                </Text>
-                <View style={{ backgroundColor: '#1E293B', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#86EFAC', fontSize: 10, fontWeight: '800' }}>RISK: {proposal.riskLevel}</Text>
-                </View>
-              </View>
-
-              <Text style={{ color: '#F8FAFC', fontSize: 12.5, lineHeight: 19 }}>
-                {proposal.summaryHi}
-              </Text>
-
-              {Array.isArray(proposal.securityNotes) && proposal.securityNotes.length > 0 && (
-                <View style={{ backgroundColor: 'rgba(22,163,74,0.12)', padding: 8, borderRadius: 8, gap: 3 }}>
-                  <Text style={{ color: '#86EFAC', fontSize: 11, fontWeight: '900' }}>🛡️ Security & Quality Notes:</Text>
-                  {proposal.securityNotes.map((n, i) => (
-                    <Text key={i} style={{ color: '#DCFCE7', fontSize: 11 }}>• {n}</Text>
-                  ))}
-                </View>
-              )}
-
-              {Array.isArray(proposal.filesToEdit) && proposal.filesToEdit.length > 0 && (
-                <View style={{ gap: 8 }}>
-                  <Text style={{ color: '#FACC15', fontSize: 12, fontWeight: '900' }}>
-                    📝 Proposed File Changes ({proposal.filesToEdit.length}):
+              <TextInput
+                style={styles.inputDark}
+                placeholder="विषय (उदा. इंदौर छत वाटरप्रूफिंग रेट)"
+                placeholderTextColor="#64748B"
+                value={teachTopic}
+                onChangeText={setTeachTopic}
+              />
+              <TextInput
+                style={[styles.inputDark, { minHeight: 54 }]}
+                multiline
+                placeholder="सीखने योग्य जानकारी हिंदी या Hinglish में..."
+                placeholderTextColor="#64748B"
+                value={teachContent}
+                onChangeText={setTeachContent}
+              />
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <TextInput
+                  style={[styles.inputDark, { flex: 1 }]}
+                  placeholder="मानक रेट (₹45/sq.ft)"
+                  placeholderTextColor="#64748B"
+                  value={teachRate}
+                  onChangeText={setTeachRate}
+                />
+                <TouchableOpacity style={styles.goldBtnSmall} onPress={handleTeachRagRule} disabled={teachSaving}>
+                  <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
+                    {teachSaving ? '...' : '💾 याद कराएँ'}
                   </Text>
-                  {proposal.filesToEdit.map((ed, idx) => (
-                    <View key={idx} style={styles.diffBox}>
-                      <Text style={{ color: '#93C5FD', fontSize: 11.5, fontWeight: '900' }}>
-                        [{ed.action}] {ed.path}
-                      </Text>
-                      {Boolean(ed.reasonHi) && (
-                        <Text style={{ color: '#CBD5E1', fontSize: 11, marginVertical: 2 }}>{ed.reasonHi}</Text>
-                      )}
-                      <ScrollView style={{ maxHeight: 140 }} nestedScrollEnabled>
-                        <Text style={styles.monoPreview}>
-                          {ed.newContent.slice(0, 3000)}
-                          {ed.newContent.length > 3000 ? '\n... (truncated in preview)' : ''}
-                        </Text>
-                      </ScrollView>
-                    </View>
-                  ))}
-                  <TouchableOpacity
-                    style={[styles.primaryGreenBtn, creatingPr && { opacity: 0.7 }]}
-                    onPress={handleCreateDraftPr}
-                    disabled={creatingPr}
-                  >
-                    {creatingPr ? (
-                      <ActivityIndicator color="#FFFFFF" />
-                    ) : (
-                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
-                        🚀 {tr('GitHub Draft PR बनाएं (Preview URL बनेगा)', 'Push to New Branch & Open GitHub PR', 'GitHub PR Banayein')}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              )}
+                </TouchableOpacity>
+              </View>
             </View>
           )}
+
+          {showPlusMenu && (
+            <View style={styles.popupMenu}>
+              <TouchableOpacity
+                style={styles.popupRow}
+                onPress={() => {
+                  setShowPlusMenu(false);
+                  setShowFilePicker((v) => !v);
+                }}
+              >
+                <Text style={styles.popupText}>📂 कोडबेस फ़ाइल जोड़ें ({selectedPaths.length} चुनी)</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.popupRow}
+                onPress={() => {
+                  setShowPlusMenu(false);
+                  setShowTeachDrawer((v) => !v);
+                }}
+              >
+                <Text style={styles.popupText}>🎓 AI को नया नियम / रेट सिखाएँ</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.popupRow}
+                onPress={() => void handleSendUnified('Fast2SMS बैलेंस व OTP स्थिति जांचें', 'CHECK_SMS_BALANCE')}
+              >
+                <Text style={styles.popupText}>💰 SMS बैलेंस व सिस्टम जाँचें</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.popupRow}
+                onPress={() => void handleSendUnified('सभी AI सर्किट रीसेट करें', 'RESET_AI_CIRCUITS')}
+              >
+                <Text style={styles.popupText}>⚡ AI सर्किट रीफ्रेश करें</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {showModePicker && (
+            <View style={styles.popupMenu}>
+              {([
+                { id: 'AUTO' as AskIntentMode, label: '✨ स्मार्ट (अपने आप समझें)' },
+                { id: 'CODE' as AskIntentMode, label: '🧑‍💻 कोड लिखें / फीचर बदलें' },
+                { id: 'SECURITY' as AskIntentMode, label: '🛡️ साइट हैकिंग व सुरक्षा जाँचें' },
+                { id: 'BUSINESS' as AskIntentMode, label: '📈 बिज़नेस व कमाई आइडिया' },
+              ]).map((m) => (
+                <TouchableOpacity
+                  key={m.id}
+                  style={[styles.popupRow, askMode === m.id && { backgroundColor: '#1E293B' }]}
+                  onPress={() => {
+                    setAskMode(m.id);
+                    setShowModePicker(false);
+                  }}
+                >
+                  <Text style={styles.popupText}>{m.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
+          {/* Clean 2-Row ChatGPT/Gemini Style Bottom Bar */}
+          <View style={styles.composerShell}>
+            <TextInput
+              style={styles.composerInput}
+              placeholder={tr(
+                'बॉस आदेश लिखें (उदा. वेबसाइट चेक करो / नया फीचर जोड़ो / सुरक्षा जाँचो)...',
+                'Ask anything (e.g., check site health, add a feature, review security)...',
+                'Aadesh likhein (site check, naya feature, security)...'
+              )}
+              placeholderTextColor="#94A3B8"
+              multiline
+              value={inputText}
+              onChangeText={setInputText}
+              onSubmitEditing={() => void handleSendUnified()}
+            />
+            <View style={styles.composerToolRow}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <TouchableOpacity
+                  style={[styles.plusBtn, showPlusMenu && { backgroundColor: '#FACC15' }]}
+                  onPress={() => {
+                    setShowModePicker(false);
+                    setShowPlusMenu((v) => !v);
+                  }}
+                >
+                  <Ionicons name={showPlusMenu ? 'close' : 'add'} size={19} color={showPlusMenu ? '#0F172A' : '#E2E8F0'} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.modePill}
+                  onPress={() => {
+                    setShowPlusMenu(false);
+                    setShowModePicker((v) => !v);
+                  }}
+                >
+                  <Text style={{ color: '#FDE68A', fontSize: 11.5, fontWeight: '800' }}>
+                    {askMode === 'CODE'
+                      ? '🧑‍💻 कोड मोड'
+                      : askMode === 'SECURITY'
+                      ? '🛡️ सुरक्षा मोड'
+                      : askMode === 'BUSINESS'
+                      ? '📈 बिज़नेस मोड'
+                      : '✨ स्मार्ट AI'}
+                  </Text>
+                  <Ionicons name="chevron-down" size={13} color="#94A3B8" />
+                </TouchableOpacity>
+                {selectedPaths.length > 0 && (
+                  <Text style={{ color: '#93C5FD', fontSize: 10.5, fontWeight: '700' }}>
+                    📎 {selectedPaths.length} फाइल
+                  </Text>
+                )}
+              </View>
+              <TouchableOpacity style={styles.sendBtn} onPress={() => void handleSendUnified()} disabled={busyChat}>
+                <Ionicons name="send" size={16} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
+          </View>
         </View>
       )}
 
-      {/* MODE 2: SETU OPS EMPLOYEE (DAILY AUDIT + KYC ACCESS TRIAGE + FEATURE DISCOVERY) */}
-      {subMode === 'OPS' && (
+      {/* TAB 2: WHO GETS ACCESS (PLAIN-HINDI KYC CHECK) */}
+      {activeTab === 'ACCESS' && (
         <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <View>
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1 }}>
               <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
-                📅 {tr('दैनिक वेबसाइट चेक, Access व बिज़नेस रिपोर्ट', 'Daily Site Health, Access & Business Report', 'Daily Site & Ops Report')}
+                ✅ किसे वेबसाइट पर Allow करें (पार्टनर जाँच)
               </Text>
-              {dailyReport?.generatedAt && (
-                <Text style={{ color: '#94A3B8', fontSize: 10.5 }}>
-                  {tr('अंतिम जाँच:', 'Last Checked:', 'Last Checked:')} {new Date(dailyReport.generatedAt).toLocaleString('en-IN')} ({dailyReport.source})
-                </Text>
-              )}
+              <Text style={{ color: '#94A3B8', fontSize: 11 }}>
+                सब सही: {dailyReport?.kycTriage?.safeCount ?? 0} • अधूरा: {dailyReport?.kycTriage?.correctionCount ?? 0} • संदिग्ध: {dailyReport?.kycTriage?.holdCount ?? 0}
+              </Text>
             </View>
-            <TouchableOpacity
-              style={styles.primaryGoldBtn}
-              onPress={() => void loadDailyReport(true)}
-              disabled={auditBusy}
-            >
-              {auditBusy ? (
-                <ActivityIndicator color="#0F172A" />
-              ) : (
-                <Text style={styles.primaryGoldText}>🔍 {tr('अभी पूरा ऑडिट चलाएँ', 'Run Daily Audit Now', 'Run Audit Now')}</Text>
-              )}
+            <TouchableOpacity style={styles.goldBtnSmall} onPress={() => void loadDailyReport(true)} disabled={auditBusy}>
+              <Text style={{ color: '#0F172A', fontSize: 11.5, fontWeight: '900' }}>
+                {auditBusy ? '...' : '🔄 फिर जाँचें'}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          {dailyReport && (
-            <>
-              <View style={styles.boxDark}>
-                <Text style={{ color: '#86EFAC', fontSize: 12.5, fontWeight: '900' }}>
-                  🛡️ {tr(`साइट सुरक्षा स्कोर: ${dailyReport.securityScore}/100`, `Site Security Score: ${dailyReport.securityScore}/100`, `Security Score: ${dailyReport.securityScore}/100`)}
-                </Text>
-                {dailyReport.ciSummary && (
-                  <Text style={{ color: '#93C5FD', fontSize: 11, marginTop: 3 }}>
-                    CI Doctor: TSC {dailyReport.ciSummary.tscOk ? '✅' : '❌'} • Lint Errors: {dailyReport.ciSummary.lintErrors} • Live API: {dailyReport.ciSummary.liveEndpointsOk ? '✅' : '❌'}
-                  </Text>
-                )}
-                {(dailyReport.findings || []).length === 0 ? (
-                  <Text style={{ color: '#CBD5E1', fontSize: 11.5, marginTop: 4 }}>✅ कोई गंभीर सिस्टम त्रुटि नहीं मिली।</Text>
-                ) : (
-                  (dailyReport.findings || []).slice(0, 5).map((f: any, idx: number) => (
-                    <Text key={idx} style={{ color: '#FDE68A', fontSize: 11.5, marginTop: 4 }}>
-                      • [{f.severity}] {f.titleHi || f.title}
-                    </Text>
-                  ))
-                )}
-              </View>
-
-              {/* Smart KYC Access Triage */}
-              <View style={styles.boxDark}>
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
-                  🛂 {tr('किसे Access देना है (AI KYC जाँच सूची)', 'Smart Access Triage (Pending Partner KYC)', 'Access Triage (Pending KYC)')}
-                </Text>
-                <Text style={{ color: '#94A3B8', fontSize: 11 }}>
-                  Safe: {dailyReport.kycTriage?.safeCount ?? 0} • Needs Info: {dailyReport.kycTriage?.correctionCount ?? 0} • High Risk: {dailyReport.kycTriage?.holdCount ?? 0}
-                </Text>
-
-                {(dailyReport.kycTriage?.items || []).length === 0 ? (
-                  <Text style={{ color: '#86EFAC', fontSize: 11.5, marginTop: 4 }}>
-                    ✅ अभी कोई लंबित KYC आवेदन नहीं है।
-                  </Text>
-                ) : (
-                  (dailyReport.kycTriage?.items || []).map((item: any) => {
-                    const badgeBg =
-                      item.recommendation === 'SAFE_TO_APPROVE'
-                        ? '#16A34A'
-                        : item.recommendation === 'HIGH_RISK_HOLD'
-                        ? '#DC2626'
-                        : '#D97706';
-                    return (
-                      <View key={item.id} style={styles.triageRow}>
-                        <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>{item.name}</Text>
-                            <View style={{ backgroundColor: badgeBg, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 }}>
-                              <Text style={{ color: '#FFFFFF', fontSize: 9.5, fontWeight: '900' }}>
-                                {item.score}/100 • {item.recommendation}
-                              </Text>
-                            </View>
-                          </View>
-                          <Text style={{ color: '#94A3B8', fontSize: 11, marginTop: 2 }}>
-                            {item.tradeOrShop} • 📞 {item.phone}
-                          </Text>
-                          <Text style={{ color: '#FDE68A', fontSize: 10.5, marginTop: 2 }}>
-                            {(item.reasonsHi || []).join(' • ')}
-                          </Text>
-                        </View>
-                        <View style={{ flexDirection: 'row', gap: 6 }}>
-                          <TouchableOpacity
-                            style={{ backgroundColor: '#16A34A', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8 }}
-                            disabled={kycBusyId[item.id]}
-                            onPress={() => void handleTriageKyc(item, 'APPROVED')}
-                          >
-                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>✅ Approve</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={{ backgroundColor: '#DC2626', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 8 }}
-                            disabled={kycBusyId[item.id]}
-                            onPress={() => void handleTriageKyc(item, 'REJECTED')}
-                          >
-                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>✕ Hold</Text>
-                          </TouchableOpacity>
-                        </View>
+          {(dailyReport?.kycTriage?.items || []).length === 0 ? (
+            <View style={styles.cardDark}>
+              <Text style={{ color: '#86EFAC', fontSize: 12.5, fontWeight: '800' }}>
+                ✅ अभी कोई भी पेंडिंग कारीगर / कंपनी / सप्लायर प्रतीक्षा में नहीं है।
+              </Text>
+            </View>
+          ) : (
+            (dailyReport?.kycTriage?.items || []).map((item: any) => {
+              const badgeColor =
+                item.recommendation === 'SAFE_TO_APPROVE'
+                  ? '#16A34A'
+                  : item.recommendation === 'HIGH_RISK_HOLD'
+                  ? '#DC2626'
+                  : '#D97706';
+              const badgeLabel =
+                item.recommendation === 'SAFE_TO_APPROVE'
+                  ? '🟢 सब सही (Allow करें)'
+                  : item.recommendation === 'HIGH_RISK_HOLD'
+                  ? '🔴 संदिग्ध (रोकें)'
+                  : '🟡 अधूरे दस्तावेज़';
+              return (
+                <View key={item.id} style={styles.itemRow}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>{item.name}</Text>
+                      <View style={{ backgroundColor: badgeColor, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                          {badgeLabel} • {item.score}/100
+                        </Text>
                       </View>
-                    );
-                  })
-                )}
-              </View>
-
-              {/* Discovered Business / Self-Upgrade Proposals */}
-              <View style={styles.boxDark}>
-                <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
-                  💡 {tr('खोजे गए नए फीचर व बिज़नेस अपग्रेड (1-Click PR बनाएं)', 'Discovered Features & Self-Upgrades', 'Self-Upgrade Ideas')}
-                </Text>
-                {(dailyReport.featureProposals || []).map((prop: any) => (
-                  <View key={prop.id} style={styles.triageRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>{prop.titleHi}</Text>
-                      <Text style={{ color: '#CBD5E1', fontSize: 11, marginTop: 2 }}>{prop.whyHi}</Text>
                     </View>
+                    <Text style={{ color: '#94A3B8', fontSize: 11.5, marginTop: 2 }}>
+                      {item.tradeOrShop} • 📞 {item.phone}
+                    </Text>
+                    <Text style={{ color: '#FDE68A', fontSize: 11, marginTop: 2 }}>
+                      {(item.reasonsHi || []).join(' • ')}
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
                     <TouchableOpacity
-                      style={{ backgroundColor: '#2563EB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
-                      onPress={() => {
-                        setSelectedPaths(prop.targetFiles || []);
-                        setInstruction(prop.agentInstruction);
-                        setSubMode('CODE');
-                        void handleRunCodeAgent(prop.agentInstruction, prop.targetFiles, 'CODE');
-                      }}
+                      style={{ backgroundColor: '#16A34A', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
+                      disabled={kycBusyId[item.id]}
+                      onPress={() => void handleTriageKyc(item, 'APPROVED')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>⚡ PR बनवाएं</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' }}>✅ Allow</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={{ backgroundColor: '#DC2626', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
+                      disabled={kycBusyId[item.id]}
+                      onPress={() => void handleTriageKyc(item, 'REJECTED')}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' }}>✕ रोकें</Text>
                     </TouchableOpacity>
                   </View>
-                ))}
-              </View>
-            </>
+                </View>
+              );
+            })
           )}
+
+          {/* Feature Ideas discovered from Live DB */}
+          <View style={styles.cardDark}>
+            <Text style={{ color: '#FDE68A', fontSize: 12.5, fontWeight: '900' }}>
+              💡 AI के खोजे नए सुधार व बिज़नेस आइडिया
+            </Text>
+            {(dailyReport?.featureProposals || []).map((prop: any) => (
+              <View key={prop.id} style={styles.itemRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>{prop.titleHi}</Text>
+                  <Text style={{ color: '#CBD5E1', fontSize: 11, marginTop: 2 }}>{prop.whyHi}</Text>
+                </View>
+                <TouchableOpacity
+                  style={{ backgroundColor: '#2563EB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
+                  onPress={() => {
+                    setSelectedPaths(prop.targetFiles || []);
+                    setActiveTab('CHAT');
+                    void handleSendUnified(prop.agentInstruction, undefined, 'CODE');
+                  }}
+                >
+                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>⚡ बनवाएँ</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
         </View>
       )}
 
-      {/* MODE 3: PR APPROVAL & MERGE CONTROL */}
-      {subMode === 'PRS' && (
+      {/* TAB 3: APPROVE WEBSITE UPDATES (PLAIN-HINDI PR APPROVAL) */}
+      {activeTab === 'UPDATES' && (
         <View style={{ gap: 10 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={styles.rowBetween}>
             <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
-              🔀 {tr('SETU Agent Pull Requests (केवल आपकी मंज़ूरी से Live)', 'Agent Pull Requests (Admin Controlled Merge)', 'Agent PR Approval Gate')}
+              🛠️ वेबसाइट बदलाव मंज़ूर करें (सिर्फ़ आपके क्लिक से Live)
             </Text>
-            <TouchableOpacity style={styles.presetChip} onPress={() => void loadPullRequests()}>
-              <Text style={styles.presetChipText}>🔄 Refresh</Text>
+            <TouchableOpacity style={styles.quickChip} onPress={() => void loadPullRequests()}>
+              <Text style={styles.quickChipText}>🔄 ताज़ा करें</Text>
             </TouchableOpacity>
           </View>
           {prsLoading ? (
             <ActivityIndicator color="#F59E0B" />
           ) : prs.length === 0 ? (
-            <View style={styles.boxDark}>
+            <View style={styles.cardDark}>
               <Text style={{ color: '#94A3B8', fontSize: 12 }}>
                 {agentCfg?.github?.configured
-                  ? tr('अभी कोई Agent PR नहीं है। Code Agent से नया फीचर या सुधार PR बनाएं।', 'No Agent PRs yet. Generate one from the Code Agent tab.', 'Abhi koi Agent PR nahi hai.')
-                  : tr('PR देखने के लिए पहले "🔑 Agent Keys" में GitHub Token जोड़ें।', 'Connect GitHub Token in Agent Keys first.', 'Pehle GitHub Token set karein.')}
+                  ? 'अभी कोई नया बदलाव प्रतीक्षा में नहीं है। चैट में AI से कोई भी बदलाव बनवाएं।'
+                  : 'पहले "⚙️ बैकअप व लैपटॉप AI" टैब में GitHub Token जोड़ें ताकि बदलाव सुरक्षित प्रीव्यू हो सकें।'}
               </Text>
             </View>
           ) : (
             prs.map((pr) => (
-              <View key={pr.number} style={styles.triageRow}>
+              <View key={pr.number} style={styles.itemRow}>
                 <View style={{ flex: 1, gap: 3 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
@@ -750,12 +1119,13 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                         borderRadius: 5,
                       }}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>{String(pr.state).toUpperCase()}</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                        {pr.state === 'open' ? 'इंतज़ार में' : pr.state === 'merged' ? 'लाइव हो गया' : 'बंद'}
+                      </Text>
                     </View>
                   </View>
-                  <Text style={{ color: '#94A3B8', fontSize: 10.5 }}>Branch: {pr.branch}</Text>
                   <TouchableOpacity onPress={() => void Linking.openURL(pr.url)}>
-                    <Text style={{ color: '#93C5FD', fontSize: 11, fontWeight: '800' }}>🔗 GitHub पर Preview / Diff देखें →</Text>
+                    <Text style={{ color: '#93C5FD', fontSize: 11, fontWeight: '800' }}>🔗 पूरा बदलाव देखें (GitHub) →</Text>
                   </TouchableOpacity>
                 </View>
                 {pr.state === 'open' && (
@@ -765,14 +1135,14 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                       disabled={prActionBusy[pr.number]}
                       onPress={() => handlePrDecision(pr.number, 'MERGE')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✅ Merge Live</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✅ लाइव करें</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}
                       disabled={prActionBusy[pr.number]}
                       onPress={() => handlePrDecision(pr.number, 'CLOSE')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✕ Close</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✕ रद्द</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -782,49 +1152,85 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
         </View>
       )}
 
-      {/* MODE 4: GITHUB & MULTI-PROVIDER FREE AI KEYS */}
-      {subMode === 'CONFIG' && (
-        <View style={styles.boxDark}>
-          <Text style={{ color: '#FDE68A', fontSize: 13, fontWeight: '900' }}>
-            🔑 {tr('फ्री Multi-AI व GitHub PR कंट्रोल सेटिंग्स (AES-256 Encrypted)', 'Free Multi-AI & GitHub Settings (Encrypted on Server)', 'Free Multi-AI & GitHub Settings')}
-          </Text>
-          <Text style={{ color: '#94A3B8', fontSize: 11, marginBottom: 6 }}>
-            {tr(
-              'सक्रिय: ',
-              'Active: ',
-              'Active: '
-            )}
-            Gemini {agentCfg?.providers?.geminiConfigured ? '✅' : '⚪'} • GitHub Models {agentCfg?.providers?.githubModelsActive ? '✅' : '⚪'} • Groq {agentCfg?.providers?.groqConfigured ? '✅' : '⚪'} • Cerebras {agentCfg?.providers?.cerebrasConfigured ? '✅' : '⚪'} • OpenRouter {agentCfg?.providers?.openRouterConfigured ? '✅' : '⚪'}
-          </Text>
-
-          <Text style={styles.labelLight}>GitHub Repository (owner/repo):</Text>
-          <TextInput style={styles.inputDark} value={githubRepoInput} onChangeText={setGithubRepoInput} placeholder="Ankit1745/SETU" placeholderTextColor="#64748B" />
-
-          <Text style={styles.labelLight}>Base Branch:</Text>
-          <TextInput style={styles.inputDark} value={baseBranchInput} onChangeText={setBaseBranchInput} placeholder="main" placeholderTextColor="#64748B" />
-
-          <Text style={styles.labelLight}>
-            GitHub Token ({agentCfg?.github?.configured ? `सेव्ड: ${agentCfg.github.tokenHint}` : 'सेट नहीं — Repo PR + GitHub Models के लिए'}):
-          </Text>
-          <TextInput style={styles.inputDark} secureTextEntry value={githubTokenInput} onChangeText={setGithubTokenInput} placeholder="ghp_... (नया टोकन बदलना हो तभी डालें)" placeholderTextColor="#64748B" />
-
-          <Text style={styles.labelLight}>Gemini Free Key ({agentCfg?.providers?.geminiConfigured ? agentCfg.providers.geminiHint : 'Optional'}):</Text>
-          <TextInput style={styles.inputDark} secureTextEntry value={geminiKeyInput} onChangeText={setGeminiKeyInput} placeholder="AIza..." placeholderTextColor="#64748B" />
-
-          <Text style={styles.labelLight}>Groq Free Key ({agentCfg?.providers?.groqConfigured ? agentCfg.providers.groqHint : 'Optional'}):</Text>
-          <TextInput style={styles.inputDark} secureTextEntry value={groqKeyInput} onChangeText={setGroqKeyInput} placeholder="gsk_..." placeholderTextColor="#64748B" />
-
-          <Text style={styles.labelLight}>OpenRouter Free Key ({agentCfg?.providers?.openRouterConfigured ? agentCfg.providers.openRouterHint : 'Optional'}):</Text>
-          <TextInput style={styles.inputDark} secureTextEntry value={openRouterKeyInput} onChangeText={setOpenRouterKeyInput} placeholder="sk-or-v1-..." placeholderTextColor="#64748B" />
-
-          <Text style={styles.labelLight}>Cerebras Free Key ({agentCfg?.providers?.cerebrasConfigured ? agentCfg.providers.cerebrasHint : 'Optional'}):</Text>
-          <TextInput style={styles.inputDark} secureTextEntry value={cerebrasKeyInput} onChangeText={setCerebrasKeyInput} placeholder="csk-..." placeholderTextColor="#64748B" />
-
-          <TouchableOpacity style={styles.primaryGoldBtn} onPress={handleSaveConfig} disabled={savingCfg}>
-            <Text style={styles.primaryGoldText}>
-              {savingCfg ? tr('एन्क्रिप्ट हो रहा है...', 'Encrypting...', 'Saving...') : `🔐 ${tr('एन्क्रिप्टेड सेव करें', 'Save Encrypted Keys', 'Save Keys')}`}
+      {/* TAB 4: BACKUP, LAPTOP OFFLINE AI (8 GB i3 GUIDE), KEYS & SECURITY HISTORY */}
+      {activeTab === 'SYSTEM' && (
+        <View style={{ gap: 10 }}>
+          {/* 1-Click Safe Database Backup */}
+          <View style={styles.cardDark}>
+            <Text style={{ color: '#86EFAC', fontSize: 13, fontWeight: '900' }}>
+              📥 1-क्लिक डेटाबेस सुरक्षित बैकअप (₹0 Survival Backup)
             </Text>
-          </TouchableOpacity>
+            <Text style={{ color: '#CBD5E1', fontSize: 11.5 }}>
+              लैपटॉप खराब होने या डेटा रिस्टोर करने के लिए सभी यूज़र, कारीगर, सप्लायर, सामग्री व KYC का सुरक्षित JSON बैकअप डाउनलोड करें।
+            </Text>
+            <TouchableOpacity style={styles.greenBtn} onPress={handleDownloadBackup} disabled={backupDownloading}>
+              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+                {backupDownloading ? 'बैकअप बन रहा है...' : '📥 पूरा सिस्टम बैकअप डाउनलोड करें (.json)'}
+              </Text>
+            </TouchableOpacity>
+            {Boolean(backupPreview) && (
+              <ScrollView style={{ maxHeight: 120 }} nestedScrollEnabled>
+                <Text style={styles.monoText}>{backupPreview}</Text>
+              </ScrollView>
+            )}
+          </View>
+
+          {/* Hardware-Adaptive 8 GB Laptop Ollama Box */}
+          <View style={styles.cardDark}>
+            <Text style={{ color: '#FDE68A', fontSize: 13, fontWeight: '900' }}>
+              💻 आपके लैपटॉप (Core i3-1220P • 8 GB RAM) के लिए ऑफ़लाइन AI
+            </Text>
+            <Text style={{ color: '#CBD5E1', fontSize: 11.5, lineHeight: 17 }}>
+              • स्थिति: {hw?.environmentLabelHi || 'सर्वर जाँच उपलब्ध'}
+              {'\n'}• इस लैपटॉप के लिए सुरक्षित मॉडल: <Text style={{ fontWeight: '900', color: '#86EFAC' }}>{hw?.recommendedLaptopModel || 'qwen2.5-coder:1.5b'}</Text> (~1.3 GB RAM — 8 GB सिस्टम कभी हैंग नहीं होगा)।
+              {'\n'}• लैपटॉप पर लोकल सेटअप करने के लिए प्रोजेक्ट में <Text style={{ fontWeight: '900', color: '#93C5FD' }}>scripts/setup-local-ai-laptop.ps1</Text> चलाएं।
+            </Text>
+          </View>
+
+          {/* GitHub & Free AI API Keys (Encrypted) */}
+          <View style={styles.cardDark}>
+            <Text style={{ color: '#FDE68A', fontSize: 13, fontWeight: '900' }}>
+              🔑 GitHub, Free Cloud AI व Local Ollama सेटिंग्स
+            </Text>
+            <Text style={{ color: '#94A3B8', fontSize: 11 }}>
+              सक्रिय: Gemini {agentCfg?.providers?.geminiConfigured ? '✅' : '⚪'} • GitHub Models {agentCfg?.providers?.githubModelsActive ? '✅' : '⚪'} • Groq {agentCfg?.providers?.groqConfigured ? '✅' : '⚪'} • OpenRouter {agentCfg?.providers?.openRouterConfigured ? '✅' : '⚪'} • Local Ollama {agentCfg?.providers?.localOllamaConfigured ? '✅' : '⚪'}
+            </Text>
+            <Text style={styles.labelLight}>GitHub Repo (owner/repo) व Branch:</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TextInput style={[styles.inputDark, { flex: 1.5 }]} value={githubRepoInput} onChangeText={setGithubRepoInput} placeholder="Ankit1745/SETU" placeholderTextColor="#64748B" />
+              <TextInput style={[styles.inputDark, { flex: 0.7 }]} value={baseBranchInput} onChangeText={setBaseBranchInput} placeholder="main" placeholderTextColor="#64748B" />
+            </View>
+            <TextInput style={styles.inputDark} secureTextEntry value={githubTokenInput} onChangeText={setGithubTokenInput} placeholder={`GitHub Token (${agentCfg?.github?.configured ? agentCfg.github.tokenHint : 'ghp_...'})`} placeholderTextColor="#64748B" />
+            <TextInput style={styles.inputDark} secureTextEntry value={geminiKeyInput} onChangeText={setGeminiKeyInput} placeholder="Gemini Free Key (Optional: AIza...)" placeholderTextColor="#64748B" />
+            <TextInput style={styles.inputDark} secureTextEntry value={groqKeyInput} onChangeText={setGroqKeyInput} placeholder="Groq Free Key (Optional: gsk_...)" placeholderTextColor="#64748B" />
+            <TextInput style={styles.inputDark} secureTextEntry value={openRouterKeyInput} onChangeText={setOpenRouterKeyInput} placeholder="OpenRouter Free Key (Optional: sk-or-v1-...)" placeholderTextColor="#64748B" />
+            <Text style={styles.labelLight}>Local Laptop Ollama URL व Model (सिर्फ़ ऑफ़लाइन / टनल के लिए):</Text>
+            <View style={{ flexDirection: 'row', gap: 6 }}>
+              <TextInput style={[styles.inputDark, { flex: 1.3 }]} value={localOllamaUrlInput} onChangeText={setLocalOllamaUrlInput} placeholder="http://127.0.0.1:11434" placeholderTextColor="#64748B" />
+              <TextInput style={[styles.inputDark, { flex: 1 }]} value={localOllamaModelInput} onChangeText={setLocalOllamaModelInput} placeholder="qwen2.5-coder:1.5b" placeholderTextColor="#64748B" />
+            </View>
+            <TouchableOpacity style={styles.goldBtnSmall} onPress={handleSaveConfig} disabled={savingCfg}>
+              <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12.5 }}>
+                {savingCfg ? 'सेव हो रहा...' : '🔐 सुरक्षित सेव करें'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Master Security & Activity Log */}
+          <View style={styles.cardDark}>
+            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+              📜 मास्टर ऑडिट व सुरक्षा लॉग ({auditLogs.length})
+            </Text>
+            {auditLogs.length === 0 ? (
+              <Text style={{ color: '#94A3B8', fontSize: 11 }}>अभी कोई हालिया एडमिन एक्शन लॉग नहीं है।</Text>
+            ) : (
+              auditLogs.slice(0, 8).map((lg, idx) => (
+                <Text key={idx} style={{ color: '#CBD5E1', fontSize: 11 }}>
+                  • [{lg.action}] {lg.targetType || 'SYSTEM'} — {lg.createdAt ? new Date(lg.createdAt).toLocaleString('en-IN') : ''}
+                </Text>
+              ))
+            )}
+          </View>
         </View>
       )}
     </View>
@@ -832,97 +1238,276 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
 };
 
 const styles = StyleSheet.create({
-  wrap: {
-    marginTop: 14,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(245, 158, 11, 0.3)',
+  consoleCard: {
+    backgroundColor: '#0F172A',
+    borderRadius: 18,
+    padding: 14,
+    borderWidth: 1.5,
+    borderColor: '#F59E0B',
   },
-  bannerRow: {
+  topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 8,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.1)',
   },
-  bannerTitle: {
-    color: '#FDE68A',
-    fontSize: 13.5,
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  titleText: {
+    color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '900',
   },
-  bannerSub: {
+  subText: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 10.5,
     marginTop: 2,
-    lineHeight: 16,
   },
-  ghReadyPill: {
-    backgroundColor: 'rgba(22,163,74,0.2)',
-    borderWidth: 1,
-    borderColor: '#22C55E',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: 99,
   },
-  ghReadyText: {
-    color: '#86EFAC',
-    fontSize: 10.5,
+  dot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  topPillBtn: {
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 99,
+  },
+  killAlertBanner: {
+    backgroundColor: '#7F1D1D',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 8,
+  },
+  mainTabBtn: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    minHeight: 40,
+    justifyContent: 'center',
+  },
+  mainTabBtnActive: {
+    backgroundColor: '#F59E0B',
+    borderColor: '#F59E0B',
+  },
+  mainTabText: {
+    color: '#CBD5E1',
+    fontSize: 12,
     fontWeight: '800',
   },
-  ghSetupPill: {
-    backgroundColor: '#7C2D12',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 99,
-  },
-  ghSetupText: {
-    color: '#FDE68A',
-    fontSize: 11,
+  mainTabTextActive: {
+    color: '#0F172A',
     fontWeight: '900',
   },
-  subTabBtn: {
+  quickChip: {
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#334155',
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 99,
   },
-  subTabBtnActive: {
-    backgroundColor: '#F59E0B',
-    borderColor: '#F59E0B',
-  },
-  subTabText: {
-    color: '#CBD5E1',
+  quickChipText: {
+    color: '#FDE68A',
     fontSize: 11.5,
     fontWeight: '800',
   },
-  subTabTextActive: {
-    color: '#0F172A',
-    fontWeight: '900',
+  userBubble: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#2563EB',
+    padding: 10,
+    borderRadius: 12,
+    maxWidth: '86%',
   },
-  presetChip: {
+  botBubble: {
+    alignSelf: 'flex-start',
     backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.25)',
+    padding: 12,
+    borderRadius: 12,
+    width: '100%',
+  },
+  botText: {
+    color: '#F1F5F9',
+    fontSize: 12.5,
+    lineHeight: 19,
+  },
+  scoreBadge: {
+    backgroundColor: 'rgba(34, 197, 94, 0.2)',
+    borderWidth: 1,
+    borderColor: '#22C55E',
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  inlineActionBtn: {
+    backgroundColor: '#F59E0B',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  patchWrap: {
+    marginTop: 8,
+    padding: 9,
+    borderRadius: 10,
+    backgroundColor: '#0B1120',
+    borderWidth: 1,
+    borderColor: '#334155',
+    gap: 8,
+  },
+  codePreviewBox: {
+    backgroundColor: '#0F172A',
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#334155',
+  },
+  monoText: {
+    color: '#E2E8F0',
+    fontSize: 10.5,
+    fontFamily: 'monospace',
+    lineHeight: 15,
+  },
+  drawerBox: {
+    backgroundColor: '#0B1120',
+    borderWidth: 1,
+    borderColor: '#475569',
+    borderRadius: 12,
+    padding: 10,
+    gap: 7,
+  },
+  popupMenu: {
+    backgroundColor: '#0B1120',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    borderRadius: 12,
+    padding: 4,
+    gap: 2,
+  },
+  popupRow: {
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  popupText: {
+    color: '#F8FAFC',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  composerShell: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    borderRadius: 16,
+    padding: 10,
+    gap: 8,
+  },
+  composerInput: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    minHeight: 40,
+    maxHeight: 110,
+    textAlignVertical: 'top',
+  },
+  composerToolRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  plusBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#0F172A',
+    borderWidth: 1,
+    borderColor: '#475569',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: '#0F172A',
     borderWidth: 1,
     borderColor: '#475569',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 99,
   },
-  presetChipText: {
-    color: '#FDE68A',
-    fontSize: 11,
-    fontWeight: '800',
+  sendBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F59E0B',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  boxDark: {
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  cardDark: {
     backgroundColor: '#0B1120',
     borderWidth: 1,
     borderColor: '#334155',
     borderRadius: 12,
-    padding: 10,
+    padding: 11,
     gap: 7,
+  },
+  itemRow: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#334155',
+    borderRadius: 11,
+    padding: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  fileChip: {
+    backgroundColor: '#1E293B',
+    borderWidth: 1,
+    borderColor: '#475569',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  fileChipActive: {
+    backgroundColor: '#FACC15',
+    borderColor: '#FACC15',
   },
   labelLight: {
     color: '#CBD5E1',
@@ -939,77 +1524,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
   },
-  fileChip: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#475569',
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  fileChipActive: {
-    backgroundColor: '#FACC15',
-    borderColor: '#FACC15',
-  },
-  fileChipText: {
-    color: '#E2E8F0',
-    fontSize: 10.5,
-    fontWeight: '700',
-  },
-  monoPreview: {
-    color: '#E2E8F0',
-    fontSize: 10.5,
-    fontFamily: 'monospace',
-    lineHeight: 15,
-  },
-  primaryGoldBtn: {
+  goldBtnSmall: {
     backgroundColor: '#F59E0B',
-    borderRadius: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  primaryGoldText: {
-    color: '#0F172A',
-    fontSize: 12.5,
-    fontWeight: '900',
-  },
-  primaryGreenBtn: {
-    backgroundColor: '#16A34A',
-    borderRadius: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  proposalCard: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  diffBox: {
-    backgroundColor: '#0F172A',
-    borderWidth: 1,
-    borderColor: '#334155',
     borderRadius: 9,
-    padding: 9,
-  },
-  triageRow: {
-    backgroundColor: '#1E293B',
-    borderWidth: 1,
-    borderColor: '#334155',
-    borderRadius: 10,
-    padding: 10,
-    flexDirection: 'row',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
+    justifyContent: 'center',
+  },
+  greenBtn: {
+    backgroundColor: '#16A34A',
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
