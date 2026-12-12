@@ -173,8 +173,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const activeStepRef = useRef<number>(10);
   const totalStepsRef = useRef<number>(10);
   const isNightRef = useRef<boolean>(false);
-  const orbitYawRef = useRef<number>(0.62);
-  const orbitPitchRef = useRef<number>(0.42);
+  const orbitYawRef = useRef<number>(0.72);
+  const orbitPitchRef = useRef<number>(0.54);
   const audioCtxRef = useRef<any>(null);
   const activeAudioElRef = useRef<any>(null);
   const narrationSeqRef = useRef<number>(0);
@@ -298,6 +298,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           setTimelineSec(0.2);
           setActiveStepView(1);
           setIsPlaying(true);
+          orbitYawRef.current = 0.72;
+          orbitPitchRef.current = 0.54;
           const obsNote = res.blueprint.spaceCalculation?.summaryHi || res.blueprint.photoObservation || '';
           const speakLine =
             (res.blueprint.photoObservation ? `${res.blueprint.photoObservation} ` : `${obsNote} `) +
@@ -663,16 +665,40 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         sun.intensity = night ? 0.35 : 1.45;
         warmLight1.intensity = night ? 3.5 : 0.45;
 
+        if (isPlayingRef.current && !dragging) {
+          if (blueprint?.mode === 'plot_to_home') {
+            orbitYawRef.current += dt * 0.24;
+          } else {
+            // Smooth cutaway front-right sweep (0.32..1.24 rad) so existing walls frame the room without blocking view
+            const sway = 0.78 + Math.sin(timelineRef.current * 0.22) * 0.44;
+            orbitYawRef.current += (sway - orbitYawRef.current) * Math.min(1, dt * 3.5);
+          }
+        }
+        const radius = Math.max(20, maxSpan * 1.54);
+        const camX = Math.cos(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
+        const camY = Math.max(5.5, radius * Math.sin(orbitPitchRef.current));
+        const camZ = Math.sin(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
+        camera.position.set(camX, camY, camZ);
+        camera.lookAt(0, 3.2, 0);
+
+        const isPlotView = blueprint?.mode === 'plot_to_home';
         const orderedStepNums = Object.keys(stepGroups).map(Number).sort((a, b) => a - b);
         orderedStepNums.forEach((stepNum) => {
           const list = stepGroups[stepNum] || [];
           const baseStart = getStudioStepStartSec(stepNum);
           list.forEach((grp) => {
             const isLockedShell = Boolean(grp.userData.locked || stepNum === 1);
+            const itType = grp.userData.itemType;
+            const cutawayHidden =
+              !isPlotView &&
+              ((itType === 'wall_left' && camX < -1.5) ||
+                (itType === 'wall_right' && camX > 1.5) ||
+                (itType === 'wall_back' && camZ < -1.5));
             const thresholdT = isPlayingRef.current ? baseStart + (grp.userData.staggerDelay || 0) : 0;
             const visibleNow =
-              isLockedShell ||
-              (stepNum <= curStepLimit && (!isPlayingRef.current || timelineRef.current >= thresholdT || stepNum < curStepLimit));
+              !cutawayHidden &&
+              (isLockedShell ||
+                (stepNum <= curStepLimit && (!isPlayingRef.current || timelineRef.current >= thresholdT || stepNum < curStepLimit)));
             grp.visible = visibleNow;
             if (visibleNow) {
               if (isLockedShell) {
@@ -680,22 +706,18 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               } else {
                 grp.position.y += (grp.userData.targetY - grp.position.y) * 0.22;
               }
+              if (itType === 'cove_light') {
+                grp.traverse((child: any) => {
+                  if (child.isMesh && child.material && typeof child.material.emissiveIntensity === 'number') {
+                    child.material.emissiveIntensity = night ? 2.2 : 0.85;
+                  }
+                });
+              }
             } else {
               grp.position.y = grp.userData.targetY + 5.5;
             }
           });
         });
-
-        if (isPlayingRef.current && !dragging) {
-          orbitYawRef.current += dt * 0.28;
-        }
-        const radius = Math.max(18, maxSpan * 1.38);
-        camera.position.set(
-          Math.cos(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42),
-          Math.max(4.5, radius * Math.sin(orbitPitchRef.current)),
-          Math.sin(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42)
-        );
-        camera.lookAt(0, 3.8, 0);
 
         renderer.render(scene, camera);
         animId = requestAnimationFrame(renderLoop);
