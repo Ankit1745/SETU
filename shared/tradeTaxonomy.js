@@ -52,7 +52,7 @@ function isObservationOnlyRequest(text = '') {
   const q = normalizeSpellingVariants(text).toLowerCase();
   if (!q) return false;
   const asksToDescribe = /(?:describe|description|what is in|what do you see|observe|observation|summary only|just describe|first describe|explain what|बताओ क्या है|क्या दिख रहा|कहाँ क्या है|फोटो समझ|सिर्फ विवरण|सिर्फ बताओ क्या दिख)/i.test(q);
-  const asksToBuildOrEdit = /(?:build|make|create|design|edit|add\s+(?:a|an|the)?|put\s+(?:a|an|the)?|install|change\s+(?:color|colour|door|doors|finish|design)|make\s+(?:it|the|doors)|banwana|banwao|banao|lagao|laga\s*do|badlo|डिज़ाइन बना|मॉडल दिखा|लगाना है|बनाना है|रंग बदल|कलर बदल|एडिट)/i.test(q);
+  const asksToBuildOrEdit = /(?:build|make|create|design|edit|add\s+(?:a|an|the)?|put\s+(?:a|an|the)?|install|paint|remodel|makeover|update\s+(?:this|the)?\s*photo|change\s+(?:color|colour|door|doors|finish|design|tiles|paint|floor)|make\s+(?:it|the|doors)|banwana|banwao|banao|bana\s*do|bna\s*do|lagao|laga\s*do|lgado|lagwa\s*do|rakh\s*do|saja\s*do|badlo|badal\s*do|paint\s*kar|डिज़ाइन बना|डिजाइन बना|मॉडल दिखा|लगाना है|बनाना है|बना दो|लगा दो|रख दो|सजा दो|बदल दो|पेंट कर|रंग बदल|कलर बदल|एडिट)/i.test(q);
   return asksToDescribe && !asksToBuildOrEdit;
 }
 
@@ -70,14 +70,17 @@ function wantsExplicitVisualPreview(text = '', options = {}) {
   if (isObservationOnlyRequest(q)) return false;
 
   // Never trigger image gen for rate/cost/quote/listing/repair/diagnostic questions unless image generation is explicitly requested
-  const forcePhotoGen = /(?:photo बना|इमेज बना|preview बना|generate image|image makeover|makeover photo|edit photo|in photo.*change|बनाकर दिखाओ)/i.test(q);
-  const pureRateOrInfo = /(?:how much|kitna\s+(?:kharcha|paisa|rate|charge|cost)|rate\s+(?:batao|list|kya)|cost\s+of|कितना\s+खर्च|रेट\s+क्या|भाव\s+बताओ|quotation\s+do|कोटेशन\s+दो|3-टाइप\s+कोटेशन|बजट\s+में|only\s+karigar|keval\s+karigar|find\s+(?:pro|contractor|plumber|carpenter|electrician)|मिस्त्री\s+दिखाओ|ठेकेदार\s+दिखाओ|सप्लायर\s+दिखाओ|undo|redo|पिछला\s+दिखाओ|क्या\s+दिक्कत|check\s+karo|diagnos)/i.test(q);
+  const forcePhotoGen = /(?:photo बना|फोटो बना|इमेज बना|preview बना|फोटो अपडेट|फोटो एडिट|photo\s*(?:update|edit|makeover)|generate image|image makeover|makeover photo|edit photo|in photo.*change|बनाकर दिखाओ|लगाकर दिखाओ|जैसा बना|aisa bana|bna do|bana do|laga do|saja do|badal do|बना दो|लगा दो|रख दो|सजा दो|बदल दो)/i.test(q);
+  const pureRateOrInfo = /(?:how much|kitna\s+(?:kharcha|paisa|rate|charge|cost)|rate\s+(?:batao|list|kya)|cost\s+of|कितना\s+खर्च|रेट\s+क्या|भाव\s+बताओ|quotation\s+do|कोटेशन\s+दो|3-टाइप\s+कोटेशन|बजट\s+में|only\s+karigar|keval\s+karigar|find\s+(?:pro|contractor|plumber|carpenter|electrician)|मिस्त्री\s+दिखाओ|ठेकेदार\s+दिखाओ|सप्लायर\s+दिखाओ|undo|redo|पिछला\s+दिखाओ|क्या\s+दिक्कत|check\s+karo|diagnos|repair|रिपेयर|ठीक कराना)/i.test(q);
   if (pureRateOrInfo && !forcePhotoGen) return false;
 
-  const explicitVisualCue = /(?:डिज़ाइन बना|डिजाइन बना|मॉडल बना|मॉडल दिखा|प्रीव्यू दिखा|तस्वीर बना|नक्शा बना|3d\s*मॉडल|3d\s*video|generate\s+design|show\s+model|design\s+model|render|preview|makeover|sketch|look\s+dikhao|kaisa\s+dikhega|कैसा\s+दिखेगा|फोटो\s+में|in\s+photo|edit\s+photo|put\s+(?:a|an|the)|add\s+(?:a|an|the)?\s*(?:cabinet|wardrobe|bed|kitchen|shelf|tv|unit|mandir|island|tiles)|install\s+(?:a|an|the)|rebuild\s+my\s+design|बनाकर\s+दिखाओ|लगाकर\s+दिखाओ|रंग\s+बदल|कलर\s+बदल)/i.test(q);
+  const explicitVisualCue = /(?:डिज़ाइन बना|डिजाइन बना|मॉडल बना|मॉडल दिखा|प्रीव्यू दिखा|तस्वीर बना|फोटो बना|फोटो अपडेट|फोटो एडिट|नक्शा बना|3d\s*मॉडल|3d\s*video|generate\s+design|show\s+model|design\s+model|render|preview|makeover|remodel|sketch|new\s+look|नया\s+लुक|look\s+dikhao|kaisa\s+dikhega|कैसा\s+दिखेगा|फोटो\s+में|इस\s*फोटो|इसमें|in\s+photo|edit\s+(?:this\s+)?photo|update\s+(?:this\s+)?photo|put\s+(?:a|an|the)|add\s+(?:a|an|the)?\s*(?:cabinet|wardrobe|bed|kitchen|shelf|tv|unit|mandir|island|tiles|sofa|curtain|lighting|ceiling|paint|mirror|ac)|install\s+(?:a|an|the)|paint\s+(?:the|this)|rebuild\s+my\s+design|बनाकर\s+दिखाओ|लगाकर\s+दिखाओ|करके\s+दिखाओ|जैसा\s+बना|बना\s*दो|लगा\s*दो|लगवा\s*दो|रख\s*दो|सजा\s*दो|बदल\s*दो|पेंट\s*कर|टाइल\s*लगा|रंग\s*(?:बदल|कर)|कलर\s*(?:बदल|कर)|bana\s*do|bna\s*do|banao|laga\s*do|lagwa\s*do|rakh\s*do|saja\s*do|badal\s*do|karke\s*dikhao|aisa\s*bana|paint\s*kar|tiles\s*laga)/i.test(q);
 
   if (explicitVisualCue) return true;
   if ((hasNewPhoto || hasActivePhoto) && isColorOrFinishOnlyEdit(q)) return true;
+  if ((hasNewPhoto || hasActivePhoto) && /(?:build|make|design|install|add|change|transform|renovate|remodel|decorate|update|custom)/i.test(q) && !pureRateOrInfo) {
+    return true;
+  }
   return false;
 }
 

@@ -24,6 +24,13 @@ import {
   speakSetuVoice,
   stopSetuVoicePlayback,
 } from '../utils/setuVoice';
+import {
+  buildRealisticStudioItemMesh,
+  getStudioActiveStepAtTime,
+  getStudioSeekTimeForStep,
+  getStudioStepStartSec,
+  getStudioTotalDurationSec,
+} from './studio3DMeshFactory';
 
 interface Setu3DVideoStudioModalProps {
   visible: boolean;
@@ -145,8 +152,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   // Playback & Interactive Step state
   const [isNightMode, setIsNightMode] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [activeStepView, setActiveStepView] = useState<number>(4); // 1..4
-  const [timelineSec, setTimelineSec] = useState(22);
+  const [activeStepView, setActiveStepView] = useState<number>(10); // 1..totalSteps (dynamic 10-14)
+  const [timelineSec, setTimelineSec] = useState(26);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isExportingVideo, setIsExportingVideo] = useState(false);
   const [exportProgressPct, setExportProgressPct] = useState(0);
@@ -161,9 +168,10 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const fallbackCanvasRef = useRef<any>(null);
   const photoImgRef = useRef<any>(null);
   const threeStateRef = useRef<any>(null);
-  const timelineRef = useRef<number>(22);
+  const timelineRef = useRef<number>(26);
   const isPlayingRef = useRef<boolean>(true);
-  const activeStepRef = useRef<number>(4);
+  const activeStepRef = useRef<number>(10);
+  const totalStepsRef = useRef<number>(10);
   const isNightRef = useRef<boolean>(false);
   const orbitYawRef = useRef<number>(0.62);
   const orbitPitchRef = useRef<number>(0.42);
@@ -171,8 +179,13 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const activeAudioElRef = useRef<any>(null);
   const narrationSeqRef = useRef<number>(0);
 
-  const widthFt = Math.max(8, Math.min(80, Math.round((Number(widthInput) || 12) * (unitMode === 'm' ? 3.28084 : 1))));
-  const lengthFt = Math.max(8, Math.min(100, Math.round((Number(lengthInput) || 14) * (unitMode === 'm' ? 3.28084 : 1))));
+  const widthFt = Math.max(6, Math.min(80, Math.round((Number(widthInput) || 12) * (unitMode === 'm' ? 3.28084 : 1))));
+  const lengthFt = Math.max(6, Math.min(120, Math.round((Number(lengthInput) || 14) * (unitMode === 'm' ? 3.28084 : 1))));
+  const totalStepsCount = Math.max(4, Math.min(14, (blueprint?.buildSteps || []).length || 10));
+
+  useEffect(() => {
+    totalStepsRef.current = totalStepsCount;
+  }, [totalStepsCount]);
 
   useEffect(() => {
     isPlayingRef.current = isPlaying;
@@ -257,6 +270,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         mode: imgToSend ? 'room_interior' : mode,
         widthFt,
         lengthFt,
+        lockDimensions: sourceMode === 'size',
         facing,
         floors,
         frontShops,
@@ -274,16 +288,19 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         setBlueprint(res.blueprint);
         setPhotoMatchedFlag(Boolean(res.photoMatched));
         setEngineBadge(res.engine || 'SETU Vision 3D');
-        if (res.blueprint?.dimensions?.widthFt) setWidthInput(String(res.blueprint.dimensions.widthFt));
-        if (res.blueprint?.dimensions?.lengthFt) setLengthInput(String(res.blueprint.dimensions.lengthFt));
+        if (sourceMode !== 'size') {
+          if (res.blueprint?.dimensions?.widthFt) setWidthInput(String(res.blueprint.dimensions.widthFt));
+          if (res.blueprint?.dimensions?.lengthFt) setLengthInput(String(res.blueprint.dimensions.lengthFt));
+        }
 
         if (shouldPlay) {
           timelineRef.current = 0.2;
           setTimelineSec(0.2);
           setActiveStepView(1);
           setIsPlaying(true);
+          const obsNote = res.blueprint.spaceCalculation?.summaryHi || res.blueprint.photoObservation || '';
           const speakLine =
-            (res.blueprint.photoObservation ? `${res.blueprint.photoObservation} ` : '') +
+            (res.blueprint.photoObservation ? `${res.blueprint.photoObservation} ` : `${obsNote} `) +
             (res.blueprint.narrationScript?.full || '');
           if (speakLine.trim()) void playNarrationForScript(speakLine.trim());
         }
@@ -298,7 +315,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       setIsGenerating(false);
     }
   }, [
-    sitePhotoUri, userGoalText, mode, widthFt, lengthFt, facing, floors, frontShops,
+    sitePhotoUri, userGoalText, mode, sourceMode, widthFt, lengthFt, facing, floors, frontShops,
     hasGarden, hasParking, roomType, style, language, currentLocation, playNarrationForScript,
   ]);
 
@@ -532,139 +549,44 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       grid.position.y = -0.01;
       scene.add(grid);
 
-      const makeMat = (kind: string, hex: string) => {
-        const col = new THREE.Color(hex || '#CBD5E1');
-        if (kind === 'window' || kind === 'glass_shelf') {
-          return new THREE.MeshPhysicalMaterial({
-            color: col,
-            transparent: true,
-            opacity: 0.48,
-            roughness: 0.08,
-            metalness: 0.15,
-            reflectivity: 0.9,
-          });
-        }
-        if (kind === 'cove_light') {
-          return new THREE.MeshStandardMaterial({
-            color: 0xfef08a,
-            emissive: 0xf59e0b,
-            emissiveIntensity: 1.9,
-            roughness: 0.2,
-          });
-        }
-        if (kind === 'floor') {
-          return new THREE.MeshStandardMaterial({ map: tileTex, color: col, roughness: 0.22, metalness: 0.06 });
-        }
-        if (['wardrobe', 'cabinet_base', 'cabinet_upper', 'bed', 'tv_unit', 'staircase', 'dining_table'].includes(kind)) {
-          return new THREE.MeshStandardMaterial({ map: woodTex, color: col, roughness: 0.42, metalness: 0.08 });
-        }
-        if (kind === 'sofa') {
-          return new THREE.MeshStandardMaterial({ map: fabricTex, color: col, roughness: 0.85 });
-        }
-        if (kind === 'shop_shutter' || kind === 'column' || kind === 'roof_slab') {
-          return new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.25 });
-        }
-        return new THREE.MeshStandardMaterial({ map: plasterTex, color: col, roughness: 0.68 });
-      };
-
-      const stepGroups: Record<number, any[]> = { 1: [], 2: [], 3: [], 4: [] };
+      const maxStepsInData = Math.max(
+        totalStepsRef.current || 10,
+        Array.isArray(blueprint?.buildSteps) ? blueprint.buildSteps.length : 10
+      );
+      const stepGroups: Record<number, any[]> = {};
+      for (let st = 1; st <= maxStepsInData; st += 1) {
+        stepGroups[st] = [];
+      }
       const sceneList = Array.isArray(blueprint?.sceneItems3D) && blueprint.sceneItems3D.length > 0
         ? blueprint.sceneItems3D
         : [
-            { type: 'floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#F1F5F9', step: 1 },
-            { type: 'wall_back', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: 10, d: 0.7, colorHex: '#F8FAFC', step: 1 },
-            { type: 'wall_left', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: 10, d: lengthFt, colorHex: '#E2E8F0', step: 1 },
-            { type: 'sofa', x: 0, y: 0.6, z: 2, w: 7, h: 2.8, d: 3.2, colorHex: '#2563EB', step: 3 },
+            { type: 'floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#F1F5F9', step: 1, locked: true },
+            { type: 'wall_back', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: 10, d: 0.7, colorHex: '#F8FAFC', step: 1, locked: true },
+            { type: 'wall_left', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: 10, d: lengthFt, colorHex: '#E2E8F0', step: 1, locked: true },
+            { type: 'sofa', x: 0, y: 0.6, z: 2, w: 7, h: 2.8, d: 3.2, colorHex: '#0F766E', step: 6 },
           ];
 
-      // Build detailed multi-part Group per scene item with staggered piece-by-piece assembly order
-      sceneList.forEach((it: any, idx: number) => {
-        const sStep = [1, 2, 3, 4].includes(Number(it.step)) ? Number(it.step) : 2;
-        const grp = new THREE.Group();
-        const mat = makeMat(it.type, it.colorHex);
-        const w = Number(it.w) || 2;
-        const h = Number(it.h) || 2;
-        const d = Number(it.d) || 1.5;
-
-        if (it.type === 'bed') {
-          // Headboard + base + white mattress + 2 pillows
-          const base = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.42, d), mat);
-          base.position.y = h * 0.21;
-          const head = new THREE.Mesh(new THREE.BoxGeometry(w, h * 1.45, 0.35), mat);
-          head.position.set(0, h * 0.72, -d / 2 + 0.18);
-          const mattressMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
-          const mattress = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, h * 0.35, d * 0.92), mattressMat);
-          mattress.position.set(0, h * 0.56, 0.1);
-          const pillowMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 });
-          const p1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.34, h * 0.22, d * 0.2), pillowMat);
-          p1.position.set(-w * 0.22, h * 0.8, -d * 0.3);
-          const p2 = p1.clone();
-          p2.position.x = w * 0.22;
-          grp.add(base, head, mattress, p1, p2);
-        } else if (it.type === 'sofa') {
-          // Seat + back + left/right arms + dark rug underneath
-          const rug = new THREE.Mesh(
-            new THREE.BoxGeometry(w * 1.25, 0.08, d * 1.65),
-            new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.92 })
-          );
-          rug.position.set(0, 0.04, 0.4);
-          const seat = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.46, d), mat);
-          seat.position.y = h * 0.28;
-          const back = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.58, d * 0.26), mat);
-          back.position.set(0, h * 0.74, -d * 0.36);
-          const armL = new THREE.Mesh(new THREE.BoxGeometry(w * 0.1, h * 0.65, d), mat);
-          armL.position.set(-w * 0.45, h * 0.4, 0);
-          const armR = armL.clone();
-          armR.position.x = w * 0.45;
-          grp.add(rug, seat, back, armL, armR);
-        } else if (it.type === 'wardrobe' || it.type === 'cabinet_upper' || it.type === 'cabinet_base') {
-          const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-          box.position.y = h / 2;
-          const handleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
-          const doorStrip = new THREE.Mesh(new THREE.BoxGeometry(0.05, h * 0.86, 0.05), handleMat);
-          doorStrip.position.set(-w * 0.05, h / 2, d / 2 + 0.03);
-          const doorStrip2 = doorStrip.clone();
-          doorStrip2.position.x = w * 0.05;
-          grp.add(box, doorStrip, doorStrip2);
-        } else if (it.type === 'glass_shelf') {
-          // 3 horizontal illuminated glass tiers + metal side uprights
-          const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
-          const leftP = new THREE.Mesh(new THREE.BoxGeometry(0.14, h, d), frameMat);
-          leftP.position.set(-w / 2 + 0.07, h / 2, 0);
-          const rightP = leftP.clone();
-          rightP.position.x = w / 2 - 0.07;
-          grp.add(leftP, rightP);
-          for (let sh = 1; sh <= 3; sh++) {
-            const shelf = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.1, d * 0.94), mat);
-            shelf.position.y = (h * sh) / 3.2;
-            grp.add(shelf);
-          }
-        } else if (it.type === 'plant') {
-          const potMat = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.6 });
-          const leafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78 });
-          const pot = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.32, w * 0.22, h * 0.32, 12), potMat);
-          pot.position.y = h * 0.16;
-          const l1 = new THREE.Mesh(new THREE.DodecahedronGeometry(w * 0.42), leafMat);
-          l1.position.y = h * 0.58;
-          const l2 = new THREE.Mesh(new THREE.DodecahedronGeometry(w * 0.3), leafMat);
-          l2.position.set(w * 0.18, h * 0.82, 0.1);
-          grp.add(pot, l1, l2);
-        } else {
-          const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-          mesh.position.y = h / 2;
-          grp.add(mesh);
-        }
-
-        grp.traverse((child: any) => {
-          if (child.isMesh) {
-            child.castShadow = it.type !== 'floor';
-            child.receiveShadow = true;
-          }
+      // Build realistic multi-mesh architectural Group per scene item via studio3DMeshFactory
+      sceneList.forEach((it: any) => {
+        const sStep = Math.max(1, Math.min(maxStepsInData, Math.round(Number(it.step) || 2)));
+        if (!stepGroups[sStep]) stepGroups[sStep] = [];
+        const grp = buildRealisticStudioItemMesh(THREE, it, {
+          texTile: tileTex,
+          texWood: woodTex,
+          texFabric: fabricTex,
+          texPlaster: plasterTex,
+          isNight: isNightRef.current,
         });
 
         grp.position.set(Number(it.x) || 0, Number(it.y) || 0, Number(it.z) || 0);
         const withinStepIdx = stepGroups[sStep].length;
-        grp.userData = { targetY: Number(it.y) || 0, step: sStep, itemType: it.type, staggerDelay: Math.min(2.6, withinStepIdx * 0.32) };
+        grp.userData = {
+          targetY: Number(it.y) || 0,
+          step: sStep,
+          itemType: it.type,
+          locked: Boolean(it.locked || sStep === 1),
+          staggerDelay: Math.min(1.4, withinStepIdx * 0.22),
+        };
         scene.add(grp);
         stepGroups[sStep].push(grp);
       });
@@ -719,11 +641,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         lastTick = now;
 
         if (isPlayingRef.current) {
+          const totalDur = getStudioTotalDurationSec(totalStepsRef.current);
           timelineRef.current += dt;
-          if (timelineRef.current > 24) timelineRef.current = 0;
+          if (timelineRef.current > totalDur) timelineRef.current = 0;
           const tVal = Number(timelineRef.current.toFixed(1));
           setTimelineSec(tVal);
-          const autoStep = tVal < 5 ? 1 : tVal < 11 ? 2 : tVal < 17 ? 3 : 4;
+          const autoStep = getStudioActiveStepAtTime(tVal, totalStepsRef.current);
           if (autoStep !== activeStepRef.current) {
             setActiveStepView(autoStep);
             if (!voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
@@ -731,7 +654,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         }
 
         const curStepLimit = isPlayingRef.current
-          ? (timelineRef.current < 5 ? 1 : timelineRef.current < 11 ? 2 : timelineRef.current < 17 ? 3 : 4)
+          ? getStudioActiveStepAtTime(timelineRef.current, totalStepsRef.current)
           : activeStepRef.current;
 
         const night = isNightRef.current;
@@ -740,18 +663,25 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         sun.intensity = night ? 0.35 : 1.45;
         warmLight1.intensity = night ? 3.5 : 0.45;
 
-        const stepStartSec: Record<number, number> = { 1: 0, 2: 5, 3: 11, 4: 17 };
-        [1, 2, 3, 4].forEach((stepNum) => {
+        const orderedStepNums = Object.keys(stepGroups).map(Number).sort((a, b) => a - b);
+        orderedStepNums.forEach((stepNum) => {
           const list = stepGroups[stepNum] || [];
-          const baseStart = stepStartSec[stepNum] || 0;
+          const baseStart = getStudioStepStartSec(stepNum);
           list.forEach((grp) => {
+            const isLockedShell = Boolean(grp.userData.locked || stepNum === 1);
             const thresholdT = isPlayingRef.current ? baseStart + (grp.userData.staggerDelay || 0) : 0;
-            const visibleNow = stepNum <= curStepLimit && (!isPlayingRef.current || timelineRef.current >= thresholdT || stepNum < curStepLimit);
+            const visibleNow =
+              isLockedShell ||
+              (stepNum <= curStepLimit && (!isPlayingRef.current || timelineRef.current >= thresholdT || stepNum < curStepLimit));
             grp.visible = visibleNow;
             if (visibleNow) {
-              grp.position.y += (grp.userData.targetY - grp.position.y) * 0.18;
+              if (isLockedShell) {
+                grp.position.y = grp.userData.targetY;
+              } else {
+                grp.position.y += (grp.userData.targetY - grp.position.y) * 0.22;
+              }
             } else {
-              grp.position.y = grp.userData.targetY + 6;
+              grp.position.y = grp.userData.targetY + 5.5;
             }
           });
         });
@@ -848,11 +778,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       lastTs = now;
 
       if (isPlayingRef.current) {
+        const totalDur = getStudioTotalDurationSec(totalStepsRef.current);
         timelineRef.current += dt;
-        if (timelineRef.current > 24) timelineRef.current = 0;
+        if (timelineRef.current > totalDur) timelineRef.current = 0;
         const tVal = Number(timelineRef.current.toFixed(1));
         setTimelineSec(tVal);
-        const autoStep = tVal < 5 ? 1 : tVal < 11 ? 2 : tVal < 17 ? 3 : 4;
+        const autoStep = getStudioActiveStepAtTime(tVal, totalStepsRef.current);
         if (autoStep !== activeStepRef.current) {
           setActiveStepView(autoStep);
           if (!voiceActive) triggerSetuBuzz('chat_quote', { eventId: `3d_2d_${autoStep}_${Math.floor(Date.now() / 4000)}` });
@@ -866,7 +797,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         const ctx = c.getContext('2d');
         if (ctx) {
           const night = isNightRef.current;
-          const t = isPlayingRef.current ? timelineRef.current : (activeStepRef.current === 1 ? 4.5 : activeStepRef.current === 2 ? 10.5 : activeStepRef.current === 3 ? 16.5 : 23);
+          const t = isPlayingRef.current ? timelineRef.current : getStudioSeekTimeForStep(activeStepRef.current, totalStepsRef.current);
           const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
           const easeOut = (p: number) => 1 - Math.pow(1 - clamp01(p), 3);
 
@@ -1015,11 +946,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           }
 
           // Dimension watermark pill at bottom
+          const activeStep2d = getStudioActiveStepAtTime(t, totalStepsRef.current);
           ctx.fillStyle = 'rgba(15,23,42,0.82)';
-          ctx.fillRect(14, h - 40, 238, 26);
+          ctx.fillRect(14, h - 40, 260, 26);
           ctx.fillStyle = '#FACC15';
           ctx.font = 'bold 12px sans-serif';
-          ctx.fillText(`Step ${Math.min(4, Math.max(1, Math.floor(t < 5 ? 1 : t < 11 ? 2 : t < 17 ? 3 : 4)))} / 4 • ${widthFt}×${lengthFt} ft Assembly`, 24, h - 23);
+          ctx.fillText(`Step ${activeStep2d} / ${totalStepsRef.current} • ${widthFt}×${lengthFt} ft (Locked)`, 24, h - 23);
         }
       }
 
@@ -1035,13 +967,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
   const standardTotal = blueprint?.boqTiers?.[1]?.totalCost || widthFt * lengthFt * 1120;
   const activeStepObj = (blueprint?.buildSteps || []).find((s: any) => s.step === activeStepView) || blueprint?.buildSteps?.[0];
-  const progressRatio = Math.min(1, activeStepView / 4);
-  const liveTickingCost = Math.round(standardTotal * progressRatio);
+  const matchedCostStep = (blueprint?.costSteps || []).find((cs: any) => cs.step === activeStepView);
+  const progressRatio = Math.min(1, activeStepView / totalStepsCount);
+  const liveTickingCost = matchedCostStep?.cumulativeCost ?? Math.round(standardTotal * progressRatio);
 
   const handleSelectStep = (stepNum: number) => {
     setIsPlaying(false);
     setActiveStepView(stepNum);
-    timelineRef.current = stepNum === 1 ? 3 : stepNum === 2 ? 9 : stepNum === 3 ? 15 : 22;
+    timelineRef.current = getStudioSeekTimeForStep(stepNum, totalStepsCount);
     setTimelineSec(timelineRef.current);
     const st = (blueprint?.buildSteps || []).find((s: any) => s.step === stepNum);
     if (st?.voiceLine && voiceActive) {
@@ -1115,12 +1048,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       const started = performance.now();
 
       await new Promise<void>((resolve) => {
+        const exportSteps = Math.max(4, totalStepsRef.current || 10);
+        const exportMaxT = Math.max(10, getStudioTotalDurationSec(exportSteps) - 0.5);
         const drawFrame = () => {
           const elapsed = performance.now() - started;
           const p = Math.min(1, elapsed / recordMs);
           setExportProgressPct(Math.max(5, Math.round(p * 95)));
-          timelineRef.current = p * 23.5;
-          setTimelineSec(Number((p * 23.5).toFixed(1)));
+          timelineRef.current = p * exportMaxT;
+          setTimelineSec(Number((p * exportMaxT).toFixed(1)));
 
           ctx.fillStyle = '#0F172A';
           ctx.fillRect(0, 0, 540, 960);
@@ -1132,7 +1067,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           ctx.fillText('SETU AI 3D STUDIO', 44, 52);
           ctx.fillStyle = '#94A3B8';
           ctx.font = '15px sans-serif';
-          ctx.fillText(`${widthFt}x${lengthFt} ft • Step ${Math.min(4, Math.floor(p * 4) + 1)}/4 Build`, 44, 76);
+          ctx.fillText(`${widthFt}x${lengthFt} ft • Step ${Math.min(exportSteps, Math.floor(p * exportSteps) + 1)}/${exportSteps} Build`, 44, 76);
 
           const srcW = Math.max(1, activeSrcCanvas.width || 640);
           const srcH = Math.max(1, activeSrcCanvas.height || 400);
@@ -1557,12 +1492,21 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 <View style={styles.overlayTopLeft}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Text style={styles.hudTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
-                    <View style={{ backgroundColor: '#F59E0B', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
-                      <Text style={{ fontSize: 9, fontWeight: '900', color: '#0F172A' }}>BETA</Text>
+                    <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
+                      <Text style={{ fontSize: 9, fontWeight: '900', color: '#FFFFFF' }}>
+                        {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
+                      </Text>
                     </View>
                   </View>
                   <Text style={styles.hudSub}>
-                    {pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
+                    {blueprint?.spaceCalculation
+                      ? pickLang(
+                          language,
+                          blueprint.spaceCalculation.summaryHi || 'जगह व दीवार लॉक',
+                          blueprint.spaceCalculation.summaryEn || 'Walls & clearance locked',
+                          blueprint.spaceCalculation.summaryHing || 'Walls & space locked'
+                        )
+                      : pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
                   </Text>
                 </View>
 
@@ -1586,13 +1530,13 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              {/* Step 1 -> 2 -> 3 -> 4 Interactive Step Pills */}
+              {/* Adaptive Step 1 -> N Interactive Step Pills */}
               <View style={styles.stepperCard}>
                 <View style={styles.stepperHeader}>
                   <TouchableOpacity
                     style={[styles.playPauseBtn, isPlaying && { backgroundColor: '#EA580C' }]}
                     onPress={() => {
-                      if (!isPlaying && timelineRef.current >= 23) {
+                      if (!isPlaying && timelineRef.current >= getStudioTotalDurationSec(totalStepsCount) - 1.5) {
                         timelineRef.current = 0;
                         setTimelineSec(0);
                       }
@@ -1607,8 +1551,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                     </Text>
                   </TouchableOpacity>
 
-                  <View style={styles.stepButtonsRow}>
-                    {[1, 2, 3, 4].map((st) => {
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={styles.stepButtonsRow}>
+                    {Array.from({ length: totalStepsCount }, (_, idx) => idx + 1).map((st) => {
                       const active = activeStepView === st;
                       const done = st < activeStepView;
                       return (
@@ -1622,12 +1566,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                           onPress={() => handleSelectStep(st)}
                         >
                           <Text style={[styles.stepPillText, (active || done) && { color: '#FFFFFF' }]}>
-                            Step {st}
+                            {st === 1 ? `1 Lock` : `Step ${st}`}
                           </Text>
                         </TouchableOpacity>
                       );
                     })}
-                  </View>
+                  </ScrollView>
                 </View>
 
                 {activeStepObj ? (
@@ -2132,11 +2076,13 @@ const styles = StyleSheet.create({
   },
   stepButtonsRow: {
     flexDirection: 'row',
-    flex: 1,
+    alignItems: 'center',
     gap: 6,
+    paddingRight: 6,
   },
   stepPill: {
-    flex: 1,
+    minWidth: 58,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 9,
     backgroundColor: '#F1F5F9',

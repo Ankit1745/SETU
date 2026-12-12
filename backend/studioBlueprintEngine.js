@@ -332,152 +332,26 @@ Return STRICT RFC-8259 JSON with keys:
   return { success: true, source: 'deterministic', fields: det };
 }
 
-function inferDetectedSpaceFromPrompt(params = {}) {
-  const promptLower = `${params.userPrompt || ''} ${params.roomType || ''} ${params.detectedSpace || ''}`.toLowerCase();
-  if (/shop|kirana|counter|dukaan|store|showroom|दुकान|काउंटर|रैक/.test(promptLower)) return 'shop_counter';
-  if (/kitchen|modular_kitchen|रसोई|किचन/.test(promptLower)) return 'modular_kitchen';
-  if (/wardrobe|almari|almirah|अलमारी|बेडरूम|bedroom|bed/.test(promptLower)) return 'master_bedroom';
-  if (/plot|house|home|duplex|villa|ghar|मकान|प्लॉट|घर|नक्शा/.test(promptLower) || params.mode === 'plot_to_home') {
-    return params.mode === 'room_interior' ? 'living_room' : 'plot_to_home';
-  }
-  return 'living_room';
-}
-
-const VALID_ITEM_TYPES = new Set([
-  'floor', 'wall_back', 'wall_left', 'wall_right', 'window', 'door',
-  'cabinet_base', 'cabinet_upper', 'glass_shelf', 'counter', 'island',
-  'wardrobe', 'bed', 'sofa', 'tv_unit', 'dining_table', 'shop_shutter',
-  'staircase', 'cove_light', 'plant', 'roof_slab', 'column',
-]);
-
-function normalizeHexColor(val, fallback) {
-  const s = String(val || '').trim();
-  return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
-}
+const {
+  VALID_ITEM_TYPES,
+  normalizeHexColor,
+  inferDetectedSpaceFromPrompt,
+  computeSpaceClearances,
+  lockItemsInsideBounds,
+  buildAdaptiveSceneAndSteps,
+} = require('./studioSceneBuilder');
 
 function buildDefaultSceneItemsAndSteps(mode, detectedSpace, dims, lang, userPrompt = '') {
-  const { widthFt, lengthFt, floors, frontShops, hasGarden, hasParking } = dims;
-  const wallH = 10;
-  const items = [];
-
-  if (detectedSpace === 'plot_to_home' || mode === 'plot_to_home') {
-    items.push({ type: 'floor', label: 'Plot Plinth Slab', x: 0, y: 0, z: 0, w: widthFt, h: 1.0, d: lengthFt, colorHex: '#CBD5E1', step: 1 });
-    for (let f = 0; f < floors; f++) {
-      const fy = 1 + f * wallH;
-      const bW = widthFt * 0.94;
-      const bD = lengthFt * 0.72;
-      const zMid = -lengthFt * 0.1;
-      items.push(
-        { type: 'column', label: `Floor ${f + 1} Columns`, x: -bW / 2 + 0.6, y: fy, z: zMid - bD / 2 + 0.6, w: 1.2, h: wallH, d: 1.2, colorHex: '#94A3B8', step: 1 },
-        { type: 'column', label: `Floor ${f + 1} Columns`, x: bW / 2 - 0.6, y: fy, z: zMid - bD / 2 + 0.6, w: 1.2, h: wallH, d: 1.2, colorHex: '#94A3B8', step: 1 },
-        { type: 'wall_back', label: `Back Wall`, x: 0, y: fy, z: zMid - bD / 2, w: bW, h: wallH, d: 0.75, colorHex: '#F8FAFC', step: 1 },
-        { type: 'wall_left', label: `Left Wall`, x: -bW / 2, y: fy, z: zMid, w: 0.75, h: wallH, d: bD, colorHex: '#F1F5F9', step: 1 },
-        { type: 'wall_right', label: `Right Wall`, x: bW / 2, y: fy, z: zMid, w: 0.75, h: wallH, d: bD, colorHex: '#F1F5F9', step: 1 },
-        { type: 'roof_slab', label: `RCC Roof Slab`, x: 0, y: fy + wallH, z: zMid, w: bW + 1.5, h: 0.75, d: bD + 1.5, colorHex: '#94A3B8', step: 2 },
-        { type: 'window', label: `Front Glass Window`, x: bW * 0.2, y: fy + 3, z: zMid + bD / 2, w: bW * 0.34, h: 5, d: 0.4, colorHex: '#38BDF8', step: 3 },
-        { type: 'cove_light', label: `Warm Elevation Light`, x: 0, y: fy + wallH - 1.2, z: zMid + bD / 2 + 0.6, w: bW * 0.6, h: 0.35, d: 0.35, colorHex: '#FDE047', step: 4 }
-      );
-      if (f === 0 && frontShops > 0) {
-        const sw = Math.min(8, (bW * 0.76) / frontShops);
-        for (let s = 0; s < frontShops; s++) {
-          items.push({
-            type: 'shop_shutter',
-            label: `Shop Shutter ${s + 1}`,
-            x: -bW * 0.3 + s * (sw + 1.5),
-            y: 1,
-            z: zMid + bD / 2,
-            w: sw,
-            h: 8,
-            d: 0.5,
-            colorHex: '#334155',
-            step: 3,
-          });
-        }
-      }
-    }
-    if (hasGarden) {
-      items.push({ type: 'plant', label: 'Front Garden & Tree', x: -widthFt * 0.28, y: 1, z: lengthFt * 0.38, w: 4, h: 6, d: 4, colorHex: '#16A34A', step: 4 });
-    }
-    if (hasParking) {
-      items.push({ type: 'staircase', label: 'Stairs & Porch', x: widthFt * 0.38, y: 1, z: lengthFt * 0.2, w: 3.5, h: 9, d: 6, colorHex: '#92400E', step: 3 });
-    }
-  } else if (detectedSpace === 'shop_counter') {
-    items.push(
-      { type: 'floor', label: 'Shop Vitrified Floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#E2E8F0', step: 1 },
-      { type: 'wall_back', label: 'Back Display Wall', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: wallH, d: 0.7, colorHex: '#F8FAFC', step: 1 },
-      { type: 'wall_left', label: 'Left Wall', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: wallH, d: lengthFt, colorHex: '#F1F5F9', step: 1 },
-      { type: 'counter', label: 'Front High-Gloss Shop Counter', x: -widthFt * 0.16, y: 0.6, z: lengthFt * 0.16, w: widthFt * 0.52, h: 3.2, d: 2.3, colorHex: '#1E293B', step: 2 },
-      { type: 'glass_shelf', label: 'Glass Showcase Counter', x: widthFt * 0.24, y: 0.6, z: lengthFt * 0.16, w: widthFt * 0.38, h: 3.2, d: 2.3, colorHex: '#38BDF8', step: 2 },
-      { type: 'cabinet_upper', label: 'Back Wall Storage Racks', x: 0, y: 1.0, z: -lengthFt / 2 + 1.0, w: widthFt * 0.86, h: 7.5, d: 1.4, colorHex: '#92400E', step: 3 },
-      { type: 'cove_light', label: 'LED Profile Display Lighting', x: 0, y: wallH - 0.6, z: -lengthFt / 2 + 1.5, w: widthFt * 0.85, h: 0.3, d: 0.4, colorHex: '#FEF08A', step: 4 }
-    );
-  } else if (detectedSpace === 'modular_kitchen') {
-    items.push(
-      { type: 'floor', label: 'Marble Tile Floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#F1F5F9', step: 1 },
-      { type: 'wall_back', label: 'Kitchen Tile Wall', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: wallH, d: 0.7, colorHex: '#FFFBEB', step: 1 },
-      { type: 'wall_left', label: 'Left Wall', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: wallH, d: lengthFt, colorHex: '#F8FAFC', step: 1 },
-      { type: 'cabinet_base', label: 'Lower Modular Counter', x: 0, y: 0.6, z: -lengthFt / 2 + 1.5, w: widthFt * 0.82, h: 2.9, d: 2.2, colorHex: '#0F766E', step: 2 },
-      { type: 'counter', label: 'Black Granite Slab', x: 0, y: 3.5, z: -lengthFt / 2 + 1.5, w: widthFt * 0.84, h: 0.3, d: 2.4, colorHex: '#1E293B', step: 2 },
-      { type: 'cabinet_upper', label: 'Upper Acrylic Wall Cabinets', x: 0, y: 5.5, z: -lengthFt / 2 + 1.1, w: widthFt * 0.78, h: 2.6, d: 1.3, colorHex: '#EA580C', step: 3 },
-      { type: 'island', label: 'Breakfast Island Counter', x: 0, y: 0.6, z: lengthFt * 0.16, w: Math.min(7, widthFt * 0.5), h: 3.0, d: 2.5, colorHex: '#E2E8F0', step: 3 },
-      { type: 'cove_light', label: 'Under-Cabinet LED Strip', x: 0, y: 5.2, z: -lengthFt / 2 + 1.4, w: widthFt * 0.76, h: 0.25, d: 0.3, colorHex: '#FDE047', step: 4 }
-    );
-  } else if (detectedSpace === 'master_bedroom') {
-    items.push(
-      { type: 'floor', label: 'Wooden / Tile Floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#F1F5F9', step: 1 },
-      { type: 'wall_back', label: 'Headboard Accent Wall', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: wallH, d: 0.7, colorHex: '#E2E8F0', step: 1 },
-      { type: 'wall_left', label: 'Left Wall', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: wallH, d: lengthFt, colorHex: '#F8FAFC', step: 1 },
-      { type: 'wardrobe', label: '3-Door Sliding Wardrobe', x: -widthFt / 2 + 1.5, y: 0.6, z: -0.5, w: 2.2, h: 8.0, d: Math.min(8, lengthFt * 0.56), colorHex: '#92400E', step: 2 },
-      { type: 'bed', label: 'King Double Bed + Cushions', x: 1.2, y: 0.6, z: -lengthFt * 0.15, w: 6.2, h: 2.2, d: 6.8, colorHex: '#78350F', step: 3 },
-      { type: 'tv_unit', label: 'Wall TV Panel', x: 1.2, y: 2.8, z: lengthFt / 2 - 1.0, w: 5.0, h: 3.0, d: 0.8, colorHex: '#1E293B', step: 3 },
-      { type: 'cove_light', label: 'Warm Ceiling Cove Lights', x: 0, y: wallH - 0.5, z: -lengthFt * 0.1, w: widthFt * 0.7, h: 0.3, d: lengthFt * 0.6, colorHex: '#FEF08A', step: 4 },
-      { type: 'plant', label: 'Corner Indoor Plant', x: widthFt / 2 - 1.6, y: 0.6, z: -lengthFt / 2 + 1.6, w: 1.8, h: 4.5, d: 1.8, colorHex: '#16A34A', step: 4 }
-    );
-  } else {
-    // living_room
-    items.push(
-      { type: 'floor', label: 'Italian Marble Floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#F1F5F9', step: 1 },
-      { type: 'wall_back', label: 'TV Feature Wall', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: wallH, d: 0.7, colorHex: '#F8FAFC', step: 1 },
-      { type: 'wall_left', label: 'Left Window Wall', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: wallH, d: lengthFt, colorHex: '#E2E8F0', step: 1 },
-      { type: 'window', label: 'Bright Balcony Window', x: -widthFt / 2 + 0.5, y: 3.2, z: 0, w: 0.4, h: 4.8, d: Math.min(6, lengthFt * 0.45), colorHex: '#38BDF8', step: 2 },
-      { type: 'tv_unit', label: 'Fluted Wood TV Console', x: 0, y: 0.6, z: -lengthFt / 2 + 1.4, w: Math.min(8, widthFt * 0.58), h: 5.5, d: 1.4, colorHex: '#92400E', step: 2 },
-      { type: 'sofa', label: 'L-Shape Lounge Sofa + Rug', x: 0.5, y: 0.6, z: lengthFt * 0.16, w: Math.min(8.5, widthFt * 0.6), h: 2.8, d: 3.2, colorHex: '#2563EB', step: 3 },
-      { type: 'cove_light', label: 'False Ceiling Warm LEDs', x: 0, y: wallH - 0.5, z: 0, w: widthFt * 0.72, h: 0.3, d: lengthFt * 0.72, colorHex: '#FEF08A', step: 4 },
-      { type: 'plant', label: 'Corner Indoor Plant', x: widthFt / 2 - 1.6, y: 0.6, z: -lengthFt / 2 + 1.6, w: 1.8, h: 4.5, d: 1.8, colorHex: '#16A34A', step: 4 }
-    );
-  }
-
-  const buildSteps = lang === 'en'
-    ? [
-        { step: 1, title: 'Step 1: Space Clean, Level & Base Walls', instruction: `Measure ${widthFt}x${lengthFt} ft exact space, fix wall dampness/leveling & lay floor base.`, materials: 'Cement/Putty, Tiles & Base Primer', voiceLine: `Step 1: We prepare your ${widthFt} by ${lengthFt} feet floor and walls cleanly.` },
-        { step: 2, title: 'Step 2: Main Structure & Frame Assembly', instruction: 'Install BWP waterproof plywood frame, columns/counter base, or main windows.', materials: 'BWP 710 Ply / RCC Steel / Granite Top', voiceLine: 'Step 2: Now we build the strong main counter, structure and frames.' },
-        { step: 3, title: 'Step 3: Cabinets, Furniture & Fixtures', instruction: userPrompt ? `Build exact elements for: ${userPrompt.slice(0, 70)}` : 'Mount wall cabinets, shutters, sofa/bed/wardrobe & soft-close fittings.', materials: 'Laminate Mica, Soft-Close Hinges & Glass', voiceLine: 'Step 3: Wall cabinets, storage and main furniture are fitted now.' },
-        { step: 4, title: 'Step 4: Warm Profile Lights & Final Polish', instruction: 'Install warm LED strips, switches, indoor plants & clean handover.', materials: 'LED Strip Profiles, Switches & Sealant', voiceLine: 'Step 4: Final LED profile lighting and clean polish completes your design!' },
-      ]
-    : lang === 'hinglish'
-    ? [
-        { step: 1, title: 'Step 1: Jagah Ki Naap, Floor & Deewar Taiyaar', instruction: `${widthFt}x${lengthFt} ft ki naap lekar floor aur deewar ko putty/tile se level karein.`, materials: 'Cement, Putty, Tiles & Primer', voiceLine: `Step 1: Aapki ${widthFt} by ${lengthFt} ft jagah ka floor aur deewar taiyaar ho rahi hai.` },
-        { step: 2, title: 'Step 2: Main Frame aur Base Structure', instruction: 'Waterproof BWP ply ka frame, granite top ya main structure fit karein.', materials: 'BWP 710 Ply / Granite / Steel', voiceLine: 'Step 2: Ab strong base counter, ply frame aur main structure fit ho raha hai.' },
-        { step: 3, title: 'Step 3: Almirah, Cabinets & Glass Racks', instruction: userPrompt ? `Aapke bataye anusaar: ${userPrompt.slice(0, 70)}` : 'Upper cabinets, glass racks, shutters ya bedroom/living furniture lagayein.', materials: '1mm Laminate, Soft-Close Channels, Glass', voiceLine: 'Step 3: Upar ke cabinets, glass shelves aur furniture set kiye ja rahe hain.' },
-        { step: 4, title: 'Step 4: LED Lights & Final Handover', instruction: 'Warm LED profile lighting, switches aur final polish karke safai handover karein.', materials: 'Warm LED Strips, Switches & Polish', voiceLine: 'Step 4: Warm LED lights aur final polish ke saath aapka model bilkul taiyaar hai!' },
-      ]
-    : [
-        { step: 1, title: 'चरण 1: सही नाप, फर्श और दीवार की तैयारी', instruction: `${widthFt}×${lengthFt} फीट जगह की साफ सफाई, दीवार लेवलिंग व टाइल/फ्लोर बेस तैयार करें।`, materials: 'सीमेंट, पुट्टी, टाइल व प्राइमर', voiceLine: `पहला कदम: आपकी ${widthFt} गुना ${lengthFt} फीट जगह का फर्श और दीवारें तैयार हो रही हैं।` },
-        { step: 2, title: 'चरण 2: मुख्य ढांचा और बेस काउंटर निर्माण', instruction: 'मजबूत BWP वाटरप्रूफ प्लाई फ्रेम, ग्रेनाइट टॉप या मुख्य ढांचा फिट करें।', materials: 'BWP 710 प्लाईवुड / ग्रेनाइट / स्टील', voiceLine: 'दूसरा कदम: अब मजबूत मुख्य ढांचा, बेस काउंटर और फ्रेम लगाया जा रहा है।' },
-        { step: 3, title: 'चरण 3: कैबिनेट्स, शेल्व्स व फर्नीचर फिटिंग', instruction: userPrompt ? `आपकी पसंद के अनुसार: ${userPrompt.slice(0, 70)}` : 'ऊपरी कैबिनेट्स, कांच के रैक, अलमारी/सोफा और सॉफ्ट-क्लोज हार्डवेयर फिट करें।', materials: 'सनमाइका लैमिनेट, ग्लास व हार्डवेयर', voiceLine: 'तीसरा कदम: अब अलमारी, रैक और मुख्य फर्नीचर फिट किए जा रहे हैं।' },
-        { step: 4, title: 'चरण 4: LED लाइटिंग व फाइनल फिनिशिंग', instruction: 'गर्म LED प्रोफाइल लाइट, स्विच बोर्ड और फाइनल पॉलिश के साथ हैंडओवर।', materials: 'LED प्रोफाइल लाइट, स्विच व पॉलिश', voiceLine: 'चौथा कदम: चमकदार एलईडी लाइटिंग और फाइनल पॉलिश के साथ आपका डिज़ाइन तैयार है!' },
-      ];
-
-  return { items, buildSteps };
+  return buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang, userPrompt);
 }
 
 function buildDeterministicStudioBlueprint(params = {}) {
   const mode = params.mode === 'room_interior' ? 'room_interior' : 'plot_to_home';
   const detectedSpace = inferDetectedSpaceFromPrompt(params);
-  const widthFt = Math.min(80, Math.max(8, Number(params.widthFt) || (mode === 'plot_to_home' ? 25 : 12)));
-  const lengthFt = Math.min(100, Math.max(8, Number(params.lengthFt) || (mode === 'plot_to_home' ? 40 : 12)));
+  const widthFt = Math.min(80, Math.max(6, Number(params.widthFt) || (mode === 'plot_to_home' ? 25 : 12)));
+  const lengthFt = Math.min(120, Math.max(6, Number(params.lengthFt) || (mode === 'plot_to_home' ? 40 : 12)));
   const floors = mode === 'plot_to_home' ? Math.min(4, Math.max(1, Number(params.floors) || 2)) : 1;
-  const frontShops = mode === 'plot_to_home' ? Math.min(3, Math.max(0, Number(params.frontShops) || 0)) : 0;
+  const frontShops = mode === 'plot_to_home' ? Math.min(4, Math.max(0, Number(params.frontShops) || 0)) : 0;
   const rentalRooms = mode === 'plot_to_home' ? Math.min(6, Math.max(0, Number(params.rentalRooms) || 0)) : 0;
   const hasGarden = mode === 'plot_to_home' ? Boolean(params.hasGarden) : false;
   const hasParking = mode === 'plot_to_home' ? params.hasParking !== false : false;
@@ -526,7 +400,7 @@ function buildDeterministicStudioBlueprint(params = {}) {
   ];
 
   const stdTotal = boqTiers[1].totalCost;
-  const { items, buildSteps } = buildDefaultSceneItemsAndSteps(
+  const { items, buildSteps, spaceCalculation } = buildDefaultSceneItemsAndSteps(
     mode,
     detectedSpace,
     { widthFt, lengthFt, floors, frontShops, rentalRooms, hasGarden, hasParking },
@@ -534,19 +408,20 @@ function buildDeterministicStudioBlueprint(params = {}) {
     userPrompt
   );
 
+  const totalStepCount = Math.max(1, buildSteps.length);
   const costSteps = buildSteps.map((st, idx) => ({
-    phase: idx < 2 ? 1 : idx === 2 ? 2 : 3,
+    phase: idx < Math.ceil(totalStepCount * 0.35) ? 1 : idx < Math.ceil(totalStepCount * 0.72) ? 2 : 3,
     step: st.step,
     label: st.title,
-    cumulativeCost: Math.round(stdTotal * ([0.22, 0.52, 0.82, 1.0][idx] || 1)),
+    cumulativeCost: Math.round(stdTotal * ((idx + 1) / totalStepCount)),
   }));
 
   const standardLakhs = (stdTotal / 100000).toFixed(1);
   const narrationScript = {
-    phase1: buildSteps[0].voiceLine,
-    phase2: buildSteps[1].voiceLine,
-    phase3: buildSteps[3].voiceLine,
-    full: `${buildSteps[0].voiceLine} ${buildSteps[1].voiceLine} ${buildSteps[2].voiceLine} ${buildSteps[3].voiceLine}`,
+    phase1: buildSteps[0]?.voiceLine || '',
+    phase2: buildSteps[Math.floor(totalStepCount / 2)]?.voiceLine || buildSteps[1]?.voiceLine || '',
+    phase3: buildSteps[totalStepCount - 1]?.voiceLine || '',
+    full: buildSteps.map((s) => s.voiceLine).filter(Boolean).join(' '),
   };
 
   return {
@@ -555,15 +430,16 @@ function buildDeterministicStudioBlueprint(params = {}) {
     city,
     style,
     facing,
+    spaceCalculation,
     photoObservation: userPrompt
       ? (lang === 'en'
-          ? `Building your step-by-step ${widthFt}x${lengthFt} ft 3D design for: "${userPrompt}"`
+          ? `Building ${totalStepCount}-step space-locked ${widthFt}x${lengthFt} ft 3D design for: "${userPrompt}"`
           : lang === 'hinglish'
-          ? `Aapki demand "${userPrompt}" ke hisab se ${widthFt}x${lengthFt} ft ka step-by-step 3D model taiyaar hai.`
-          : `आपकी मांग "${userPrompt}" के अनुसार ${widthFt}×${lengthFt} फीट का चरणबद्ध 3D मॉडल तैयार है।`)
+          ? `Aapki demand "${userPrompt}" ke hisab se ${widthFt}x${lengthFt} ft ka ${totalStepCount}-step space-locked 3D model taiyaar hai.`
+          : `आपकी मांग "${userPrompt}" के अनुसार ${widthFt}×${lengthFt} फीट जगह के अंदर ${totalStepCount}-चरण 3D मॉडल तैयार है।`)
       : (lang === 'en'
-          ? `Step-by-step ${widthFt}x${lengthFt} ft ${style} 3D model ready.`
-          : `${widthFt}×${lengthFt} फीट ${style} का 4-चरण 3D डिज़ाइन तैयार है।`),
+          ? `${totalStepCount}-step ${widthFt}x${lengthFt} ft ${style} space-locked 3D model ready.`
+          : `${widthFt}×${lengthFt} फीट ${style} का ${totalStepCount}-चरण 3D डिज़ाइन तैयार है।`),
     palette: {
       wallHex: '#F8FAFC',
       floorHex: '#E2E8F0',
@@ -603,19 +479,20 @@ async function generateStudioBlueprint(params = {}, fetchGeminiJsonWithCascade, 
 
   if (typeof fetchGeminiJsonWithCascade === 'function' && apiKey) {
     const hasPhoto = Boolean(imgParsed);
+    const lockDims = Boolean(params.lockDimensions);
     const prompt = hasPhoto
       ? `You are SETU Master Architect & Vision AI.
-CRITICAL RULE: The user just uploaded or showed via Live Camera a REAL PHOTO of their exact space/room/shop/plot.
-LOOK CAREFULLY AT THE ATTACHED IMAGE FIRST! Do NOT invent an unrelated house or generic room!
-User request/goal (optional): "${String(params.userPrompt || params.roomType || 'Design and improve this exact visible space step-by-step').slice(0, 320)}"
+CRITICAL RULE 1 (STRUCTURE & SPACE LOCK): Look carefully at the attached REAL PHOTO/LIVE CAMERA FRAME! Existing walls, boundary edges, windows, doors, beams, columns, stairs and room perimeter MUST STAY IN STEP 1 WITH "locked": true and NEVER move!
+CRITICAL RULE 2 (MEASURE & FIT INSIDE): Target interior dimensions are ${base.dimensions.widthFt}x${base.dimensions.lengthFt} ft${lockDims ? ' (STRICTLY LOCKED by user — calculate all furniture & clear walkways inside these exact bounds!)' : ' (estimate true visible widthFt x lengthFt accurately if room size differs)'}. Never place oversized items past walls; keep >= 2.2 ft walkway clearance.
+User goal: "${String(params.userPrompt || params.roomType || 'Design and improve this exact visible space step-by-step').slice(0, 320)}"
 City: ${base.city}, Language: ${langName}.
 
-Inspect the photo and produce a PHOTO-MATCHED Step-by-Step 3D Construction/Interior Scene Plan in STRICT RFC-8259 JSON:
+Produce a REALISTIC 10-TO-12 STEP Construction & Assembly 3D Blueprint in STRICT RFC-8259 JSON (just like an architectural timelapse: Step 1 locked structure -> Step 2-3 surface prep & flooring -> Step 4-6 structural sub-frames/stairs/mezzanine/pergola/counters -> Step 7-9 main furniture & storage -> Step 10-12 lighting, greens & reveal):
 {
-  "detectedSpace": "shop_counter" | "modular_kitchen" | "master_bedroom" | "living_room" | "bathroom" | "plot_to_home",
-  "photoObservation": "2 clear sentences in ${langName} describing EXACTLY what is visible in the user's photo (walls, counter, racks, windows, floor, clutter, space dimensions) and what will be upgraded",
-  "widthFt": number (between 8 and 60 estimated from photo),
-  "lengthFt": number (between 8 and 80 estimated from photo),
+  "detectedSpace": "courtyard_aangan" | "loft_studio" | "shop_counter" | "modular_kitchen" | "master_bedroom" | "living_room" | "bathroom_remodel" | "plot_to_home",
+  "photoObservation": "2 clear sentences in ${langName} describing the exact visible space, locked walls/openings, calculated clear area & upgrade plan",
+  "widthFt": number (between 6 and 80),
+  "lengthFt": number (between 6 and 120),
   "palette": {
     "wallHex": "#RRGGBB",
     "floorHex": "#RRGGBB",
@@ -624,37 +501,32 @@ Inspect the photo and produce a PHOTO-MATCHED Step-by-Step 3D Construction/Inter
   },
   "sceneItems3D": [
     {
-      "type": "floor"|"wall_back"|"wall_left"|"wall_right"|"window"|"door"|"cabinet_base"|"cabinet_upper"|"glass_shelf"|"counter"|"island"|"wardrobe"|"bed"|"sofa"|"tv_unit"|"dining_table"|"shop_shutter"|"staircase"|"cove_light"|"plant"|"roof_slab"|"column",
+      "type": "floor"|"wall_back"|"wall_left"|"wall_right"|"window"|"door"|"cabinet_base"|"cabinet_upper"|"glass_shelf"|"counter"|"island"|"wardrobe"|"bed"|"sofa"|"tv_unit"|"dining_table"|"shop_shutter"|"staircase"|"cove_light"|"plant"|"roof_slab"|"column"|"desk"|"pergola"|"water_feature"|"rug"|"railing"|"ac_unit"|"fridge"|"sink_counter"|"planter_box"|"mirror"|"ceiling_frame"|"joist_beam"|"wall_art",
       "label": "short item label",
       "x": number (-widthFt/2 to +widthFt/2, in feet),
       "y": number (0 to 10, base height in feet),
       "z": number (-lengthFt/2 to +lengthFt/2, in feet),
-      "w": number (width in feet, >0.3),
-      "h": number (height in feet, >0.2),
+      "w": number (width in feet, >0.2),
+      "h": number (height in feet, >0.12),
       "d": number (depth in feet, >0.2),
       "colorHex": "#RRGGBB",
-      "step": 1 | 2 | 3 | 4
+      "locked": boolean (true for existing walls/floor/windows/doors in step 1),
+      "step": number (1 to 12)
     }
   ],
   "buildSteps": [
-    { "step": 1, "title": "short step title", "instruction": "ultra-simple clear guide in ${langName}", "materials": "key materials", "voiceLine": "1 short spoken sentence in ${langName}" },
-    { "step": 2, "title": "...", "instruction": "...", "materials": "...", "voiceLine": "..." },
-    { "step": 3, "title": "...", "instruction": "...", "materials": "...", "voiceLine": "..." },
-    { "step": 4, "title": "...", "instruction": "...", "materials": "...", "voiceLine": "..." }
+    { "step": 1, "title": "short step title", "instruction": "clear actionable guide in ${langName}", "materials": "key materials", "voiceLine": "1 concise spoken sentence in ${langName}" }
   ],
   "estimatedTotalCostInr": number
 }`
-      : `You are SETU Lead Architect AI. Customize 4 simple step-by-step instructions and architect tip in ${langName}:
-Mode: ${base.mode}, Space: ${base.detectedSpace}, City: ${base.city}, Size: ${base.dimensions.widthFt}x${base.dimensions.lengthFt} ft, Floors: ${base.dimensions.floors}, Shops: ${base.dimensions.frontShops}, Style: ${base.style}.
+      : `You are SETU Lead Architect AI. Customize a realistic 10 to 12 step construction/assembly plan in ${langName}:
+Mode: ${base.mode}, Space: ${base.detectedSpace}, City: ${base.city}, Locked Size: ${base.dimensions.widthFt}x${base.dimensions.lengthFt} ft (${base.spaceCalculation?.areaSqFt || ''} sq.ft), Floors: ${base.dimensions.floors}, Shops: ${base.dimensions.frontShops}, Style: ${base.style}.
 User prompt: "${String(params.userPrompt || '').slice(0, 260)}"
-Return STRICT RFC-8259 JSON:
+Return STRICT RFC-8259 JSON with 10 to 12 buildSteps matching real physical construction sequence:
 {
-  "photoObservation": "1 sentence overview in ${langName}",
+  "photoObservation": "1-2 sentences in ${langName} noting exact space calculation & step plan",
   "buildSteps": [
-    { "step": 1, "title": string, "instruction": string, "materials": string, "voiceLine": string },
-    { "step": 2, "title": string, "instruction": string, "materials": string, "voiceLine": string },
-    { "step": 3, "title": string, "instruction": string, "materials": string, "voiceLine": string },
-    { "step": 4, "title": string, "instruction": string, "materials": string, "voiceLine": string }
+    { "step": 1, "title": string, "instruction": string, "materials": string, "voiceLine": string }
   ]
 }`;
 
@@ -678,11 +550,12 @@ Return STRICT RFC-8259 JSON:
 
         const aiW = Number(p.widthFt);
         const aiL = Number(p.lengthFt);
-        if (hasPhoto && Number.isFinite(aiW) && aiW >= 6 && aiW <= 80 && Number.isFinite(aiL) && aiL >= 6 && aiL <= 100) {
+        if (hasPhoto && !lockDims && Number.isFinite(aiW) && aiW >= 6 && aiW <= 80 && Number.isFinite(aiL) && aiL >= 6 && aiL <= 120) {
           base.dimensions.widthFt = Math.round(aiW);
           base.dimensions.lengthFt = Math.round(aiL);
           base.dimensions.footprintSqFt = Math.round(aiW * aiL);
           base.dimensions.totalBuiltUpSqFt = Math.round(aiW * aiL * (base.dimensions.floors || 1) * 0.85);
+          base.spaceCalculation = computeSpaceClearances(base.dimensions.widthFt, base.dimensions.lengthFt);
         }
 
         if (p.palette && typeof p.palette === 'object') {
@@ -695,30 +568,10 @@ Return STRICT RFC-8259 JSON:
           };
         }
 
-        if (Array.isArray(p.sceneItems3D) && p.sceneItems3D.length >= 4) {
-          const validItems = p.sceneItems3D
-            .slice(0, 36)
-            .filter((it) => it && typeof it === 'object')
-            .map((it) => ({
-              type: VALID_ITEM_TYPES.has(String(it.type)) ? String(it.type) : 'cabinet_base',
-              label: String(it.label || 'Module').slice(0, 50),
-              x: Math.max(-40, Math.min(40, Number(it.x) || 0)),
-              y: Math.max(0, Math.min(35, Number(it.y) || 0)),
-              z: Math.max(-50, Math.min(50, Number(it.z) || 0)),
-              w: Math.max(0.25, Math.min(80, Number(it.w) || 2)),
-              h: Math.max(0.2, Math.min(25, Number(it.h) || 2)),
-              d: Math.max(0.2, Math.min(80, Number(it.d) || 1.5)),
-              colorHex: normalizeHexColor(it.colorHex, '#CBD5E1'),
-              step: [1, 2, 3, 4].includes(Number(it.step)) ? Number(it.step) : 2,
-            }));
-          if (validItems.length >= 4) {
-            base.sceneItems3D = validItems;
-          }
-        }
-
-        if (Array.isArray(p.buildSteps) && p.buildSteps.length >= 3) {
-          base.buildSteps = p.buildSteps.slice(0, 5).map((st, idx) => ({
+        if (Array.isArray(p.buildSteps) && p.buildSteps.length >= 6) {
+          base.buildSteps = p.buildSteps.slice(0, 14).map((st, idx) => ({
             step: Number(st.step) || idx + 1,
+            lockedStructure: idx === 0 || Boolean(st.lockedStructure),
             title: String(st.title || `Step ${idx + 1}`).slice(0, 90),
             instruction: String(st.instruction || '').slice(0, 240),
             materials: String(st.materials || '').slice(0, 120),
@@ -726,7 +579,31 @@ Return STRICT RFC-8259 JSON:
           }));
         }
 
+        const maxAllowedStep = Math.max(10, base.buildSteps.length || 12);
+        if (Array.isArray(p.sceneItems3D) && p.sceneItems3D.length >= 4) {
+          const validItems = p.sceneItems3D
+            .slice(0, 48)
+            .filter((it) => it && typeof it === 'object')
+            .map((it) => ({
+              type: VALID_ITEM_TYPES.has(String(it.type)) ? String(it.type) : 'cabinet_base',
+              label: String(it.label || 'Module').slice(0, 50),
+              x: Math.max(-40, Math.min(40, Number(it.x) || 0)),
+              y: Math.max(0, Math.min(35, Number(it.y) || 0)),
+              z: Math.max(-60, Math.min(60, Number(it.z) || 0)),
+              w: Math.max(0.2, Math.min(80, Number(it.w) || 2)),
+              h: Math.max(0.12, Math.min(25, Number(it.h) || 2)),
+              d: Math.max(0.2, Math.min(120, Number(it.d) || 1.5)),
+              colorHex: normalizeHexColor(it.colorHex, '#CBD5E1'),
+              locked: Boolean(it.locked || Number(it.step) === 1),
+              step: Math.max(1, Math.min(maxAllowedStep, Math.round(Number(it.step) || 2))),
+            }));
+          if (validItems.length >= 4) {
+            base.sceneItems3D = lockItemsInsideBounds(validItems, base.dimensions.widthFt, base.dimensions.lengthFt);
+          }
+        }
+
         const aiCost = Number(p.estimatedTotalCostInr);
+        const stepLen = Math.max(1, base.buildSteps.length);
         if (hasPhoto && Number.isFinite(aiCost) && aiCost >= 5000 && aiCost <= 50000000) {
           const stdCost = Math.round(aiCost);
           base.boqTiers = [
@@ -735,18 +612,26 @@ Return STRICT RFC-8259 JSON:
             { ...base.boqTiers[2], totalCost: Math.round(stdCost * 1.35) },
           ];
           base.costSteps = base.buildSteps.map((st, idx) => ({
-            phase: idx < 2 ? 1 : idx === 2 ? 2 : 3,
+            phase: idx < Math.ceil(stepLen * 0.35) ? 1 : idx < Math.ceil(stepLen * 0.72) ? 2 : 3,
             step: st.step,
             label: st.title,
-            cumulativeCost: Math.round(stdCost * ((idx + 1) / base.buildSteps.length)),
+            cumulativeCost: Math.round(stdCost * ((idx + 1) / stepLen)),
+          }));
+        } else {
+          const stdCost = base.boqTiers[1]?.totalCost || 100000;
+          base.costSteps = base.buildSteps.map((st, idx) => ({
+            phase: idx < Math.ceil(stepLen * 0.35) ? 1 : idx < Math.ceil(stepLen * 0.72) ? 2 : 3,
+            step: st.step,
+            label: st.title,
+            cumulativeCost: Math.round(stdCost * ((idx + 1) / stepLen)),
           }));
         }
 
         if (base.buildSteps.length >= 3) {
           base.narrationScript = {
             phase1: base.buildSteps[0]?.voiceLine || base.narrationScript.phase1,
-            phase2: base.buildSteps[1]?.voiceLine || base.narrationScript.phase2,
-            phase3: base.buildSteps[base.buildSteps.length - 1]?.voiceLine || base.narrationScript.phase3,
+            phase2: base.buildSteps[Math.floor(stepLen / 2)]?.voiceLine || base.buildSteps[1]?.voiceLine || base.narrationScript.phase2,
+            phase3: base.buildSteps[stepLen - 1]?.voiceLine || base.narrationScript.phase3,
             full: base.buildSteps.map((s) => s.voiceLine).filter(Boolean).join(' '),
           };
         }

@@ -43,6 +43,7 @@ import {
 import {
   RepairDiagnosis,
   isColorOrFinishOnlyEdit,
+  wantsExplicitVisualPreview,
 } from '../../shared/tradeTaxonomy';
 import {
   SetuAiProject,
@@ -1368,18 +1369,24 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         }
 
         const isObsStage = payload.intentMode === 'observation' || payload.interactionStage === 'observation';
-        const isPureRateOrRepairAsk = /रेट|rate|kitna|कितना खर्च|quotation|कोटेशन|रिपेयर|repair|कहाँ|where|how/i.test(textToSend)
-          && !/डिज़ाइन बना|photo बना|इमेज बना|makeover|remodel|preview|रंग बदल|दिखाओ/i.test(textToSend);
+        const isRepairStage = payload.intentMode === 'repair' || payload.interactionStage === 'repair';
+        const hasForceVisualPhrase = /photo\s*(?:बना|अपडेट|एडिट|edit|update|makeover)|इमेज बना|preview बना|बनाकर दिखाओ|लगाकर दिखाओ|बना दो|लगा दो|रख दो|सजा दो|बदल दो|bana do|laga do|rakh do|saja do|badal do|karke dikhao|aisa bana/i.test(textToSend);
+        const isPureRateOrRepairAsk = !hasForceVisualPhrase && /रेट|rate|kitna|कितना खर्च|quotation|कोटेशन|रिपेयर|repair|कहाँ|where|how/i.test(textToSend);
         const userExplicitPhotoTransform = Boolean(
           photoToSendB64 &&
+            !isObsStage &&
+            !isRepairStage &&
             !isPureRateOrRepairAsk &&
-            /डिज़ाइन बना|design.*photo|image.*makeover|photo.*बदलो|makeover|remodel|preview|मॉडल बना|बनाकर दिखाओ|रंग बदल|color change/i.test(
-              textToSend
-            )
+            (hasForceVisualPhrase ||
+              wantsExplicitVisualPreview(textToSend, {
+                hasNewPhoto: Boolean(pendingPhotoBase64),
+                hasActivePhoto: Boolean(photoToSendB64),
+              }))
         );
         const needsInPlaceEdit = Boolean(
           !isObsStage &&
-            payload.visualPreviewReady === true &&
+            !isRepairStage &&
+            (payload.visualPreviewReady === true || userExplicitPhotoTransform) &&
             (payload.inPlaceEditRequired === true || userExplicitPhotoTransform) &&
             !payload.editedImageBase64 &&
             photoToSendB64
@@ -1396,12 +1403,26 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         );
         const turnSiteUri = needsInPlaceEdit ? (photoToSendUri || designVersions[0]?.imageUri || activeSitePhotoUri || undefined) : undefined;
         const assistantId = 'a_' + Date.now();
+        const fallbackPlanForPhotoEdit = payload.visualPlan || {
+          designType: (payload.productPickerProjectType || effectiveActiveProject || 'custom') as any,
+          title: isEn ? 'Custom Photo Makeover' : 'फोटो के अंदर नया डिज़ाइन',
+          finishLabel: isEn ? 'Room Structure Locked' : 'कमरे की दीवारें व साइज सुरक्षित',
+          dimensionsLabel: isEn ? 'As Per Photo' : 'फोटो के अनुसार',
+          afterCaption: isEn ? 'Edited directly inside your uploaded photo' : 'आपकी असली फोटो के अंदर नया बदलाव',
+        };
         const assistantMsg: ChatMessage = {
           id: assistantId,
           role: 'assistant',
           text: sanitizeAiDisplayText(payload.replyText),
           payload: needsInPlaceEdit
-            ? { ...payload, inPlaceEditRequired: true, sitePhotoUri: turnSiteUri, isEditingInPhoto: true }
+            ? {
+                ...payload,
+                visualPreviewReady: true,
+                visualPlan: fallbackPlanForPhotoEdit,
+                inPlaceEditRequired: true,
+                sitePhotoUri: turnSiteUri,
+                isEditingInPhoto: true,
+              }
             : needsTextRender
             ? { ...payload, isEditingInPhoto: true, isTextRenderLoading: true }
             : payload,

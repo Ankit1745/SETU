@@ -4611,10 +4611,14 @@ async function runAiHordeImageJob({ prompt, sourceImageBase64 = '', seed = 42, t
 }
 
 function hasConfiguredServerPhotoEditor() {
+  if (process.env.SETU_SELF_AI_ONLY === 'true') return false;
   const hf = cleanSecret(process.env.HF_TOKEN);
   const validHf = hf.length >= 10 && !/your_/i.test(hf);
+  const geminiKey = cleanSecret(process.env.GEMINI_API_KEY);
+  const validGemini = geminiKey.length >= 10 && !/your_/i.test(geminiKey) && process.env.ENABLE_PAID_NANO_BANANA !== 'false';
   return Boolean(
     cleanSecret(process.env.CUSTOM_INPHOTO_EDIT_URL) ||
+    validGemini ||
     cleanSecret(process.env.POLLINATIONS_API_KEY) ||
     validHf ||
     process.env.ENABLE_PAID_NANO_BANANA === 'true'
@@ -5406,10 +5410,12 @@ Return ONLY valid JSON:
         (!hasUploadedPhoto && !wantsVisualNow) ||
         demandProfile.demandMode === 'ONLY_RATE_INFO' ||
         demandProfile.demandMode === 'FIND_PRO_OR_SUPPLIER' ||
-        (demandProfile.demandMode === 'BUDGET_QUOTATION' && !hasUploadedPhoto && !/डिज़ाइन|design|मॉडल|model|image|photo/i.test(latestUserMsg));
+        (demandProfile.demandMode === 'BUDGET_QUOTATION' && !hasUploadedPhoto && !wantsVisualNow);
 
       const showPreviewNow = isNoVisualDemand
         ? false
+        : hasUploadedPhoto && wantsVisualNow && parsed.intentMode !== 'repair'
+        ? true
         : hasUploadedPhoto || effectiveStage === 'explore_design'
         ? parsed.visualPreviewReady !== false
         : Boolean(parsed.visualPreviewReady);
@@ -5662,6 +5668,7 @@ Return ONLY valid JSON:
         deterministicQuote: hasDetFallbackAmounts ? detQuote : null,
       });
 
+      const quoteWantsInPhotoPreview = Boolean(hasUploadedPhoto && wantsVisualNow && !isObservationOnly);
       return res.json({
         success: true,
         engine: 'SETU 3-Way Smart Quotation Builder',
@@ -5671,14 +5678,25 @@ Return ONLY valid JSON:
           interactionStage: 'quote_ready',
           tradeCategory: cfg.tradeCategory,
           replyText: `जी बिल्कुल! ${safeLocality.split('•')[0].trim()} के ताजा रेट्स और आपके चुने हुए डिज़ाइन (${cfg.titleHi}) के अनुसार हमने आपके लिए **3 अलग-अलग कोटेशन विकल्प** तैयार कर दिए हैं — बिना माल (सिर्फ कारीगर), माल + कारीगर पैकेज, और केवल थोक कच्चा माल! नीचे अपनी पसंद का विकल्प चुनें:`,
-          showMaterialPicker: false,
+          showMaterialPicker: quoteWantsInPhotoPreview,
           productPickerProjectType: heuristicProjectType,
           customMaterialGroups: customGroupsFallback,
           sceneContextPrompt: sceneBase,
           isSafetyHazard: false,
-          visualPreviewReady: false,
+          visualPreviewReady: quoteWantsInPhotoPreview,
           textRenderRequired: false,
-          inPlaceEditRequired: false,
+          inPlaceEditRequired: quoteWantsInPhotoPreview,
+          inPlaceEditPrompt,
+          serverHasPaidImageEditor,
+          visualPlan: quoteWantsInPhotoPreview
+            ? {
+                designType: heuristicProjectType,
+                title: cfg.titleHi,
+                finishLabel: joinedNames,
+                dimensionsLabel: dimInfo.summaryLabel || cfg.dimensions,
+                afterCaption: 'आपकी असली फोटो के अंदर ग्राहक की मांग अनुसार नया मॉडल',
+              }
+            : undefined,
           photorealisticPrompt: fluxPrompt,
           threeWayQuotations: threeWay,
           quoteDraftState: mergedQuoteDraftState,
@@ -5894,13 +5912,19 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
       });
     }
 
-    const safeEditPrompt = sanitizePromptText(editPrompt, 1200);
-    if (!safeEditPrompt) {
+    const rawSafeEditPrompt = sanitizePromptText(editPrompt, 1200);
+    if (!rawSafeEditPrompt) {
       return res.status(400).json({
         success: false,
         error: 'वैध एडिट निर्देश आवश्यक है।',
       });
     }
+    const safeEditPrompt = /preserve|camera angle|walls|untouched|रखें/i.test(rawSafeEditPrompt)
+      ? rawSafeEditPrompt
+      : sanitizePromptText(
+          `Preserve exact room walls, doors, windows, stairs, floor footprint and camera angle; change ONLY: ${rawSafeEditPrompt}`,
+          1200
+        );
 
     const normalizedUri = imageBase64.startsWith('data:')
       ? imageBase64
@@ -5930,10 +5954,21 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
       }
     }
 
-    // Engine 1: Optional Paid Google Gemini / Nano Banana Image Editing when explicitly enabled
+    const structuredEditPrompt = sanitizePromptText(
+      `STRICT ROOM & STRUCTURE LOCK: Edit ONLY what the customer requested inside this exact uploaded photo. Keep exact camera perspective, walls, ceiling, floor layout, doors, windows, stairs, existing surroundings and untouched fixtures 100% locked. Deliver crisp Indian construction craftsmanship with natural lighting and zero distorted text. Customer request: ${safeEditPrompt}`,
+      1400
+    );
+
+    // Engine 1: Google Gemini Native Multimodal Image Editing (Free/Configured Tier; skipped only if Sovereign-Only or explicitly disabled)
     const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
-    if (process.env.ENABLE_PAID_NANO_BANANA === 'true' && apiKey) {
-      for (const gModel of ['gemini-3.1-flash-image', 'gemini-2.5-flash-image']) {
+    const geminiImageAllowed =
+      process.env.SETU_SELF_AI_ONLY !== 'true' &&
+      process.env.ENABLE_PAID_NANO_BANANA !== 'false' &&
+      apiKey.length >= 10 &&
+      !/your_/i.test(apiKey);
+    if (geminiImageAllowed) {
+      for (const gModel of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation', 'gemini-3.1-flash-image']) {
+        const started = Date.now();
         try {
           const gRes = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/${gModel}:generateContent`,
@@ -5947,14 +5982,14 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
                 contents: [
                   {
                     parts: [
-                      { text: safeEditPrompt },
+                      { text: structuredEditPrompt },
                       { inline_data: { mime_type: imgCheck.mimeType, data: imgCheck.cleanBase64 } },
                     ],
                   },
                 ],
                 generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
               }),
-              signal: AbortSignal.timeout(25000),
+              signal: AbortSignal.timeout(28000),
             }
           );
           if (gRes.ok) {
@@ -5965,12 +6000,15 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
             const inlineObj = imgPart?.inlineData || imgPart?.inline_data;
             if (inlineObj?.data) {
               const outMime = inlineObj.mimeType || inlineObj.mime_type || 'image/png';
+              recordProviderOutcome('edit', `gemini-${gModel}`, true, Date.now() - started);
               return res.json({
                 success: true,
-                engine: `SETU Gemini In-Photo (${gModel})`,
+                engine: `SETU In-Photo AI (${gModel})`,
                 editedImageBase64: `data:${outMime};base64,${inlineObj.data}`,
               });
             }
+          } else if (gRes.status === 429) {
+            recordProviderOutcome('edit', `gemini-${gModel}`, false, Date.now() - started, 'Gemini image 429 quota');
           }
         } catch (gErr) {
           console.warn(`Gemini in-photo (${gModel}) skipped:`, gErr.message);
@@ -5978,12 +6016,13 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
       }
     }
 
-    // Dynamic Circuit-Breaker Ordered In-Photo Editors (Pollinations Edits / FLUX.1-Kontext-Dev / FireRed)
+    // Dynamic Circuit-Breaker Ordered In-Photo Editors (Pollinations Edits / FLUX.1-Kontext-Dev / FireRed / AI Horde)
     const pollKey = cleanSecret(process.env.POLLINATIONS_API_KEY);
     const editCandidates = [
       ...(pollKey ? ['pollinations-edits'] : []),
       'hf-flux-kontext-dev',
       'hf-firered-1-0-fast',
+      'ai-horde-img2img',
     ];
     const orderedEditors = getOrderedProviders('edit', editCandidates);
     let anyQuotaExceeded = false;
