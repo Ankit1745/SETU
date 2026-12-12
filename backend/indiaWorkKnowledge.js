@@ -158,6 +158,8 @@ function buildCatalogReply(query, language) {
       const enRate = String(item.rateRangeHi || 'Contact SETU Pro for exact quote')
         .replace(/₹/g, 'INR ')
         .replace(/[^\x00-\x7F]+/g, ' ')
+        .replace(/\(\s*[\/•\-,]?\s*\)/g, ' ')
+        .replace(/•\s*$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
       return `**${enTitle}**: Typical India market range is **${enRate || 'quote-based'}**. Share your room size or attach a photo for a 3-way labor + material breakdown.`;
