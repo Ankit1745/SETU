@@ -688,12 +688,13 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           const baseStart = getStudioStepStartSec(stepNum);
           list.forEach((grp) => {
             const isLockedShell = Boolean(grp.userData.locked || stepNum === 1);
-            const itType = grp.userData.itemType;
+            const itType = String(grp.userData.itemType || '');
+            const isWallOrOpening = /^wall_|^door$|^window$|^shop_shutter$/.test(itType);
+            const camDot = grp.position.x * camX + grp.position.z * camZ;
+            const isRoofCover = (itType === 'roof_slab' || itType === 'ceiling_frame') && grp.userData.targetY >= 7.2 && camY > 5.2;
             const cutawayHidden =
               !isPlotView &&
-              ((itType === 'wall_left' && camX < -1.5) ||
-                (itType === 'wall_right' && camX > 1.5) ||
-                (itType === 'wall_back' && camZ < -1.5));
+              ((isWallOrOpening && camDot > 1.5) || isRoofCover);
             const thresholdT = isPlayingRef.current ? baseStart + (grp.userData.staggerDelay || 0) : 0;
             const visibleNow =
               !cutawayHidden &&
@@ -1520,7 +1521,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.hudSub}>
+                  <Text style={styles.hudSub} numberOfLines={2}>
                     {blueprint?.spaceCalculation
                       ? pickLang(
                           language,
@@ -2014,6 +2015,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     left: 10,
+    maxWidth: '58%',
     backgroundColor: 'rgba(15,23,42,0.78)',
     paddingHorizontal: 10,
     paddingVertical: 6,
