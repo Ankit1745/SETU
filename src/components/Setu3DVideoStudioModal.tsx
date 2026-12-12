@@ -1512,32 +1512,34 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   </View>
                 )}
 
-                <View style={styles.overlayTopLeft}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.hudTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
-                    <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
-                      <Text style={{ fontSize: 9, fontWeight: '900', color: '#FFFFFF' }}>
-                        {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
-                      </Text>
+                <View style={styles.overlayTopRow}>
+                  <View style={styles.overlayTopLeft}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <Text style={styles.hudTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
+                      <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6 }}>
+                        <Text style={{ fontSize: 9, fontWeight: '900', color: '#FFFFFF' }}>
+                          {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
+                        </Text>
+                      </View>
                     </View>
+                    <Text style={styles.hudSub} numberOfLines={2}>
+                      {blueprint?.spaceCalculation
+                        ? pickLang(
+                            language,
+                            blueprint.spaceCalculation.summaryHi || 'जगह व दीवार लॉक',
+                            blueprint.spaceCalculation.summaryEn || 'Walls & clearance locked',
+                            blueprint.spaceCalculation.summaryHing || 'Walls & space locked'
+                          )
+                        : pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
+                    </Text>
                   </View>
-                  <Text style={styles.hudSub} numberOfLines={2}>
-                    {blueprint?.spaceCalculation
-                      ? pickLang(
-                          language,
-                          blueprint.spaceCalculation.summaryHi || 'जगह व दीवार लॉक',
-                          blueprint.spaceCalculation.summaryEn || 'Walls & clearance locked',
-                          blueprint.spaceCalculation.summaryHing || 'Walls & space locked'
-                        )
-                      : pickLang(language, '360° घुमाने के लिए टच/ड्रैग करें', 'Drag anywhere to rotate 360°', '360° ghumane ke liye drag karein')}
-                  </Text>
-                </View>
 
-                <View style={styles.overlayCostCard}>
-                  <Text style={styles.costLabel}>
-                    {pickLang(language, 'अनुमानित बजट', 'ESTIMATED COST', 'ESTIMATED COST')}
-                  </Text>
-                  <Text style={styles.costValue}>{formatInrCompact(liveTickingCost)}</Text>
+                  <View style={styles.overlayCostCard}>
+                    <Text style={styles.costLabel}>
+                      {pickLang(language, 'अनुमानित बजट', 'ESTIMATED COST', 'ESTIMATED COST')}
+                    </Text>
+                    <Text style={styles.costValue}>{formatInrCompact(liveTickingCost)}</Text>
+                  </View>
                 </View>
 
                 <TouchableOpacity
@@ -2011,11 +2013,20 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  overlayTopLeft: {
+  overlayTopRow: {
     position: 'absolute',
     top: 10,
     left: 10,
-    maxWidth: '58%',
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+    pointerEvents: 'none',
+  },
+  overlayTopLeft: {
+    flex: 1,
+    minWidth: 0,
     backgroundColor: 'rgba(15,23,42,0.78)',
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -2032,9 +2043,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   overlayCostCard: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
+    flexShrink: 0,
     backgroundColor: 'rgba(15,23,42,0.88)',
     borderColor: '#EA580C',
     borderWidth: 1,
