@@ -25,6 +25,10 @@ import {
   stopSetuVoicePlayback,
 } from '../utils/setuVoice';
 import {
+  buildDeterministicBlueprintShared,
+  inferDetectedSpaceFromPrompt,
+} from '../../shared/studioSceneBuilder';
+import {
   animateStudioItemGroup,
   buildRealisticStudioItemMesh,
   clamp01,
@@ -247,6 +251,51 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     } catch {}
   }, []);
 
+  const genSeqRef = useRef(0);
+  const fallbackStudioParamsRef = useRef<Record<string, any>>({
+    mode,
+    widthFt,
+    lengthFt,
+    facing,
+    floors,
+    frontShops,
+    hasGarden,
+    hasParking,
+    roomType,
+    style,
+    language,
+    userPrompt: userGoalText,
+  });
+  useEffect(() => {
+    fallbackStudioParamsRef.current = {
+      mode,
+      widthFt,
+      lengthFt,
+      facing,
+      floors,
+      frontShops,
+      hasGarden,
+      hasParking,
+      roomType,
+      style,
+      language,
+      userPrompt: userGoalText,
+    };
+  }, [
+    mode,
+    widthFt,
+    lengthFt,
+    facing,
+    floors,
+    frontShops,
+    hasGarden,
+    hasParking,
+    roomType,
+    style,
+    language,
+    userGoalText,
+  ]);
+
   const playNarrationForScript = useCallback(async (scriptText: string) => {
     if (!voiceActive || !scriptText || Platform.OS !== 'web') return;
     stopNarrationAudio();
@@ -264,63 +313,133 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     await speakSetuVoice({ text: scriptText, language });
   }, [voiceActive, language, stopNarrationAudio]);
 
-  const generateForCurrentInputs = useCallback(async (opts?: { photoOverride?: string; promptOverride?: string; autoPlay?: boolean }) => {
+  const generateForCurrentInputs = useCallback(async (opts?: {
+    photoOverride?: string;
+    promptOverride?: string;
+    modeOverride?: 'plot_to_home' | 'room_interior';
+    roomTypeOverride?: string;
+    widthOverride?: string;
+    lengthOverride?: string;
+    autoPlay?: boolean;
+  }) => {
+    const myGenSeq = ++genSeqRef.current;
     const imgToSend = opts?.photoOverride !== undefined ? opts.photoOverride : sitePhotoUri;
     const promptToSend = (opts?.promptOverride !== undefined ? opts.promptOverride : userGoalText).trim();
     const shouldPlay = opts?.autoPlay !== false;
 
+    const parsedW = opts?.widthOverride !== undefined ? parseFloat(opts.widthOverride) : NaN;
+    const parsedL = opts?.lengthOverride !== undefined ? parseFloat(opts.lengthOverride) : NaN;
+    const effectiveWidthFt = Number.isFinite(parsedW) && parsedW >= 6 ? Math.min(80, parsedW) : widthFt;
+    const effectiveLengthFt = Number.isFinite(parsedL) && parsedL >= 6 ? Math.min(120, parsedL) : lengthFt;
+    const effectiveRoomType = opts?.roomTypeOverride ?? roomType;
+
+    const baseMode = opts?.modeOverride ?? (imgToSend ? 'room_interior' : mode);
+    const detectedSpace = inferDetectedSpaceFromPrompt({
+      mode: baseMode,
+      userPrompt: promptToSend,
+      roomType: effectiveRoomType,
+      widthFt: effectiveWidthFt,
+      lengthFt: effectiveLengthFt,
+      floors,
+      frontShops,
+    });
+    const effectiveMode: 'plot_to_home' | 'room_interior' = opts?.modeOverride
+      ? opts.modeOverride
+      : detectedSpace === 'plot_to_home'
+      ? 'plot_to_home'
+      : 'room_interior';
+
+    if (!opts?.modeOverride && effectiveMode !== mode) {
+      setMode(effectiveMode);
+    }
+    if (!opts?.roomTypeOverride && promptToSend && detectedSpace !== effectiveRoomType) {
+      setRoomType(detectedSpace);
+    }
+
+    const cityClean = String(currentLocation || 'Bhopal').split(',')[0].replace(/•.*$/, '').trim() || 'Bhopal';
+    const requestPayload = {
+      mode: effectiveMode,
+      widthFt: effectiveWidthFt,
+      lengthFt: effectiveLengthFt,
+      lockDimensions: sourceMode === 'size' || opts?.widthOverride !== undefined || opts?.lengthOverride !== undefined,
+      facing,
+      floors,
+      frontShops,
+      hasGarden,
+      hasParking,
+      roomType: effectiveRoomType,
+      style,
+      language,
+      city: cityClean,
+      imageBase64: imgToSend || undefined,
+      userPrompt: promptToSend || undefined,
+    };
+
+    const instantBp = buildDeterministicBlueprintShared(requestPayload);
+    if (instantBp) {
+      setBlueprint(instantBp);
+      setPhotoMatchedFlag(false);
+      setEngineBadge('SETU Spatial 3D');
+      if (shouldPlay) {
+        timelineRef.current = 0.2;
+        setTimelineSec(0.2);
+        setActiveStepView(1);
+        setIsPlaying(true);
+        orbitYawRef.current = 0.72;
+        orbitPitchRef.current = 0.54;
+      }
+    }
+
     setIsGenerating(true);
     try {
-      const cityClean = String(currentLocation || 'Bhopal').split(',')[0].replace(/•.*$/, '').trim() || 'Bhopal';
-      const res = await ApiService.generateStudioBlueprint({
-        mode: imgToSend ? 'room_interior' : mode,
-        widthFt,
-        lengthFt,
-        lockDimensions: sourceMode === 'size',
-        facing,
-        floors,
-        frontShops,
-        hasGarden,
-        hasParking,
-        roomType,
-        style,
-        language,
-        city: cityClean,
-        imageBase64: imgToSend || undefined,
-        userPrompt: promptToSend || undefined,
-      });
+      const res = await ApiService.generateStudioBlueprint(requestPayload);
+      if (myGenSeq !== genSeqRef.current) return;
 
       if (res?.success && res.blueprint) {
         setBlueprint(res.blueprint);
         setPhotoMatchedFlag(Boolean(res.photoMatched));
         setEngineBadge(res.engine || 'SETU Vision 3D');
-        if (sourceMode !== 'size') {
+        if (sourceMode !== 'size' && opts?.widthOverride === undefined && opts?.lengthOverride === undefined) {
           if (res.blueprint?.dimensions?.widthFt) setWidthInput(String(res.blueprint.dimensions.widthFt));
           if (res.blueprint?.dimensions?.lengthFt) setLengthInput(String(res.blueprint.dimensions.lengthFt));
         }
 
         if (shouldPlay) {
-          timelineRef.current = 0.2;
-          setTimelineSec(0.2);
-          setActiveStepView(1);
-          setIsPlaying(true);
-          orbitYawRef.current = 0.72;
-          orbitPitchRef.current = 0.54;
+          if (res.photoMatched || !instantBp || res.blueprint.detectedSpace !== instantBp.detectedSpace) {
+            timelineRef.current = 0.2;
+            setTimelineSec(0.2);
+            setActiveStepView(1);
+            setIsPlaying(true);
+            orbitYawRef.current = 0.72;
+            orbitPitchRef.current = 0.54;
+          }
           const obsNote = res.blueprint.spaceCalculation?.summaryHi || res.blueprint.photoObservation || '';
           const speakLine =
             (res.blueprint.photoObservation ? `${res.blueprint.photoObservation} ` : `${obsNote} `) +
             (res.blueprint.narrationScript?.full || '');
           if (speakLine.trim()) void playNarrationForScript(speakLine.trim());
         }
+      } else if (shouldPlay && instantBp?.narrationScript?.full) {
+        void playNarrationForScript(instantBp.narrationScript.full);
       }
     } catch {
+      if (myGenSeq !== genSeqRef.current) return;
+      if (instantBp) {
+        setEngineBadge('SETU Local 3D');
+        if (shouldPlay && instantBp.narrationScript?.full) {
+          void playNarrationForScript(instantBp.narrationScript.full);
+        }
+      } else {
       showAppToast(
         pickLang(language, 'त्रुटि', 'Error', 'Error'),
         pickLang(language, '3D मॉडल बनाने में समस्या आई।', 'Could not build 3D model right now.', '3D model banane me samasya aayi.'),
         'error'
       );
+      }
     } finally {
-      setIsGenerating(false);
+      if (myGenSeq === genSeqRef.current) {
+        setIsGenerating(false);
+      }
     }
   }, [
     sitePhotoUri, userGoalText, mode, sourceMode, widthFt, lengthFt, facing, floors, frontShops,
@@ -577,12 +696,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       }
       const sceneList = Array.isArray(blueprint?.sceneItems3D) && blueprint.sceneItems3D.length > 0
         ? blueprint.sceneItems3D
-        : [
-            { type: 'floor', x: 0, y: 0, z: 0, w: widthFt, h: 0.6, d: lengthFt, colorHex: '#F1F5F9', step: 1, locked: true },
-            { type: 'wall_back', x: 0, y: 0.6, z: -lengthFt / 2, w: widthFt, h: 10, d: 0.7, colorHex: '#F8FAFC', step: 1, locked: true },
-            { type: 'wall_left', x: -widthFt / 2, y: 0.6, z: 0, w: 0.7, h: 10, d: lengthFt, colorHex: '#E2E8F0', step: 1, locked: true },
-            { type: 'sofa', x: 0, y: 0.6, z: 2, w: 7, h: 2.8, d: 3.2, colorHex: '#0F766E', step: 6 },
-          ];
+        : (buildDeterministicBlueprintShared(fallbackStudioParamsRef.current)?.sceneItems3D || []);
 
       // Build realistic multi-mesh architectural Group per scene item via studio3DMeshFactory
       sceneList.forEach((it: any) => {
@@ -1355,6 +1469,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                           setWidthInput(pr.w);
                           setLengthInput(pr.l);
                           setUserGoalText(pr.label);
+                          void generateForCurrentInputs({
+                            modeOverride: pr.m,
+                            roomTypeOverride: pr.r,
+                            widthOverride: pr.w,
+                            lengthOverride: pr.l,
+                            promptOverride: pr.label,
+                            autoPlay: true,
+                          });
                         }}
                       >
                         <Text style={styles.presetBtnText}>{pr.label}</Text>

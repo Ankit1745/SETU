@@ -480,16 +480,25 @@ async function generateStudioBlueprint(params = {}, fetchGeminiJsonWithCascade, 
   if (typeof fetchGeminiJsonWithCascade === 'function' && apiKey) {
     const hasPhoto = Boolean(imgParsed);
     const lockDims = Boolean(params.lockDimensions);
+    const explicitUserSpace = inferDetectedSpaceFromPrompt({
+      userPrompt: params.userPrompt || params.prompt,
+      roomType: params.roomType,
+      noFallback: true,
+    });
+    const spaceLockedPromptRule = explicitUserSpace
+      ? `CRITICAL RULE 3 (STRICT SPACE MATCH): User explicitly requested "${base.detectedSpace}". Design ONLY furniture and fixtures belonging to "${base.detectedSpace}" — NEVER switch to living_room or add an unrelated sofa/bed unless requested.`
+      : '';
     const prompt = hasPhoto
       ? `You are SETU Master Architect & Vision AI.
 CRITICAL RULE 1 (STRUCTURE & SPACE LOCK): Look carefully at the attached REAL PHOTO/LIVE CAMERA FRAME! Existing walls, boundary edges, windows, doors, beams, columns, stairs and room perimeter MUST STAY IN STEP 1 WITH "locked": true and NEVER move!
 CRITICAL RULE 2 (MEASURE & FIT INSIDE): Target interior dimensions are ${base.dimensions.widthFt}x${base.dimensions.lengthFt} ft${lockDims ? ' (STRICTLY LOCKED by user — calculate all furniture & clear walkways inside these exact bounds!)' : ' (estimate true visible widthFt x lengthFt accurately if room size differs)'}. Never place oversized items past walls; keep >= 2.2 ft walkway clearance.
+${spaceLockedPromptRule}
 User goal: "${String(params.userPrompt || params.roomType || 'Design and improve this exact visible space step-by-step').slice(0, 320)}"
 City: ${base.city}, Language: ${langName}.
 
 Produce a REALISTIC 10-TO-12 STEP Construction & Assembly 3D Blueprint in STRICT RFC-8259 JSON (just like an architectural timelapse: Step 1 locked structure -> Step 2-3 surface prep & flooring -> Step 4-6 structural sub-frames/stairs/mezzanine/pergola/counters -> Step 7-9 main furniture & storage -> Step 10-12 lighting, greens & reveal):
 {
-  "detectedSpace": "courtyard_aangan" | "loft_studio" | "shop_counter" | "modular_kitchen" | "master_bedroom" | "living_room" | "bathroom_remodel" | "plot_to_home",
+  "detectedSpace": "courtyard_aangan" | "loft_studio" | "shop_counter" | "modular_kitchen" | "master_bedroom" | "living_room" | "bathroom_remodel" | "office_study" | "dining_room" | "pooja_mandir" | "plot_to_home",
   "photoObservation": "2 clear sentences in ${langName} describing the exact visible space, locked walls/openings, calculated clear area & upgrade plan",
   "widthFt": number (between 6 and 80),
   "lengthFt": number (between 6 and 120),
@@ -539,14 +548,16 @@ Return STRICT RFC-8259 JSON with 10 to 12 buildSteps matching real physical cons
       const res = await fetchGeminiJsonWithCascade({
         apiKey,
         parts,
-        timeoutMs: hasPhoto ? 14000 : 8500,
+        timeoutMs: hasPhoto ? 22000 : 12000,
         label: hasPhoto ? 'Vision3DBlueprint' : 'StudioBlueprint',
       });
 
       if (res?.ok && res.parsed && typeof res.parsed === 'object') {
         const p = res.parsed;
         if (p.photoObservation) base.photoObservation = String(p.photoObservation).slice(0, 320);
-        if (p.detectedSpace) base.detectedSpace = String(p.detectedSpace);
+        if (!explicitUserSpace && p.detectedSpace) {
+          base.detectedSpace = String(p.detectedSpace);
+        }
 
         const aiW = Number(p.widthFt);
         const aiL = Number(p.lengthFt);
@@ -597,8 +608,22 @@ Return STRICT RFC-8259 JSON with 10 to 12 buildSteps matching real physical cons
               locked: Boolean(it.locked || Number(it.step) === 1),
               step: Math.max(1, Math.min(maxAllowedStep, Math.round(Number(it.step) || 2))),
             }));
-          if (validItems.length >= 4) {
-            base.sceneItems3D = lockItemsInsideBounds(validItems, base.dimensions.widthFt, base.dimensions.lengthFt);
+          const userPromptLower = String(params.userPrompt || '').toLowerCase();
+          const disallowSofa =
+            explicitUserSpace &&
+            ['modular_kitchen', 'bathroom_remodel', 'master_bedroom', 'office_study', 'dining_room', 'pooja_mandir', 'shop_counter'].includes(base.detectedSpace) &&
+            !/sofa|couch|सोफा/.test(userPromptLower);
+          const disallowBed =
+            explicitUserSpace &&
+            ['modular_kitchen', 'bathroom_remodel', 'living_room', 'dining_room', 'pooja_mandir', 'shop_counter'].includes(base.detectedSpace) &&
+            !/\bbed\b|पलंग/.test(userPromptLower);
+          const filteredItems = validItems.filter((it) => {
+            if (disallowSofa && it.type === 'sofa') return false;
+            if (disallowBed && it.type === 'bed') return false;
+            return true;
+          });
+          if (filteredItems.length >= 4) {
+            base.sceneItems3D = lockItemsInsideBounds(filteredItems, base.dimensions.widthFt, base.dimensions.lengthFt);
           }
         }
 

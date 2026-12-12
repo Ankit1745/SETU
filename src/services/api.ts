@@ -2530,7 +2530,7 @@ Return PURE JSON with: unreadable(boolean), intentMode("repair"|"build_design"|"
       method: 'POST',
       headers: ApiService.getHeaders(),
       body: JSON.stringify(payload),
-    }, 15000);
+    }, 40000);
   },
 
   synthesizeTtsAudio: async (text: string, language = 'hi', voiceGender: 'male' | 'female' = 'male') => {
