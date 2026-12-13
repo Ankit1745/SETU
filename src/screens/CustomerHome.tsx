@@ -1376,12 +1376,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             }}
             activeOpacity={0.9}
             style={{
-              backgroundColor: '#0F172A',
+              backgroundColor: isDark ? '#151F32' : '#FFFBEB',
               borderRadius: 12,
               padding: 13,
               marginBottom: 12,
               borderWidth: 1.5,
-              borderColor: marketFlow === 'TURNKEY' ? '#F59E0B' : '#334155',
+              borderColor: marketFlow === 'TURNKEY' ? themeColors.goldCta : (isDark ? 'rgba(250,204,21,0.32)' : '#FDE68A'),
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1390,16 +1390,16 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           >
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                <Text style={{ color: '#FBBF24', fontSize: 13.5, fontWeight: '900' }}>
+                <Text style={{ color: isDark ? '#FBBF24' : '#92400E', fontSize: 13.5, fontWeight: '900' }}>
                   {tr('संपूर्ण टर्नकी प्रोजेक्ट (A-to-Z कॉन्ट्रैक्ट)', 'End-to-End Turnkey Projects (A-to-Z)', 'Turnkey Projects (A-to-Z Contract)')}
                 </Text>
-                <View style={{ backgroundColor: '#1E293B', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#38BDF8', fontSize: 10, fontWeight: '800' }}>
+                <View style={{ backgroundColor: isDark ? '#1E293B' : '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                  <Text style={{ color: isDark ? '#38BDF8' : '#0369A1', fontSize: 10, fontWeight: '800' }}>
                     {PROJECT_SERVICE_CATEGORIES.length} {tr('समूह', 'Groups', 'Groups')} • {PROJECT_SERVICE_CATEGORIES.reduce((a, g) => a + g.subcategories.length, 0)} {tr('प्रोजेक्ट', 'Projects', 'Projects')}
                   </Text>
                 </View>
               </View>
-              <Text style={{ color: '#CBD5E1', fontSize: 11.5, lineHeight: 16 }}>
+              <Text style={{ color: isDark ? '#CBD5E1' : themeColors.textSecondary, fontSize: 11.5, lineHeight: 16 }}>
                 {tr(
                   'घर, दुकान, इंटीरियर, सोलर, इवेंट व ऑडिट — पूरा ठेका और पारदर्शी रेट।',
                   'Homes, interiors, solar, events & quality audits — end-to-end contracts.',

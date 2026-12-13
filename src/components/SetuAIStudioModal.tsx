@@ -1300,7 +1300,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
             messages: apiHistory,
             imageBase64: shouldSendImageToChat ? (pendingPhotoBase64 || photoToSendB64 || origVerUri) : '',
             hasActiveSitePhoto: hasActivePhotoFlag,
-            locality: currentLocation || cityLabel,
+            locality: cityLabel || currentLocation,
             language,
             budget: effectiveBudget,
             quoteRequested: hasBudgetOrQuoteIntent,
@@ -2175,7 +2175,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                           void ApiService.submitAiFeedback({
                             rating,
                             projectType: normalizedType,
-                            locality: currentLocation || cityLabel,
+                            locality: cityLabel || currentLocation,
                             selectedProducts: lastSelectedProducts,
                             comment,
                           });
@@ -2406,7 +2406,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                             rating: 'like',
                             quoteMode: mode,
                             projectType: normalizedType,
-                            locality: currentLocation || cityLabel,
+                            locality: cityLabel || currentLocation,
                             selectedProducts: lastSelectedProducts,
                           });
                           if (!matchedPro) {

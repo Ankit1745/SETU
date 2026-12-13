@@ -4842,6 +4842,55 @@ async function extractFireRedImageResult(sseText = '', hfBaseRoot = '', hfHeader
   return { ok: false, quotaExceeded: false };
 }
 
+function normalizeLocalityForLanguage(loc = '', language = 'hi') {
+  const clean = String(loc || '').trim();
+  if (!clean || language === 'hi') return clean || 'भोपाल';
+  if (!/[\u0900-\u097F]/.test(clean)) return clean;
+  const map = [
+    [/एमपी\s*नगर/gi, 'MP Nagar'],
+    [/ज़ोन|जोन/gi, 'Zone'],
+    [/भोपाल/gi, 'Bhopal'],
+    [/इंदौर/gi, 'Indore'],
+    [/दिल्ली/gi, 'Delhi'],
+    [/नई\s*दिल्ली/gi, 'New Delhi'],
+    [/मुंबई/gi, 'Mumbai'],
+    [/पुणे/gi, 'Pune'],
+    [/जयपुर/gi, 'Jaipur'],
+    [/लखनऊ/gi, 'Lucknow'],
+    [/नागपुर/gi, 'Nagpur'],
+    [/पटना/gi, 'Patna'],
+    [/रायपुर/gi, 'Raipur'],
+    [/वाराणसी/gi, 'Varanasi'],
+    [/रांची/gi, 'Ranchi'],
+    [/जबलपुर/gi, 'Jabalpur'],
+    [/ग्वालियर/gi, 'Gwalior'],
+    [/उज्जैन/gi, 'Ujjain'],
+    [/सूरत/gi, 'Surat'],
+    [/अहमदाबाद/gi, 'Ahmedabad'],
+    [/चेन्नई/gi, 'Chennai'],
+    [/कोलकाता/gi, 'Kolkata'],
+    [/हैदराबाद/gi, 'Hyderabad'],
+    [/बेंगलुरु/gi, 'Bengaluru'],
+    [/चंडीगढ़/gi, 'Chandigarh'],
+    [/कोच्चि/gi, 'Kochi'],
+    [/कानपुर/gi, 'Kanpur'],
+    [/मध्य\s*प्रदेश/gi, 'Madhya Pradesh'],
+    [/उत्तर\s*प्रदेश/gi, 'Uttar Pradesh'],
+    [/महाराष्ट्र/gi, 'Maharashtra'],
+    [/राजस्थान/gi, 'Rajasthan'],
+    [/गुजरात/gi, 'Gujarat'],
+    [/बिहार/gi, 'Bihar'],
+    [/तमिलनाडु/gi, 'Tamil Nadu'],
+    [/केरल/gi, 'Kerala'],
+    [/झारखंड/gi, 'Jharkhand'],
+    [/छत्तीसगढ़/gi, 'Chhattisgarh'],
+  ];
+  let out = clean;
+  for (const [rx, rep] of map) out = out.replace(rx, rep);
+  out = out.replace(/[\u0900-\u097F]+/g, '').replace(/\s{2,}/g, ' ').replace(/,\s*,+/g, ',').trim();
+  return out || 'Bhopal';
+}
+
 // 16B. Unified Conversational SETU Master Artisan & Designer AI (/api/ai/setu-chat)
 app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
   try {
@@ -4900,8 +4949,8 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
       }
     }
 
-    const headerLocality = sanitizePromptText(locality || 'भोपाल', 100);
-    const safeLocality = extractLocalityFromText(latestUserMsg, headerLocality);
+    const headerLocality = sanitizePromptText(locality || (language === 'hi' ? 'भोपाल' : 'Bhopal'), 100);
+    const safeLocality = normalizeLocalityForLanguage(extractLocalityFromText(latestUserMsg, headerLocality), language);
     const safeSceneContext = sanitizePromptText(sceneContextPrompt, 500);
     const cleanSelectedProducts = sanitizeSelectedProducts(selectedProducts);
     const priorUserQuestion = boundedMessages.slice(0, -1).reverse().find((m) => m.role === 'user')?.text || '';

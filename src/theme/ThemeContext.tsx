@@ -189,20 +189,19 @@ function injectWebAnimationStyles() {
       scroll-behavior: smooth;
       background-color: var(--bg-canvas);
       color: var(--text-primary);
-      transition: background-color 0.3s ease, color 0.3s ease;
     }
     * {
       -webkit-tap-highlight-color: transparent;
     }
     button, [role="button"] {
-      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, box-shadow 0.25s ease, background-color 0.25s ease, border-color 0.25s ease;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, box-shadow 0.25s ease;
     }
     button:active, [role="button"]:active {
       transform: scale(0.975);
     }
     [data-setu-card="3d"] {
       box-shadow: var(--shadow-3d-card) !important;
-      transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease, border-color 0.25s ease, background-color 0.3s ease !important;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease !important;
       will-change: transform;
     }
     @media (hover: hover) {
