@@ -5865,18 +5865,37 @@ Return ONLY valid JSON:
           customerListeningSummary: listeningProfile.summaryChips,
           customerRejections: listeningProfile.rejections,
           popularMaterialIds: getPopularMaterialIds(8),
-          upsellPrompt: 'क्या आप किसी और बजट रेंज या कच्चे माल की क्वालिटी के साथ नया कोटेशन देखना चाहेंगे?',
-          quickReplies: ['🎨 अलग कच्चा माल ट्राई करके देखूं', '📝 नया बजट पोस्ट करें'],
+          upsellPrompt: language === 'en'
+            ? 'Want to compare another budget tier or material specification?'
+            : 'क्या आप किसी और बजट रेंज या कच्चे माल की क्वालिटी के साथ नया कोटेशन देखना चाहेंगे?',
+          quickReplies: language === 'en'
+            ? ['👷 Hire Verified Pros', '📝 Post Job & Budget']
+            : ['🎨 अलग कच्चा माल ट्राई करके देखूं', '📝 नया बजट पोस्ट करें'],
           websiteAction: 'BOOK_PRO',
         },
       });
     }
 
+    const isEnSov = language === 'en';
+    const cleanProjectLabel = isEnSov
+      ? (cfg.titleEn || heuristicProjectType.replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()))
+      : cfg.titleHi;
+    const isDigitalTopic = cfg.tradeCategory === 'it_digital' || /\b(?:web\s*site|web\s*dev|app\s*dev|software|seo|digital\s*marketing|ecommerce)\b/i.test(latestUserMsg);
+    const digitalFallbackReply = isDigitalTopic
+      ? (isEnSov
+          ? `Estimated ${safeLocality.split('•')[0].trim()} Web & App Development Rates:\n• **Business / Portfolio Website (5–8 pages + SSL):** ₹8,000 – ₹25,000 (5–10 days)\n• **E-Commerce / Booking Web App:** ₹25,000 – ₹85,000+ (2–5 weeks)\n• **Android / iOS Mobile App:** ₹45,000 – ₹1,50,000+\n• **Monthly SEO & Maintenance:** ₹3,000 – ₹10,000 / month\n\nAsk for a custom 3-way breakdown with your exact page/feature count or connect with verified IT pros below.`
+          : `वेबसाइट व ऐप डेवलपमेंट अनुमानित दरें:\n• **बिजनेस वेबसाइट (5–8 पेज):** ₹8,000 – ₹25,000\n• **ई-कॉमर्स / कस्टम वेब पोर्टल:** ₹25,000 – ₹85,000+\n• **मोबाइल ऐप (Android/iOS):** ₹45,000 – ₹1,50,000+\n• **मेंटेनेंस व SEO:** ₹3,000 – ₹10,000 / माह`)
+      : '';
+
     const extraWorkNote = secondaryWorkList.length > 0 && !['ONLY_RATE_INFO', 'FIND_PRO_OR_SUPPLIER'].includes(demandProfile.demandMode)
-      ? `\n\n📌 नोट: आपने ${secondaryWorkList.join(', ')} का भी ज़िक्र किया है — इस मॉडल के बाद हम उसका भी अलग कच्चा माल और मॉडल देख सकते हैं!`
+      ? (isEnSov
+          ? `\n\nNote: You also mentioned ${secondaryWorkList.join(', ')} — we can scope or quote that separately next.`
+          : `\n\n📌 नोट: आपने ${secondaryWorkList.join(', ')} का भी ज़िक्र किया है — इस मॉडल के बाद हम उसका भी अलग कच्चा माल और मॉडल देख सकते हैं!`)
       : '';
     const heardSummaryPrefix = listeningProfile.summaryChips.length > 0
-      ? `आपकी बात बिल्कुल ध्यान से सुनी (${listeningProfile.summaryChips.join(' • ')})! `
+      ? (isEnSov
+          ? `Noted (${listeningProfile.summaryChips.join(' • ')}). `
+          : `आपकी बात बिल्कुल ध्यान से सुनी (${listeningProfile.summaryChips.join(' • ')})! `)
       : '';
     const domainKnowledgeBlock = matchDomainKnowledgeReply(latestUserMsg, language);
     const liveMatchesSummary = summarizeLiveMatchesForChat(
@@ -5954,28 +5973,33 @@ Return ONLY valid JSON:
           customerListeningSummary: listeningProfile.summaryChips,
           customerRejections: listeningProfile.rejections,
           popularMaterialIds: getPopularMaterialIds(8),
-          quickReplies:
-            demandProfile.demandMode === 'ONLY_RATE_INFO'
-              ? ['📋 मुझे इसका 3-टाइप कोटेशन दो', '👷 नजदीकी कारीगर दिखाओ']
-              : demandProfile.demandMode === 'TURNKEY_ATOZ'
-              ? ['📝 अपना बजट व प्रोजेक्ट पोस्ट करें', '🎨 डिज़ाइन मॉडल देखें']
-              : ['📝 अपना काम व बजट पोस्ट करें', '📋 रेट कोटेशन देखें'],
+          quickReplies: isEnSov
+            ? (demandProfile.demandMode === 'ONLY_RATE_INFO'
+                ? ['📋 Get 3-Way Quote', '👷 Show Nearby Pros']
+                : demandProfile.demandMode === 'TURNKEY_ATOZ'
+                ? ['📝 Post Work & Budget', '🎨 View 3D Design']
+                : ['📝 Post Work & Budget', '📋 Check Market Rates'])
+            : (demandProfile.demandMode === 'ONLY_RATE_INFO'
+                ? ['📋 मुझे इसका 3-टाइप कोटेशन दो', '👷 नजदीकी कारीगर दिखाओ']
+                : demandProfile.demandMode === 'TURNKEY_ATOZ'
+                ? ['📝 अपना बजट व प्रोजेक्ट पोस्ट करें', '🎨 डिज़ाइन मॉडल देखें']
+                : ['📝 अपना काम व बजट पोस्ट करें', '📋 रेट कोटेशन देखें']),
           websiteAction: 'BOOK_PRO',
         },
       });
     }
 
     const showDesignVisual = !isObservationOnly && wantsVisualNow;
-    const isEnSov = language === 'en';
     const sovereignReplyText = [
-      ragGroundedText ||
+      digitalFallbackReply ||
+        ragGroundedText ||
         domainKnowledgeBlock ||
         (cleanSelectedProducts.length > 0
-          ? `${heardSummaryPrefix}${isEnSov ? `Updated ${cfg.titleEn || cfg.titleHi} preview using your selected materials (${joinedNames}).` : `आपके चुने हुए कच्चे माल (${joinedNames}) से तैयार ${cfg.titleHi} का मॉडल ऊपर देखें।`}`
+          ? `${heardSummaryPrefix}${isEnSov ? `Updated ${cleanProjectLabel} preview using your selected materials (${joinedNames}).` : `आपके चुने हुए कच्चे माल (${joinedNames}) से तैयार ${cfg.titleHi} का मॉडल ऊपर देखें।`}`
           : showDesignVisual
-          ? `${heardSummaryPrefix}${isEnSov ? `Visual preview ready for your ${cfg.titleEn || cfg.titleHi}. Pick raw materials below to refine look or request a quote when ready.` : `आपके "${latestUserMsg.slice(0, 60)}" के लिए मॉडल तैयार है। नीचे कच्चा माल चुनें या पसंद आने पर कोटेशन मांगें।`}`
-          : `${heardSummaryPrefix}${isEnSov ? `Got it (${cfg.titleEn || cfg.titleHi}). Share room/size or ask specifically if you want market rates, a 3-way quotation, or a visual preview.` : `समझ गया (${cfg.titleHi})। सटीक मदद के लिए आकार बताएं, या पूछें कि आपको रेट, कोटेशन, या डिज़ाइन फोटो क्या देखना है?`}`),
-      !ragGroundedText ? liveMatchesSummary : '',
+          ? `${heardSummaryPrefix}${isEnSov ? `Visual preview ready for your ${cleanProjectLabel}. Pick raw materials below to refine look or request a quote when ready.` : `आपके "${latestUserMsg.slice(0, 60)}" के लिए मॉडल तैयार है। नीचे कच्चा माल चुनें या पसंद आने पर कोटेशन मांगें।`}`
+          : `${heardSummaryPrefix}${isEnSov ? `Got it (${cleanProjectLabel}). Share scope, dimensions, or budget if you want itemized rates or verified pros.` : `समझ गया (${cfg.titleHi})। सटीक मदद के लिए आकार बताएं, या पूछें कि आपको रेट, कोटेशन, या डिज़ाइन फोटो क्या देखना है?`}`),
+      !ragGroundedText && !digitalFallbackReply ? liveMatchesSummary : '',
       extraWorkNote.trim(),
     ]
       .filter(Boolean)
@@ -5986,18 +6010,18 @@ Return ONLY valid JSON:
       engine: 'SETU Sovereign Master RAG Engine (Self-AI)',
       data: {
         unreadable: false,
-        intentMode: isObservationOnly ? 'observation' : 'build_design',
-        interactionStage: isObservationOnly ? 'observation' : 'explore_design',
+        intentMode: isDigitalTopic ? 'rate_quote' : isObservationOnly ? 'observation' : 'build_design',
+        interactionStage: isDigitalTopic ? 'quote_ready' : isObservationOnly ? 'observation' : 'explore_design',
         tradeCategory: cfg.tradeCategory,
         replyText: sovereignReplyText,
-        showMaterialPicker: showDesignVisual,
+        showMaterialPicker: showDesignVisual && !isDigitalTopic,
         productPickerProjectType: heuristicProjectType,
         customMaterialGroups: customGroupsFallback,
         sceneContextPrompt: sceneBase,
         isSafetyHazard: false,
-        visualPreviewReady: showDesignVisual,
+        visualPreviewReady: showDesignVisual && !isDigitalTopic,
         photorealisticPrompt: fluxPrompt,
-        inPlaceEditRequired: Boolean(hasUploadedPhoto && showDesignVisual),
+        inPlaceEditRequired: Boolean(hasUploadedPhoto && showDesignVisual && !isDigitalTopic),
         inPlaceEditPrompt,
         colorOnlyEdit: isColorOnly,
         targetZone,
@@ -6006,19 +6030,19 @@ Return ONLY valid JSON:
         measurementLabel,
         serverHasPaidImageEditor,
         renderedImageUrl: null,
-        textRenderRequired: Boolean(!hasUploadedPhoto && showDesignVisual),
+        textRenderRequired: Boolean(!hasUploadedPhoto && showDesignVisual && !isDigitalTopic),
         renderSeed,
         visualPlan: {
           designType: heuristicProjectType,
-          title: cfg.titleHi,
+          title: cleanProjectLabel,
           finishLabel: joinedNames,
           dimensionsLabel: dimInfo.summaryLabel || cfg.dimensions,
-          afterCaption: 'अपने पसंद के कच्चे माल चुनें और लाइव मॉडल बदलकर देखें',
+          afterCaption: isEnSov ? 'Select materials below to preview custom finishes' : 'अपने पसंद के कच्चे माल चुनें और लाइव मॉडल बदलकर देखें',
         },
         threeWayQuotations: hasDetFallbackAmounts
           ? buildBackendThreeWayQuotation({
               projectType: heuristicProjectType,
-              projectTitle: cfg.titleHi,
+              projectTitle: cleanProjectLabel,
               dimensionsSummary: dimInfo.summaryLabel || cfg.dimensions,
               estimatedDuration: cfg.duration,
               locality: safeLocality,
@@ -6035,12 +6059,18 @@ Return ONLY valid JSON:
         customerListeningSummary: listeningProfile.summaryChips,
         customerRejections: listeningProfile.rejections,
         popularMaterialIds: getPopularMaterialIds(8),
-        upsellPrompt: 'अलग-अलग क्वालिटी के कच्चे माल चुनकर डिज़ाइन बदलें या "बदलाव बताएं" से अपनी खास पसंद बताएं!',
-        quickReplies: [
-          '📋 डिज़ाइन पसंद है — अब 3-टाइप कोटेशन दो',
-          ...(secondaryWorkList.length > 0 ? [`🔨 अब ${secondaryWorkList[0]} दिखाओ`] : ['✨ थोड़ा और मॉडर्न/लक्ज़री स्टाइल दिखाओ']),
-        ],
-        websiteAction: 'NONE',
+        upsellPrompt: isEnSov
+          ? 'Compare budget/standard/luxury material tiers or ask for a tailored quote anytime.'
+          : 'अलग-अलग क्वालिटी के कच्चे माल चुनकर डिज़ाइन बदलें या "बदलाव बताएं" से अपनी खास पसंद बताएं!',
+        quickReplies: isEnSov
+          ? (isDigitalTopic
+              ? ['📋 Get Custom Web/App Quote', '👷 Hire Verified IT Pros']
+              : ['📋 Get 3-Way Quote for This', ...(secondaryWorkList.length > 0 ? [`🔨 Explore ${secondaryWorkList[0]} Next`] : ['✨ Show Modern / Luxury Option'])])
+          : [
+              '📋 डिज़ाइन पसंद है — अब 3-टाइप कोटेशन दो',
+              ...(secondaryWorkList.length > 0 ? [`🔨 अब ${secondaryWorkList[0]} दिखाओ`] : ['✨ थोड़ा और मॉडर्न/लक्ज़री स्टाइल दिखाओ']),
+            ],
+        websiteAction: isDigitalTopic ? 'BOOK_PRO' : 'NONE',
       },
     });
   } catch (err) {

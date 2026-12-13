@@ -54,12 +54,12 @@ export const Header: React.FC<HeaderProps> = ({
           backgroundColor: colors.headerBg,
           borderBottomColor: colors.headerBorder,
         },
-        isTightMobile && { paddingHorizontal: 10 },
+        isTightMobile && { paddingHorizontal: 8 },
         isTabletOrDesktop && styles.containerDesktop,
       ]}
     >
       <View style={shellStyle}>
-        <View style={[styles.topRow, isTightMobile && { gap: 6 }]}>
+        <View style={[styles.topRow, isTightMobile && { gap: 8 }]}>
           <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }, isTightMobile && { gap: 6, flex: 1 }]}>
             <TouchableOpacity
               style={[styles.brandContainer, isTightMobile && { gap: 6 }]}
@@ -69,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
               <View style={[styles.logoBadgeContainer, (isCompactPhone || isTightMobile) && styles.logoBadgeCompact]}>
                 <Image source={logoSource} style={styles.logoImage} resizeMode="cover" />
               </View>
-              <Text style={[styles.brandTitle, { color: colors.headerText }, isTightMobile && { fontSize: 16 }]}>
+              <Text style={[styles.brandTitle, { color: colors.headerText }, isTightMobile && { fontSize: 15 }]}>
                 {language === 'hi' ? 'सेतु' : 'SETU'}
               </Text>
             </TouchableOpacity>
@@ -164,7 +164,7 @@ export const Header: React.FC<HeaderProps> = ({
                   borderColor: colors.cardBorder,
                   backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
                   padding: 2,
-                  gap: isCompactPhone ? 1 : 2,
+                  gap: isTightMobile ? 1 : 2,
                 }}
               >
                 {([
@@ -179,15 +179,15 @@ export const Header: React.FC<HeaderProps> = ({
                       onPress={() => onSelectLanguage(opt.id)}
                       activeOpacity={0.85}
                       style={{
-                        paddingHorizontal: isCompactPhone ? 5 : 7,
-                        paddingVertical: 4,
-                        borderRadius: 8,
+                        paddingHorizontal: isTightMobile ? 5 : 7,
+                        paddingVertical: isTightMobile ? 3 : 4,
+                        borderRadius: 7,
                         backgroundColor: active ? '#EA580C' : 'transparent',
                       }}
                     >
                       <Text
                         style={{
-                          fontSize: isCompactPhone ? 10 : 11,
+                          fontSize: isTightMobile ? 10 : 11,
                           fontWeight: '800',
                           color: active ? '#FFFFFF' : colors.textSecondary,
                         }}
@@ -202,6 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
             <TouchableOpacity
               style={[
                 styles.iconActionBtn,
+                isTightMobile && { width: 29, height: 29, borderRadius: 9 },
                 {
                   backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#EDF1F7',
                   borderColor: colors.cardBorder,
@@ -229,6 +230,7 @@ export const Header: React.FC<HeaderProps> = ({
               <TouchableOpacity
                 style={[
                   styles.iconActionBtn,
+                  isTightMobile && { width: 29, height: 29, borderRadius: 9 },
                   {
                     backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
                     borderColor: colors.cardBorder,
@@ -297,7 +299,7 @@ export const Header: React.FC<HeaderProps> = ({
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <TouchableOpacity
-                  style={styles.loginPillBtn}
+                  style={[styles.loginPillBtn, isTightMobile && { paddingHorizontal: 9, paddingVertical: 6, gap: 4 }]}
                   onPress={onOpenProfile}
                   activeOpacity={0.85}
                 >
@@ -359,9 +361,9 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(234, 88, 12, 0.4)',
   },
   logoBadgeCompact: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
   },
   logoImage: {
     width: '100%',
