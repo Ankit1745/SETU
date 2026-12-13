@@ -64,7 +64,7 @@ const BookingSchema = new mongoose.Schema({
   // Quotations & Price Locking Flow
   quotation: { type: QuotationSchema, default: null },
   isPriceLocked: { type: Boolean, default: false },
-  quoteRevision: { type: Number, default: 1 },
+  quoteRevision: { type: mongoose.Schema.Types.Mixed, default: 1 },
   quoteRevisionHistory: { type: [mongoose.Schema.Types.Mixed], default: [] },
   revisedQuotation: { type: mongoose.Schema.Types.Mixed, default: null },
 

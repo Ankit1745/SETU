@@ -12,6 +12,7 @@ import {
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { JobRequest } from '../data/mockData';
 import { Language } from '../i18n/translations';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { BookingDetailLifecycleModal } from './BookingDetailLifecycleModal';
@@ -38,6 +39,7 @@ export const MyBookingsModal: React.FC<MyBookingsModalProps> = ({
   onRefreshBookings,
   onRepeatBooking,
 }) => {
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   const { isDialog, overlayStyle, containerStyle } = getModalStyles({ maxWidth: 680 });
   const [filterTab, setFilterTab] = useState<'ALL' | 'ACTIVE' | 'QUOTED' | 'COMPLETED'>('ALL');
@@ -96,7 +98,7 @@ export const MyBookingsModal: React.FC<MyBookingsModalProps> = ({
     const s = String(b.status || '').toUpperCase();
     if (filterTab === 'QUOTED') return s === 'REQUESTED' || s === 'PENDING' || s === 'QUOTED';
     if (filterTab === 'COMPLETED') return s === 'COMPLETED' || s === 'SETTLED' || s === 'CANCELLED' || s === 'REJECTED';
-    if (filterTab === 'ACTIVE') return !['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED', 'REQUESTED', 'PENDING'].includes(s);
+    if (filterTab === 'ACTIVE') return !['COMPLETED', 'SETTLED', 'CANCELLED', 'REJECTED'].includes(s);
     return true;
   });
 
@@ -104,16 +106,16 @@ export const MyBookingsModal: React.FC<MyBookingsModalProps> = ({
     <Modal visible={visible} transparent animationType={Platform.OS === 'web' ? 'none' : isDialog ? 'fade' : 'slide'} onRequestClose={onClose}>
       <View style={overlayStyle}>
         <Pressable style={[StyleSheet.absoluteFill, { zIndex: 1 }]} onPress={onClose} />
-        <View style={[styles.container, containerStyle, { zIndex: 2, position: 'relative', backgroundColor: '#FFFFFF' }]}>
-          <View style={styles.header}>
+        <View style={[styles.container, containerStyle, { zIndex: 2, position: 'relative', backgroundColor: themeColors.surface }]}>
+          <View style={[styles.header, { borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
               <Ionicons name="receipt-outline" size={20} color="#2563EB" />
-              <Text style={styles.title}>
+              <Text style={[styles.title, { color: themeColors.text }]}>
                 {tr('मेरी बुकिंग्स व कोटेशन अनुरोध', 'My Bookings & Quote Requests', 'Meri Bookings & Quote Requests')}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityLabel="Close bookings">
-              <MaterialIcons name="close" size={22} color="#0F172A" />
+              <MaterialIcons name="close" size={22} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 

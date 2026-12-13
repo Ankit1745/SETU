@@ -17,6 +17,7 @@ import { ApiService } from '../services/api';
 import { JobRequest } from '../data/mockData';
 import { Language } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { pickImageFromGallery } from '../utils/mediaPicker';
@@ -52,6 +53,14 @@ const LIFECYCLE_STEPS = [
   { key: 'SETTLED', hi: 'निपटान पूर्ण', en: 'Settled' },
 ];
 
+const escapeHtml = (val: unknown): string =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalProps> = ({
   visible,
   booking,
@@ -61,6 +70,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
   onOpenChat,
   language = 'hi',
 }) => {
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 740 });
 
@@ -154,14 +164,15 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
       showAppAlert('रसीद', `Booking #${active.id} • Amount ₹${Number(active.grandTotal ?? active.budgetOffer ?? 0).toLocaleString('en-IN')}`);
       return;
     }
+    const safeTotal = active.grandTotal ? `₹${Number(active.grandTotal).toLocaleString('en-IN')}` : active.budgetOffer ? `₹${Number(active.budgetOffer).toLocaleString('en-IN')}` : 'Ask Quote';
     const html = `<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>SETU Booking Receipt</title>
 <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}.card{border:1px solid #cbd5e1;border-radius:10px;padding:16px}</style>
 </head><body><h2>SETU Official Work Receipt</h2><div class="card">
-<p><strong>Booking ID:</strong> ${active.id}</p>
-<p><strong>Work:</strong> ${active.workType}</p>
-<p><strong>Customer:</strong> ${active.customerName} | <strong>Address:</strong> ${active.location}</p>
-<p><strong>Status:</strong> ${active.status} (${isEstimateStage ? 'Estimated / Pending Quote' : 'Confirmed Booking'})</p>
-<p><strong>Total:</strong> ${active.grandTotal ? '₹' + active.grandTotal : active.budgetOffer ? '₹' + active.budgetOffer : 'Ask Quote'}</p>
+<p><strong>Booking ID:</strong> ${escapeHtml(active.id)}</p>
+<p><strong>Work:</strong> ${escapeHtml(active.workType)}</p>
+<p><strong>Customer:</strong> ${escapeHtml(active.customerName)} | <strong>Address:</strong> ${escapeHtml(active.location)}</p>
+<p><strong>Status:</strong> ${escapeHtml(active.status)} (${isEstimateStage ? 'Estimated / Pending Quote' : 'Confirmed Booking'})</p>
+<p><strong>Total:</strong> ${escapeHtml(safeTotal)}</p>
 </div></body></html>`;
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -182,11 +193,11 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
           if (Platform.OS !== 'web' || e.target === e.currentTarget) onClose();
         }}
       >
-        <View style={[styles.card, containerStyle]}>
-          <View style={styles.header}>
+        <View style={[styles.card, containerStyle, { backgroundColor: themeColors.surface }]}>
+          <View style={[styles.header, { borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title} numberOfLines={1}>📋 {active.workType}</Text>
-              <Text style={styles.subtitle}>
+              <Text style={[styles.title, { color: themeColors.text }]} numberOfLines={1}>📋 {active.workType}</Text>
+              <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
                 #{String(active.id).slice(-8)} • {isEstimateStage ? tr('कोटेशन / अनुमानित अनुरोध', 'Quote Request / Estimate', 'Quote Request') : tr('✅ पुष्ट बुकिंग', '✅ Confirmed Booking', '✅ Confirmed Booking')}
               </Text>
             </View>
@@ -194,7 +205,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
               <Text style={styles.invBtnText}>🧾 {tr('रसीद', 'Invoice', 'Receipt')}</Text>
             </TouchableOpacity>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
-              <Ionicons name="close" size={22} color="#1E293B" />
+              <Ionicons name="close" size={22} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -457,7 +468,13 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
               <TouchableOpacity
                 style={[styles.secondaryBtn, { marginTop: 6, borderColor: '#DC2626' }]}
                 onPress={async () => {
-                  if (!disputeNote.trim()) return;
+                  if (!disputeNote.trim()) {
+                    showAppAlert(
+                      tr('विवरण आवश्यक', 'Details Required', 'Details Required'),
+                      tr('कृपया विवाद दर्ज करने से पहले समस्या का संक्षिप्त विवरण लिखें।', 'Please describe the issue or delay before escalating.', 'Dispute bhejne se pehle problem likhein.')
+                    );
+                    return;
+                  }
                   const r = await ApiService.raiseBookingDispute(active.id, disputeNote.trim());
                   if (r?.success) {
                     setDisputeNote('');

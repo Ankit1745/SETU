@@ -88,12 +88,25 @@ export const PortalDialogBackdrop: React.FC<PortalDialogBackdropProps> = ({
   maxWidth = 520,
   children,
 }) => {
+  const { isDark, colors } = useTheme();
   if (!visible) return null;
 
   const content = (
-    <Pressable style={[styles.dialogBackdrop, { zIndex }]} onPress={onClose}>
+    <Pressable
+      style={[
+        styles.dialogBackdrop,
+        {
+          zIndex,
+          backgroundColor: isDark ? 'rgba(2, 6, 23, 0.84)' : 'rgba(15, 23, 42, 0.72)',
+        },
+      ]}
+      onPress={onClose}
+    >
       <Pressable
-        style={[styles.dialogInnerWrap, { maxWidth }]}
+        style={[
+          styles.dialogInnerWrap,
+          { maxWidth, backgroundColor: colors.surface, borderRadius: 20 },
+        ]}
         onPress={(e: any) => e?.stopPropagation?.()}
       >
         {children}

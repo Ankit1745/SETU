@@ -17,6 +17,8 @@ import { useTheme } from '../theme/ThemeContext';
 export interface ParsedAiFormFields {
   name?: string;
   phone?: string;
+  email?: string;
+  panNumber?: string;
   pinCode?: string;
   city?: string;
   locality?: string;
@@ -180,13 +182,15 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
       rec.maxAlternatives = 1;
 
       let latestFinal = '';
+      let latestCombined = '';
       rec.onresult = (event: any) => {
         let combined = '';
         for (let i = 0; i < event.results.length; i++) {
           combined += event.results[i][0]?.transcript || '';
           if (event.results[i].isFinal) latestFinal = combined;
         }
-        setTranscript(combined.trim());
+        latestCombined = combined.trim();
+        setTranscript(latestCombined);
       };
       rec.onerror = () => {
         setIsListening(false);
@@ -196,7 +200,7 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
       };
       rec.onend = () => {
         setIsListening(false);
-        const finalStr = (latestFinal || transcript || '').trim();
+        const finalStr = (latestFinal || latestCombined).trim();
         if (finalStr.length >= 4) {
           void runParseAndFill(finalStr);
         }

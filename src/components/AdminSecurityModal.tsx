@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { ApiService } from '../services/api';
 import { Language, pickLang } from '../i18n/translations';
+import { useTheme } from '../theme/ThemeContext';
 import { showAppAlert } from '../utils/appAlert';
 import { FullPageOverlay } from './FullPageOverlay';
 import { SetuIcon } from './SetuIcon';
@@ -26,6 +27,7 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
   onSuccess,
   language = 'hi',
 }) => {
+  const { colors: themeColors } = useTheme();
   const [loginId, setLoginId] = useState('');
   const [passcode, setPasscode] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
@@ -112,22 +114,22 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
     <FullPageOverlay
       visible={visible}
       onRequestClose={handleDismiss}
-      backgroundColor="#F8FAFC"
+      backgroundColor={themeColors.bg}
       zIndex={1500}
     >
-      <View style={styles.modalOverlay}>
-        <View style={styles.card}>
+      <View style={[styles.modalOverlay, { backgroundColor: themeColors.bg }]}>
+        <View style={[styles.card, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.shieldIconBox}>
               <SetuIcon name="shield-check" size={24} color="#DC2626" />
             </View>
-            <TouchableOpacity onPress={handleDismiss} style={styles.closeBtn} accessibilityLabel="Close admin sign in">
-              <SetuIcon name="x" size={20} color="#475569" />
+            <TouchableOpacity onPress={handleDismiss} style={[styles.closeBtn, { backgroundColor: themeColors.surfaceAlt }]} accessibilityLabel="Close admin sign in">
+              <SetuIcon name="x" size={20} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.title}>
+          <Text style={[styles.title, { color: themeColors.text }]}>
             {pickLang(
               language,
               'SETU सुपर एडमिन नियंत्रण कक्ष',
@@ -135,7 +137,7 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
               'SETU Super Admin Control Hub'
             )}
           </Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
             {pickLang(
               language,
               'उच्च सुरक्षा क्षेत्र (Restricted Area) — केवल अधिकृत सुपरवाइजर व एडमिन के लिए आरक्षित है।',
@@ -220,19 +222,19 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.verifyBtn}
+              style={[styles.verifyBtn, { backgroundColor: themeColors.goldCta }]}
               onPress={handleVerify}
               activeOpacity={0.85}
               disabled={isVerifying}
             >
               {isVerifying ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color="#111827" />
               ) : (
                 <View style={styles.btnInnerRow}>
-                  <Text style={styles.verifyBtnText}>
+                  <Text style={[styles.verifyBtnText, { color: '#111827', fontWeight: '900' }]}>
                     {pickLang(language, 'सत्यापित करें & खोलें', 'Verify & Open Hub', 'Verify & Open Hub')}
                   </Text>
-                  <SetuIcon name="arrow-right" size={15} color="#FFFFFF" />
+                  <SetuIcon name="arrow-right" size={15} color="#111827" />
                 </View>
               )}
             </TouchableOpacity>

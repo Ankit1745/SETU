@@ -103,6 +103,34 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       : ''
   );
   const [primaryRateType, setPrimaryRateType] = useState(contractor.primaryRateType);
+  const [syncedContractorId, setSyncedContractorId] = useState(contractor.id);
+
+  if (syncedContractorId !== contractor.id) {
+    setSyncedContractorId(contractor.id);
+    const tp = getTradeRateProfile(contractor.category);
+    const modeObj = tp.rateModes.find((m) => m.primaryRateTypeLabel === contractor.primaryRateType) || tp.rateModes[0];
+    setSelectedModeId((contractor.tradeRateSpec?.primaryModeId as string) || modeObj.id);
+    const base: Record<string, string> = {};
+    const spec = contractor.tradeRateSpec || {};
+    for (const f of tp.contractorFields) {
+      if (spec[f.key] !== undefined && spec[f.key] !== null) {
+        base[f.key] = String(spec[f.key]);
+      } else if (f.mapsToColumn === 'dailyWageRate' && contractor.dailyWageRate) {
+        base[f.key] = String(contractor.dailyWageRate);
+      } else if (f.mapsToColumn === 'helperRate' && contractor.helperRate) {
+        base[f.key] = String(contractor.helperRate);
+      } else if (f.mapsToColumn === 'contractUnitRate' && contractor.contractUnitRate) {
+        base[f.key] = String(contractor.contractUnitRate);
+      } else {
+        base[f.key] = '';
+      }
+    }
+    setTradeFieldValues(base);
+    setDailyRate(contractor.dailyWageRate !== null && contractor.dailyWageRate !== undefined ? contractor.dailyWageRate.toString() : '');
+    setHelperRate(contractor.helperRate !== null && contractor.helperRate !== undefined ? contractor.helperRate.toString() : '');
+    setThekaRate(contractor.contractUnitRate !== null && contractor.contractUnitRate !== undefined ? contractor.contractUnitRate.toString() : '');
+    setPrimaryRateType(contractor.primaryRateType);
+  }
   const [isAvailable, setIsAvailable] = useState(contractor.available);
   const [isEditingRate, setIsEditingRate] = useState(false);
 
@@ -542,6 +570,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
     const newVid = {
       id: 'vid_' + Date.now(),
       title: newVideoTitle.trim() || `${contractor.category || 'Site'} Work Reel`,
+      videoUrl: newVideoUrl.trim(),
       url: newVideoUrl.trim(),
       date: new Date().toLocaleDateString('hi-IN'),
     };
@@ -1517,7 +1546,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           const pendingLeads = directJobs.filter((j) => ['PENDING', 'REQUESTED', 'QUOTED'].includes(j.status));
           const activeLeads = directJobs.filter((j) => ['ACCEPTED', 'APPROVED', 'AGREED', 'SCHEDULED', 'ON_THE_WAY', 'IN_PROGRESS', 'COMPLETION_APPROVAL'].includes(j.status));
           const closedLeads = directJobs.filter((j) => ['COMPLETED', 'SETTLED', 'REJECTED', 'CANCELLED', 'DISPUTED'].includes(j.status));
-          const displayedJobs = leadTab === 'ACTIVE' ? activeLeads : leadTab === 'CLOSED' ? closedLeads : pendingLeads.length > 0 ? pendingLeads : directJobs;
+          const displayedJobs = leadTab === 'ACTIVE' ? activeLeads : leadTab === 'CLOSED' ? closedLeads : pendingLeads;
 
           return (
             <>

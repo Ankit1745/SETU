@@ -16,6 +16,7 @@ import { ApiService } from '../services/api';
 import { SupplyCartItem } from '../data/mockData';
 import { Language } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
@@ -34,6 +35,14 @@ interface SupplyCartModalProps {
   onOpenChat?: (scopeId: string, peerName: string) => void;
 }
 
+const escapeHtml = (val: unknown): string =>
+  String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 export const SupplyCartModal: React.FC<SupplyCartModalProps> = ({
   visible,
   onClose,
@@ -47,6 +56,7 @@ export const SupplyCartModal: React.FC<SupplyCartModalProps> = ({
   onRequestLogin,
   onOpenChat,
 }) => {
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({
     maxWidth: 820,
@@ -193,12 +203,12 @@ export const SupplyCartModal: React.FC<SupplyCartModalProps> = ({
     const html = `<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>SETU GST Invoice</title>
 <style>body{font-family:Arial,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}th{background:#f1f5f9}.right{text-align:right}</style>
 </head><body><h2>SETU Supply Tax Invoice / Quotation</h2>
-<p><strong>Order ID:</strong> ${order.id} | <strong>Type:</strong> ${order.orderType} | <strong>Address:</strong> ${order.deliveryAddress}</p>
-${(order.stores || []).map((st: any) => `<h3>Store: ${st.storeName} (${st.invoiceNumber || ''})</h3>
+<p><strong>Order ID:</strong> ${escapeHtml(order.id)} | <strong>Type:</strong> ${escapeHtml(order.orderType)} | <strong>Address:</strong> ${escapeHtml(order.deliveryAddress)}</p>
+${(order.stores || []).map((st: any) => `<h3>Store: ${escapeHtml(st.storeName)} (${escapeHtml(st.invoiceNumber || '')})</h3>
 <table><thead><tr><th>Material</th><th>Qty</th><th class="right">Unit ₹</th><th class="right">Total ₹</th></tr></thead><tbody>
-${(st.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${it.unit}</td><td class="right">${it.unitPrice > 0 ? '₹' + it.unitPrice : 'Ask'}</td><td class="right">${it.lineTotal > 0 ? '₹' + it.lineTotal : 'Quote'}</td></tr>`).join('')}
+${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${escapeHtml(it.qty)} ${escapeHtml(it.unit)}</td><td class="right">${Number(it.unitPrice) > 0 ? '₹' + Number(it.unitPrice) : 'Ask'}</td><td class="right">${Number(it.lineTotal) > 0 ? '₹' + Number(it.lineTotal) : 'Quote'}</td></tr>`).join('')}
 </tbody></table>
-<p>Subtotal: ₹${st.subTotal || 0} | GST: ₹${st.gstTotal || 0} | Delivery: ₹${st.deliveryCharge || 0} | <strong>Store Total: ₹${st.grandTotal || 0}</strong></p>`).join('<hr/>')}
+<p>Subtotal: ₹${Number(st.subTotal) || 0} | GST: ₹${Number(st.gstTotal) || 0} | Delivery: ₹${Number(st.deliveryCharge) || 0} | <strong>Store Total: ₹${Number(st.grandTotal) || 0}</strong></p>`).join('<hr/>')}
 </body></html>`;
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -219,8 +229,8 @@ ${(st.items || []).map((it: any) => `<tr><td>${it.name}</td><td>${it.qty} ${it.u
           if (Platform.OS !== 'web' || e.target === e.currentTarget) onClose();
         }}
       >
-        <View style={[styles.card, containerStyle, { backgroundColor: '#FFFFFF' }]}>
-          <View style={styles.header}>
+        <View style={[styles.card, containerStyle, { backgroundColor: themeColors.surface }]}>
+          <View style={[styles.header, { borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>
                 {tr('🛒 सामग्री कोटेशन कार्ट व मल्टी-स्टोर ऑर्डर', '🛒 Supply Quote Cart & Store Orders', '🛒 Supply Cart & Store Orders')}

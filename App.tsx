@@ -674,46 +674,7 @@ function AppContent() {
 
   // 4. Back Handler strictly keeps Partner / Admin workspaces isolated from Customer view
 
-  // 5. Single-owner Modal Back Handlers (SetuAIStudioModal manages its own single handler internally)
-  React.useEffect(() => {
-    if (showLocationPicker) {
-      return pushBackHandler('location_picker', () => {
-        setShowLocationPicker(false);
-        return true;
-      }, 'location');
-    }
-  }, [showLocationPicker]);
-
-  React.useEffect(() => {
-    if (showQuickModalDirectly) {
-      return pushBackHandler('quick_direct', () => {
-        setShowQuickModalDirectly(false);
-        setBottomTab('home');
-        return true;
-      }, 'quick');
-    }
-  }, [showQuickModalDirectly]);
-
-  React.useEffect(() => {
-    if (show3DVideoStudio) {
-      return pushBackHandler('ai_video_studio', () => {
-        setShow3DVideoStudio(false);
-        setBottomTab('home');
-        return true;
-      }, 'ai-video');
-    }
-  }, [show3DVideoStudio]);
-
-  React.useEffect(() => {
-    if (showWorkWithUsModal) {
-      return pushBackHandler('work_with_us', () => {
-        setShowWorkWithUsModal(false);
-        setBottomTab('home');
-        return true;
-      }, 'partner');
-    }
-  }, [showWorkWithUsModal]);
-
+  // 5. Single-owner Modal Back Handlers (LocationPickerModal, QuickServiceModal, Setu3DVideoStudioModal, WorkWithUsModal, SetuAIStudioModal register their own handlers)
   React.useEffect(() => {
     if (showProfileModal) {
       return pushBackHandler('profile_modal', () => {
@@ -1318,8 +1279,8 @@ function AppContent() {
   // 🚪 0. APP OPENS WITH LOGIN SCREEN FIRST (If not logged in & not guest)
   if (!currentUser && !isGuestBrowsing) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC', paddingTop: 0 }}>
-        <StatusBar barStyle="dark-content" />
+      <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0B1120' : '#F4F6F9', paddingTop: 0 }}>
+        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <AuthLandingScreen
           language={language}
           onToggleLanguage={handleSetLanguage}
@@ -1633,13 +1594,13 @@ function AppContent() {
                   अपनी असली प्रोफाइल, फोटो व रेट कार्ड जोड़ने के लिए ऑनबोर्डिंग पूरा करें।
                 </Text>
                 <TouchableOpacity
-                  style={{ backgroundColor: COLORS.primary, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 8 }}
+                  style={{ backgroundColor: themeColors.goldCta, paddingHorizontal: 20, paddingVertical: 12, minHeight: 48, justifyContent: 'center', borderRadius: 10 }}
                   onPress={() => {
                     setPartnerRegistrationType('CONTRACTOR');
                     setShowPartnerRegistrationModal(true);
                   }}
                 >
-                  <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                  <Text style={{ color: themeColors.goldCtaText, fontWeight: '900', fontSize: 13.5 }}>
                     👷 अपनी कारीगर ID बनाएं ➔
                   </Text>
                 </TouchableOpacity>
@@ -1735,6 +1696,10 @@ function AppContent() {
         }}
         onLoginSuccess={handleLoginSuccess}
         onLogout={handleLogout}
+        onOpenAuthLanding={() => {
+          setShowProfileModal(false);
+          setIsGuestBrowsing(false);
+        }}
         onOpenWorkWithUs={() => setShowWorkWithUsModal(true)}
         onOpenBookings={() => setShowBookingsModal(true)}
         onOpenSupplyCart={() => {

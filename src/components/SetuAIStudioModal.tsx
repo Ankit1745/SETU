@@ -32,8 +32,6 @@ import { SpaceDesignCanvas, SetuVisualPlan } from './SpaceDesignCanvas';
 import { VisualMaterialPicker } from './VisualMaterialPicker';
 import { ThreeWayQuotationCard, QuoteModeKey } from './ThreeWayQuotationCard';
 import { FEATURE_FLAGS } from '../config/featureFlags';
-import { GuidedVideoCaptureModal } from './GuidedVideoCaptureModal';
-import { InteractiveSpacePlannerModal } from './InteractiveSpacePlannerModal';
 import {
   parseExplicitBudget,
   parseStructuredQuoteInputs,
@@ -361,10 +359,6 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     initialBootProject.selectedProducts || []
   );
   const [manualPickerMsgId, setManualPickerMsgId] = useState<string | null>(null);
-  // P4 Feature-Flagged States: Guided Capture & 2D/3D Room Planner
-  const [showVoiceTranscript] = useState<boolean>(false);
-  const [showGuidedCapture, setShowGuidedCapture] = useState<boolean>(false);
-  const [showSpacePlanner, setShowSpacePlanner] = useState<boolean>(false);
 
   // Target Zone, Protected Objects, Measurements & Versioned Design History
   const [targetZone, setTargetZone] = useState<string>(initialBootProject.targetZone || '');
@@ -428,6 +422,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
   const [aiOnboardSubmitting, setAiOnboardSubmitting] = useState(false);
   const [aiOnboardError, setAiOnboardError] = useState('');
   const [aiOnboardResult, setAiOnboardResult] = useState<{ setuId?: string; applicationRefId?: string } | null>(null);
+  const [aiOnboardParsed, setAiOnboardParsed] = useState<any>(null);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -1294,14 +1289,15 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         /\b\d+\s*k\b|\b\d{4,7}\b|हजार|लाख|बजट|\bbudget\b|\brupaye\b|रुपए|रुपये|\brs\.?\b|₹|कोटेशन|कोटिशन|कौटेशन|\bcotion\b|\bquotation\b|\bquote\b|बिल|3-टाइप/i.test(textToSend)
       );
 
-      const shouldSendImageToChat = Boolean(pendingPhotoBase64 || (!sceneContextPrompt && activeSitePhotoBase64));
+      const origVerUri = designVersions.find((v) => v.kind === 'original')?.imageUri || activeSitePhotoBase64;
+      const shouldSendImageToChat = Boolean(pendingPhotoBase64 || photoToSendB64);
 
       let resp: any = null;
       try {
         resp = await Promise.race([
           ApiService.setuChat({
             messages: apiHistory,
-            imageBase64: shouldSendImageToChat ? photoToSendB64 : '',
+            imageBase64: shouldSendImageToChat ? (pendingPhotoBase64 || photoToSendB64 || origVerUri) : '',
             hasActiveSitePhoto: hasActivePhotoFlag,
             locality: currentLocation || cityLabel,
             language,
@@ -1462,12 +1458,14 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
           `Crisp 8K architectural interior photograph of spotless modern ${payload.visualPlan?.title || 'custom interior woodwork'}, crafted with ${payload.visualPlan?.finishLabel || 'natural teak wood and matte laminate'}, warm recessed LED lighting, no clutter, no text`;
 
         if (needsInPlaceEdit) {
+          const origAnchorPhoto = designVersions.find((v) => v.kind === 'original')?.imageUri || photoToSendB64;
+          const basePhotoForEdit = switchedProject ? origAnchorPhoto : (photoToSendB64 || origAnchorPhoto);
           const fallbackEditPrompt =
             payload.inPlaceEditPrompt ||
             `Preserve the camera angle, walls, window, sink and existing objects while installing ONLY ${payload.visualPlan?.title || 'requested unit'} cleanly.`;
           triggerInPlaceEdit(
             assistantId,
-            photoToSendB64,
+            basePhotoForEdit,
             fallbackEditPrompt,
             regenerateSeed,
             Boolean(payload.serverHasPaidImageEditor),
@@ -1713,20 +1711,6 @@ ${itemsText || '• साइट विज़िट पर तय किया �
             </View>
           </View>
         </View>
-
-        {FEATURE_FLAGS.ENABLE_VOICE_CONTROLS && showVoiceTranscript && (
-          <View style={styles.budgetDrawer}>
-            <Text style={styles.budgetDrawerLabel}>
-              📝 {isEn ? 'Latest Voice Transcript:' : 'वॉयस ट्रांसक्रिप्ट (लिखित रूप):'}
-            </Text>
-            <Text style={{ color: '#E2E8F0', fontSize: 12, lineHeight: 18 }}>
-              {sanitizeAiDisplayText(
-                [...messages].reverse().find((m) => m.role === 'assistant')?.text ||
-                  (isEn ? 'Ask any renovation or cost question to see transcript.' : 'कोई भी डिज़ाइन या रेट प्रश्न पूछें — पूरा उत्तर यहाँ दिखेगा।')
-              )}
-            </Text>
-          </View>
-        )}
 
         {/* Per-Project Memory Manager Drawer (New, Resume, Rename, Save, Export, Delete) */}
         {showProjectDrawer && (
@@ -2888,11 +2872,15 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                           });
                           const f = parsedRes?.fields;
                           if (f) {
+                            setAiOnboardParsed(f);
                             if (f.name) setAiOnboardName(f.name);
                             if (f.phone) setAiOnboardPhone(String(f.phone).replace(/\D/g, '').slice(-10));
                             if (f.city || f.locality) setAiOnboardCity([f.city, f.locality].filter(Boolean).join(', '));
                             if (f.categoryLabel || f.title) setAiOnboardSkillOrStore(f.categoryLabel || f.title || '');
                             if (f.rate) setAiOnboardRate(String(f.rate));
+                            if (f.partnerTier && ['SKILLED_WORKER', 'TURNKEY_CONTRACTOR', 'SUPPLIER'].includes(f.partnerTier)) {
+                              setAiOnboardTier(f.partnerTier as any);
+                            }
                           }
                         } catch {}
                         setAiOnboardParsing(false);
@@ -2998,18 +2986,41 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                         setAiOnboardSubmitting(true);
                         try {
                           const rateNum = Number(aiOnboardRate) || 0;
+                          const parsedUnit = aiOnboardParsed?.rateUnit;
+                          const isContractRate =
+                            parsedUnit === 'sqft' ||
+                            parsedUnit === 'lumpsum' ||
+                            aiOnboardTier === 'TURNKEY_CONTRACTOR';
+                          const extraSubs = Array.isArray(aiOnboardParsed?.services)
+                            ? aiOnboardParsed.services.map((s: any) => s?.subId).filter(Boolean)
+                            : [];
                           const resp = await ApiService.registerPartner({
                             role: aiOnboardTier === 'SUPPLIER' ? 'VENDOR' : 'CONTRACTOR',
                             partnerTier: aiOnboardTier,
                             name: cleanName,
                             fullName: cleanName,
                             phone: cleanPh,
+                            email: aiOnboardParsed?.email || undefined,
                             city: cleanCity.split(',')[0].trim(),
                             locality: cleanCity.split(',')[1]?.trim() || cleanCity.split(',')[0].trim(),
+                            pinCode: aiOnboardParsed?.pinCode || undefined,
                             tradeOrShop: cleanSkill,
-                            subCategory: cleanSkill,
-                            dailyWageRate: rateNum > 0 && rateNum < 5000 ? rateNum : undefined,
-                            contractUnitRate: rateNum >= 5000 ? rateNum : undefined,
+                            category:
+                              aiOnboardTier === 'SUPPLIER'
+                                ? aiOnboardParsed?.supplyCategoryId || cleanSkill
+                                : aiOnboardParsed?.subCategoryId || cleanSkill,
+                            mainCategory: aiOnboardParsed?.mainCategoryId || undefined,
+                            subCategory: aiOnboardParsed?.subCategoryId || cleanSkill,
+                            supplyCategoryId: aiOnboardTier === 'SUPPLIER' ? aiOnboardParsed?.supplyCategoryId : undefined,
+                            services: extraSubs.length > 0 ? extraSubs : undefined,
+                            experienceYears: aiOnboardParsed?.experienceYears ? Number(aiOnboardParsed.experienceYears) : undefined,
+                            gstNumber: aiOnboardParsed?.gstin || undefined,
+                            panNumber: aiOnboardParsed?.panNumber || undefined,
+                            upiId: aiOnboardParsed?.upiId || undefined,
+                            primaryRateMode: parsedUnit || (isContractRate ? 'sqft' : 'day'),
+                            dailyWageRate: rateNum > 0 && !isContractRate ? rateNum : undefined,
+                            contractUnitRate: rateNum > 0 && isContractRate ? rateNum : undefined,
+                            helperRate: aiOnboardParsed?.helperRate ? Number(aiOnboardParsed.helperRate) : undefined,
                             noCriminalRecord: true,
                             strictValidation: false,
                           });
@@ -3042,24 +3053,54 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       style={{ flex: 1, minWidth: 140, backgroundColor: '#334155', borderRadius: 10, paddingVertical: 11, alignItems: 'center' }}
                       onPress={() => {
                         try {
+                          const parsedUnit = aiOnboardParsed?.rateUnit;
+                          const isContractRate =
+                            parsedUnit === 'sqft' ||
+                            parsedUnit === 'lumpsum' ||
+                            aiOnboardTier === 'TURNKEY_CONTRACTOR';
                           const draftPayload = {
                             partnerTier: aiOnboardTier,
                             currentStep: 2,
                             fullName: aiOnboardName.trim(),
                             phone: aiOnboardPhone.replace(/\D/g, '').slice(-10),
+                            optionalEmail: aiOnboardParsed?.email || '',
                             city: aiOnboardCity.split(',')[0].trim(),
                             locality: aiOnboardCity.split(',')[1]?.trim() || aiOnboardCity.trim(),
+                            pinCode: aiOnboardParsed?.pinCode || '',
+                            selectedMainCatId:
+                              aiOnboardTier === 'SKILLED_WORKER' ? aiOnboardParsed?.mainCategoryId || '' : '',
+                            selectedSubCatId:
+                              aiOnboardTier === 'SKILLED_WORKER' ? aiOnboardParsed?.subCategoryId || '' : '',
+                            selectedTurnkeyMainId:
+                              aiOnboardTier === 'TURNKEY_CONTRACTOR' && aiOnboardParsed?.mainCategoryId
+                                ? `project_${String(aiOnboardParsed.mainCategoryId).replace(/^project_/, '')}`
+                                : '',
+                            selectedTurnkeyId:
+                              aiOnboardTier === 'TURNKEY_CONTRACTOR' ? aiOnboardParsed?.subCategoryId || '' : '',
+                            vendorCategoryId:
+                              aiOnboardTier === 'SUPPLIER' ? aiOnboardParsed?.supplyCategoryId || '' : '',
+                            selectedExtraServices: Array.isArray(aiOnboardParsed?.services)
+                              ? aiOnboardParsed.services.map((s: any) => s?.subId).filter(Boolean)
+                              : [],
+                            experienceYears: aiOnboardParsed?.experienceYears || '',
+                            panNumber: aiOnboardParsed?.panNumber || '',
+                            gstNumber: aiOnboardParsed?.gstin || '',
+                            upiId: aiOnboardParsed?.upiId || '',
+                            dailyRate: !isContractRate && aiOnboardRate ? aiOnboardRate : '',
+                            thekaRate: isContractRate && aiOnboardRate ? aiOnboardRate : '',
                             storeName: aiOnboardTier === 'SUPPLIER' ? aiOnboardSkillOrStore.trim() : '',
                             customSkillText: aiOnboardTier !== 'SUPPLIER' ? aiOnboardSkillOrStore.trim() : '',
                             noCriminalRecord: aiOnboardConsent,
                             acceptedPartnerTerms: aiOnboardConsent,
                           };
-                          if (typeof window !== 'undefined') {
+                          if (Platform.OS === 'web' && typeof window !== 'undefined') {
                             const j = JSON.stringify(draftPayload);
-                            window.localStorage?.setItem('setu_partner_reg_draft_v1', j);
                             window.sessionStorage?.setItem('setu_partner_reg_draft_v1', j);
+                            window.localStorage?.setItem('setu_partner_reg_draft_v1', j);
                           }
-                        } catch {}
+                        } catch {
+                          // ignore draft write failure
+                        }
                         setAiOnboardStep('IDLE');
                         onClose();
                         onOpenPartnerRegistration?.();
@@ -3469,39 +3510,6 @@ ${itemsText || '• साइट विज़िट पर तय किया �
         </View>
           </KeyboardAvoidingView>
         </View>
-
-      {FEATURE_FLAGS.ENABLE_GUIDED_VIDEO_CAPTURE && (
-        <GuidedVideoCaptureModal
-          visible={showGuidedCapture}
-          onClose={() => setShowGuidedCapture(false)}
-          language={language}
-          onComplete={(captured) => {
-            const first = captured[0]?.media;
-            if (first) {
-              setPendingPhotoUri(first.uri);
-              setPendingPhotoBase64(first.base64 || first.uri);
-              setInputText((prev) =>
-                prev.trim()
-                  ? prev
-                  : isEn
-                  ? `Captured ${captured.length} guided room angle(s). Suggest layout & material.`
-                  : `${captured.length} गाइडेड एंगल फोटो लिए गए हैं। इस जगह के लिए सही डिज़ाइन व अनुमान बताएं।`
-              );
-            }
-          }}
-        />
-      )}
-
-      {FEATURE_FLAGS.ENABLE_INTERACTIVE_2D_3D_PLANNER && (
-        <InteractiveSpacePlannerModal
-          visible={showSpacePlanner}
-          onClose={() => setShowSpacePlanner(false)}
-          language={language}
-          onApplyLayout={(summaryPrompt) => {
-            setInputText(summaryPrompt);
-          }}
-        />
-      )}
     </FullPageOverlay>
   );
 };

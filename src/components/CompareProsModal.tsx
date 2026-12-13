@@ -14,6 +14,7 @@ import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Contractor } from '../data/mockData';
 import { Language } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import {
@@ -41,6 +42,7 @@ export const CompareProsModal: React.FC<CompareProsModalProps> = ({
   onBookContractor,
   language = 'hi',
 }) => {
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 880 });
 
@@ -79,13 +81,13 @@ export const CompareProsModal: React.FC<CompareProsModalProps> = ({
           if (Platform.OS !== 'web' || e.target === e.currentTarget) onClose();
         }}
       >
-        <View style={[styles.card, containerStyle]}>
-          <View style={styles.header}>
+        <View style={[styles.card, containerStyle, { backgroundColor: themeColors.surface }]}>
+          <View style={[styles.header, { backgroundColor: themeColors.surfaceAlt, borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>
+              <Text style={[styles.title, { color: themeColors.text }]}>
                 {tr('⚖️ कारीगर व ठेकेदार तुलना (Compare Pros)', '⚖️ Compare Contractors & Pros', '⚖️ Compare Pros Side-by-Side')}
               </Text>
-              <Text style={styles.subtitle}>
+              <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
                 {tr(
                   `${contractors.length}/3 प्रोफाइल चुनी गईं • समान यूनिट के साथ पारदर्शी तुलना`,
                   `${contractors.length}/3 profiles selected • Normalized rate & scope comparison`,
@@ -99,7 +101,7 @@ export const CompareProsModal: React.FC<CompareProsModalProps> = ({
               </TouchableOpacity>
             )}
             <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-              <Ionicons name="close" size={22} color="#1E293B" />
+              <Ionicons name="close" size={22} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -282,9 +284,9 @@ const styles = StyleSheet.create({
   removeChip: { padding: 2 },
   metricRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   metricLabel: { fontSize: 10, fontWeight: '800', color: '#64748B', textTransform: 'uppercase' },
-  metricValStrong: { fontSize: 14, fontWeight: '800', color: COLORS.primary, marginTop: 2 },
+  metricValStrong: { fontSize: 14, fontWeight: '800', color: '#EA580C', marginTop: 2 },
   metricVal: { fontSize: 12, fontWeight: '700', color: '#1E293B', marginTop: 2 },
   metricSub: { fontSize: 11, color: '#475569', marginTop: 2, lineHeight: 15 },
-  bookColBtn: { backgroundColor: COLORS.primary, borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
-  bookColBtnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13 },
+  bookColBtn: { backgroundColor: '#EAB308', borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
+  bookColBtnText: { color: '#111827', fontWeight: '900', fontSize: 13 },
 });

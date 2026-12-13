@@ -20,6 +20,7 @@ import { Language, pickLang } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
+import { useCategoryVisibility } from '../utils/categoryConfigStore';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
@@ -142,6 +143,12 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
 }) => {
   const { getModalStyles } = useResponsive();
   const { isDark, colors: themeColors } = useTheme();
+  const { visibleTurnkeyCategories } = useCategoryVisibility();
+  const visibleDomainIds = new Set(visibleTurnkeyCategories.map((c) => c.id.replace(/^project_/, '')));
+  const activeTurnkeyDomains = TURNKEY_VACANCY_DOMAINS.filter(
+    (d) => visibleDomainIds.size === 0 || visibleDomainIds.has(d.id)
+  );
+  const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 880 });
 
   const isTurnkeyCreator = Boolean(
@@ -224,9 +231,6 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  const tr = (hi: string, en: string, hg: string) =>
-    pickLang(language, hi, en, hg);
-
   const loadJobsData = useCallback(async () => {
     setLoading(true);
     try {
@@ -257,7 +261,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
       setOpenDomainFilter(initialDomainFilter || (activeSpecialist && !isTurnkeyCreator ? 'MATCHED' : 'ALL'));
       const domId = resolveInitialDomain();
       setSelectedDomainId(domId);
-      const matchedDom = TURNKEY_VACANCY_DOMAINS.find((d) => d.id === domId);
+      const matchedDom = activeTurnkeyDomains.find((d) => d.id === domId) || TURNKEY_VACANCY_DOMAINS.find((d) => d.id === domId);
       if (matchedDom) setCategory(matchedDom.catKey);
       void loadJobsData();
     });
@@ -326,8 +330,19 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
       );
       return;
     }
-    if (!title.trim() && !description.trim()) {
-      showAppAlert(tr('विवरण आवश्यक', 'Title Required', 'Title Required'), tr('कृपया काम या भर्ती का शीर्षक लिखें।', 'Please enter a job title or requirement.', 'Title ya description bhar dein.'));
+    if (title.trim().length < 3) {
+      showAppAlert(
+        tr('शीर्षक आवश्यक', 'Valid Title Required', 'Title Required'),
+        tr('कृपया कम से कम 3 अक्षरों का स्पष्ट जॉब/प्रोजेक्ट शीर्षक लिखें।', 'Please enter a clear job title (min 3 characters).', 'Kam se kam 3 letters ka clear job title likhein.')
+      );
+      return;
+    }
+    const rawNum = budget.trim().replace(/[^0-9]/g, '');
+    if (budget.trim() && (!rawNum || Number(rawNum) <= 0)) {
+      showAppAlert(
+        tr('अमान्य बजट', 'Invalid Budget', 'Invalid Budget'),
+        tr('कृपया वैध धनात्मक बजट (₹ > 0) दर्ज करें या खाली छोड़ें।', 'Enter a valid positive budget (> 0) or leave blank.', 'Valid budget (> 0) daalein.')
+      );
       return;
     }
     setSubmitting(true);
@@ -973,7 +988,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                   1. {tr('कंपनी की मुख्य कार्य श्रेणी (Domain / Category)', 'Select Job Category / Domain', 'Category / Domain Chunein')}
                 </Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
-                  {TURNKEY_VACANCY_DOMAINS.map((dom) => {
+                  {(activeTurnkeyDomains.length > 0 ? activeTurnkeyDomains : TURNKEY_VACANCY_DOMAINS).map((dom) => {
                     const active = selectedDomainId === dom.id;
                     return (
                       <TouchableOpacity
@@ -999,7 +1014,10 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                 {/* 2. Dynamic Role & Multi-Skill Presets for Chosen Domain */}
                 {(() => {
                   const activeDom =
-                    TURNKEY_VACANCY_DOMAINS.find((d) => d.id === selectedDomainId) || TURNKEY_VACANCY_DOMAINS[0];
+                    activeTurnkeyDomains.find((d) => d.id === selectedDomainId) ||
+                    activeTurnkeyDomains[0] ||
+                    TURNKEY_VACANCY_DOMAINS.find((d) => d.id === selectedDomainId) ||
+                    TURNKEY_VACANCY_DOMAINS[0];
                   return (
                     <View style={{ gap: 6 }}>
                       <Text style={[styles.label, { color: themeColors.text }]}>

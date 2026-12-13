@@ -624,14 +624,18 @@ function registerP3Routes(app, deps) {
         })).filter((p) => p.imageUrl);
       }
       if (Array.isArray(body.videos)) {
-        patch.videos = body.videos.slice(0, 8).map((v, idx) => ({
-          id: asStr(v?.id || `sv_${Date.now()}_${idx}`, 60),
-          title: asStr(v?.title || 'दुकान टूर वीडियो', 120),
-          videoUrl: asStr(v?.videoUrl || '', 350),
-          thumbnailUrl: asStr(v?.thumbnailUrl || '', 350),
-          duration: asStr(v?.duration || '0:30', 20),
-          date: asStr(v?.date || 'हाल ही में', 40),
-        })).filter((v) => v.videoUrl);
+        patch.videos = body.videos
+          .slice(0, 8)
+          .map((v, idx) => ({
+            id: asStr(v?.id || `sv_${Date.now()}_${idx}`, 60),
+            title: asStr(v?.title || 'दुकान टूर वीडियो', 120),
+            videoUrl: asStr(v?.videoUrl || v?.url || '', 350),
+            thumbnail: asStr(v?.thumbnail || v?.thumbnailUrl || '', 350),
+            thumbnailUrl: asStr(v?.thumbnailUrl || v?.thumbnail || '', 350),
+            duration: asStr(v?.duration || '0:30', 20),
+            date: asStr(v?.date || 'हाल ही में', 40),
+          }))
+          .filter((v) => v.videoUrl);
       }
       if (typeof body.accountHolderName === 'string') patch.accountHolderName = asStr(body.accountHolderName, 100).trim();
       if (typeof body.bankAccount === 'string') {
@@ -668,26 +672,28 @@ function registerP3Routes(app, deps) {
         const lookupOr = [
           { customId: id },
           ...(mongoose.isValidObjectId(id) ? [{ _id: id }] : []),
-          { userId: req.user.userId },
+          ...(req.user.userId ? [{ userId: req.user.userId }] : []),
           ...(req.user.supplierId ? [{ customId: req.user.supplierId }] : []),
         ];
         let s = await models.Supplier.findOne({ $or: lookupOr });
         if (!s && isOwner) {
           s = await models.Supplier.create({
             customId: req.user.supplierId || id,
-            userId: req.user.userId,
+            userId: req.user.userId || '',
             shopName: patch.shopName || req.user.tradeOrShop || 'SETU Supplier',
             phone: req.user.phone || '',
             ...patch,
           });
-          await models.User.updateOne({ _id: req.user.userId }, { $set: { supplierId: s.customId, ...(patch.gstin !== undefined ? { gstin: patch.gstin } : {}) } }).catch(() => {});
+          if (req.user.userId) {
+            await models.User.updateOne({ _id: req.user.userId }, { $set: { supplierId: s.customId, ...(patch.gstin !== undefined ? { gstin: patch.gstin } : {}) } }).catch(() => {});
+          }
           return res.json({ success: true, supplier: s });
         }
         if (!s) return res.status(404).json({ error: 'सप्लायर रिकॉर्ड नहीं मिला।' });
-        if (!isOwner && s.userId !== req.user.userId) return res.status(403).json({ error: '⛔ अस्वीकृत।' });
+        if (!isOwner && (!req.user.userId || s.userId !== req.user.userId)) return res.status(403).json({ error: '⛔ अस्वीकृत।' });
         Object.assign(s, patch, { updatedAt: new Date() });
         await s.save();
-        if (patch.gstin !== undefined || patch.shopName) {
+        if (req.user.userId && (patch.gstin !== undefined || patch.shopName)) {
           await models.User.updateOne(
             { _id: req.user.userId },
             { $set: { ...(patch.gstin !== undefined ? { gstin: patch.gstin } : {}), ...(patch.shopName ? { tradeOrShop: patch.shopName } : {}) } }
@@ -702,7 +708,7 @@ function registerP3Routes(app, deps) {
           x.id === id ||
           x.customId === id ||
           (req.user.supplierId && (x.customId === req.user.supplierId || x.id === req.user.supplierId)) ||
-          x.userId === req.user.userId
+          (req.user.userId && x.userId === req.user.userId)
       );
       if (!s && isOwner) {
         s = {
@@ -1317,8 +1323,19 @@ function registerP3Routes(app, deps) {
       if (job.customerId && job.customerId === req.user.userId && req.user.role !== 'ADMIN') {
         return res.status(400).json({ error: 'आप अपने ही जॉब पोस्ट पर आवेदन नहीं कर सकते।' });
       }
-      if (job.postKind !== 'TURNKEY_HIRING' && !['CONTRACTOR', 'VENDOR', 'ADMIN'].includes(req.user.role)) {
-        return res.status(403).json({ error: 'ग्राहक कॉन्ट्रैक्ट पर बोली केवल पंजीकृत कारीगर या टर्नकी ठेकेदार ही भेज सकते हैं।' });
+      if (!['CONTRACTOR', 'VENDOR', 'ADMIN'].includes(req.user.role)) {
+        return res.status(403).json({ error: 'कार्य / अवसर पर आवेदन केवल पंजीकृत कारीगर या टर्नकी ठेकेदार ही कर सकते हैं।' });
+      }
+      if (req.user.role === 'CONTRACTOR') {
+        let proDoc = null;
+        if (getDbStatus().isMongoConnected && models.Contractor) {
+          proDoc = await models.Contractor.findOne({ $or: [{ customId: req.user.contractorId }, ...(req.user.userId ? [{ userId: req.user.userId }] : [])] }).lean();
+        } else {
+          proDoc = (localData?.contractors || readLocalDb().contractors || []).find((c) => c.customId === req.user.contractorId || (req.user.userId && c.userId === req.user.userId));
+        }
+        if (!proDoc || !proDoc.verified || proDoc.moderationStatus === 'PENDING' || proDoc.moderationStatus === 'SUSPENDED') {
+          return res.status(403).json({ error: '⛔ बोली या आवेदन भेजने के लिए एडमिन द्वारा KYC सत्यापन (Blue Tick) आवश्यक है।' });
+        }
       }
       if (['AWARDED', 'CLOSED', 'CANCELLED'].includes(job.status)) {
         return res.status(409).json({ error: 'यह कार्य पहले ही आवंटित या बंद हो चुका है।' });
@@ -1772,6 +1789,28 @@ function registerP3Routes(app, deps) {
     }
   });
 
+  function isStoreSliceOwner(st, user) {
+    if (!user) return false;
+    if (user.role === 'ADMIN') return true;
+    const myKeys = new Set([user.userId, user.setuId, user.vendorId, user.supplierId, user.tradeOrShop].filter(Boolean));
+    return Boolean(st && (myKeys.has(st.supplierId) || myKeys.has(st.vendorId) || myKeys.has(st.storeName)));
+  }
+
+  async function findMaterialsForStores(targets) {
+    const matIds = Array.from(
+      new Set(
+        (targets || [])
+          .flatMap((st) => (st.items || []).map((i) => i.materialId))
+          .filter(Boolean)
+      )
+    );
+    if (!matIds.length) return [];
+    const objIds = matIds.filter((x) => mongoose.isValidObjectId(x));
+    return models.Material.find({
+      $or: [{ customId: { $in: matIds } }, ...(objIds.length ? [{ _id: { $in: objIds } }] : [])],
+    });
+  }
+
   app.post('/api/supply-orders/:id/offer', requireAuth, requireRole('VENDOR', 'ADMIN'), async (req, res) => {
     try {
       const { id } = req.params;
@@ -1788,6 +1827,9 @@ function registerP3Routes(app, deps) {
       const storeIdx = Math.max(0, Number(body.storeIndex) || 0);
       const st = order.stores?.[storeIdx];
       if (!st) return res.status(404).json({ error: 'स्टोर स्लाइस नहीं मिला।' });
+      if (!isStoreSliceOwner(st, req.user)) {
+        return res.status(403).json({ error: '⛔ अस्वीकृत: आप केवल अपने स्टोर के ऑर्डर पर ही कोटेशन भेज सकते हैं।' });
+      }
 
       if (Array.isArray(body.itemPrices)) {
         for (const upd of body.itemPrices) {
@@ -1828,7 +1870,6 @@ function registerP3Routes(app, deps) {
       let materials = [];
       if (getDbStatus().isMongoConnected) {
         order = await models.SupplyOrder.findOne(buildIdQuery(id));
-        materials = await models.Material.find();
       } else {
         localData = readLocalDb();
         order = (localData.supplyOrders || []).find((o) => o.id === id || o.customId === id);
@@ -1840,6 +1881,9 @@ function registerP3Routes(app, deps) {
       }
       const storeIdx = Number(req.body?.storeIndex ?? -1);
       const targets = storeIdx >= 0 && order.stores[storeIdx] ? [order.stores[storeIdx]] : order.stores;
+      if (getDbStatus().isMongoConnected) {
+        materials = await findMaterialsForStores(targets);
+      }
       const toSaveMats = [];
       for (const st of targets) {
         for (const it of st.items) {
@@ -1885,7 +1929,6 @@ function registerP3Routes(app, deps) {
       let materials = [];
       if (getDbStatus().isMongoConnected) {
         order = await models.SupplyOrder.findOne(buildIdQuery(id));
-        materials = await models.Material.find();
       } else {
         localData = readLocalDb();
         order = (localData.supplyOrders || []).find((o) => o.id === id || o.customId === id);
@@ -1894,6 +1937,12 @@ function registerP3Routes(app, deps) {
       if (!order) return res.status(404).json({ error: 'ऑर्डर नहीं मिला।' });
       const st = order.stores?.[Math.max(0, Number(body.storeIndex) || 0)];
       if (!st) return res.status(404).json({ error: 'स्टोर स्लाइस नहीं मिला।' });
+      if (!isStoreSliceOwner(st, req.user)) {
+        return res.status(403).json({ error: '⛔ अस्वीकृत: आप केवल अपने स्टोर के आइटम डिस्पैच कर सकते हैं।' });
+      }
+      if (getDbStatus().isMongoConnected) {
+        materials = await findMaterialsForStores([st]);
+      }
 
       const dispatchQtys = body.dispatchQtys && typeof body.dispatchQtys === 'object' ? body.dispatchQtys : {};
       const toSaveMats = [];
@@ -1944,7 +1993,6 @@ function registerP3Routes(app, deps) {
       let materials = [];
       if (getDbStatus().isMongoConnected) {
         order = await models.SupplyOrder.findOne(buildIdQuery(id));
-        materials = await models.Material.find();
       } else {
         localData = readLocalDb();
         order = (localData.supplyOrders || []).find((o) => o.id === id || o.customId === id);
@@ -1953,9 +2001,15 @@ function registerP3Routes(app, deps) {
       if (!order) return res.status(404).json({ error: 'ऑर्डर नहीं मिला।' });
       const st = order.stores?.[Math.max(0, Number(body.storeIndex) || 0)];
       if (!st) return res.status(404).json({ error: 'स्टोर स्लाइस नहीं मिला।' });
+      if (getDbStatus().isMongoConnected) {
+        materials = await findMaterialsForStores([st]);
+      }
 
       const action = String(body.action || 'REQUEST').toUpperCase();
       if (action === 'REQUEST') {
+        if (req.user.role !== 'ADMIN' && order.customerId !== req.user.userId && order.customerId !== req.user.setuId) {
+          return res.status(403).json({ error: '⛔ अस्वीकृत: केवल ऑर्डर ग्राहक ही वापसी अनुरोध भेज सकता है।' });
+        }
         const materialId = asStr(body.materialId || st.items?.[0]?.materialId || '', 80);
         const qty = Math.max(1, Number(body.qty) || 1);
         const reason = asStr(body.reason || 'क्षतिग्रस्त / गलत माल', 200);
@@ -1970,7 +2024,9 @@ function registerP3Routes(app, deps) {
         });
         order.timeline = [...(order.timeline || []), { stage: 'return_requested', note: `${qty} आइटम वापसी अनुरोध: ${reason}`, actorRole: req.user.role, timestamp: new Date().toISOString() }];
       } else if (['APPROVED', 'REPLACED', 'REJECTED'].includes(action)) {
-        if (!['VENDOR', 'ADMIN'].includes(req.user.role)) return res.status(403).json({ error: 'केवल सप्लायर या एडमिन निर्णय कर सकता है।' });
+        if (!['VENDOR', 'ADMIN'].includes(req.user.role) || !isStoreSliceOwner(st, req.user)) {
+          return res.status(403).json({ error: '⛔ केवल संबंधित सप्लायर या एडमिन निर्णय कर सकता है।' });
+        }
         const rr = (st.returnRequests || []).find((r) => r.id === body.returnId) || st.returnRequests?.[0];
         if (!rr) return res.status(404).json({ error: 'वापसी अनुरोध नहीं मिला।' });
         rr.status = action;
@@ -2082,18 +2138,53 @@ function registerP3Routes(app, deps) {
     }
   });
 
+  async function verifyScopeAccess(scopeType, scopeId, user) {
+    if (!user) return { ok: false, status: 401, error: 'लॉगिन आवश्यक है।' };
+    if (user.role === 'ADMIN') return { ok: true };
+    if (scopeType === 'BOOKING') {
+      const { doc: booking } = await loadMutableBooking(scopeId);
+      if (!booking) return { ok: false, status: 404, error: 'बुकिंग नहीं मिली।' };
+      if (!canAccessBooking(booking, user, 'PARTICIPANT')) return { ok: false, status: 403, error: '⛔ अस्वीकृत: आप इस बुकिंग चैट के प्रतिभागी नहीं हैं।' };
+      return { ok: true };
+    }
+    if (scopeType === 'ORDER') {
+      const ord = getDbStatus().isMongoConnected && models.SupplyOrder
+        ? await models.SupplyOrder.findOne(buildIdQuery(scopeId)).lean()
+        : (readLocalDb().supplyOrders || []).find((o) => o.id === scopeId || o.customId === scopeId);
+      if (!ord) return { ok: false, status: 404, error: 'ऑर्डर नहीं मिला।' };
+      const isCust = ord.customerId === user.userId || ord.customerId === user.setuId;
+      const isVendorOwner = user.role === 'VENDOR' && (ord.stores || []).some((st) => isStoreSliceOwner(st, user));
+      if (!isCust && !isVendorOwner) return { ok: false, status: 403, error: '⛔ अस्वीकृत: आप इस ऑर्डर चैट के प्रतिभागी नहीं हैं।' };
+      return { ok: true };
+    }
+    if (scopeType === 'JOB') {
+      const job = getDbStatus().isMongoConnected && models.JobPost
+        ? await models.JobPost.findOne(buildIdQuery(scopeId)).lean()
+        : (readLocalDb().jobPosts || []).find((j) => j.id === scopeId || j.customId === scopeId);
+      if (!job) return { ok: false, status: 404, error: 'जॉब नहीं मिली।' };
+      const isPoster = job.customerId === user.userId || job.customerId === user.setuId;
+      const isPro = ['CONTRACTOR', 'VENDOR'].includes(user.role);
+      if (!isPoster && !isPro) return { ok: false, status: 403, error: '⛔ अस्वीकृत।' };
+      return { ok: true };
+    }
+    if (scopeType === 'SUPPORT') {
+      const t = getDbStatus().isMongoConnected && models.SupportTicket
+        ? await models.SupportTicket.findOne(buildIdQuery(scopeId)).lean()
+        : (readLocalDb().supportTickets || []).find((x) => x.id === scopeId || x.customId === scopeId);
+      if (!t || (t.userId !== user.userId && t.setuId !== user.setuId)) return { ok: false, status: 403, error: '⛔ अस्वीकृत।' };
+      return { ok: true };
+    }
+    return { ok: false, status: 400, error: 'अमान्य चैट स्कोप।' };
+  }
+
   app.get('/api/messages', requireAuth, async (req, res) => {
     try {
       const scopeType = String(req.query.scopeType || 'BOOKING').toUpperCase();
       const scopeId = asStr(req.query.scopeId || '', 80).trim();
       if (!scopeId) return res.status(400).json({ error: 'scopeId आवश्यक है।' });
 
-      if (scopeType === 'BOOKING') {
-        const { doc: booking } = await loadMutableBooking(scopeId);
-        if (booking && !canAccessBooking(booking, req.user, 'PARTICIPANT')) {
-          return res.status(403).json({ error: '⛔ अस्वीकृत: आप इस बुकिंग चैट के प्रतिभागी नहीं हैं।' });
-        }
-      }
+      const access = await verifyScopeAccess(scopeType, scopeId, req.user);
+      if (!access.ok) return res.status(access.status).json({ error: access.error });
 
       let rows = [];
       if (getDbStatus().isMongoConnected && models.Message) {
@@ -2120,12 +2211,8 @@ function registerP3Routes(app, deps) {
         return res.status(400).json({ error: 'संदेश या अटैचमेंट आवश्यक है।' });
       }
 
-      if (scopeType === 'BOOKING') {
-        const { doc: booking } = await loadMutableBooking(scopeId);
-        if (booking && !canAccessBooking(booking, req.user, 'PARTICIPANT')) {
-          return res.status(403).json({ error: '⛔ अस्वीकृत।' });
-        }
-      }
+      const access = await verifyScopeAccess(scopeType, scopeId, req.user);
+      if (!access.ok) return res.status(access.status).json({ error: access.error });
 
       const msg = {
         id: `msg_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
@@ -2303,6 +2390,9 @@ function registerP3Routes(app, deps) {
       const localData = readLocalDb();
       const rev = (localData.reviews || []).find((r) => r.id === req.params.id || r.customId === req.params.id);
       if (!rev) return res.status(404).json({ error: 'समीक्षा नहीं मिली।' });
+      if (req.user.role !== 'ADMIN' && req.user.contractorId !== rev.targetId && req.user.vendorId !== rev.targetId && req.user.userId !== rev.targetId) {
+        return res.status(403).json({ error: '⛔ अस्वीकृत।' });
+      }
       rev.reply = reply;
       rev.repliedAt = new Date().toISOString();
       writeLocalDb(localData);
@@ -2578,9 +2668,31 @@ function registerP3Routes(app, deps) {
     }
   });
 
-  app.get('/api/admin/rate-overrides', requireAuth, requireRole('ADMIN'), (_req, res) => {
+  async function loadRateOverridesList() {
+    if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+      const doc = await models.PlatformConfig.findOne({ key: 'rate_overrides_v1' }).lean();
+      if (doc && Array.isArray(doc.value)) return doc.value;
+    }
     const localData = readLocalDb();
-    return res.json({ success: true, data: localData.rateOverrides || [] });
+    return Array.isArray(localData.rateOverrides) ? localData.rateOverrides : [];
+  }
+
+  app.get('/api/rate-overrides', async (_req, res) => {
+    try {
+      const list = await loadRateOverridesList();
+      return res.json({ success: true, data: list });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/admin/rate-overrides', requireAuth, requireRole('ADMIN'), async (_req, res) => {
+    try {
+      const list = await loadRateOverridesList();
+      return res.json({ success: true, data: list });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
   });
 
   app.post('/api/admin/rate-overrides', requireAuth, requireRole('ADMIN'), async (req, res) => {
@@ -2593,8 +2705,6 @@ function registerP3Routes(app, deps) {
       const source = asStr(b.source || 'SETU Field Market Verification', 120).trim();
       if (!itemName || rate <= 0) return res.status(400).json({ error: 'आइटम और मान्य दर दर्ज करें।' });
 
-      const localData = readLocalDb();
-      if (!Array.isArray(localData.rateOverrides)) localData.rateOverrides = [];
       const row = {
         id: `rate_ovr_${Date.now()}`,
         itemName,
@@ -2605,10 +2715,20 @@ function registerP3Routes(app, deps) {
         updatedBy: req.user.setuId || 'ADMIN',
         updatedAt: new Date().toISOString(),
       };
-      localData.rateOverrides.unshift(row);
+      const existing = await loadRateOverridesList();
+      const nextList = [row, ...existing.filter((x) => String(x.itemName || '').toLowerCase() !== itemName.toLowerCase() || String(x.city || '').toLowerCase() !== city.toLowerCase())].slice(0, 100);
+      if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+        await models.PlatformConfig.findOneAndUpdate(
+          { key: 'rate_overrides_v1' },
+          { $set: { key: 'rate_overrides_v1', value: nextList, updatedAt: new Date() } },
+          { upsert: true }
+        );
+      }
+      const localData = readLocalDb();
+      localData.rateOverrides = nextList;
       writeLocalDb(localData);
       await recordAdminAudit(req.user, 'RATE_OVERRIDE_UPDATED', 'RATE_SOURCE', row.id, { itemName, city, rate, source });
-      return res.json({ success: true, override: row });
+      return res.json({ success: true, override: row, data: nextList });
     } catch (err) {
       return res.status(500).json({ error: err.message });
     }

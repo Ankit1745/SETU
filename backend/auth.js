@@ -120,7 +120,7 @@ function requireAuth(req, res, next) {
   }
 
   const user = verifyToken(authHeader);
-  if (!user || user.type === 'OTP_CHALLENGE' || !user.role) {
+  if (!user || user.type === 'OTP_CHALLENGE' || user.tokenType === 'REFRESH' || !user.role) {
     return res.status(401).json({ error: 'अमान्य या समाप्त सत्र (Invalid/Expired Session)। कृपया पुनः लॉगिन करें।' });
   }
 
@@ -135,7 +135,7 @@ function optionalAuth(req, _res, next) {
   const authHeader = req.headers['authorization'] || req.headers['x-auth-token'];
   if (authHeader) {
     const user = verifyToken(authHeader);
-    if (user && user.type !== 'OTP_CHALLENGE' && user.role) {
+    if (user && user.type !== 'OTP_CHALLENGE' && user.tokenType !== 'REFRESH' && user.role) {
       req.user = user;
     }
   }

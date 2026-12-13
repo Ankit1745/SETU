@@ -12,6 +12,7 @@ import {
   Pressable,
 } from 'react-native';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { showAppAlert } from '../utils/appAlert';
@@ -88,6 +89,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
   onSelectLocation,
   language = 'hi',
 }) => {
+  const { colors: themeColors } = useTheme();
   useEffect(() => {
     if (!visible) return;
     const unreg = pushBackHandler('location_picker', () => {
@@ -218,20 +220,20 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       onRequestClose={onClose}
     >
       <Pressable style={overlayStyle} onPress={onClose}>
-        <Pressable style={[styles.container, containerStyle]} onPress={(e) => e.stopPropagation?.()}>
+        <Pressable style={[styles.container, containerStyle, { backgroundColor: themeColors.surface }]} onPress={(e) => e.stopPropagation?.()}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <SetuIcon name="map-pin" size={20} color={COLORS.primary} />
-              <Text style={styles.title}>
+              <SetuIcon name="map-pin" size={20} color="#EA580C" />
+              <Text style={[styles.title, { color: themeColors.text }]}>
                 {pickLang(language, 'अपनी कार्य स्थल लोकेशन चुनें', 'Select Your Work Location', 'Apni Work Location Chunein')}
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
+              <SetuIcon name="x" size={20} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.subtext}>
+          <Text style={[styles.subtext, { color: themeColors.textMuted }]}>
             {pickLang(
               language,
               'आपके शहर के असली लेबर रेट व नजदीकी सप्लायर दिखाने के लिए लोकेशन चुनें या लिखें:',
@@ -270,10 +272,10 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             {(['Home', 'Site', 'Office'] as const).map((lbl) => (
               <TouchableOpacity
                 key={lbl}
-                style={[styles.cityChip, savedLabel === lbl && { backgroundColor: COLORS.primary }]}
+                style={[styles.cityChip, savedLabel === lbl && { backgroundColor: themeColors.goldCta, borderColor: themeColors.goldCta }]}
                 onPress={() => setSavedLabel(lbl)}
               >
-                <Text style={[styles.cityChipText, savedLabel === lbl && { color: '#FFFFFF' }]}>{lbl}</Text>
+                <Text style={[styles.cityChipText, savedLabel === lbl && { color: '#111827', fontWeight: '900' }]}>{lbl}</Text>
               </TouchableOpacity>
             ))}
             <TouchableOpacity style={[styles.applyBtn, { backgroundColor: '#0F766E' }]} onPress={handleSaveCurrentAddress}>
@@ -438,7 +440,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   gpsButton: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EAB308',
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
@@ -446,13 +448,14 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   gpsTitle: {
-    color: '#FFFFFF',
+    color: '#111827',
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '900',
   },
   gpsSub: {
-    color: 'rgba(255,255,255,0.8)',
-    fontSize: 10,
+    color: '#374151',
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   popularHeader: {
     fontSize: 12,

@@ -65,6 +65,8 @@ function getBhopalSamplePack() {
       rating: 4.8,
       reviewsCount: 34,
       verified: true,
+      moderationStatus: 'APPROVED',
+      isQuickAvailable: true,
       isOnline: true,
       availableNow: true,
       instantDispatch: true,
@@ -86,6 +88,8 @@ function getBhopalSamplePack() {
       rating: 4.9,
       reviewsCount: 41,
       verified: true,
+      moderationStatus: 'APPROVED',
+      isQuickAvailable: true,
       isOnline: true,
       availableNow: true,
       instantDispatch: true,
@@ -104,10 +108,12 @@ function getBhopalSamplePack() {
       locality: 'अरेरा कॉलोनी',
       experienceYears: 14,
       dailyWageRate: 950,
-      contractRateSqFt: 240,
+      contractUnitRate: 240,
       rating: 4.7,
       reviewsCount: 28,
       verified: true,
+      moderationStatus: 'APPROVED',
+      isQuickAvailable: true,
       isOnline: true,
       availableNow: true,
       bio: 'मॉड्यूलर किचन, अलमारी, प्लाईवुड डोर व पॉलिश कार्य।',
@@ -125,10 +131,11 @@ function getBhopalSamplePack() {
       locality: 'होशंगाबाद रोड',
       experienceYears: 16,
       dailyWageRate: 0,
-      contractRateSqFt: 1650,
+      contractUnitRate: 1650,
       rating: 4.9,
       reviewsCount: 22,
       verified: true,
+      moderationStatus: 'APPROVED',
       isOnline: true,
       bio: 'नक्शा पास, नींव खुदाई, आरसीसी स्ट्रक्चर से चाबी हैंडओवर तक संपूर्ण ए-टू-जेड निर्माण।',
       portfolioPhotos: ['https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600'],
@@ -149,6 +156,7 @@ function getBhopalSamplePack() {
       supplyCategoryNameHi: 'सीमेंट, गिट्टी और चिनाई',
       supplyCategoryNameEn: 'Cement, Aggregates & Masonry',
       verified: true,
+      moderationStatus: 'APPROVED',
       rating: 4.8,
       reviewsCount: 19,
       isSampleSeed: true,
@@ -166,6 +174,7 @@ function getBhopalSamplePack() {
       supplyCategoryNameHi: 'प्लाईवुड, सनमाइका और हार्डवेयर',
       supplyCategoryNameEn: 'Plywood, Laminates & Hardware',
       verified: true,
+      moderationStatus: 'APPROVED',
       rating: 4.7,
       reviewsCount: 15,
       isSampleSeed: true,
@@ -402,7 +411,7 @@ function registerAdminExtraRoutes(app, deps) {
   });
 
   // 3B. Partner Nearby Quick-Service Leads & One-Tap Accept (for Karigar / Contractor Workspace)
-  app.get('/api/partner/nearby-leads', requireAuth, async (req, res) => {
+  app.get('/api/partner/nearby-leads', requireAuth, requireRole('CONTRACTOR', 'ADMIN'), async (req, res) => {
     try {
       const userId = String(req.user.userId || req.user.id || '');
       const contractorId = String(req.user.contractorId || '');
@@ -423,6 +432,16 @@ function registerAdminExtraRoutes(app, deps) {
           (partnerDoc && partnerDoc.verified === true && partnerDoc.moderationStatus !== 'PENDING' && partnerDoc.moderationStatus !== 'SUSPENDED')
       );
 
+      if (!partnerVerified) {
+        return res.json({
+          success: true,
+          partnerVerified: false,
+          moderationStatus: partnerDoc?.moderationStatus || 'PENDING',
+          quickLeads: [],
+          openJobs: [],
+        });
+      }
+
       let allBookings = [];
       let openJobs = [];
       if (getDbStatus().isMongoConnected && models.Booking) {
@@ -434,14 +453,14 @@ function registerAdminExtraRoutes(app, deps) {
           .limit(60)
           .lean();
         if (models.JobPost) {
-          openJobs = await models.JobPost.find({ status: 'OPEN' }).sort({ createdAt: -1 }).limit(30).lean();
+          openJobs = await models.JobPost.find({ status: 'OPEN', moderationStatus: 'APPROVED' }).sort({ createdAt: -1 }).limit(30).lean();
         }
       } else {
         const ldb = readLocalDb();
         allBookings = (ldb.bookings || [])
           .filter((b) => b.status === 'REQUESTED' && (!b.contractorId || b.contractorId === 'dispatch_queue' || b.contractorId === contractorId))
           .slice(0, 60);
-        openJobs = (ldb.jobPosts || []).filter((j) => j.status === 'OPEN').slice(0, 30);
+        openJobs = (ldb.jobPosts || []).filter((j) => j.status === 'OPEN' && j.moderationStatus === 'APPROVED').slice(0, 30);
       }
 
       const pCity = String(partnerDoc?.city || req.query.city || '').toLowerCase().trim();
@@ -480,8 +499,9 @@ function registerAdminExtraRoutes(app, deps) {
         const cityOk = !pCity || !addr || addr.includes(pCity);
         const catOk = pServices.size === 0 || pServices.has(cat) || Array.from(pServices).some((s) => cat.includes(s) || s.includes(cat));
         if (cityOk && catOk) {
+          const { completionOtp, otpAttempts, customerPhone, ...safeBooking } = b;
           quickLeads.push({
-            ...b,
+            ...safeBooking,
             quickLeadExpiresAt: new Date(effectiveExpMs).toISOString(),
             remainingTtlSeconds: Math.max(1, Math.round((effectiveExpMs - nowMs) / 1000)),
           });
@@ -505,12 +525,25 @@ function registerAdminExtraRoutes(app, deps) {
       const { id } = req.params;
       const actorName = asStr(req.user.name || req.user.tradeOrShop || 'SETU सत्यापित कारीगर', 100);
       const actorCid = req.user.contractorId || req.user.setuId || req.user.userId;
+      if (req.user.role !== 'ADMIN') {
+        let pDoc = null;
+        if (getDbStatus().isMongoConnected && models.Contractor) {
+          pDoc = await models.Contractor.findOne({ $or: [{ customId: actorCid }, ...(req.user.userId ? [{ userId: req.user.userId }] : [])] }).lean();
+        } else {
+          const ldbCheck = readLocalDb();
+          pDoc = (ldbCheck.contractors || []).find((c) => c.customId === actorCid || (req.user.userId && c.userId === req.user.userId));
+        }
+        if (!pDoc || !pDoc.verified || pDoc.moderationStatus === 'PENDING' || pDoc.moderationStatus === 'SUSPENDED') {
+          return res.status(403).json({ error: '⛔ लीड स्वीकार करने से पहले एडमिन द्वारा KYC सत्यापन (Blue Tick) आवश्यक है।' });
+        }
+      }
       let booking = null;
       if (getDbStatus().isMongoConnected && models.Booking) {
         booking = await models.Booking.findOne({ $or: [{ customId: id }, ...(id.match(/^[0-9a-fA-F]{24}$/) ? [{ _id: id }] : [])] });
         if (!booking) return res.status(404).json({ error: 'बुकिंग नहीं मिली।' });
-        if (booking.status !== 'REQUESTED' && booking.contractorId !== 'dispatch_queue' && booking.contractorId !== actorCid) {
-          return res.status(409).json({ error: 'यह रिक्वेस्ट पहले ही किसी अन्य कारीगर ने स्वीकार कर ली है।' });
+        const acceptable = booking.status === 'REQUESTED' || (booking.status === 'PENDING' && booking.contractorId === 'dispatch_queue');
+        if (!acceptable || (booking.contractorId && booking.contractorId !== 'dispatch_queue' && booking.contractorId !== actorCid)) {
+          return res.status(409).json({ error: 'यह रिक्वेस्ट अब स्वीकार करने योग्य नहीं है या किसी अन्य ने ले ली है।' });
         }
         booking.contractorId = actorCid;
         booking.contractorName = actorName;
@@ -520,8 +553,9 @@ function registerAdminExtraRoutes(app, deps) {
         const ldb = readLocalDb();
         booking = (ldb.bookings || []).find((b) => b.id === id || b.customId === id);
         if (!booking) return res.status(404).json({ error: 'बुकिंग नहीं मिली।' });
-        if (booking.status !== 'REQUESTED' && booking.contractorId !== 'dispatch_queue' && booking.contractorId !== actorCid) {
-          return res.status(409).json({ error: 'यह रिक्वेस्ट पहले ही स्वीकार की जा चुकी है।' });
+        const acceptable = booking.status === 'REQUESTED' || (booking.status === 'PENDING' && booking.contractorId === 'dispatch_queue');
+        if (!acceptable || (booking.contractorId && booking.contractorId !== 'dispatch_queue' && booking.contractorId !== actorCid)) {
+          return res.status(409).json({ error: 'यह रिक्वेस्ट अब स्वीकार करने योग्य नहीं है।' });
         }
         booking.contractorId = actorCid;
         booking.contractorName = actorName;

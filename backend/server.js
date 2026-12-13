@@ -683,15 +683,83 @@ function safeParseAiJson(rawText = '') {
   }
 }
 
-// Multi-Provider AI Chat JSON Cascade with Automatic Health Scoring & Instant Failover
+// Multi-Provider AI Chat JSON Cascade with Automatic Health Scoring & Instant Failover (Sept 2026 Models)
 const STANDARD_GEMINI_MODELS = [
   cleanSecret(process.env.GEMINI_MODEL),
-  'gemini-2.5-flash',
+  'gemini-3.8-flash',
+  'gemini-3.6-flash',
+  'gemini-3.5-flash-lite',
   'gemini-flash-latest',
-  'gemini-2.5-flash-lite',
-  'gemini-flash-lite-latest',
   'gemma-4-26b-a4b-it',
 ].filter((m, idx, arr) => Boolean(m) && arr.indexOf(m) === idx);
+
+async function callGeminiImageInteraction({
+  apiKey,
+  promptText,
+  imageMime = '',
+  imageBase64Clean = '',
+  timeoutMs = 12000,
+}) {
+  const inputPayload = imageBase64Clean
+    ? [
+        { type: 'text', text: promptText },
+        { type: 'image', mime_type: imageMime || 'image/jpeg', data: imageBase64Clean },
+      ]
+    : promptText;
+
+  for (const modelName of ['gemini-nano-banana-2.1', 'gemini-3.1-flash-image']) {
+    const started = Date.now();
+    try {
+      const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Api-Revision': '2026-05-20',
+          'x-goog-api-key': apiKey,
+        },
+        body: JSON.stringify({
+          model: modelName,
+          input: inputPayload,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (resp.ok) {
+        const json = await resp.json().catch(() => null);
+        let imgData = json?.output_image?.data || '';
+        let outMime = json?.output_image?.mime_type || 'image/png';
+        if (!imgData && Array.isArray(json?.steps)) {
+          for (const st of json.steps) {
+            for (const c of st?.content || []) {
+              if (c?.type === 'image' && c?.data) {
+                imgData = c.data;
+                if (c.mime_type) outMime = c.mime_type;
+              }
+            }
+          }
+        }
+        if (!imgData && Array.isArray(json?.outputs)) {
+          for (const o of json.outputs) {
+            if (o?.type === 'image' && o?.data) {
+              imgData = o.data;
+              if (o.mime_type) outMime = o.mime_type;
+            }
+          }
+        }
+        if (imgData) {
+          return {
+            ok: true,
+            modelName,
+            latencyMs: Date.now() - started,
+            dataUri: `data:${outMime};base64,${imgData}`,
+          };
+        }
+      }
+    } catch {
+      // fall through cleanly to next model / generateContent fallback
+    }
+  }
+  return { ok: false };
+}
 
 async function callOpenAiCompatibleJson({ endpointUrl, apiKey, model, promptText, extraHeaders = {}, timeoutMs = 13000 }) {
   const headers = {
@@ -921,7 +989,8 @@ connectDB();
 
 // ---------------- API ENDPOINTS ---------------- //
 
-const FIREBASE_PROJECT_ID = cleanSecret(process.env.FIREBASE_PROJECT_ID) || 'setu-e786b';
+const EXPLICIT_FIREBASE_PROJECT_ID = cleanSecret(process.env.FIREBASE_PROJECT_ID || process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID);
+const FIREBASE_PROJECT_ID = EXPLICIT_FIREBASE_PROJECT_ID || 'setu-e786b';
 const FIREBASE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 let cachedFirebaseCerts = { certs: null, expiresAt: 0 };
@@ -1299,7 +1368,7 @@ app.get('/api/health', (req, res) => {
       provider: smsConfigured ? 'Fast2SMS' : 'Not Configured',
     },
     firebase: {
-      configured: Boolean(FIREBASE_PROJECT_ID),
+      configured: Boolean(EXPLICIT_FIREBASE_PROJECT_ID),
       projectId: FIREBASE_PROJECT_ID,
     },
   });
@@ -1523,8 +1592,7 @@ app.post('/api/auth/verify-otp', aiRateLimiter('verify_otp_ip', 20), async (req,
   }
 
   const allowDemoOtpVerify =
-    process.env.ALLOW_DEMO_OTP === 'true' ||
-    (process.env.ALLOW_LOCAL_FALLBACK === 'true' && process.env.NODE_ENV !== 'production');
+    process.env.ALLOW_DEMO_OTP === 'true' && process.env.NODE_ENV !== 'production';
   if (!isOtpValid && allowDemoOtpVerify && cleanOtp === '1234') {
     isOtpValid = true;
   }
@@ -1605,55 +1673,52 @@ app.post('/api/auth/register-email', aiRateLimiter('email_reg_ip', 15), async (r
     }
     const pwHash = hashPassword(password);
     if (getDbStatus().isMongoConnected) {
-      let u = await models.User.findOne({ $or: [{ email: cleanEmail }, { phone: cleanPhone }] });
-      if (u && u.passwordHash) {
-        return res.status(409).json({ error: 'यह ईमेल या मोबाइल पहले से पंजीकृत है। कृपया साइन-इन करें।' });
-      }
-      if (!u) {
-        const prefix = normalizedRole === 'CONTRACTOR' ? 'PRO' : normalizedRole === 'VENDOR' ? 'VEN' : 'CUS';
-        const setuId = `SETU-${prefix}-${crypto.randomInt(100000, 1000000)}`;
-        u = await models.User.create({
-          phone: cleanPhone,
-          email: cleanEmail,
-          passwordHash: pwHash,
-          name: safeName || 'नया उपयोगकर्ता',
-          role: normalizedRole,
-          setuId,
-          vendorId: normalizedRole === 'VENDOR' ? setuId : '',
+      const existing = await models.User.findOne({ $or: [{ email: cleanEmail }, { phone: cleanPhone }] });
+      if (existing) {
+        return res.status(409).json({
+          error: existing.passwordHash
+            ? 'यह ईमेल या मोबाइल पहले से पंजीकृत है। कृपया साइन-इन करें।'
+            : 'यह मोबाइल नंबर पहले से पंजीकृत है। कृपया पहले OTP से लॉगिन करें और अकाउंट सेटिंग से ईमेल जोड़ें।',
         });
-      } else {
-        u.email = cleanEmail;
-        u.passwordHash = pwHash;
-        if (safeName) u.name = safeName;
-        await u.save();
       }
+      const prefix = normalizedRole === 'CONTRACTOR' ? 'PRO' : normalizedRole === 'VENDOR' ? 'VEN' : 'CUS';
+      const setuId = `SETU-${prefix}-${crypto.randomInt(100000, 1000000)}`;
+      await models.User.create({
+        phone: cleanPhone,
+        email: cleanEmail,
+        passwordHash: pwHash,
+        name: safeName || 'नया उपयोगकर्ता',
+        role: normalizedRole,
+        setuId,
+        vendorId: normalizedRole === 'VENDOR' ? setuId : '',
+      });
     } else {
       const localData = readLocalDb();
       if (!localData.users) localData.users = [];
-      let u = localData.users.find((x) => x.email === cleanEmail || x.phone === cleanPhone);
-      if (u && u.passwordHash) {
-        return res.status(409).json({ error: 'यह ईमेल या मोबाइल पहले से पंजीकृत है। कृपया साइन-इन करें।' });
+      const existing = localData.users.find(
+        (x) => (x.email && String(x.email).toLowerCase() === cleanEmail) || x.phone === cleanPhone
+      );
+      if (existing) {
+        return res.status(409).json({
+          error: existing.passwordHash
+            ? 'यह ईमेल या मोबाइल पहले से पंजीकृत है। कृपया साइन-इन करें।'
+            : 'यह मोबाइल नंबर पहले से पंजीकृत है। कृपया पहले OTP से लॉगिन करें।',
+        });
       }
-      if (!u) {
-        const prefix = normalizedRole === 'CONTRACTOR' ? 'PRO' : normalizedRole === 'VENDOR' ? 'VEN' : 'CUS';
-        const setuId = `SETU-${prefix}-${crypto.randomInt(100000, 1000000)}`;
-        u = {
-          id: `u_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
-          phone: cleanPhone,
-          email: cleanEmail,
-          passwordHash: pwHash,
-          name: safeName || 'नया उपयोगकर्ता',
-          role: normalizedRole,
-          setuId,
-          kycVerified: false,
-          vendorId: normalizedRole === 'VENDOR' ? setuId : '',
-        };
-        localData.users.push(u);
-      } else {
-        u.email = cleanEmail;
-        u.passwordHash = pwHash;
-        if (safeName) u.name = safeName;
-      }
+      const prefix = normalizedRole === 'CONTRACTOR' ? 'PRO' : normalizedRole === 'VENDOR' ? 'VEN' : 'CUS';
+      const setuId = `SETU-${prefix}-${crypto.randomInt(100000, 1000000)}`;
+      const u = {
+        id: `u_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`,
+        phone: cleanPhone,
+        email: cleanEmail,
+        passwordHash: pwHash,
+        name: safeName || 'नया उपयोगकर्ता',
+        role: normalizedRole,
+        setuId,
+        kycVerified: false,
+        vendorId: normalizedRole === 'VENDOR' ? setuId : '',
+      };
+      localData.users.push(u);
       writeLocalDb(localData);
     }
 
@@ -2113,7 +2178,9 @@ app.post(['/api/admin/login', '/api/admin/verify-passcode'], aiRateLimiter('admi
       error: '⛔ एडमिन क्रेडेंशियल (ADMIN_PASSWORD / ADMIN_SECRET_KEY) सर्वर पर कॉन्फ़िगर नहीं हैं।',
     });
   }
-  const ALLOWED_USERS = Array.from(new Set([ownerLoginId, 'setu', 'admin', 'setu_admin', 'superadmin'].filter(Boolean)));
+  const ALLOWED_USERS = Array.from(
+    new Set([ownerLoginId || 'setu', ...(isLocalDevFallback ? ['admin', 'setu_admin', 'superadmin'] : [])].filter(Boolean))
+  );
 
   const timingSafeEq = (aStr, bStr) => {
     if (!aStr || !bStr) return false;
@@ -2124,15 +2191,15 @@ app.post(['/api/admin/login', '/api/admin/verify-passcode'], aiRateLimiter('admi
 
   let isPasswordValid = false;
   if (providedPassword) {
-    if (providedUser === ownerLoginId || providedUser === 'setu') {
+    if (providedUser === (ownerLoginId || 'setu')) {
       isPasswordValid =
         timingSafeEq(providedPassword, ownerPassword) ||
         timingSafeEq(providedPassword, effectiveSecret);
-    } else {
+    } else if (isLocalDevFallback || ALLOWED_USERS.includes(providedUser)) {
       isPasswordValid = timingSafeEq(providedPassword, effectiveSecret);
     }
   }
-  const allowOmittedLoginId = process.env.ALLOW_LOCAL_FALLBACK === 'true';
+  const allowOmittedLoginId = isLocalDevFallback;
   const isUserValid = providedUser ? ALLOWED_USERS.includes(providedUser) : allowOmittedLoginId;
 
   if (!isPasswordValid || !isUserValid) {
@@ -2339,14 +2406,35 @@ app.get('/api/admin/kyc/:id/document', requireAuth, requireRole('ADMIN'), async 
   try {
     let kyc = null;
     if (getDbStatus().isMongoConnected) {
-      kyc = await models.KycApplication.findOne(buildIdQuery(id));
+      kyc = await models.KycApplication.findOne({ $or: [buildIdQuery(id), { userId: id }, { customId: id }] });
+      if (!kyc) {
+        const userRow = await models.User.findOne(buildIdQuery(id)).lean();
+        if (userRow?.phone) {
+          kyc = await models.KycApplication.findOne({ phone: userRow.phone }).sort({ createdAt: -1 });
+        }
+        if (!kyc && userRow?.idProofUrl) {
+          kyc = { docFilePath: userRow.idProofUrl };
+        }
+      }
     } else {
       const localData = readLocalDb();
-      kyc = (localData.kycApplications || []).find((k) => k.id === id || k.customId === id);
+      kyc = (localData.kycApplications || []).find((k) => k.id === id || k.customId === id || k.userId === id);
+      if (!kyc) {
+        const uRow = (localData.users || []).find((u) => u.id === id || u.customId === id);
+        if (uRow?.phone) {
+          kyc = (localData.kycApplications || []).find((k) => k.phone === uRow.phone);
+        }
+        if (!kyc && uRow?.idProofUrl) {
+          kyc = { docFilePath: uRow.idProofUrl };
+        }
+      }
     }
 
     if (!kyc || !kyc.docFilePath) {
       return res.status(404).json({ error: 'दस्तावेज नहीं मिला।' });
+    }
+    if (isSafeExternalUrl(kyc.docFilePath) && !String(kyc.docFilePath).startsWith('cld_asset:')) {
+      return res.redirect(kyc.docFilePath);
     }
 
     if (String(kyc.docFilePath).startsWith('cld_asset:')) {
@@ -3327,12 +3415,17 @@ app.post('/api/contractors/:id/profile', requireAuth, async (req, res) => {
   if (Array.isArray(rawBody.videos)) {
     updates.videos = rawBody.videos
       .slice(0, 12)
-      .filter((v) => v && typeof v.videoUrl === 'string' && (v.videoUrl.startsWith('/uploads/public/') || isSafeExternalUrl(v.videoUrl)))
+      .map((v) => ({
+        ...v,
+        resolvedUrl: String(v?.videoUrl || v?.url || '').trim(),
+      }))
+      .filter((v) => v.resolvedUrl && (v.resolvedUrl.startsWith('/uploads/public/') || isSafeExternalUrl(v.resolvedUrl)))
       .map((v, idx) => ({
         id: asStr(v.id || `v_${Date.now()}_${idx}`, 60),
         title: asStr(v.title || 'कार्य वीडियो', 120),
-        thumbnailUrl: asStr(v.thumbnailUrl || '', 350),
-        videoUrl: v.videoUrl,
+        thumbnail: asStr(v.thumbnail || v.thumbnailUrl || '', 350),
+        thumbnailUrl: asStr(v.thumbnailUrl || v.thumbnail || '', 350),
+        videoUrl: v.resolvedUrl,
         duration: asStr(v.duration || '0:30', 20),
         location: asStr(v.location || '', 80),
         description: asStr(v.description || '', 260),
@@ -3606,20 +3699,22 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
     const safePayment = ['CASH', 'ONLINE_ESCROW'].includes(paymentMethod) ? paymentMethod : 'CASH';
     const measSpec = req.body.workMeasurementSpec && typeof req.body.workMeasurementSpec === 'object' ? req.body.workMeasurementSpec : null;
 
+    let matchedContractorDoc = null;
+    const cidLookup = asStr(contractorId || '', 80).trim();
+    if (cidLookup && cidLookup !== 'dispatch_queue' && cidLookup !== 'open_market') {
+      if (getDbStatus().isMongoConnected) {
+        matchedContractorDoc = await models.Contractor.findOne(buildIdQuery(cidLookup)).lean().catch(() => null);
+      } else {
+        const localLookup = readLocalDb();
+        matchedContractorDoc = (localLookup.contractors || []).find((c) => c.id === cidLookup || c.customId === cidLookup) || null;
+      }
+    }
+
     let finalLabor = labor;
     let isRateMissing = Boolean(measSpec?.rateMissing) || safeMode === 'भाव_पूछें';
 
     if (measSpec && !isRateMissing) {
-      let matchedContractor = null;
-      const cid = asStr(contractorId || '', 80).trim();
-      if (cid) {
-        if (getDbStatus().isMongoConnected) {
-          matchedContractor = await models.Contractor.findOne(buildIdQuery(cid)).lean().catch(() => null);
-        } else {
-          const localLookup = readLocalDb();
-          matchedContractor = (localLookup.contractors || []).find((c) => c.id === cid || c.customId === cid) || null;
-        }
-      }
+      const matchedContractor = matchedContractorDoc;
 
       const modeId = String(measSpec.modeId || '');
       const specUnits = Number(measSpec.units) || 0;
@@ -3703,8 +3798,8 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
       customerPhone: req.user.phone || '',
       customerName: asStr(req.body.customerName || req.user.name || req.user.phone || req.user.user || 'SETU ग्राहक', 100).trim(),
       contractorId: asStr(contractorId || '', 80).trim(),
-      contractorName: asStr(contractorName || 'SETU कारीगर', 120).trim(),
-      contractorPhone: asStr(contractorPhone, 20).trim(),
+      contractorName: asStr(matchedContractorDoc?.name || contractorName || 'SETU कारीगर', 120).trim(),
+      contractorPhone: asStr(matchedContractorDoc?.phone || '', 20).trim(),
       category: asStr(req.body.category || '', 60).trim(),
       bookingMode: effectiveMode,
       serviceFlow,
@@ -4329,21 +4424,31 @@ function buildSovereignVisionFallback(safeQuery = '', safeLocality = 'भोप�
 async function findMatchedProsForDiagnosis(tradeCategory = 'plumber', safeLocality = 'भोपाल') {
   try {
     const cleanArea = String(safeLocality || '').split(',')[0].replace(/•.*$/, '').trim().toLowerCase();
-    const list = isMongo
-      ? await ContractorModel.find({
+    const list = getDbStatus().isMongoConnected && models.Contractor
+      ? await models.Contractor.find({
+          verified: true,
           approvalStatus: 'APPROVED',
           blocked: { $ne: true },
         })
-          .select('id name phone category specialtyHindi bio rating verified available distance city locality dailyWageRate contractUnitRate etaMinutes')
+          .select('id name phone category services specialtyHindi bio rating verified available distance city locality dailyWageRate contractUnitRate etaMinutes')
           .limit(60)
           .lean()
-      : (readLocalDb().contractors || []).filter((c) => c.approvalStatus === 'APPROVED' && !c.blocked);
+      : (readLocalDb().contractors || []).filter((c) => c.verified === true && c.approvalStatus === 'APPROVED' && !c.blocked);
 
+    const reqCat = String(tradeCategory || '').toLowerCase();
     const exact = (list || []).filter((c) => {
       const cat = String(c.category || '').toLowerCase();
-      return cat === tradeCategory || (tradeCategory === 'tiling' && cat === 'mason');
+      const svcs = Array.isArray(c.services) ? c.services.map((s) => String(s || '').toLowerCase()) : [];
+      return (
+        cat === reqCat ||
+        svcs.includes(reqCat) ||
+        (reqCat === 'tiling' && cat === 'mason') ||
+        (reqCat === 'ac_tech' && cat === 'ac_repair') ||
+        (reqCat === 'ac_repair' && cat === 'ac_tech')
+      );
     });
-    const sorted = exact.sort((a, b) => {
+    const pool = exact;
+    const sorted = pool.sort((a, b) => {
       const aText = `${a.locality || ''} ${a.city || ''} ${a.distance || ''}`.toLowerCase();
       const bText = `${b.locality || ''} ${b.city || ''} ${b.distance || ''}`.toLowerCase();
       const aArea = cleanArea && aText.includes(cleanArea) ? 1 : 0;
@@ -4917,7 +5022,7 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
           unreadable: false,
           intentMode: 'rate_quote',
           interactionStage: 'repair',
-          tradeCategory: 'audit_assessment',
+          tradeCategory: preDirectoryHit?.tradeCategory || (/ऑडिट|audit|असेसर|assessor/i.test(latestUserMsg) ? 'audit_assessment' : 'general'),
           replyText: preDirectoryHit?.replyText || preCatalogHit,
           quickReplies: preDirectoryHit?.quickReplies?.length
             ? preDirectoryHit.quickReplies
@@ -4996,7 +5101,7 @@ app.post('/api/ai/setu-chat', aiRateLimiter('chat', 25), async (req, res) => {
           unreadable: false,
           intentMode: isWaterAmbiguous ? 'repair' : 'build_design',
           interactionStage: 'explore_design',
-          tradeCategory: isWaterAmbiguous ? 'plumber' : 'carpenter',
+          tradeCategory: isWaterAmbiguous ? 'plumber' : 'general',
           replyText: isWaterAmbiguous
             ? 'समझ गया! सही समाधान बताने के लिए बस इतना बताएं: पानी **नल से टपक रहा है**, **दीवार से सीलन रिस रही है**, या **फर्श/नाली पर जमा हो रहा है**?'
             : isEnLang
@@ -5147,20 +5252,20 @@ Always start your replyText by explicitly confirming you heard these exact prefe
       try {
         if (getDbStatus().isMongoConnected) {
           if (liveContractors.length === 0) {
-            const dbPros = await models.Contractor.find().limit(10).lean();
+            const dbPros = await models.Contractor.find({ verified: true, moderationStatus: { $nin: ['PENDING', 'SUSPENDED'] } }).limit(10).lean();
             if (dbPros && dbPros.length > 0) liveContractors = dbPros;
           }
           if (liveMaterials.length === 0) {
-            const dbMats = await models.Material.find().limit(12).lean();
+            const dbMats = await models.Material.find({ moderationStatus: { $nin: ['PENDING', 'SUSPENDED'] } }).limit(12).lean();
             if (dbMats && dbMats.length > 0) liveMaterials = dbMats;
           }
         } else {
           const localData = readLocalDb();
           if ((localData.contractors || []).length > 0 && liveContractors.length === 0) {
-            liveContractors = localData.contractors.slice(0, 10);
+            liveContractors = localData.contractors.filter((c) => c.verified === true && c.moderationStatus !== 'PENDING' && c.moderationStatus !== 'SUSPENDED').slice(0, 10);
           }
           if ((localData.materials || []).length > 0 && liveMaterials.length === 0) {
-            liveMaterials = localData.materials.slice(0, 12);
+            liveMaterials = localData.materials.filter((m) => m.moderationStatus !== 'PENDING' && m.moderationStatus !== 'SUSPENDED').slice(0, 12);
           }
         }
       } catch (dbFetchErr) {
@@ -5541,12 +5646,25 @@ Return ONLY valid JSON:
       const isPainting = /पेंट|पपड़ी|पुट्टी|paint|putty|peel/.test(msgLower) && !/पाइप|नल/.test(msgLower);
       const isTileOrSeepage = (/टाइल|tile|दरार|crack|सीलन|seelan|seepage/.test(msgLower) && !/नल|पाइप/.test(msgLower)) || isRoofWaterLeak;
 
-      let tradeCat = 'plumber';
-      let replyMsg = 'नल टपकने या पाइप लीकेज का मुख्य कारण घिसा हुआ वॉशर या लूज स्पिंडल होता है। नीचे सामान व प्लंबर चार्ज देखें और 1 क्लिक में बुक करें।';
-      let items = [
-        { name: 'ब्रास स्पिंडल / सीलिंग वॉशर किट', qtyRate: '1 सेट @ ₹180', amount: 180, isLabor: false },
-        { name: 'प्लंबर विजिट व लीकेज रिपेयरिंग', qtyRate: '1 जॉब', amount: Math.round(300 * repairRegion.laborMultiplier), isLabor: true },
-      ];
+      const isPlumbing = /plumb|नल|टपक|पाइप|सिंक|sink|tap|leak|toilet|drain|tank|टंकी|गीजर/i.test(msgLower);
+      const isCleaning = /deep\s*clean|clean|sofa|tank\s*clean|bathroom\s*clean|kitchen\s*clean|सफाई|क्लीनिंग/i.test(msgLower);
+      const isPest = /pest|termite|cockroach|दीमक|कॉकरोच|पेस्ट/i.test(msgLower);
+      const isDigitalIt = /website|web\s*dev|app\s*dev|digital\s*marketing|seo|graphic|video\s*edit|software|वेबसाइट|ऐप|डिजिटल/i.test(msgLower);
+      const isEvents = /wedding|event|tent|pandal|cater|halwai|dj|photo|makeup|शादी|इवेंट|टेंट|कैटरिंग/i.test(msgLower);
+      const isAppliance = /washing\s*machine|fridge|refrigerator|microwave|geyser|chimney|ro\s*purifier|tv\s*repair|वॉशिंग|फ्रिज/i.test(msgLower);
+
+      let tradeCat = isPlumbing ? 'plumber' : 'handyman';
+      let replyMsg = isPlumbing
+        ? 'नल टपकने या पाइप लीकेज का मुख्य कारण घिसा हुआ वॉशर या लूज स्पिंडल होता है। नीचे सामान व प्लंबर चार्ज देखें और 1 क्लिक में बुक करें।'
+        : 'आपकी सेवा आवश्यकता के अनुसार अनुमानित विज़िट व जांच विवरण नीचे दिया गया है। सटीक कोटेशन के लिए नीचे सत्यापित विशेषज्ञ देखें।';
+      let items = isPlumbing
+        ? [
+            { name: 'ब्रास स्पिंडल / सीलिंग वॉशर किट', qtyRate: '1 सेट @ ₹180', amount: 180, isLabor: false },
+            { name: 'प्लंबर विजिट व लीकेज रिपेयरिंग', qtyRate: '1 जॉब', amount: Math.round(300 * repairRegion.laborMultiplier), isLabor: true },
+          ]
+        : [
+            { name: 'ऑन-साइट इंस्पेक्शन व डायग्नोसिस', qtyRate: '1 विजिट', amount: Math.round(199 * repairRegion.laborMultiplier), isLabor: true },
+          ];
 
       if (isElectric) {
         tradeCat = 'electrician';
@@ -5557,10 +5675,42 @@ Return ONLY valid JSON:
         ];
       } else if (isAc) {
         tradeCat = 'ac_repair';
-        replyMsg = 'AC कूलिंग कम होने या पानी टपकने की प्रमुख वजह ड्रेन पाइप ब्लॉकेज या गैस प्रेशर कम होना है। नीचे जांच व सर्विसिंग अनुमान देखें।';
+        replyMsg = 'AC कूलिंग कम होने, गैस रिफिल या पानी टपकने की जांच व सर्विसिंग अनुमान नीचे दिया गया है:';
         items = [
-          { name: 'जेट-पंप कॉइल क्लीनिंग व ड्रेन फ्लश केमिकल', qtyRate: '1 किट', amount: 200, isLabor: false },
-          { name: 'AC टेक्नीशियन विजिट व सर्विस चार्ज', qtyRate: '1 यूनिट', amount: Math.round(449 * repairRegion.laborMultiplier), isLabor: true },
+          { name: 'जेट-पंप कॉइल क्लीनिंग / गैस प्रेशर जांच किट', qtyRate: '1 किट', amount: 250, isLabor: false },
+          { name: 'AC टेक्नीशियन विजिट व सर्विस चार्ज', qtyRate: '1 यूनिट', amount: Math.round(499 * repairRegion.laborMultiplier), isLabor: true },
+        ];
+      } else if (isCleaning) {
+        tradeCat = 'cleaning';
+        replyMsg = 'डीप क्लीनिंग व सैनिटाइजेशन के लिए कमर्शियल स्क्रबर, इको-फ्रेंडली केमिकल व प्रशिक्षित टीम का अनुमान नीचे देखें:';
+        items = [
+          { name: 'प्रोफेशनल क्लीनिंग सॉल्यूशन व मशीन उपयोग', qtyRate: '1 पैक', amount: 250, isLabor: false },
+          { name: 'डीप क्लीनिंग टीम चार्ज', qtyRate: '1 जॉब', amount: Math.round(899 * repairRegion.laborMultiplier), isLabor: true },
+        ];
+      } else if (isPest) {
+        tradeCat = 'cleaning';
+        replyMsg = 'दीमक / कॉकरोच पेस्ट कंट्रोल के लिए गंधहीन जेल व बैरियर स्प्रे ट्रीटमेंट का अनुमान नीचे देखें:';
+        items = [
+          { name: 'प्रमाणित पेस्ट-कंट्रोल जेल व स्प्रे केमिकल', qtyRate: '1 सेट', amount: 450, isLabor: false },
+          { name: 'पेस्ट कंट्रोल टेक्नीशियन सर्विस', qtyRate: '1 जॉब', amount: Math.round(599 * repairRegion.laborMultiplier), isLabor: true },
+        ];
+      } else if (isDigitalIt) {
+        tradeCat = 'it_digital';
+        replyMsg = 'वेबसाइट, ऐप या डिजिटल मार्केटिंग कार्य के लिए डोमेन/डिज़ाइन स्कोप के अनुसार प्रारंभिक डेवलपमेंट अनुमान नीचे देखें:';
+        items = [
+          { name: 'UI डिज़ाइन, डेवलपमेंट व टेस्टिंग चार्ज', qtyRate: 'प्रारंभिक पैकेज', amount: Math.round(7500 * repairRegion.laborMultiplier), isLabor: true },
+        ];
+      } else if (isEvents) {
+        tradeCat = 'events';
+        replyMsg = 'इवेंट, टेंट, कैटरिंग या डेकोरेशन की आवश्यकता के अनुसार प्रारंभिक बुकिंग व सेटअप अनुमान नीचे देखें:';
+        items = [
+          { name: 'इवेंट सेटअप, डेकोर एवं प्रबंधन शुल्क', qtyRate: 'प्रारंभिक स्लॉट', amount: Math.round(5000 * repairRegion.laborMultiplier), isLabor: true },
+        ];
+      } else if (isAppliance) {
+        tradeCat = 'repair';
+        replyMsg = 'होम अप्लायंस रिपेयर व स्पेयर जांच के लिए टेक्नीशियन विज़िट अनुमान नीचे देखें:';
+        items = [
+          { name: 'टेक्नीशियन इंस्पेक्शन व सर्विसिंग चार्ज', qtyRate: '1 यूनिट', amount: Math.round(349 * repairRegion.laborMultiplier), isLabor: true },
         ];
       } else if (isCarpentry) {
         tradeCat = 'carpenter';
@@ -5968,7 +6118,8 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
       1400
     );
 
-    // Engine 1: Google Gemini Native Multimodal Image Editing (Free/Configured Tier; skipped only if Sovereign-Only or explicitly disabled)
+    // Engine 1: Google Gemini Native Multimodal Image Editing (Interactions API Nano Banana 2.1 + 3.1 Flash Image)
+    const editDeadline = Date.now() + 24000;
     const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
     const geminiImageAllowed =
       process.env.SETU_SELF_AI_ONLY !== 'true' &&
@@ -5976,7 +6127,23 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
       apiKey.length >= 10 &&
       !/your_/i.test(apiKey);
     if (geminiImageAllowed) {
-      for (const gModel of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation', 'gemini-3.1-flash-image']) {
+      const interRes = await callGeminiImageInteraction({
+        apiKey,
+        promptText: structuredEditPrompt,
+        imageMime: imgCheck.mimeType,
+        imageBase64Clean: imgCheck.cleanBase64,
+        timeoutMs: 11000,
+      });
+      if (interRes.ok && interRes.dataUri) {
+        recordProviderOutcome('edit', `gemini-${interRes.modelName}`, true, interRes.latencyMs);
+        return res.json({
+          success: true,
+          engine: `SETU In-Photo AI (${interRes.modelName})`,
+          editedImageBase64: interRes.dataUri,
+        });
+      }
+      for (const gModel of ['gemini-3.1-flash-image', 'gemini-3-pro-image']) {
+        if (Date.now() > editDeadline - 3500) break;
         const started = Date.now();
         try {
           const gRes = await fetch(
@@ -5998,7 +6165,7 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
                 ],
                 generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
               }),
-              signal: AbortSignal.timeout(28000),
+              signal: AbortSignal.timeout(10000),
             }
           );
           if (gRes.ok) {
@@ -6037,6 +6204,7 @@ app.post('/api/ai/edit-photo', aiRateLimiter('edit', 10), async (req, res) => {
     let anyQuotaExceeded = false;
 
     for (const editorId of orderedEditors) {
+      if (Date.now() > editDeadline - 2500) break;
       if (editorId === 'hf-flux-kontext-dev') {
         const started = Date.now();
         try {
@@ -6302,10 +6470,25 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
       return res.status(400).json({ success: false, error: 'डिज़ाइन प्रॉम्प्ट आवश्यक है।' });
     }
 
+    const renderDeadline = Date.now() + 24000;
     const selfOnlyMode = process.env.SETU_SELF_AI_ONLY === 'true' || body.preferSelfEngine === true;
     const apiKey = cleanSecret(process.env.GEMINI_API_KEY);
     if (!selfOnlyMode && apiKey.length >= 10 && !/your_/i.test(apiKey) && process.env.ENABLE_PAID_NANO_BANANA !== 'false') {
-      for (const gModel of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation', 'gemini-3.1-flash-image']) {
+      const interRes = await callGeminiImageInteraction({
+        apiKey,
+        promptText: `${safePrompt}, realistic interior photography, sharp natural textures, no text overlay`,
+        timeoutMs: 11000,
+      });
+      if (interRes.ok && interRes.dataUri) {
+        recordProviderOutcome('render', `gemini-${interRes.modelName}`, true, interRes.latencyMs);
+        return res.json({
+          success: true,
+          engine: `SETU Studio Render (${interRes.modelName})`,
+          renderedImageBase64: interRes.dataUri,
+        });
+      }
+      for (const gModel of ['gemini-3.1-flash-image', 'gemini-3-pro-image']) {
+        if (Date.now() > renderDeadline - 3500) break;
         const started = Date.now();
         try {
           const gRes = await fetch(
@@ -6320,7 +6503,7 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
                 contents: [{ parts: [{ text: `${safePrompt}, realistic interior photography, sharp natural textures, no text overlay` }] }],
                 generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
               }),
-              signal: AbortSignal.timeout(25000),
+              signal: AbortSignal.timeout(10000),
             }
           );
           if (gRes.ok) {
@@ -6358,6 +6541,7 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
     const orderedRenderers = getOrderedProviders('render', renderCandidates);
 
     for (const renderId of orderedRenderers) {
+      if (Date.now() > renderDeadline - 2500) break;
       const started = Date.now();
       if (renderId === 'pollinations-pro-flux' && pollKey) {
         try {
@@ -6473,7 +6657,7 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
       }
     }
 
-    // Guaranteed self-dependent SETU Blueprint Visual Fallback (zero reliance on external sites)
+    // Honest error reporting instead of masking failed photorealistic render as SVG wireframe success
     const blueprintUri = renderSovereignSvgBlueprint({
       prompt: safePrompt,
       projectType: asStr(body.projectType || '', 40),
@@ -6482,10 +6666,12 @@ app.post('/api/ai/render-design', aiRateLimiter('render', 15), async (req, res) 
       locality: asStr(body.locality || 'भोपाल', 40),
       finishNotes: safePrompt,
     });
-    return res.json({
-      success: true,
-      engine: 'SETU Sovereign Architectural Blueprint (Self-AI)',
-      renderedImageBase64: blueprintUri,
+    return res.status(502).json({
+      success: false,
+      providerUnavailable: true,
+      blueprintFallbackAvailable: true,
+      blueprintImageBase64: blueprintUri,
+      error: 'फ़ोटोरियलिस्टिक इमेज रेंडरर अभी उपलब्ध नहीं है — आप 3D वॉकथ्रू या 2D ब्लूप्रिंट देख सकते हैं या पुनः प्रयास कर सकते हैं।',
     });
   } catch (err) {
     console.error('[RenderDesign] Error:', err.message);
@@ -6517,19 +6703,20 @@ app.get('/api/materials', optionalAuth, async (req, res) => {
 app.post('/api/materials', requireAuth, requireRole('VENDOR', 'ADMIN'), async (req, res) => {
   try {
     const body = req.body || {};
+    const listingMode = ['RETAIL', 'WHOLESALE', 'RENTAL', 'QUOTE_ONLY'].includes(String(body.listingMode || '').toUpperCase())
+      ? String(body.listingMode).toUpperCase()
+      : 'RETAIL';
+    const isQuoteOnly = Boolean(body.quoteOnly || listingMode === 'QUOTE_ONLY');
     const hasMrp = body.mrp !== undefined && body.mrp !== null && String(body.mrp).trim() !== '';
     const mrp = hasMrp ? Number(body.mrp) : 0;
-    const sellingPrice = Number(body.sellingPrice);
-    if (!body.name || !String(body.name).trim() || !Number.isFinite(mrp) || mrp < 0 || !Number.isFinite(sellingPrice) || sellingPrice <= 0) {
+    const sellingPrice = Number(body.sellingPrice ?? 0);
+    if (!body.name || !String(body.name).trim() || !Number.isFinite(mrp) || mrp < 0 || !Number.isFinite(sellingPrice) || sellingPrice < 0 || (!isQuoteOnly && sellingPrice <= 0)) {
       return res.status(400).json({ error: 'कृपया मटेरियल का नाम, मान्य विक्रय मूल्य (> 0) और वैध MRP (या अज्ञात हेतु 0) दर्ज करें।' });
     }
     if (mrp > 0 && sellingPrice > mrp) {
       return res.status(400).json({ error: `विक्रय मूल्य (₹${Math.round(sellingPrice)}) दर्ज की गई MRP (₹${Math.round(mrp)}) से अधिक नहीं हो सकता।` });
     }
     const uniqueMatId = `m_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
-    const listingMode = ['RETAIL', 'WHOLESALE', 'RENTAL', 'QUOTE_ONLY'].includes(String(body.listingMode || '').toUpperCase())
-      ? String(body.listingMode).toUpperCase()
-      : 'RETAIL';
     const payload = {
       id: uniqueMatId,
       customId: uniqueMatId,
@@ -6575,6 +6762,26 @@ app.post('/api/materials', requireAuth, requireRole('VENDOR', 'ADMIN'), async (r
     };
     if (getDbStatus().isMongoConnected) {
       const created = await models.Material.create(payload);
+      if (payload.moderationStatus === 'APPROVED') {
+        await emitNotification(
+          { getDbStatus, models, readLocalDb, writeLocalDb },
+          {
+            type: 'NEW_MATERIAL',
+            title: `🧱 नया कच्चा माल जुड़ा: ${payload.name}`,
+            message: `${payload.storeName} ने ₹${payload.sellingPrice}/${payload.unit} पर नया स्टॉक जोड़ा — अब AI शोरूम में उपलब्ध!`,
+            targetRole: 'ALL',
+            meta: { category: payload.category, materialId: payload.customId },
+          }
+        );
+      }
+      void syncRagIndexFromDb();
+      return res.json({ success: true, material: created });
+    }
+    const localData = readLocalDb();
+    if (!localData.materials) localData.materials = [];
+    localData.materials.unshift(payload);
+    writeLocalDb(localData);
+    if (payload.moderationStatus === 'APPROVED') {
       await emitNotification(
         { getDbStatus, models, readLocalDb, writeLocalDb },
         {
@@ -6585,23 +6792,7 @@ app.post('/api/materials', requireAuth, requireRole('VENDOR', 'ADMIN'), async (r
           meta: { category: payload.category, materialId: payload.customId },
         }
       );
-      void syncRagIndexFromDb();
-      return res.json({ success: true, material: created });
     }
-    const localData = readLocalDb();
-    if (!localData.materials) localData.materials = [];
-    localData.materials.unshift(payload);
-    writeLocalDb(localData);
-    await emitNotification(
-      { getDbStatus, models, readLocalDb, writeLocalDb },
-      {
-        type: 'NEW_MATERIAL',
-        title: `🧱 नया कच्चा माल जुड़ा: ${payload.name}`,
-        message: `${payload.storeName} ने ₹${payload.sellingPrice}/${payload.unit} पर नया स्टॉक जोड़ा — अब AI शोरूम में उपलब्ध!`,
-        targetRole: 'ALL',
-        meta: { category: payload.category, materialId: payload.customId },
-      }
-    );
     void syncRagIndexFromDb();
     return res.json({ success: true, material: payload });
   } catch (err) {
@@ -7396,49 +7587,14 @@ app.post('/api/ai/python-boq', aiRateLimiter('boq_py', 25), async (req, res) => 
 });
 
 // 21B. SETU Matched Mascot Voice Synthesis (Gemini 3.8 TTS Voice Design + LRU Cache + Safe Fallback)
-const DEFAULT_SETU_MASCOT_VOICE_ID = cleanSecret(process.env.SETU_GEMINI_VOICE_ID) || 'voice_hn3ni3gva0ay';
+const DEFAULT_SETU_MASCOT_VOICE_ID = cleanSecret(process.env.SETU_GEMINI_VOICE_ID) || 'Puck';
 let resolvedSetuVoiceId = DEFAULT_SETU_MASCOT_VOICE_ID;
 const aiTtsCache = new Map();
-
-async function ensureSetuTtsVoice(apiKey, forceDesign = false) {
-  if (!forceDesign && resolvedSetuVoiceId) return resolvedSetuVoiceId;
-  try {
-    const vResp = await fetch('https://generativelanguage.googleapis.com/v1beta/voices', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        store: true,
-        voice: {
-          model: 'gemini-3.8-flash-tts',
-          type: 'prompted',
-          display_name: 'SETU Cheerful Mascot Voice',
-          gender: 'male',
-          language_code: 'hi-IN',
-          prompted: {
-            input:
-              'A lively, high-pitched, enthusiastic young Indian cartoon boy mascot voice (like a friendly animated character robot/chipmunk), speaking rapid, crisp, cute, cheerful Hindi with playful excitement: Hello dosto, aapka swagat hai hamare SETU par!',
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-    if (vResp.ok) {
-      const vj = await vResp.json().catch(() => null);
-      if (vj?.id) {
-        resolvedSetuVoiceId = vj.id;
-        return vj.id;
-      }
-    }
-  } catch {
-    // ignore voice design creation error and fall back cleanly
-  }
-  return 'Puck';
-}
 
 app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' ? req.body : {};
-    const rawText = sanitizePromptText(asStr(body.text || '', 450), 360)
+    const rawText = sanitizePromptText(asStr(body.text || '', 1500), 1200)
       .replace(/\bSETU\b/gi, 'सेतु')
       .replace(/[*#_`~•→➔]/g, ' ')
       .replace(/\s+/g, ' ')
@@ -7507,14 +7663,18 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
       return res.json({
         success: true,
         fallbackToClientSpeech: true,
-        voiceProfile: { pitch: 1.12, rate: 1.04, lang: langCode === 'en' ? 'en-IN' : 'hi-IN' },
+        voiceProfile: { pitch: 1.04, rate: 1.04, lang: langCode === 'en' ? 'en-IN' : 'hi-IN' },
       });
     }
 
     const callTtsInteraction = async (voiceName) => {
       const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        headers: {
+          'Content-Type': 'application/json',
+          'Api-Revision': '2026-05-20',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify({
           model: 'gemini-3.8-flash-tts',
           input: [
@@ -7527,7 +7687,7 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
                   annotations: [
                     {
                       type: 'speech_metadata',
-                      style: 'Crisp, cheerful, friendly young Indian speaker speaking clear Hindi at a relaxed steady pace with joyful warmth',
+                      style: 'Crisp, cheerful, friendly Indian speaker speaking clear Hindi and English at a warm steady pace',
                     },
                   ],
                 },
@@ -7541,13 +7701,15 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
       });
       if (!resp.ok) return { ok: false, status: resp.status };
       const json = await resp.json().catch(() => null);
-      let audioB64 = '';
-      let mime = 'audio/wav';
-      for (const st of json?.steps || []) {
-        for (const c of st?.content || []) {
-          if (c?.type === 'audio' && c?.data) {
-            audioB64 = c.data;
-            if (c.mime_type) mime = c.mime_type;
+      let audioB64 = json?.output_audio?.data || '';
+      let mime = json?.output_audio?.mime_type || 'audio/wav';
+      if (!audioB64) {
+        for (const st of json?.steps || []) {
+          for (const c of st?.content || []) {
+            if (c?.type === 'audio' && c?.data) {
+              audioB64 = c.data;
+              if (c.mime_type) mime = c.mime_type;
+            }
           }
         }
       }
@@ -7555,11 +7717,10 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
       return { ok: true, dataUri: `data:${mime};base64,${audioB64}` };
     };
 
-    let voiceToUse = resolvedSetuVoiceId || 'Puck';
+    const voiceToUse = body.voiceGender === 'female' ? 'Kore' : resolvedSetuVoiceId || 'Puck';
     let out = await callTtsInteraction(voiceToUse);
-    if (!out.ok && (out.status === 404 || out.status === 403 || out.status === 400)) {
-      voiceToUse = await ensureSetuTtsVoice(apiKey, true);
-      out = await callTtsInteraction(voiceToUse);
+    if (!out.ok && voiceToUse !== 'Puck' && (out.status === 404 || out.status === 403 || out.status === 400)) {
+      out = await callTtsInteraction('Puck');
     }
 
     if (out.ok && out.dataUri) {
@@ -7570,7 +7731,7 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
       aiTtsCache.set(cacheKey, out.dataUri);
       return res.json({
         success: true,
-        engine: `SETU Cheerful Mascot Voice (${voiceToUse})`,
+        engine: `SETU Gemini 3.8 Neural Voice (${voiceToUse})`,
         audioDataUri: out.dataUri,
       });
     }
@@ -7578,13 +7739,13 @@ app.post('/api/ai/tts', aiRateLimiter('tts', 35), async (req, res) => {
     return res.json({
       success: true,
       fallbackToClientSpeech: true,
-      voiceProfile: { pitch: 1.48, rate: 1.12, lang: body.language === 'en' ? 'en-IN' : 'hi-IN' },
+      voiceProfile: { pitch: 1.04, rate: 1.04, lang: body.language === 'en' ? 'en-IN' : 'hi-IN' },
     });
   } catch {
     return res.json({
       success: true,
       fallbackToClientSpeech: true,
-      voiceProfile: { pitch: 1.48, rate: 1.12, lang: 'hi-IN' },
+      voiceProfile: { pitch: 1.04, rate: 1.04, lang: 'hi-IN' },
     });
   }
 });
@@ -7683,7 +7844,7 @@ async function gatherAdminControlState() {
       maskedKey: cloudinaryCfg ? maskSecretSafe(cloudinaryCfg.apiKey) : '',
     },
     firebase: {
-      configured: Boolean(FIREBASE_PROJECT_ID),
+      configured: Boolean(EXPLICIT_FIREBASE_PROJECT_ID),
       projectId: FIREBASE_PROJECT_ID,
     },
     sms: {
@@ -7859,9 +8020,16 @@ app.get('/api/admin/audit-report', requireAuth, requireRole('ADMIN'), async (req
   }
 });
 
-app.post('/api/admin/ai/toggle-sovereign', requireAuth, requireRole('ADMIN'), (req, res) => {
+app.post('/api/admin/ai/toggle-sovereign', requireAuth, requireRole('ADMIN'), async (req, res) => {
   const nextVal = typeof req.body?.enabled === 'boolean' ? req.body.enabled : !runtimeSelfOnlyMode;
   runtimeSelfOnlyMode = Boolean(nextVal);
+  if (getDbStatus().isMongoConnected && models.PlatformConfig) {
+    await models.PlatformConfig.findOneAndUpdate(
+      { key: 'runtime_self_only_v1' },
+      { $set: { key: 'runtime_self_only_v1', value: runtimeSelfOnlyMode, updatedAt: new Date() } },
+      { upsert: true }
+    ).catch(() => {});
+  }
   aiChatCache.clear();
   return res.json({
     success: true,
@@ -7980,41 +8148,90 @@ app.post('/api/admin/ai/command', requireAuth, requireRole('ADMIN'), async (req,
       lastAutoFixSummary = `${fixedCount} पार्टनर रिकॉर्ड के टियर/श्रेणी ऑटो-फिक्स किए गए और ${ragStats.totalDocs} RAG दस्तावेज़ सिंक हुए।`;
     } else if (executeAction === 'AUTO_APPROVE_VALID_KYC') {
       let approvedCount = 0;
+      let skippedCount = 0;
+      const isKycEligibleForAutoApprove = (kyc) => {
+        const snap = kyc?.fullProfileData && typeof kyc.fullProfileData === 'object' ? kyc.fullProfileData : {};
+        const docNum = String(kyc?.docNumber || '').trim();
+        const hasIdentity = Boolean(
+          kyc?.docFilePath ||
+            snap.idProofUrl ||
+            snap.aadhaarMasked ||
+            snap.panNumber ||
+            snap.gstin ||
+            (docNum && !/विचाराधीन|pending|invalid/i.test(docNum) && docNum.length >= 4)
+        );
+        return hasIdentity;
+      };
       if (getDbStatus().isMongoConnected) {
         const pendings = await models.KycApplication.find({ status: 'PENDING' }).limit(50);
         for (const kyc of pendings) {
+          if (!isKycEligibleForAutoApprove(kyc)) {
+            skippedCount += 1;
+            continue;
+          }
           kyc.status = 'APPROVED';
-          kyc.reviewerNotes = 'Approved via SETU-HERO Admin Auto-Fix';
+          kyc.reviewerNotes = 'Approved via SETU-HERO Admin Verification';
           kyc.reviewedAt = new Date();
           await kyc.save();
+          let uDoc = null;
           if (kyc.userId || kyc.phone) {
-            await models.User.updateOne(
+            uDoc = await models.User.findOneAndUpdate(
               kyc.userId ? { _id: kyc.userId } : { phone: kyc.phone },
-              { $set: { kycVerified: true } }
-            ).catch(() => {});
+              { $set: { kycVerified: true } },
+              { new: true }
+            ).catch(() => null);
             await models.Contractor.updateOne(
-              kyc.userId ? { $or: [{ userId: kyc.userId }, { phone: kyc.phone }] } : { phone: kyc.phone },
+              kyc.userId ? { $or: [{ userId: kyc.userId }, ...(kyc.phone ? [{ phone: kyc.phone }] : [])] } : { phone: kyc.phone },
               { $set: { verified: true, moderationStatus: 'APPROVED' } }
             ).catch(() => {});
             if (models.Supplier) {
               await models.Supplier.updateOne(
-                kyc.userId ? { $or: [{ userId: kyc.userId }, { phone: kyc.phone }] } : { phone: kyc.phone },
+                kyc.userId ? { $or: [{ userId: kyc.userId }, ...(kyc.phone ? [{ phone: kyc.phone }] : [])] } : { phone: kyc.phone },
                 { $set: { verified: true, moderationStatus: 'APPROVED' } }
               ).catch(() => {});
             }
-            if (models.Material && kyc.userId) {
-              await models.Material.updateMany(
-                { ownerUserId: kyc.userId },
-                { $set: { moderationStatus: 'APPROVED' } }
-              ).catch(() => {});
+            if (models.Material) {
+              const matOr = [
+                ...(kyc.userId ? [{ ownerUserId: kyc.userId }] : []),
+                ...(uDoc?.vendorId ? [{ vendorId: uDoc.vendorId }] : []),
+                ...(uDoc?.supplierId ? [{ supplierId: uDoc.supplierId }] : []),
+              ];
+              if (matOr.length > 0) {
+                await models.Material.updateMany({ $or: matOr }, { $set: { moderationStatus: 'APPROVED' } }).catch(() => {});
+              }
             }
+            await emitNotification(
+              { getDbStatus, models, readLocalDb, writeLocalDb },
+              {
+                type: 'KYC_APPROVED',
+                title: '🎉 बधाई हो! आपकी SETU KYC सत्यापित हो गई (Blue Tick)',
+                message: 'आपका खाता अब पूरी तरह सक्रिय है और ग्राहकों को दिखने लगा है।',
+                targetRole: kyc.role || 'CONTRACTOR',
+                targetUserId: kyc.userId || uDoc?._id?.toString() || '',
+                targetPhone: kyc.phone || '',
+                idempotencyKey: `kyc_approved_${kyc._id || kyc.customId}`,
+              }
+            ).catch(() => {});
           }
           approvedCount += 1;
+        }
+        if (approvedCount > 0 && models.AdminAudit) {
+          await models.AdminAudit.create({
+            adminId: req.user?.setuId || 'ADMIN',
+            action: 'KYC_AUTO_APPROVED_BATCH',
+            targetType: 'KYC',
+            targetId: 'BATCH',
+            details: { approvedCount, skippedCount },
+          }).catch(() => {});
         }
       } else {
         const localData = readLocalDb();
         for (const kyc of (localData.kycApplications || [])) {
           if (kyc.status === 'PENDING') {
+            if (!isKycEligibleForAutoApprove(kyc)) {
+              skippedCount += 1;
+              continue;
+            }
             kyc.status = 'APPROVED';
             kyc.reviewedAt = new Date().toISOString();
             approvedCount += 1;
@@ -8031,7 +8248,7 @@ app.post('/api/admin/ai/command', requireAuth, requireRole('ADMIN'), async (req,
               sup.moderationStatus = 'APPROVED';
             }
             for (const m of localData.materials || []) {
-              if (u && (m.ownerUserId === u.id || m.vendorId === u.vendorId || m.vendorId === u.setuId)) {
+              if ((kyc.userId && m.ownerUserId === kyc.userId) || (u && (m.vendorId === u.vendorId || m.vendorId === u.setuId || m.supplierId === u.supplierId))) {
                 m.moderationStatus = 'APPROVED';
               }
             }
@@ -8040,7 +8257,7 @@ app.post('/api/admin/ai/command', requireAuth, requireRole('ADMIN'), async (req,
         if (approvedCount > 0) writeLocalDb(localData);
       }
       await syncRagIndexFromDb();
-      lastAutoFixSummary = `${approvedCount} लंबित KYC आवेदन एडमिन आदेश से सत्यापित कर 'ब्लू टिक' जारी किया गया!`;
+      lastAutoFixSummary = `${approvedCount} वैध KYC आवेदन सत्यापित कर Blue Tick जारी किया गया!${skippedCount > 0 ? ` (${skippedCount} अधूरे दस्तावेज़ छोड़े गए)` : ''}`;
     } else if (/^(?:सिखाओ|सीखो|नियम जोड़ो|teach|learn|remember|याद रख)\s*[:\-]?\s*(.+)/i.test(command)) {
       const bodyRule = command.replace(/^(?:सिखाओ|सीखो|नियम जोड़ो|teach|learn|remember|याद रख)\s*[:\-]?\s*/i, '').trim();
       if (bodyRule.length >= 4) {

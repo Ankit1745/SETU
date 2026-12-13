@@ -486,7 +486,7 @@ async function callAdminAgentLlm({ systemPrompt, userPrompt, llmKeys }) {
 
   // 1. Google Gemini Free Tier (Best 1M context window for code files)
   if (llmKeys?.gemini && !/your_gemini/i.test(llmKeys.gemini)) {
-    for (const model of ['gemini-2.5-flash', 'gemini-2.5-flash-lite']) {
+    for (const model of ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']) {
       try {
         const resp = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,

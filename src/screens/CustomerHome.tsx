@@ -42,8 +42,6 @@ import { Language, TRANSLATIONS, pickLang, transliterateDevanagariToHinglish } f
 import { FullPageOverlay, PortalDialogBackdrop } from '../components/FullPageOverlay';
 import { SetuIcon } from '../components/SetuIcon';
 import { matchesTurnkeyCategory } from '../utils/skillMatching';
-import { AIVoiceFormAssistant } from '../components/AIVoiceFormAssistant';
-import { AiPhotoProblemDealWidget } from '../components/AiPhotoProblemDealWidget';
 import { getSetuLogo } from '../constants/logos';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
@@ -338,8 +336,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       : null;
   });
 
-  // Legacy Customer Post Task state stays closed — Job Posting is reserved strictly for Turnkey Partners
-  const [showPostTaskModal, setShowPostTaskModal] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(() => {
     if (hasExplicitHomeHash) return initialHomeHash.includes('category');
     return safeSessionGet('setu_home_active_modal') === 'category';
@@ -360,54 +356,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       ? 'quick'
       : showRateSurveyModal
       ? 'rates'
-      : showPostTaskModal
-      ? 'post_job'
       : showCategoryModal
       ? 'category'
       : '';
     safeSessionSet('setu_home_active_modal', activeModalTag);
-  }, [showSetuAI, showQuickModal, showRateSurveyModal, showPostTaskModal, showCategoryModal]);
-  const [postTaskTitle, setPostTaskTitle] = useState(() => {
-    try {
-      const saved = safeLocalGet('setu_post_job_draft_v1');
-      if (saved) return JSON.parse(saved).title || '';
-    } catch {}
-    return '';
-  });
-  const [postTaskBudget, setPostTaskBudget] = useState(() => {
-    try {
-      const saved = safeLocalGet('setu_post_job_draft_v1');
-      if (saved) return JSON.parse(saved).budget || '';
-    } catch {}
-    return '';
-  });
-  const [postTaskAddress, setPostTaskAddress] = useState(() => {
-    try {
-      const saved = safeLocalGet('setu_post_job_draft_v1');
-      if (saved) return JSON.parse(saved).address || '';
-    } catch {}
-    return '';
-  });
-  const [postMainCatId, setPostMainCatId] = useState<string>('construction');
-  const [postSubCatId, setPostSubCatId] = useState<string>('const_carpenter_new');
-  const [postCustomWork, setPostCustomWork] = useState<string>('');
-  const [postTaskCategory, setPostTaskCategory] = useState<string>('carpenter');
-  const [postJobErrors, setPostJobErrors] = useState<Record<string, string>>({});
+  }, [showSetuAI, showQuickModal, showRateSurveyModal, showCategoryModal]);
+
   const scrollViewRef = React.useRef<any>(null);
   const [prosSectionY, setProsSectionY] = useState<number>(0);
-
-  React.useEffect(() => {
-    safeLocalSet(
-      'setu_post_job_draft_v1',
-      JSON.stringify({
-        title: postTaskTitle,
-        budget: postTaskBudget,
-        address: postTaskAddress,
-        mainCatId: postMainCatId,
-        subCatId: postSubCatId,
-      })
-    );
-  }, [postTaskTitle, postTaskBudget, postTaskAddress, postMainCatId, postSubCatId]);
 
   React.useEffect(() => {
     if (!openPostJobSignal || !openPostJobSignal.nonce) return;
@@ -415,7 +371,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       if (openPostJobSignal.categoryId) {
         const norm = normalizeTradeCategory(openPostJobSignal.categoryId);
         setSelectedCategory(norm);
-        for (const m of SERVICE_CATEGORIES) {
+        for (const m of ALL_SERVICE_CATEGORIES) {
           const s = m.subcategories.find((sub) => sub.canonicalTradeId === norm);
           if (s) {
             setSelectedMainCategory(m.id);
@@ -426,7 +382,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
         showAppToast(
           pickLang(language, 'सत्यापित प्रोफाइल्स फ़िल्टर की गईं', 'Matching Profiles Filtered', 'Matching Pros Dikha Rahe Hain'),
-          pickLang(language, 'पसंदीदा प्रोफाइल कार्ड से सीधे बुक / हायर करें।', 'Tap Book / Hire on any verified profile below.', 'Profile card se seedha Hire karein.'),
+          openPostJobSignal.budget
+            ? pickLang(
+                language,
+                `बजट ~₹${Math.round(openPostJobSignal.budget).toLocaleString('en-IN')} • नीचे प्रोफाइल से बुक करें`,
+                `Est. Budget ~₹${Math.round(openPostJobSignal.budget).toLocaleString('en-IN')} • Book a matching pro below`,
+                `Budget ~₹${Math.round(openPostJobSignal.budget).toLocaleString('en-IN')} • Neeche se pro book karein`
+              )
+            : pickLang(language, 'पसंदीदा प्रोफाइल कार्ड से सीधे बुक / हायर करें।', 'Tap Book / Hire on any verified profile below.', 'Profile card se seedha Hire karein.'),
           'info'
         );
       } else {
@@ -436,71 +399,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openPostJobSignal]);
-
-  const handlePostTaskSubmit = async (overrides?: { budgetOverride?: number; titleOverride?: string }) => {
-    const effectiveTitle = (overrides?.titleOverride ?? postTaskTitle).trim();
-    const budgetNum = Number(
-      overrides?.budgetOverride !== undefined ? overrides.budgetOverride : postTaskBudget.trim()
-    );
-    const finalSiteAddr = (postTaskAddress.trim() || currentLocation.split('•')[0].trim() || 'Bhopal');
-    const customLabel = postCustomWork.trim();
-    const errs: Record<string, string> = {};
-    if (effectiveTitle.length < 5) {
-      errs.title = tr(
-        'कृपया कम से कम 5 अक्षरों में स्पष्ट लिखें कि क्या काम करवाना है।',
-        'Please describe the work needed (at least 5 characters).',
-        'Kam se kam 5 characters me kaam ka vivaran likhein.'
-      );
-    }
-    if (!Number.isFinite(budgetNum) || budgetNum <= 0) {
-      errs.budget = tr(
-        'कृपया वैध धनात्मक अनुमानित बजट (₹ > 0) लिखें।',
-        'Please enter a valid positive budget (greater than 0).',
-        'Sahi budget amount (0 se zyada) daalein.'
-      );
-    }
-    if (Object.keys(errs).length > 0) {
-      setPostJobErrors(errs);
-      return;
-    }
-    setPostJobErrors({});
-    const newJob = {
-      id: 'jr_' + Date.now(),
-      contractorId: 'open_market',
-      contractorName: tr('ओपन कस्टम जॉब', 'Open Custom Job', 'Open Custom Job'),
-      category: postTaskCategory,
-      mainCategory: postMainCatId,
-      subCategory: postSubCatId,
-      bookingMode: 'भाव_पूछें',
-      workType: customLabel ? `${customLabel} — ${effectiveTitle}` : effectiveTitle,
-      hiringType: 'ओपन कस्टम जॉब (Budget Offer)',
-      customerName: tr('सत्यापित ग्राहक', 'Verified Customer', 'Verified Customer'),
-      location: finalSiteAddr,
-      workAddress: finalSiteAddr,
-      budgetOffer: Math.round(budgetNum),
-      totalLaborAmount: Math.round(budgetNum),
-      description: `Open Task (${finalSiteAddr}) • Budget: ₹${Math.round(budgetNum)}`,
-      date: tr('तत्काल / आज ही', 'Immediate / Today', 'Aaj Hi'),
-      status: 'PENDING',
-    };
-    const postedOk = await onNewBookingCreated(newJob);
-    if (postedOk === false) return;
-    setShowPostTaskModal(false);
-    setPostTaskTitle('');
-    setPostTaskBudget('');
-    setPostTaskAddress('');
-    setPostCustomWork('');
-    safeLocalRemove('setu_post_job_draft_v1');
-    showAppToast(
-      tr('आपका काम लाइव हो गया!', 'Job Posted Successfully!', 'Job Post Ho Gayi!'),
-      tr(
-        `"${newJob.workType}" के लिए पास के कारीगरों को अलर्ट भेजा गया है (₹${newJob.budgetOffer})।`,
-        `Nearby pros alerted for "${newJob.workType}" (₹${newJob.budgetOffer}).`,
-        `"${newJob.workType}" ke liye nearby pros ko alert bhej diya gaya hai.`
-      ),
-      'success'
-    );
-  };
 
   const isQuickModalOpen = showQuickModal || showQuickModalDirectly;
   const isSetuModalOpen = showSetuAI || showEstimatorDirectly;
@@ -554,15 +452,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   }, [showRateSurveyModal]);
 
   React.useEffect(() => {
-    if (showPostTaskModal) {
-      return pushBackHandler('post_task', () => {
-        setShowPostTaskModal(false);
-        return true;
-      }, 'post_job');
-    }
-  }, [showPostTaskModal]);
-
-  React.useEffect(() => {
     if (showCategoryModal) {
       return pushBackHandler('category_picker', () => {
         setShowCategoryModal(false);
@@ -577,7 +466,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       const h = (window.location?.hash || '').toLowerCase();
       const isRoot = !h || h === '#' || h === '#/' || h === '#/home' || h === '#/root';
       setShowRateSurveyModal(!isRoot && h.includes('rates'));
-      setShowPostTaskModal(false);
       setShowCategoryModal(!isRoot && h.includes('category'));
       if (isRoot) {
         setShowQuickModal(false);
@@ -817,11 +705,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
     service: QuickServiceItem,
     problem: string,
     matchedPro?: Contractor | null,
-    scheduleSlot?: string
+    scheduleSlot?: string,
+    guestPhone?: string
   ): Promise<boolean> => {
     const saved = await onNewBookingCreated({
       contractorId: matchedPro?.id || '',
       contractorPhone: matchedPro?.phone || '',
+      ...(guestPhone ? { customerPhone: guestPhone } : {}),
       category: service.category || 'general',
       bookingMode: scheduleSlot ? 'भाव_पूछें' : 'क्विक रिपेयर',
       workType: scheduleSlot ? `शेड्यूल्ड रिपेयर: ${service.title}` : `क्विक रिपेयर: ${service.title}`,
@@ -2321,7 +2211,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     setShowSavedOnly(false);
                   }}
                 >
-                  <Text style={styles.resetBtnText}>
+                  <Text style={[styles.resetBtnText, { color: '#111827', fontWeight: '900' }]}>
                     {tr('सभी फिल्टर रीसेट करें', 'Reset All Filters', 'Sabhi Filter Reset Karein')}
                   </Text>
                 </TouchableOpacity>
@@ -2547,7 +2437,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         });
                       }}
                     >
-                      <Text style={styles.resetBtnText}>
+                      <Text style={[styles.resetBtnText, { color: '#FFFFFF', fontWeight: '800' }]}>
                         {tr('सीधे स्थानीय सप्लायर से भाव पूछें', 'Ask Quote from Local Suppliers', 'Local Suppliers se Rate Poochen')}
                       </Text>
                     </TouchableOpacity>
@@ -2718,7 +2608,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         !isSetuModalOpen &&
         !isQuickModalOpen &&
         !showRateSurveyModal &&
-        !showPostTaskModal &&
         !showCategoryModal &&
         !selectedMegaContract &&
         !selectedContractorForDetail &&
@@ -2903,279 +2792,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           }}
         />
       )}
-
-      {/* 7. Post Custom Job & Budget Full-Page View (#/post_job) */}
-      <FullPageOverlay
-        visible={showPostTaskModal}
-        onRequestClose={() => setShowPostTaskModal(false)}
-        backgroundColor={themeColors.bg}
-        zIndex={1300}
-      >
-        <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', backgroundColor: themeColors.surface, borderRadius: 0 }}>
-          {/* Animated Live Completion Progress Bar */}
-          {(() => {
-            const pct = Math.min(
-              100,
-              Math.round(
-                ((postTaskTitle.trim().length >= 5 ? 1 : 0) +
-                  (Number(postTaskBudget) > 0 ? 1 : 0) +
-                  (postTaskAddress.trim().length > 0 ? 1 : 0)) /
-                  3 *
-                  100
-              ) || 25
-            );
-            return (
-              <View style={{ height: 4, backgroundColor: themeColors.surfaceAlt, width: '100%' }}>
-                <View
-                  style={{
-                    height: 4,
-                    width: `${pct}%` as any,
-                    backgroundColor: themeColors.goldCta,
-                    ...(Platform.OS === 'web' ? ({ transition: 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1)' } as any) : null),
-                  }}
-                />
-              </View>
-            );
-          })()}
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 18, paddingBottom: 40 }}>
-            <View style={styles.postModalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: isDark ? 'rgba(34,197,94,0.16)' : '#ECFDF5', alignItems: 'center', justifyContent: 'center' }}>
-                  <SetuIcon name="plus" size={18} color={themeColors.verified} />
-                </View>
-                <Text style={[styles.postModalTitle, { color: themeColors.text }]}>
-                  {tr('अपना काम और बजट पोस्ट करें', 'Post Work & Set Budget', 'Apna Kaam aur Budget Post Karein')}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowPostTaskModal(false)}
-                accessibilityLabel="Close Post Job"
-                style={{ padding: 8, borderRadius: 10, backgroundColor: themeColors.surfaceAlt }}
-              >
-                <SetuIcon name="x" size={20} color={themeColors.text} />
-              </TouchableOpacity>
-            </View>
-
-            <Text style={[styles.postModalSub, { color: themeColors.textMuted }]}>
-              {tr(
-                'अपनी जरूरत और बजट बताएं — या माइक से बोलकर 10 सेकंड में फॉर्म भरें:',
-                'Describe your work and budget — or speak into SETU AI Assistant to auto-fill:',
-                'Apni zaroorat batayein ya SETU AI mic se form auto-fill karein:'
-              )}
-            </Text>
-
-            <AIVoiceFormAssistant
-              formType="post_job"
-              language={language}
-              onApplyFields={(fields) => {
-                if (fields.title) setPostTaskTitle(fields.title);
-                else if (fields.description) setPostTaskTitle(fields.description);
-                const parsedBudget = Number(fields.budget || 0);
-                if (Number.isFinite(parsedBudget) && parsedBudget > 0) {
-                  setPostTaskBudget(String(Math.round(parsedBudget)));
-                }
-                if (fields.address || fields.locality) {
-                  setPostTaskAddress([fields.locality, fields.city].filter(Boolean).join(', ') || fields.address || '');
-                }
-                if (fields.mainCategoryId || fields.subCategoryId) {
-                  const matchedMain =
-                    SERVICE_CATEGORIES.find((m) => m.id === fields.mainCategoryId) || SERVICE_CATEGORIES[0];
-                  if (matchedMain) {
-                    const matchedSub =
-                      matchedMain.subcategories.find((sub) => sub.id === fields.subCategoryId) ||
-                      matchedMain.subcategories[0];
-                    setPostMainCatId(matchedMain.id);
-                    if (matchedSub) {
-                      setPostSubCatId(matchedSub.id);
-                      setPostTaskCategory(matchedSub.canonicalTradeId);
-                    }
-                  }
-                } else if (fields.categoryLabel) {
-                  const norm = normalizeTradeCategory(fields.categoryLabel);
-                  setPostTaskCategory(norm);
-                  for (const m of SERVICE_CATEGORIES) {
-                    const s = m.subcategories.find((sub) => sub.canonicalTradeId === norm);
-                    if (s) {
-                      setPostMainCatId(m.id);
-                      setPostSubCatId(s.id);
-                      break;
-                    }
-                  }
-                }
-                setPostJobErrors({});
-              }}
-            />
-
-            {/* AI Photo Problem Diagnosis -> Confirm / Edit -> Multi-Specialist Quotes & Deal */}
-            <AiPhotoProblemDealWidget
-              language={language}
-              currentLocation={currentLocation}
-              contractors={contractors}
-              contextCategory={postTaskCategory}
-              initialProblemText={postTaskTitle}
-              onProblemVerified={({ problemText, category, recommendedBudget }) => {
-                setPostTaskTitle(problemText);
-                setPostTaskCategory(category);
-                if (recommendedBudget > 0 && !postTaskBudget) {
-                  setPostTaskBudget(String(recommendedBudget));
-                }
-                for (const m of SERVICE_CATEGORIES) {
-                  const s = m.subcategories.find((sub) => sub.canonicalTradeId === category);
-                  if (s) {
-                    setPostMainCatId(m.id);
-                    setPostSubCatId(s.id);
-                    break;
-                  }
-                }
-                setPostJobErrors({});
-              }}
-              onDealAccepted={(opt, verifiedProblem) => {
-                setShowPostTaskModal(false);
-                if (opt.specialist) {
-                  handleOpenBooking(opt.specialist, {
-                    mode: 'ठेका',
-                    initialLaborEstimate: opt.estimatedAmount,
-                    description: `${verifiedProblem} (${opt.tierLabel})`,
-                  });
-                } else {
-                  setPostTaskTitle(verifiedProblem);
-                  setPostTaskBudget(String(opt.estimatedAmount));
-                  void handlePostTaskSubmit({
-                    titleOverride: verifiedProblem,
-                    budgetOverride: opt.estimatedAmount,
-                  });
-                }
-              }}
-            />
-
-            {/* Work Title */}
-            <Text style={[styles.inputFieldLabel, { color: themeColors.text }]}>
-              {tr('काम का विवरण (क्या करवाना है?)', 'Work Description (What needs to be done?)', 'Kaam ka Vivaran')}{' '}
-              <Text style={{ color: themeColors.danger, fontWeight: '900' }}>*</Text>
-            </Text>
-            <TextInput
-              style={[
-                styles.postTextInput,
-                { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
-                postJobErrors.title && { borderColor: themeColors.danger, borderWidth: 1.5 },
-              ]}
-              placeholder={tr(
-                'उदा. बेडरूम में 2 अलमारी के हैंडल और 1 नया लॉक लगाना है',
-                'e.g. Install 2 wardrobe handles and 1 main door lock in bedroom',
-                'Jaise: Bedroom me 2 almirah handles aur 1 lock lagwana hai'
-              )}
-              placeholderTextColor={themeColors.textMuted}
-              value={postTaskTitle}
-              onChangeText={(v) => {
-                setPostTaskTitle(v);
-                if (postJobErrors.title) setPostJobErrors((p) => ({ ...p, title: '' }));
-              }}
-              multiline
-            />
-            {postJobErrors.title ? (
-              <Text style={{ color: themeColors.danger, fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
-                {postJobErrors.title}
-              </Text>
-            ) : null}
-
-            {/* 2-Level Cascading Work Category Dropdowns */}
-            <View style={{ marginBottom: 4 }}>
-              <CascadingCategoryDropdowns
-                selectedMainId={postMainCatId}
-                selectedSubId={postSubCatId}
-                customWorkText={postCustomWork}
-                categories={visibleCustomerSkillCategories}
-                language={language}
-                onChangeMain={(main, defaultSub) => {
-                  setPostMainCatId(main.id);
-                  setPostSubCatId(defaultSub.id);
-                  setPostTaskCategory(defaultSub.canonicalTradeId);
-                }}
-                onChangeSub={(sub) => {
-                  setPostSubCatId(sub.id);
-                  setPostTaskCategory(sub.canonicalTradeId);
-                }}
-                onChangeCustomWork={setPostCustomWork}
-              />
-            </View>
-
-            {/* Site Location */}
-            <Text style={[styles.inputFieldLabel, { color: themeColors.text }]}>
-              {tr('कार्य स्थल का इलाका / पता:', 'Site Locality / Address:', 'Site Location / Address:')}
-            </Text>
-            <TextInput
-              style={[
-                styles.postTextInput,
-                { minHeight: 40, backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
-              ]}
-              placeholder={currentLocation.split('•')[0].trim() || 'MP Nagar, Bhopal'}
-              placeholderTextColor={themeColors.textMuted}
-              value={postTaskAddress}
-              onChangeText={setPostTaskAddress}
-            />
-
-            {/* Budget Offer */}
-            <Text style={[styles.inputFieldLabel, { color: themeColors.text }]}>
-              {tr('आपका अनुमानित बजट ऑफर (₹ कुल लेबर)', 'Estimated Budget Offer (₹ Total)', 'Aapka Estimated Budget (₹)')}{' '}
-              <Text style={{ color: themeColors.danger, fontWeight: '900' }}>*</Text>
-            </Text>
-            <View
-              style={[
-                styles.budgetInputRow,
-                { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder },
-                postJobErrors.budget && { borderColor: themeColors.danger, borderWidth: 1.5 },
-              ]}
-            >
-              <Text style={[styles.budgetCurrency, { color: themeColors.verified }]}>₹</Text>
-              <TextInput
-                style={[styles.budgetInput, { color: themeColors.text }]}
-                placeholder="1500"
-                placeholderTextColor={themeColors.textMuted}
-                keyboardType="numeric"
-                value={postTaskBudget}
-                onChangeText={(v) => {
-                  setPostTaskBudget(v.replace(/[^0-9]/g, ''));
-                  if (postJobErrors.budget) setPostJobErrors((p) => ({ ...p, budget: '' }));
-                }}
-              />
-              <Text style={[styles.budgetUnit, { color: themeColors.textMuted }]}>{tr('कुल बजट', 'Total Budget', 'Total Budget')}</Text>
-            </View>
-            {postJobErrors.budget ? (
-              <Text style={{ color: themeColors.danger, fontSize: 12, fontWeight: '600', marginTop: 6, marginBottom: 12 }}>
-                {postJobErrors.budget}
-              </Text>
-            ) : null}
-
-            <View
-              style={[
-                styles.postNoticeBox,
-                {
-                  backgroundColor: isDark ? 'rgba(34,197,94,0.12)' : '#F0FDF4',
-                  borderColor: isDark ? 'rgba(74,222,128,0.3)' : '#BBF7D0',
-                },
-              ]}
-            >
-              <SetuIcon name="shield-check" size={15} color={themeColors.verified} />
-              <Text style={[styles.postNoticeText, isDark ? { color: '#86EFAC' } : null]}>
-                {tr(
-                  '100% फ्री पोस्टिंग: कोई अग्रिम शुल्क नहीं। कारीगर के काम पूरा करने पर ही भुगतान होगा।',
-                  '100% Free to post: Zero upfront fee. Pay only upon satisfactory completion.',
-                  '100% Free job post: Koi advance fee nahi. Kaam poora hone par payment.'
-                )}
-              </Text>
-            </View>
-
-            <TouchableOpacity style={[styles.submitPostJobBtn, { backgroundColor: '#EAB308', minHeight: 48 }]} onPress={() => void handlePostTaskSubmit()} activeOpacity={0.85}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                <Text style={[styles.submitPostJobBtnText, { color: '#111827', fontWeight: '900' }]}>
-                  {tr('जॉब पोस्ट करें (कारीगरों को अलर्ट भेजें)', 'Broadcast Job to Pros', 'Job Post Karein (Pros ko Alert)')}
-                </Text>
-                <SetuIcon name="arrow-right" size={15} color="#111827" />
-              </View>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-      </FullPageOverlay>
 
       {/* 8. Supplier Store Profile Modal (Responsive Portal Dialog) */}
       <PortalDialogBackdrop
@@ -3375,42 +2991,61 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
       <FullPageOverlay
         visible={showCategoryModal}
         onRequestClose={() => setShowCategoryModal(false)}
-        backgroundColor="#F8FAFC"
+        backgroundColor={themeColors.bg}
         zIndex={1300}
       >
-        <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', backgroundColor: '#FFFFFF' }}>
-          <View style={[styles.postModalHeader, { padding: 16, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }]}>
-            <Text style={styles.postModalTitle}>
-              {tr('सभी कार्य श्रेणियाँ चुनें', 'Browse All Categories', 'Sabhi Categories Chuno')}
-            </Text>
-            <TouchableOpacity
-              onPress={() => setShowCategoryModal(false)}
-              accessibilityLabel="Close category picker"
-              style={{ padding: 8, borderRadius: 10, backgroundColor: '#F1F5F9' }}
-            >
-              <SetuIcon name="x" size={20} color="#0F172A" />
-            </TouchableOpacity>
-          </View>
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-            <CascadingCategoryDropdowns
-              selectedMainId={selectedMainCategory !== 'all' ? selectedMainCategory : visibleCustomerSkillCategories[0].id}
-              selectedSubId={selectedSubCategory?.id || visibleCustomerSkillCategories[0].subcategories[0].id}
-              categories={marketFlow === 'TURNKEY' ? visibleCustomerTurnkeyCategories : visibleCustomerSkillCategories}
-              language={language}
-              onChangeMain={(main, defaultSub) => {
-                setSelectedMainCategory(main.id);
-                setSelectedSubCategory(defaultSub);
-                setSelectedCategory(defaultSub.canonicalTradeId);
-                setSelectedNeed('ALL');
-              }}
-              onChangeSub={(sub) => {
-                setSelectedSubCategory(sub);
-                setSelectedCategory(sub.canonicalTradeId);
-                setShowCategoryModal(false);
-              }}
-            />
-          </ScrollView>
-        </View>
+        {(() => {
+          const modalCats =
+            marketFlow === 'TURNKEY'
+              ? visibleCustomerTurnkeyCategories
+              : visibleCustomerSkillCategories;
+          const fallbackMainId = modalCats[0]?.id || '';
+          const fallbackSubId = modalCats[0]?.subcategories?.[0]?.id || '';
+          const safeMainId = modalCats.some((m) => m.id === selectedMainCategory)
+            ? selectedMainCategory
+            : fallbackMainId;
+          return (
+            <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', backgroundColor: themeColors.surface }}>
+              <View style={[styles.postModalHeader, { padding: 16, borderBottomWidth: 1, borderBottomColor: themeColors.cardBorder }]}>
+                <Text style={[styles.postModalTitle, { color: themeColors.text }]}>
+                  {tr('सभी कार्य श्रेणियाँ चुनें', 'Browse All Categories', 'Sabhi Categories Chuno')}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowCategoryModal(false)}
+                  accessibilityLabel="Close category picker"
+                  style={{ padding: 8, borderRadius: 10, backgroundColor: themeColors.surfaceAlt }}
+                >
+                  <SetuIcon name="x" size={20} color={themeColors.text} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+                {modalCats.length > 0 ? (
+                  <CascadingCategoryDropdowns
+                    selectedMainId={safeMainId}
+                    selectedSubId={selectedSubCategory?.id || fallbackSubId}
+                    categories={modalCats}
+                    language={language}
+                    onChangeMain={(main, defaultSub) => {
+                      setSelectedMainCategory(main.id);
+                      setSelectedSubCategory(defaultSub);
+                      setSelectedCategory(defaultSub.canonicalTradeId);
+                      setSelectedNeed('ALL');
+                    }}
+                    onChangeSub={(sub) => {
+                      setSelectedSubCategory(sub);
+                      setSelectedCategory(sub.canonicalTradeId);
+                      setShowCategoryModal(false);
+                    }}
+                  />
+                ) : (
+                  <Text style={{ color: themeColors.textMuted, fontSize: 13, textAlign: 'center', padding: 24 }}>
+                    {tr('अभी कोई श्रेणी सक्रिय नहीं है।', 'No active categories configured.', 'Abhi koi category active nahi hai.')}
+                  </Text>
+                )}
+              </ScrollView>
+            </View>
+          );
+        })()}
       </FullPageOverlay>
 
       {/* P3 Customer Experience Modals: Side-by-Side Compare, Multi-Bid Jobs, Supply Quote Cart & Chat */}
@@ -4073,8 +3708,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   cleanModeTabActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#EAB308',
+    borderColor: '#EAB308',
   },
   cleanModeTabActiveRed: {
     backgroundColor: '#DC2626',
@@ -4086,7 +3721,7 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   cleanModeTabTextActive: {
-    color: '#FFFFFF',
+    color: '#111827',
   },
   filterPillTextActive: {
     color: '#FFFFFF',
@@ -4136,15 +3771,15 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   resetBtn: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: '#EAB308',
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingVertical: 7,
+    borderRadius: 8,
   },
   resetBtnText: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '700',
+    color: '#111827',
+    fontSize: 11.5,
+    fontWeight: '800',
   },
   rateSurveyBanner: {
     flexDirection: 'row',

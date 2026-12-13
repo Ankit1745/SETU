@@ -1,3 +1,4 @@
+export const VALID_ITEM_TYPES: Set<string>;
 export function buildDeterministicBlueprintShared(params: Record<string, any>): any;
 export function inferDetectedSpaceFromPrompt(params: Record<string, any>): string;
 export function computeSpaceClearances(widthFt: number, lengthFt: number, wallH?: number): any;

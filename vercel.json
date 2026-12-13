@@ -31,7 +31,7 @@
       "destination": "/api/index.js"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!_expo|assets|favicon|icon|manifest|robots|sitemap).*)",
       "destination": "/index.html"
     }
   ]

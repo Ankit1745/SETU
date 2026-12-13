@@ -10,6 +10,7 @@ import {
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { MegaContract } from '../data/mockData';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 
 interface MegaContractModalProps {
@@ -25,6 +26,7 @@ export const MegaContractModal: React.FC<MegaContractModalProps> = ({
   onClose,
   onRequestConsultation,
 }) => {
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   if (!contract) return null;
   const { isDialog, overlayStyle, containerStyle } = getModalStyles({
@@ -37,18 +39,18 @@ export const MegaContractModal: React.FC<MegaContractModalProps> = ({
   return (
     <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
       <View style={overlayStyle}>
-        <View style={[styles.container, containerStyle]}>
+        <View style={[styles.container, containerStyle, { backgroundColor: themeColors.surface }]}>
           {/* Header */}
-          <View style={styles.header}>
+          <View style={[styles.header, { borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1 }}>
               <View style={[styles.tagBadge, { backgroundColor: contract.color }]}>
                 <Text style={styles.tagBadgeText}>{contract.tag}</Text>
               </View>
-              <Text style={styles.title}>{contract.title}</Text>
-              <Text style={styles.subtitle}>{contract.subtitle}</Text>
+              <Text style={[styles.title, { color: themeColors.text }]}>{contract.title}</Text>
+              <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>{contract.subtitle}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
+              <MaterialIcons name="close" size={24} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -209,7 +211,7 @@ const styles = StyleSheet.create({
   highlightValue: {
     fontSize: 13,
     fontWeight: '800',
-    color: COLORS.primary,
+    color: '#D97706',
     marginTop: 2,
   },
   durationValue: {
@@ -311,14 +313,16 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   ctaButton: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EAB308',
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',
+    minHeight: 48,
+    justifyContent: 'center',
   },
   ctaButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    color: '#111827',
+    fontSize: 13.5,
+    fontWeight: '900',
   },
 });

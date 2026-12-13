@@ -229,9 +229,9 @@ function speakWithTunedMascotWebSpeech(params: {
     const utt = new SpeechSynthesisUtterance(finalChunks[idx]);
     utt.lang = language === 'en' ? 'en-IN' : 'hi-IN';
     if (preferredVoice) utt.voice = preferredVoice;
-    // Matched playful chipmunk mascot pitch & crisp cadence from uploaded SETU video sample
-    utt.pitch = 1.82;
-    utt.rate = 1.15 * globalVoiceSpeed;
+    // Natural friendly mascot cadence (clear warm pitch, never tinny chipmunk)
+    utt.pitch = 1.04;
+    utt.rate = 1.04 * globalVoiceSpeed;
     utt.onend = () => {
       idx += 1;
       playNext();
@@ -268,8 +268,8 @@ export async function speakSetuVoice(params: {
   stopSetuVoicePlayback();
   const mySeq = activePlaySeq;
 
-  // Keep TTS clip crisp & responsive (max 340 chars)
-  const spokenText = cleanText.length > 340 ? cleanText.slice(0, 340) : cleanText;
+  // Keep TTS clip crisp & complete for full AI narrations (max 1200 chars)
+  const spokenText = cleanText.length > 1200 ? cleanText.slice(0, 1200) : cleanText;
 
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     onStart?.();

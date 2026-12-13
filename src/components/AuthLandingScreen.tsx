@@ -93,6 +93,13 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
     if (tab === 'KARIGAR' || tab === 'CONTRACTOR') return 'CONTRACTOR';
     return 'CUSTOMER';
   };
+
+  const partnerTierForTab = (tab: AuthRoleTab): 'SKILLED_WORKER' | 'TURNKEY_CONTRACTOR' | 'SUPPLIER' | undefined => {
+    if (tab === 'KARIGAR') return 'SKILLED_WORKER';
+    if (tab === 'CONTRACTOR') return 'TURNKEY_CONTRACTOR';
+    if (tab === 'VENDOR') return 'SUPPLIER';
+    return undefined;
+  };
   const { isDark, toggleTheme, colors } = useTheme();
 
   const switchRole = (role: AuthRoleTab) => {
@@ -127,26 +134,33 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   };
 
   const persistWebUserAndNotify = (userObj: any, refreshTok?: string) => {
+    const selectedTier = partnerTierForTab(roleTab);
+    const enrichedUser =
+      selectedTier && !userObj?.partnerTier && (userObj?.role === 'CONTRACTOR' || userObj?.role === 'VENDOR')
+        ? { ...userObj, partnerTier: selectedTier }
+        : userObj;
     if (Platform.OS === 'web' && typeof window !== 'undefined' && window.localStorage) {
       try {
-        window.localStorage.setItem('setu_current_user', JSON.stringify(userObj));
+        window.localStorage.setItem('setu_current_user', JSON.stringify(enrichedUser));
         if (refreshTok) window.localStorage.setItem('setu_refresh_token', refreshTok);
         window.sessionStorage?.setItem('setu_session_active', 'true');
       } catch {
         // Ignore private mode quota error
       }
     }
-    onLoginSuccess(userObj);
+    onLoginSuccess(enrichedUser);
   };
 
   const completeBackendFirebaseExchange = async (fbAuth: FirebaseSignInOutput, phoneOverride?: string) => {
     const safeRole = backendRoleForTab(roleTab);
+    const safeTier = partnerTierForTab(roleTab);
     const cleanPhone = (phoneOverride || fbAuth.phone || '').replace(/\D/g, '').slice(-10);
     const data = await ApiService.firebaseAuth({
       idToken: fbAuth.idToken,
       phone: INDIAN_MOBILE_REGEX.test(cleanPhone) ? cleanPhone : undefined,
       fullName: (name || fbAuth.name || '').trim() || undefined,
       role: safeRole,
+      partnerTier: safeTier,
       tradeOrShop:
         tradeOrShop.trim() ||
         (roleTab === 'KARIGAR' ? 'Karigar' : undefined),
@@ -249,6 +263,15 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
         'Apna poora naam likhein.'
       );
     }
+    const cleanSignupPhone = phone.replace(/\D/g, '').slice(-10);
+    if (isEmailSignup && !INDIAN_MOBILE_REGEX.test(cleanSignupPhone)) {
+      errors.phone = pickLang(
+        language,
+        'कृपया 6-9 से शुरू होने वाला 10-अंकीय मोबाइल नंबर दर्ज करें।',
+        'Enter a valid 10-digit Indian mobile number (starts 6-9).',
+        'Valid 10-digit mobile number (6-9 se shuru) daalein.'
+      );
+    }
     if (password.length < 6) {
       errors.password = pickLang(
         language,
@@ -292,15 +315,15 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
           persistWebUserAndNotify(directRes.user, directRes.refreshToken);
           return;
         }
-      } else if (INDIAN_MOBILE_REGEX.test(phone.replace(/\D/g, '').slice(-10))) {
-        const cleanPhone = phone.replace(/\D/g, '').slice(-10);
+      } else {
         const directReg = await ApiService.registerEmail({
           email: cleanEmail,
           password,
-          phone: cleanPhone,
+          phone: cleanSignupPhone,
           fullName: name.trim(),
           role: backendRoleForTab(roleTab),
-        }).catch(() => null);
+          partnerTier: partnerTierForTab(roleTab),
+        }).catch((err: any) => ({ success: false, error: err?.message }));
         if (directReg && directReg.success && directReg.token && directReg.user) {
           ApiService.setAuthToken(directReg.token);
           persistWebUserAndNotify(directReg.user, directReg.refreshToken);
@@ -361,9 +384,18 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
       setResetSuccessMsg(msg);
       showAppToast(msg, 'success');
     } catch (err: any) {
+      const msg =
+        err?.code === 'auth/user-not-found'
+          ? pickLang(
+              language,
+              'इस ईमेल का पासवर्ड रीसेट उपलब्ध नहीं है — यदि आपने मोबाइल OTP से खाता बनाया था तो "मोबाइल OTP" टैब से तुरंत लॉगिन करें।',
+              'No Firebase password account found for this email. If you signed up via Mobile OTP, use the Mobile OTP tab to sign in instantly.',
+              'Is email ka Firebase reset record nahi mila. Agar aapne Mobile OTP se account banaya tha toh Mobile OTP tab se login karein.'
+            )
+          : mapFirebaseErrorMessage(err, language);
       showAppAlert(
         pickLang(language, 'रीसेट त्रुटि', 'Reset Error', 'Reset Error'),
-        mapFirebaseErrorMessage(err, language)
+        msg
       );
     } finally {
       setIsFirebaseBusy(false);
@@ -620,6 +652,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
         verificationToken,
         fullName: name.trim() || undefined,
         role: safeRole,
+        partnerTier: partnerTierForTab(roleTab),
         tradeOrShop:
           tradeOrShop.trim() ||
           (roleTab === 'KARIGAR' ? 'Karigar' : undefined),
@@ -703,7 +736,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
         >
           {acceptedTerms && <SetuIcon name="check" size={12} color="#FFFFFF" strokeWidth={3} />}
         </View>
-        <Text style={styles.termsText}>
+        <Text style={[styles.termsText, { color: colors.textSecondary }]}>
           {pickLang(
             language,
             'मैं SETU की सेवा शर्तों व गोपनीयता नीति से सहमत हूँ',
@@ -1010,18 +1043,19 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
 
                   {authChannel === 'PHONE' ? (
                     <>
-                      <Text style={styles.inputLabel}>{t.enterMobile}</Text>
+                      <Text style={[styles.inputLabel, { color: colors.text }]}>{t.enterMobile}</Text>
                       <View
                         style={[
                           styles.phoneInputRow,
+                          { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder },
                           fieldErrors.phone && styles.inputBorderError,
                         ]}
                       >
-                        <View style={styles.flagBox}>
-                          <Text style={styles.flagText}>IN +91</Text>
+                        <View style={[styles.flagBox, { backgroundColor: colors.surfaceMuted, borderRightColor: colors.cardBorder }]}>
+                          <Text style={[styles.flagText, { color: colors.text }]}>IN +91</Text>
                         </View>
                         <TextInput
-                          style={styles.phoneInput}
+                          style={[styles.phoneInput, { color: colors.text }]}
                           placeholder="98XXXXXXXX"
                           placeholderTextColor="#94A3B8"
                           keyboardType="phone-pad"
@@ -1040,17 +1074,17 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                       {renderTermsCheckbox()}
 
                       <TouchableOpacity
-                        style={styles.submitBtn}
+                        style={[styles.submitBtn, { backgroundColor: colors.goldCta }]}
                         onPress={() => handleSendOtp()}
                         disabled={isSendingOtp || isFirebaseBusy}
                         activeOpacity={0.85}
                       >
                         {isSendingOtp ? (
-                          <ActivityIndicator color="#FFFFFF" size="small" />
+                          <ActivityIndicator color="#111827" size="small" />
                         ) : (
                           <View style={styles.btnContentRow}>
-                            <Text style={styles.submitBtnText}>{t.getOtp}</Text>
-                            <SetuIcon name="arrow-right" size={16} color="#FFFFFF" />
+                            <Text style={[styles.submitBtnText, { color: '#111827' }]}>{t.getOtp}</Text>
+                            <SetuIcon name="arrow-right" size={16} color="#111827" />
                           </View>
                         )}
                       </TouchableOpacity>
@@ -1078,11 +1112,11 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
 
                       {isEmailSignup && (
                         <>
-                          <Text style={styles.inputLabel}>
+                          <Text style={[styles.inputLabel, { color: colors.text }]}>
                             {pickLang(language, 'पूरा नाम', 'Full Name', 'Poora Naam (Full Name)')}
                           </Text>
                           <TextInput
-                            style={[styles.nameInput, fieldErrors.fullName && styles.inputBorderError]}
+                            style={[styles.nameInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder, color: colors.text }, fieldErrors.fullName && styles.inputBorderError]}
                             placeholder={pickLang(language, 'जैसे: अमित सिंह', 'e.g. Amit Singh', 'Jaise: Amit Singh')}
                             placeholderTextColor="#94A3B8"
                             value={name}
@@ -1094,11 +1128,11 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                           {fieldErrors.fullName ? (
                             <Text style={styles.errorText}>{fieldErrors.fullName}</Text>
                           ) : null}
-                          <Text style={styles.inputLabel}>
+                          <Text style={[styles.inputLabel, { color: colors.text }]}>
                             {pickLang(language, '10-अंकीय मोबाइल नंबर', '10-Digit Mobile Number', '10-Digit Mobile Number')}
                           </Text>
                           <TextInput
-                            style={[styles.nameInput, fieldErrors.phone && styles.inputBorderError]}
+                            style={[styles.nameInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder, color: colors.text }, fieldErrors.phone && styles.inputBorderError]}
                             placeholder="98XXXXXXXX"
                             placeholderTextColor="#94A3B8"
                             keyboardType="phone-pad"
@@ -1110,14 +1144,17 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                               clearError('phone');
                             }}
                           />
+                          {fieldErrors.phone ? (
+                            <Text style={styles.errorText}>{fieldErrors.phone}</Text>
+                          ) : null}
                         </>
                       )}
 
-                      <Text style={styles.inputLabel}>
+                      <Text style={[styles.inputLabel, { color: colors.text }]}>
                         {pickLang(language, 'ईमेल पता', 'Email Address', 'Email Address')}
                       </Text>
                       <TextInput
-                        style={[styles.nameInput, fieldErrors.email && styles.inputBorderError]}
+                        style={[styles.nameInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder, color: colors.text }, fieldErrors.email && styles.inputBorderError]}
                         placeholder="name@example.com"
                         placeholderTextColor="#94A3B8"
                         keyboardType="email-address"
@@ -1132,7 +1169,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                       {fieldErrors.email ? <Text style={styles.errorText}>{fieldErrors.email}</Text> : null}
 
                       <View style={styles.labelRowBetween}>
-                        <Text style={styles.inputLabel}>
+                        <Text style={[styles.inputLabel, { color: colors.text }]}>
                           {pickLang(language, 'पासवर्ड (कम से कम 6 अक्षर)', 'Password (min 6 chars)', 'Password (min 6 chars)')}
                         </Text>
                         {!isEmailSignup && (
@@ -1143,9 +1180,9 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                           </TouchableOpacity>
                         )}
                       </View>
-                      <View style={[styles.passwordRow, fieldErrors.password && styles.inputBorderError]}>
+                      <View style={[styles.passwordRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }, fieldErrors.password && styles.inputBorderError]}>
                         <TextInput
-                          style={styles.passwordInput}
+                          style={[styles.passwordInput, { color: colors.text }]}
                           placeholder="••••••••"
                           placeholderTextColor="#94A3B8"
                           secureTextEntry={!showPassword}
@@ -1160,19 +1197,19 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                           onPress={() => setShowPassword(!showPassword)}
                           accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                         >
-                          <SetuIcon name={showPassword ? 'eye-off' : 'eye'} size={17} color="#64748B" />
+                          <SetuIcon name={showPassword ? 'eye-off' : 'eye'} size={17} color="#94A3B8" />
                         </TouchableOpacity>
                       </View>
                       {fieldErrors.password ? <Text style={styles.errorText}>{fieldErrors.password}</Text> : null}
 
                       {isEmailSignup && (
                         <>
-                          <Text style={styles.inputLabel}>
+                          <Text style={[styles.inputLabel, { color: colors.text }]}>
                             {pickLang(language, 'पासवर्ड दोबारा दर्ज करें', 'Confirm Password', 'Confirm Password')}
                           </Text>
-                          <View style={[styles.passwordRow, fieldErrors.confirmPassword && styles.inputBorderError]}>
+                          <View style={[styles.passwordRow, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }, fieldErrors.confirmPassword && styles.inputBorderError]}>
                             <TextInput
-                              style={styles.passwordInput}
+                              style={[styles.passwordInput, { color: colors.text }]}
                               placeholder="••••••••"
                               placeholderTextColor="#94A3B8"
                               secureTextEntry={!showConfirmPassword}

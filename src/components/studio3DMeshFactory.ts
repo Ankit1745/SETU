@@ -80,22 +80,46 @@ export function buildRealisticStudioItemMesh(
 
   const isWood = /wood|bed|wardrobe|cabinet|stair|dining|desk|tv_unit|door/.test(type) || ['#D97706', '#B45309', '#92400E', '#B8844F', '#8E5A31'].includes(col);
   const isFloorTile = type === 'floor' && !isWood;
-  const isFabric = /sofa|rug/.test(type);
-  const isLight = type === 'cove_light';
+  const isFabric = /sofa|rug|curtain/.test(type);
+  const isLight = type === 'cove_light' || type === 'pendant_light';
   const isWater = type === 'water_feature';
-  const isGlass = /glass_shelf|window|railing/.test(type);
+  const isGlass = /glass_shelf|window|railing|shower_enclosure/.test(type);
+  const isWallSurface = /wall_|partition_wall/.test(type);
 
-  const makeMat = (colorHex = col, opts: any = {}) =>
-    new THREE.MeshStandardMaterial({
+  const scaleTexture = (srcTex: any, repeatX: number, repeatY: number) => {
+    if (!srcTex || typeof srcTex.clone !== 'function') return srcTex || null;
+    try {
+      const cloned = srcTex.clone();
+      cloned.needsUpdate = true;
+      if (THREE.RepeatWrapping) {
+        cloned.wrapS = THREE.RepeatWrapping;
+        cloned.wrapT = THREE.RepeatWrapping;
+      }
+      cloned.repeat.set(Math.max(1, Math.round(repeatX)), Math.max(1, Math.round(repeatY)));
+      return cloned;
+    } catch {
+      return srcTex;
+    }
+  };
+
+  const makeMat = (colorHex = col, opts: any = {}) => {
+    const rawMap = opts.noMap ? null : isFloorTile ? texTile : isWood ? texWood : isFabric ? texFabric : isWallSurface ? texPlaster : null;
+    const mapped = rawMap ? scaleTexture(rawMap, opts.rx ?? Math.max(1, w / 4), opts.ry ?? Math.max(1, (isWallSurface ? h : d) / 4)) : null;
+    const mat = new THREE.MeshStandardMaterial({
       color: colorHex,
       roughness: isGlass ? 0.12 : isLight ? 0.2 : isFloorTile ? 0.32 : isWood ? 0.48 : 0.72,
-      metalness: isGlass || /counter|sink_counter|fridge|pergola|joist_beam/.test(type) ? 0.2 : 0.05,
+      metalness: isGlass || /counter|sink_counter|fridge|pergola|joist_beam|chimney/.test(type) ? 0.22 : 0.05,
       transparent: Boolean(isGlass || isWater || opts.transparent),
       opacity: opts.opacity ?? (isGlass ? 0.38 : isWater ? 0.78 : 1.0),
       emissive: isLight ? new THREE.Color('#FDE047') : opts.emissive ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
       emissiveIntensity: isLight ? (isNight ? 2.1 : 0.9) : opts.emissiveIntensity ?? 0,
-      map: opts.noMap ? null : isFloorTile ? texTile : isWood ? texWood : isFabric ? texFabric : /wall_/.test(type) ? texPlaster : null,
+      map: mapped,
     });
+    if (isLight || opts.emissive) {
+      mat.userDataStaticEmissive = true;
+    }
+    return mat;
+  };
 
   const addBox = (
     bx: number,
@@ -119,7 +143,7 @@ export function buildRealisticStudioItemMesh(
     return m;
   };
 
-  let animKind: 'slab' | 'extrude_up' | 'stepped_wave' | 'furniture_settle' | 'glow' = 'furniture_settle';
+  let animKind: 'slab' | 'extrude_up' | 'stepped_wave' | 'furniture_settle' | 'glow' | 'unroll_rug' = 'furniture_settle';
 
   if (type === 'floor' && !it?.locked) {
     animKind = 'stepped_wave';
@@ -173,8 +197,77 @@ export function buildRealisticStudioItemMesh(
       addBox(dx, 0.1, d / 2 + 0.02, 0.05, h * 0.55, 0.05, trimMat, false);
     }
     if (type === 'wardrobe') {
-      addBox(0, 0.15, d / 2 + 0.03, w * 0.03, h * 0.82, 0.04, makeMat('#FDE047', { noMap: true, emissive: stripEmissive, emissiveIntensity: isNight ? 1.2 : 0.2 }), false);
+      addBox(0, 0.15, d / 2 + 0.03, w * 0.03, h * 0.82, 0.04, makeMat('#FDE047', { noMap: true, emissive: stripEmissive, emissiveIntensity: isNight ? 1.2 : 0.28 }), false);
     }
+  } else if (type === 'partition_wall') {
+    animKind = 'extrude_up';
+    const wallMat = makeMat(col);
+    const skirtingMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.5 });
+    const baseH = Math.min(0.45, h * 0.06);
+    addBox(0, 0, 0, w * 1.01, baseH, d * 1.06, skirtingMat, true);
+    addBox(0, baseH, 0, w, Math.max(0.2, h - baseH), d, wallMat, true);
+  } else if (type === 'wc_toilet') {
+    animKind = 'stepped_wave';
+    const ceramicMat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.15, metalness: 0.08 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', roughness: 0.2, metalness: 0.85 });
+    addBox(0, 0, -d * 0.34, w * 0.88, h * 0.92, d * 0.28, ceramicMat, true, 0, 0.45);
+    addBox(0, h * 0.92, -d * 0.34, w * 0.28, 0.06, d * 0.14, chromeMat, false, 0.35, 0.35);
+    addBox(0, 0, d * 0.14, w * 0.52, h * 0.48, d * 0.52, ceramicMat, true, 0.25, 0.45);
+    addBox(0, h * 0.48, d * 0.14, w * 0.78, h * 0.14, d * 0.68, ceramicMat, true, 0.55, 0.45);
+  } else if (type === 'shower_enclosure') {
+    animKind = 'stepped_wave';
+    const frameMat = new THREE.MeshStandardMaterial({ color: '#1E293B', metalness: 0.6, roughness: 0.3 });
+    const glassMat = makeMat('#7DD3FC', { transparent: true, opacity: 0.32 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: '#E2E8F0', metalness: 0.88, roughness: 0.18 });
+    addBox(0, 0, 0, w, 0.14, d, frameMat, true, 0, 0.3);
+    addBox(-w / 2 + 0.06, 0.14, 0, 0.08, h - 0.14, d, glassMat, false, 0.2, 0.45);
+    addBox(0, 0.14, d / 2 - 0.06, w, h - 0.14, 0.08, glassMat, false, 0.35, 0.45);
+    addBox(0, h * 0.88, -d * 0.25, 0.14, 0.14, d * 0.45, chromeMat, true, 0.65, 0.35);
+    addBox(0, h * 0.83, -d * 0.04, 0.72, 0.08, 0.72, chromeMat, true, 0.72, 0.28);
+  } else if (type === 'chimney') {
+    animKind = 'stepped_wave';
+    const bodyMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.65, roughness: 0.28 });
+    const glassMat = makeMat('#0F172A', { noMap: true });
+    const taskLight = makeMat('#FEF08A', { noMap: true, emissive: '#FDE047', emissiveIntensity: isNight ? 1.4 : 0.45 });
+    addBox(0, 0, 0, w, h * 0.22, d, glassMat, true, 0, 0.45);
+    addBox(0, -0.04, d * 0.18, w * 0.72, 0.05, d * 0.18, taskLight, false, 0.55, 0.45);
+    addBox(0, h * 0.22, -d * 0.15, w * 0.38, h * 0.78, d * 0.46, bodyMat, true, 0.25, 0.55);
+  } else if (type === 'curtain') {
+    animKind = 'stepped_wave';
+    const rodMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.3 });
+    const drapeMat = makeMat(col);
+    addBox(0, h - 0.12, 0, w * 1.06, 0.12, d * 0.5, rodMat, true, 0, 0.3);
+    const pleats = Math.max(6, Math.round(w * 2));
+    const pleatW = w / pleats;
+    for (let pi = 0; pi < pleats; pi += 1) {
+      addBox(
+        -w / 2 + (pi + 0.5) * pleatW,
+        0,
+        pi % 2 === 0 ? d * 0.18 : -d * 0.1,
+        pleatW * 0.92,
+        h - 0.14,
+        d * 0.55,
+        drapeMat,
+        true,
+        (pi / pleats) * 0.65,
+        0.35
+      );
+    }
+  } else if (type === 'pendant_light') {
+    animKind = 'glow';
+    const cordMat = new THREE.MeshStandardMaterial({ color: '#1E293B', metalness: 0.4, roughness: 0.5 });
+    const bulbMat = makeMat(col, { noMap: true, emissive: '#FDE047', emissiveIntensity: isNight ? 2.1 : 0.9 });
+    const count = w > 2.2 || d > 2.2 ? 3 : 1;
+    for (let ci = 0; ci < count; ci += 1) {
+      const offset = count === 1 ? 0 : (ci - 1) * (Math.max(w, d) * 0.34);
+      const px = w >= d ? offset : 0;
+      const pz = d > w ? offset : 0;
+      addBox(px, h * 0.34, pz, 0.06, h * 0.66, 0.06, cordMat, false);
+      addBox(px, 0, pz, 0.56, Math.min(0.65, h * 0.34), 0.56, bulbMat, false);
+    }
+    const pLight = new THREE.PointLight('#FDE047', isNight ? 1.6 : 0.35, 16);
+    pLight.position.set(0, -0.35, 0);
+    grp.add(pLight);
   } else if (type === 'staircase') {
     animKind = 'stepped_wave';
     const stepMat = makeMat('#D2A373');
@@ -244,7 +337,8 @@ export function buildRealisticStudioItemMesh(
       emissive: new THREE.Color('#38BDF8'),
       emissiveIntensity: isNight ? 1.2 : 0.5,
       roughness: 0.18,
-    });
+    }) as any;
+    screenMat.userDataStaticEmissive = true;
     addBox(-w * 0.42, 0, -d * 0.42, 0.16, h - 0.18, 0.16, legMat, true, 0, 0.35);
     addBox(-w * 0.42, 0, d * 0.42, 0.16, h - 0.18, 0.16, legMat, true, 0, 0.35);
     addBox(w * 0.42, 0, -d * 0.42, 0.16, h - 0.18, 0.16, legMat, true, 0, 0.35);
@@ -261,7 +355,8 @@ export function buildRealisticStudioItemMesh(
       emissive: new THREE.Color('#38BDF8'),
       emissiveIntensity: isNight ? 1.0 : 0.32,
       roughness: 0.16,
-    });
+    }) as any;
+    screenMat.userDataStaticEmissive = true;
     addBox(0, 0, 0, w, h * 0.26, d, consoleMat, true, 0, 0.4);
     addBox(0, h * 0.28, -d * 0.32, w * 0.92, h * 0.68, 0.18, panelMat, true, 0.28, 0.4);
     addBox(0, h * 0.36, -d * 0.14, w * 0.72, h * 0.5, 0.14, screenMat, true, 0.58, 0.42);
@@ -287,7 +382,10 @@ export function buildRealisticStudioItemMesh(
   } else if (/^wall_|^column$|^door$|^window$|^shop_shutter$|^fridge$|^mirror$/.test(type)) {
     animKind = 'extrude_up';
     addBox(0, 0, 0, w, h, d, makeMat(col), !isLight);
-  } else if (type === 'floor' || type === 'rug' || type === 'joist_beam') {
+  } else if (type === 'rug') {
+    animKind = 'unroll_rug';
+    addBox(0, 0, 0, w, h, d, makeMat(col), false);
+  } else if (type === 'floor' || type === 'joist_beam') {
     animKind = 'slab';
     addBox(0, 0, 0, w, h, d, makeMat(col), false);
   } else if (isLight) {
@@ -301,8 +399,56 @@ export function buildRealisticStudioItemMesh(
     addBox(0, 0, 0, w, h, d, makeMat(col), true);
   }
 
+  // Subtle floating 3D room-zone tag when blueprint item defines it::
+  if (typeof it?.zone === 'string' && it.zone.trim()) {
+    const sprite = buildRoomZoneLabelSprite(THREE, it.zone.trim());
+    if (sprite) {
+      sprite.position.set(0, h + 1.45, 0);
+      grp.add(sprite);
+    }
+  }
+
   grp.userData.animKind = animKind;
   return grp;
+}
+
+export function buildRoomZoneLabelSprite(THREE: any, label: string) {
+  if (typeof document === 'undefined' || !label) return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.clearRect(0, 0, 256, 64);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+    ctx.strokeStyle = 'rgba(234, 179, 8, 0.9)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(10, 10, 236, 44, 18);
+    } else {
+      ctx.rect(10, 10, 236, 44);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#F8FAFC';
+    ctx.font = 'bold 21px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label.slice(0, 18), 128, 33);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }) as any;
+    mat.userDataStaticEmissive = true;
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(4.8, 1.2, 1);
+    return sprite;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -334,10 +480,23 @@ export function animateStudioItemGroup(grp: any, pRaw: number, targetY: number, 
     });
   }
 
+  grp.children.forEach((child: any) => {
+    if (child?.isSprite) {
+      child.visible = p >= 0.88;
+    }
+  });
+
   if (kind === 'extrude_up') {
     const e = easeOutCubic(p);
     grp.position.y = targetY;
     grp.scale.set(1, Math.max(0.02, e), 1);
+    return;
+  }
+
+  if (kind === 'unroll_rug') {
+    const e = easeOutCubic(p);
+    grp.position.y = targetY;
+    grp.scale.set(1, 1, Math.max(0.04, e));
     return;
   }
 
@@ -374,7 +533,7 @@ export function animateStudioItemGroup(grp: any, pRaw: number, targetY: number, 
     grp.position.y = targetY;
     grp.scale.set(Math.max(0.05, e), 1, 1);
     grp.traverse((child: any) => {
-      if (child.isMesh && child.material && typeof child.material.emissiveIntensity === 'number') {
+      if (child.isMesh && child.material && child.material.emissive && child.material.emissive.getHex() > 0 && typeof child.material.emissiveIntensity === 'number') {
         child.material.emissiveIntensity = (isNight ? 2.2 : 0.9) * e;
       }
       if (child.isPointLight) {

@@ -785,7 +785,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                           </View>
                           <Switch
                             value={rule.visible}
-                            onValueChange={(v) => updateSkillRule({ visible: v, inKarigar: v, inCustomerHome: v })}
+                            onValueChange={(v) => updateSkillRule({ visible: v, inKarigar: v, inCustomerHome: v, ...(v ? { inTurnkey: rule.inTurnkey !== false } : { inTurnkey: false }) })}
                             trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
                             thumbColor={rule.visible ? '#16A34A' : '#64748B'}
                           />
@@ -872,6 +872,36 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                           thumbColor={rule.visible ? '#6D28D9' : '#64748B'}
                         />
                       </View>
+                      {rule.visible && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                          {(
+                            [
+                              { key: 'inTurnkey' as const, label: pickLang(language, '🏢 टर्नकी फॉर्म', 'Turnkey Form', 'Turnkey Form') },
+                              { key: 'inCustomerHome' as const, label: pickLang(language, '🏠 होम / ग्राहक सूची', 'Customer Home', 'Customer Home') },
+                            ] as const
+                          ).map((pl) => {
+                            const active = Boolean(rule[pl.key]);
+                            return (
+                              <TouchableOpacity
+                                key={pl.key}
+                                onPress={() => updateTk({ [pl.key]: !active } as any)}
+                                style={{
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 5,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: active ? '#6D28D9' : '#CBD5E1',
+                                  backgroundColor: active ? '#F5F3FF' : '#F8FAFC',
+                                }}
+                              >
+                                <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#5B21B6' : '#64748B' }}>
+                                  {active ? '✓ ' : '+ '}{pl.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      )}
                     </View>
                   );
                 })}
@@ -915,6 +945,36 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                             thumbColor={rule.visible ? '#0F766E' : '#64748B'}
                           />
                         </View>
+                        {rule.visible && (
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            {(
+                              [
+                                { key: 'inSupplier' as const, label: pickLang(language, '🏪 सप्लायर फॉर्म', 'Supplier Form', 'Supplier Form') },
+                                { key: 'inCustomerHome' as const, label: pickLang(language, '🏠 होम / दुकान सूची', 'Customer Home', 'Customer Home') },
+                              ] as const
+                            ).map((pl) => {
+                              const active = Boolean(rule[pl.key]);
+                              return (
+                                <TouchableOpacity
+                                  key={pl.key}
+                                  onPress={() => updateSup({ [pl.key]: !active } as any)}
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 5,
+                                    borderRadius: 8,
+                                    borderWidth: 1,
+                                    borderColor: active ? '#0F766E' : '#CBD5E1',
+                                    backgroundColor: active ? '#F0FDFA' : '#F8FAFC',
+                                  }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#115E59' : '#64748B' }}>
+                                    {active ? '✓ ' : '+ '}{pl.label}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        )}
                       </View>
                     );
                   })}
@@ -1051,7 +1111,12 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                     <TouchableOpacity
                       style={[styles.approveBtn, { paddingHorizontal: 12, paddingVertical: 7, flex: 0, flexShrink: 0, minWidth: 84 }]}
                       onPress={async () => {
-                        await ApiService.moderateCatalogItem('CONTRACTOR', cid, c.moderationStatus === 'SUSPENDED' ? 'APPROVED' : 'SUSPENDED');
+                        const res = await ApiService.moderateCatalogItem('CONTRACTOR', cid, c.moderationStatus === 'SUSPENDED' ? 'APPROVED' : 'SUSPENDED');
+                        if (res?.success) {
+                          showAppToast('Updated', `${c.name} -> ${c.moderationStatus === 'SUSPENDED' ? 'APPROVED' : 'SUSPENDED'}`, 'success');
+                        } else {
+                          showAppToast('Error', res?.error || 'Moderation update failed', 'error');
+                        }
                         void loadSystemControl();
                       }}
                     >
@@ -1074,7 +1139,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                     <TouchableOpacity
                       style={[styles.approveBtn, { paddingHorizontal: 12, paddingVertical: 7, flex: 0, flexShrink: 0, minWidth: 84 }]}
                       onPress={async () => {
-                        await ApiService.updateAdminSupportTicket(tk.id || tk.customId, 'RESOLVED', 'Admin द्वारा समाधान पूर्ण');
+                        const res = await ApiService.updateAdminSupportTicket(tk.id || tk.customId, 'RESOLVED', 'Admin द्वारा समाधान पूर्ण');
+                        if (!res?.success) showAppToast('Error', res?.error || 'Failed to resolve ticket', 'error');
+                        else showAppToast('Ticket Resolved', tk.subject, 'success');
                         await loadOperationsDesk();
                       }}
                     >
@@ -1087,11 +1154,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
             <View style={styles.sectionCard}>
               <Text style={styles.sectionTitle}>📜 एडमिन ऑडिट लॉग ({opsAuditLogs.length})</Text>
-              {opsAuditLogs.slice(0, 12).map((log: any, idx: number) => (
-                <Text key={idx} style={[styles.kycDate, { marginBottom: 4 }]}>
-                  • [{log.action}] {log.targetType} #{String(log.targetId || '').slice(-6)} — {log.note || ''} ({log.createdAt ? new Date(log.createdAt).toLocaleString() : ''})
-                </Text>
-              ))}
+              {opsAuditLogs.slice(0, 12).map((log: any, idx: number) => {
+                const detailStr =
+                  typeof log.note === 'string' && log.note.trim()
+                    ? log.note.trim()
+                    : log.details && typeof log.details === 'object'
+                    ? Object.entries(log.details).map(([k, v]) => `${k}: ${String(v)}`).join(' • ')
+                    : String(log.details || '');
+                return (
+                  <Text key={idx} style={[styles.kycDate, { marginBottom: 4 }]}>
+                    • [{log.action}] {log.targetType} #{String(log.targetId || '').slice(-6)} — {detailStr || 'Recorded'} ({log.createdAt ? new Date(log.createdAt).toLocaleString() : ''})
+                  </Text>
+                );
+              })}
             </View>
           </View>
         )}
@@ -1111,7 +1186,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                 onPress={() => void loadSystemControl(true)}
                 disabled={loadingControl}
               >
-                <SetuIcon name="refresh" size={13} color="#FFFFFF" />
+                <SetuIcon name="refresh" size={13} color="#111827" />
                 <Text style={styles.refreshPillText}>
                   {loadingControl
                     ? pickLang(language, 'स्कैन जारी...', 'Scanning...', 'Scanning...')
@@ -1162,11 +1237,8 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                   },
                   {
                     name: 'SETU AI & Voice Engine',
-                    ok: Boolean(systemControl.integrations.ai?.geminiConfigured || systemControl.integrations.python?.ok),
-                    statusText:
-                      systemControl.integrations.ai?.geminiConfigured || systemControl.integrations.python?.ok
-                        ? 'Healthy'
-                        : 'Fallback',
+                    ok: Boolean(systemControl.integrations.ai?.geminiConfigured),
+                    statusText: systemControl.integrations.ai?.geminiConfigured ? 'Healthy (Cloud + RAG)' : 'Local RAG Mode',
                     detail: `Runtime: ${systemControl.integrations.python?.runtime || 'Node/TS Engine'} • Edge-TTS: Active • Cache: ${systemControl.integrations.ai?.cacheEntries ?? 0}`,
                   },
                   {
@@ -1466,7 +1538,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
           <View style={[styles.metricCard, isSplitDesktop ? styles.metricCardQuarter : styles.metricCardHalf]}>
             <Text style={styles.metricLabel}>एस्क्रो में सुरक्षित राशि</Text>
-            <Text style={[styles.metricValue, { color: COLORS.primary }]}>₹{escrowHeld.toLocaleString('en-IN')}</Text>
+            <Text style={[styles.metricValue, { color: '#B45309' }]}>₹{escrowHeld.toLocaleString('en-IN')}</Text>
             <Text style={styles.metricSub}>सक्रिय बुकिंग टोकन होल्ड</Text>
           </View>
 
@@ -1494,7 +1566,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
               </Text>
             </View>
             <TouchableOpacity style={styles.refreshPill} onPress={loadLiveMetrics} activeOpacity={0.8}>
-              <Ionicons name="refresh" size={13} color="#FFFFFF" />
+              <Ionicons name="refresh" size={13} color="#111827" />
               <Text style={styles.refreshPillText}>रिफ्रेश</Text>
             </TouchableOpacity>
           </View>
@@ -1776,18 +1848,20 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             !isSupplier &&
             (tier === 'CONTRACTOR' ||
               tier === 'AGENCY' ||
-              Boolean(fp.legalEntityType) ||
-              Boolean(fp.roleMode));
+              tier === 'TURNKEY_CONTRACTOR' ||
+              fp.roleMode === 'GIVER' ||
+              fp.roleMode === 'BOTH');
           if (kycRoleFilter === 'SUPPLIER') return isSupplier;
           if (kycRoleFilter === 'AGENCY') return isAgency;
           return !isSupplier && !isAgency;
         }).map((item) => {
           const fp = item.fullProfileData || {};
           const multiServices: string[] = Array.isArray(fp.services) ? fp.services : [];
+          const resolvedTierUpper = String(item.partnerTier || fp.partnerTier || '').toUpperCase();
           const resolvedRoleTag =
-            item.role === 'VENDOR'
+            item.role === 'VENDOR' || resolvedTierUpper === 'SUPPLIER' || resolvedTierUpper === 'VENDOR'
               ? 'SUPPLIER'
-              : String(item.partnerTier || fp.partnerTier || '').toUpperCase() === 'CONTRACTOR' || fp.legalEntityType || fp.roleMode
+              : resolvedTierUpper === 'CONTRACTOR' || resolvedTierUpper === 'AGENCY' || resolvedTierUpper === 'TURNKEY_CONTRACTOR' || fp.roleMode === 'GIVER' || fp.roleMode === 'BOTH'
               ? 'AGENCY'
               : 'KARIGAR';
           return (
@@ -2330,14 +2404,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderRadius: 6,
   },
   refreshPillText: {
-    color: '#FFFFFF',
-    fontSize: 10,
-    fontWeight: '700',
+    color: '#111827',
+    fontSize: 10.5,
+    fontWeight: '800',
   },
   sectionTitle: {
     fontSize: 13,
@@ -2374,9 +2448,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   kycDoc: {
-    fontSize: 10,
-    color: COLORS.primary,
-    fontWeight: '600',
+    fontSize: 10.5,
+    color: '#1D4ED8',
+    fontWeight: '700',
     marginTop: 2,
   },
   kycDate: {

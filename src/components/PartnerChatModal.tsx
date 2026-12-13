@@ -16,6 +16,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { ApiService } from '../services/api';
 import { Language } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { pickImageFromGallery } from '../utils/mediaPicker';
@@ -40,6 +41,7 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
   language = 'hi',
   currentUser,
 }) => {
+  const { isDark, colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 580 });
 
@@ -144,19 +146,19 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
           if (Platform.OS !== 'web' || e.target === e.currentTarget) onClose();
         }}
       >
-        <View style={[styles.card, containerStyle]}>
-          <View style={styles.header}>
+        <View style={[styles.card, containerStyle, { backgroundColor: themeColors.surface }]}>
+          <View style={[styles.header, { backgroundColor: themeColors.surfaceAlt, borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title} numberOfLines={1}>💬 {peerName || 'SETU Chat'}</Text>
-              <Text style={styles.subtitle}>
+              <Text style={[styles.title, { color: themeColors.text }]} numberOfLines={1}>💬 {peerName || 'SETU Chat'}</Text>
+              <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
                 {scopeType} #{scopeId.slice(-8)} • {tr('इन-ऐप चैट (सुरक्षित)', 'In-App Scoped Thread', 'In-App Safe Chat')}
               </Text>
             </View>
             <TouchableOpacity onPress={loadMessages} style={{ padding: 6 }}>
-              <Ionicons name="refresh" size={19} color={COLORS.primary} />
+              <Ionicons name="refresh" size={19} color={themeColors.trustBlue} />
             </TouchableOpacity>
             <TouchableOpacity onPress={onClose} style={{ padding: 4 }}>
-              <Ionicons name="close" size={22} color="#1E293B" />
+              <Ionicons name="close" size={22} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -170,12 +172,12 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
             </Text>
           </View>
 
-          <ScrollView style={styles.msgList} contentContainerStyle={{ padding: 12, gap: 8 }}>
+          <ScrollView style={[styles.msgList, { backgroundColor: themeColors.bg }]} contentContainerStyle={{ padding: 12, gap: 8 }}>
             {loading && messages.length === 0 ? (
-              <ActivityIndicator size="small" color={COLORS.primary} style={{ marginVertical: 20 }} />
+              <ActivityIndicator size="small" color={themeColors.goldCta} style={{ marginVertical: 20 }} />
             ) : messages.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>
+                <Text style={[styles.emptyText, { color: themeColors.textMuted }]}>
                   {tr('अभी कोई संदेश नहीं। काम, समय या सामग्री के बारे में पूछें।', 'No messages yet. Ask about scope, schedule, or materials.', 'Koi message nahi hai — abhi shuru karein.')}
                 </Text>
               </View>
@@ -185,13 +187,18 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
                 return (
                   <View
                     key={m.id || m.customId || idx}
-                    style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubblePeer]}
+                    style={[
+                      styles.bubble,
+                      isMine
+                        ? [styles.bubbleMine, { backgroundColor: themeColors.goldCta }]
+                        : [styles.bubblePeer, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }],
+                    ]}
                   >
-                    <Text style={[styles.senderMeta, isMine ? { color: '#DBEAFE' } : { color: '#64748B' }]}>
+                    <Text style={[styles.senderMeta, isMine ? { color: '#374151' } : { color: themeColors.textMuted }]}>
                       {m.senderName || m.senderRole} • {m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                     </Text>
                     {!!m.text && (
-                      <Text style={[styles.msgText, isMine ? { color: '#FFFFFF' } : { color: '#0F172A' }]}>
+                      <Text style={[styles.msgText, isMine ? { color: '#111827', fontWeight: '600' } : { color: themeColors.text }]}>
                         {m.text}
                       </Text>
                     )}
@@ -213,12 +220,12 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
             </View>
           )}
 
-          <View style={styles.inputRow}>
-            <TouchableOpacity style={styles.attachBtn} onPress={handleAttachPhoto}>
-              <Ionicons name="image-outline" size={20} color={COLORS.primary} />
+          <View style={[styles.inputRow, { backgroundColor: themeColors.surface, borderTopColor: themeColors.cardBorder }]}>
+            <TouchableOpacity style={[styles.attachBtn, { backgroundColor: themeColors.surfaceAlt }]} onPress={handleAttachPhoto}>
+              <Ionicons name="image-outline" size={20} color={themeColors.text} />
             </TouchableOpacity>
             <TextInput
-              style={styles.input}
+              style={[styles.input, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder, color: themeColors.text }]}
               value={draftText}
               onChangeText={setDraftText}
               placeholder={tr('संदेश लिखें (माप, समय या सवाल)...', 'Write message...', 'Message likhein...')}
@@ -226,14 +233,14 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
               multiline
             />
             <TouchableOpacity
-              style={[styles.sendBtn, sending && { opacity: 0.6 }]}
+              style={[styles.sendBtn, { backgroundColor: themeColors.goldCta }, sending && { opacity: 0.6 }]}
               disabled={sending}
               onPress={handleSend}
             >
               {sending ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color="#111827" />
               ) : (
-                <Ionicons name="send" size={18} color="#FFFFFF" />
+                <Ionicons name="send" size={18} color="#111827" />
               )}
             </TouchableOpacity>
           </View>
@@ -263,7 +270,7 @@ const styles = StyleSheet.create({
   emptyBox: { paddingVertical: 40, alignItems: 'center' },
   emptyText: { fontSize: 12, color: '#64748B', textAlign: 'center' },
   bubble: { maxWidth: '84%', padding: 10, borderRadius: 12 },
-  bubbleMine: { alignSelf: 'flex-end', backgroundColor: COLORS.primary, borderBottomRightRadius: 3 },
+  bubbleMine: { alignSelf: 'flex-end', backgroundColor: '#EAB308', borderBottomRightRadius: 3 },
   bubblePeer: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderBottomLeftRadius: 3 },
   senderMeta: { fontSize: 10, fontWeight: '700', marginBottom: 3 },
   msgText: { fontSize: 13, lineHeight: 18 },
@@ -273,5 +280,5 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', padding: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 8, backgroundColor: '#FFFFFF' },
   attachBtn: { padding: 8, borderRadius: 10, backgroundColor: '#F1F5F9' },
   input: { flex: 1, minHeight: 38, maxHeight: 90, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13, color: '#0F172A' },
-  sendBtn: { backgroundColor: COLORS.primary, padding: 10, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  sendBtn: { backgroundColor: '#EAB308', padding: 10, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
 });

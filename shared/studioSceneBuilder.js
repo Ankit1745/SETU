@@ -42,6 +42,12 @@ const VALID_ITEM_TYPES = new Set([
   'ceiling_frame',
   'joist_beam',
   'wall_art',
+  'partition_wall',
+  'wc_toilet',
+  'shower_enclosure',
+  'chimney',
+  'curtain',
+  'pendant_light',
 ]);
 
 function normalizeHexColor(val, fallback) {
@@ -70,6 +76,15 @@ function normalizeSpaceKeywords(raw = '') {
 
 function detectSpaceFromText(text = '') {
   if (!text) return null;
+  if (/\b(?:3\s*bhk|4\s*bhk|3\s*bed\s*room|3\s*room)\b|3\s*बीएचके|3\s*कमरे/.test(text)) {
+    return 'apartment_3bhk';
+  }
+  if (/\b(?:2\s*bhk|2\s*bed\s*room|2\s*room|flat|apartment|floor\s*plan)\b|2\s*बीएचके|2\s*कमरे|फ्लैट/.test(text) && !/\b(?:2\s*floor|3\s*floor|duplex)\b/.test(text)) {
+    return 'apartment_2bhk';
+  }
+  if (/\b(?:1\s*bhk|bhk|1\s*bed\s*room\s*flat|studio\s*flat)\b|1\s*बीएचके|1\s*कमरा/.test(text)) {
+    return 'apartment_1bhk';
+  }
   if (/\b(?:plot|duplex|2\s*floor|3\s*floor|4\s*floor|building|house\s*construction|makan|ghar\s*banana)\b|मकान|प्लॉट|मंजिल/.test(text)) {
     return 'plot_to_home';
   }
@@ -94,7 +109,7 @@ function detectSpaceFromText(text = '') {
   if (/\b(?:mandir|pooja|puja|temple)\b|मंदिर|पूजा/.test(text)) {
     return 'pooja_mandir';
   }
-  if (/\b(?:house|home|floor)\b/.test(text) && !/\b(?:kitchen|bedroom|wardrobe|bathroom|shop|office|dining|mandir)\b/.test(text)) {
+  if (/\b(?:house|home|floor|villa)\b/.test(text) && !/\b(?:kitchen|bedroom|wardrobe|bathroom|shop|office|dining|mandir)\b/.test(text)) {
     return 'plot_to_home';
   }
   if (/\b(?:kitchen|rasoi)\b|modular.*cabinet|किचन|रसोई/.test(text)) {
@@ -302,60 +317,229 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
       { type: 'wall_art', label: 'Framed Wall Canvas', x: round1(-widthFt / 2 + 0.5), y: 4.8, z: round1(lengthFt * 0.14), w: 0.15, h: 2.4, d: 2.0, colorHex: '#EA580C', step: s11 },
       { type: 'plant', label: 'Indoor Corner Planter', x: round1(widthFt / 2 - 1.4), y: 0.6, z: round1(lengthFt / 2 - 1.4), w: 1.5, h: 3.4, d: 1.5, colorHex: '#16A34A', step: s11 }
     );
-  } else if (detectedSpace === 'plot_to_home') {
-    const s1 = pushStep(`प्लॉट (${widthFt}×${lengthFt} ft) नाप व फाउंडेशन`, `Plot layout & plinth foundation (${widthFt}x${lengthFt} ft)`, `Plot (${widthFt}x${lengthFt} ft) plinth slab banayein`, 'PCC Bed & Fe-550D Steel', 'चरण 1: प्लॉट नाप और प्लिंथ स्लैब तैयार हो रहा है।', 'Step 1: Casting RCC plinth slab.', 'Step 1: Plinth slab taiyaar ho rahi hai.', true);
-    const s2 = pushStep('RCC कॉलम (खंभे) खड़े करें', 'Raise structural RCC columns', 'RCC columns khade karein', 'M25 Concrete & TMT Steel', 'चरण 2: मजबूत आरसीसी कॉलम खड़े हो रहे हैं।', 'Step 2: Raising corner columns.', 'Step 2: Corner columns khade ho rahe hain.');
-    const s3 = pushStep('ईंट/AAC ब्लॉक की दीवारें बनाएं', 'Build perimeter AAC masonry walls', 'Brick/AAC walls chunaai karein', 'AAC Blocks & Adhesive', 'चरण 3: बाहरी दीवारें बन रही हैं।', 'Step 3: Constructing masonry walls.', 'Step 3: Eent aur block ki walls ban rahi hain.');
-    const s4 = pushStep('खिड़कियां और मुख्य दरवाजा लगाएं', 'Install UPVC windows & main door', 'Windows aur main gate lagayein', 'UPVC Windows & Teak Door', 'चरण 4: खिड़की और मुख्य दरवाजे लग रहे हैं।', 'Step 4: Fitting windows and entrance door.', 'Step 4: Khidki aur main gate lag rahe hain.');
-    const s5 = pushStep('छत स्लैब व सीढ़ी ढलाई करें', 'Cast RCC roof slab & stairs', 'RCC chhat slab aur sidi dhalai karein', 'M25 Concrete & Waterproofing', 'चरण 5: छत और सीढ़ी की ढलाई हो रही है।', 'Step 5: Casting roof slab and stairs.', 'Step 5: Chhat aur sidi dhalai ho rahi hai.');
-    const s6 = pushStep(frontShops > 0 ? `सामने ${frontShops} दुकान व शटर लगाएं` : floors > 1 ? 'पहली मंजिल का ढांचा बनाएं' : 'प्लास्टर व वेदर प्राइमर करें', frontShops > 0 ? `Build ${frontShops} shop bays & shutters` : floors > 1 ? 'Build upper floor & balcony' : 'Apply plaster & damp primer', frontShops > 0 ? `Aage ${frontShops} dukan lagayein` : 'Upar wali manzil banayein', 'Shutters / Upper Floor Masonry', 'चरण 6: ऊपरी मंजिल / फ्रंट शॉप्स बन रही हैं।', 'Step 6: Completing upper wing / shop bays.', 'Step 6: Upar ka structure / dukanein ban rahi hain.');
-    const s7 = pushStep('इंटीरियर विट्रीफाइड टाइल्स बिछाएं', 'Lay polished vitrified floor tiles', 'Floor tiles aur granite lagayein', 'Vitrified Tiles & Granite', 'चरण 7: पूरे घर में टाइल्स बिछ रही हैं।', 'Step 7: Laying interior tiles.', 'Step 7: Floor tiles lag rahi hain.');
-    const s8 = pushStep('मॉड्यूलर किचन व इंटीरियर सेट करें', 'Fit modular kitchen & woodwork', 'Kitchen aur interior set karein', 'BWP 710 Marine Ply', 'चरण 8: अंदर मॉड्यूलर किचन व फर्नीचर लग रहा है।', 'Step 8: Fitting internal cabinetry.', 'Step 8: Modular kitchen aur furniture set ho raha hai.');
-    const s9 = pushStep('एलीवेशन पेंट व कांच की बालकनी रेलिंग', 'Paint facade & mount glass railings', 'Exterior paint aur glass railing lagayein', 'WeatherCoat & Toughened Glass', 'चरण 9: एलीवेशन पेंट व रेलिंग लग रही है।', 'Step 9: Exterior paint and balcony glass railing.', 'Step 9: Exterior paint aur glass railing lag rahi hai.');
-    const s10 = pushStep('एलीवेशन LED व गार्डन हैंडओवर', 'Facade LEDs, garden & 360° reveal', 'Elevation LEDs aur garden reveal', '3000K Profile Lights & Trees', 'चरण 10: आपका ड्रीम प्रोजेक्ट तैयार है!', 'Step 10: Dream home ready!', 'Step 10: Aapka ghar bilkul taiyaar hai!');
+  } else if (detectedSpace === 'plot_to_home' || /^apartment_/.test(detectedSpace)) {
+    const isApartment = /^apartment_/.test(detectedSpace);
+    const bhkCount = detectedSpace === 'apartment_3bhk' ? 3 : detectedSpace === 'apartment_1bhk' ? 1 : 2;
+    const s1 = pushStep(
+      isApartment ? `${bhkCount}BHK फ्लोर नाप व मुख्य दीवारें लॉक करें` : `प्लॉट (${widthFt}×${lengthFt} ft) नाप व फाउंडेशन`,
+      isApartment ? `Lock ${bhkCount}BHK layout perimeter (${widthFt}x${lengthFt} ft)` : `Plot layout & plinth foundation (${widthFt}x${lengthFt} ft)`,
+      isApartment ? `${bhkCount}BHK layout aur main walls lock karein` : `Plot (${widthFt}x${lengthFt} ft) plinth slab banayein`,
+      isApartment ? 'RCC Slab & Brick Masonry Perimeter' : 'PCC Bed & Fe-550D Steel',
+      `चरण 1: ${widthFt}×${lengthFt} फीट की बाउंड्री व मुख्य ढांचा तैयार हो रहा है।`,
+      `Step 1: Setting ${widthFt}x${lengthFt} ft structural perimeter.`,
+      `Step 1: ${widthFt}x${lengthFt} ft layout lock ho raha hai.`,
+      true
+    );
+    const s2 = pushStep(
+      isApartment ? 'RCC कॉलम व बाथरूम स्लैब तैयार करें' : 'RCC कॉलम (खंभे) खड़े करें',
+      isApartment ? 'Raise structural RCC columns & bath waterproofing' : 'Raise structural RCC columns',
+      isApartment ? 'RCC columns aur bath waterproofing karein' : 'RCC columns khade karein',
+      'M25 Concrete & TMT Steel',
+      'चरण 2: मजबूत आरसीसी कॉलम खड़े हो रहे हैं।',
+      'Step 2: Raising structural corner columns.',
+      'Step 2: Corner columns khade ho rahe hain.'
+    );
+    const s3 = pushStep(
+      isApartment ? `${bhkCount}BHK कमरों की अंदरूनी दीवारें (Partitions) बनाएं` : 'बाहरी व अंदरूनी कमरों की दीवारें बनाएं',
+      isApartment ? `Build ${bhkCount}BHK internal room partition walls` : 'Build perimeter & internal room partition walls',
+      isApartment ? `${bhkCount}BHK kamron ki partition walls banayein` : 'Brick walls aur internal rooms banayein',
+      'AAC Blocks & Wall Putty',
+      'चरण 3: कमरों, किचन और बाथरूम के सुंदर पार्टीशन बन रहे हैं।',
+      'Step 3: Constructing internal room partition walls.',
+      'Step 3: Kamron ke partition walls ban rahe hain.'
+    );
+    const s4 = pushStep(
+      'दरवाजे, UPVC खिड़कियां व पर्दे लगाएं',
+      'Install doors, UPVC windows & curtains',
+      'Darwaze, khidki aur curtains lagayein',
+      'UPVC Glass, Teak Doors & Linen Curtains',
+      'चरण 4: कमरों में दरवाजे, खिड़कियां और पर्दे लग रहे हैं।',
+      'Step 4: Fitting room doors, windows and drapes.',
+      'Step 4: Doors, windows aur curtains lag rahe hain.'
+    );
+    const s5 = pushStep(
+      isApartment ? 'कमरे व हॉल में विट्रीफाइड टाइल्स व फ्लोरिंग' : 'छत स्लैब, सीढ़ी व अंदरूनी फ्लोरिंग करें',
+      isApartment ? 'Lay marble tiles & oak bedroom flooring' : 'Cast RCC slab, stairs & lay floor tiles',
+      isApartment ? 'Floor tiles aur wooden planks lagayein' : 'Chhat slab, sidi aur floor tiles lagayein',
+      'Italian Marble Tiles & Oak Planks',
+      'चरण 5: फर्श टाइल्स और वुडन फ्लोरिंग बिछ रही है।',
+      'Step 5: Laying vitrified tiles and oak flooring.',
+      'Step 5: Floor tiles aur wooden planks lag rahe hain.'
+    );
+    const s6 = pushStep(
+      frontShops > 0 ? `सामने ${frontShops} दुकान व शटर लगाएं` : floors > 1 && !isApartment ? 'पहली मंजिल का पूरा ढांचा बनाएं' : 'बेडरूम बेड, वार्डरोब व बाथरूम फिटिंग लगाएं',
+      frontShops > 0 ? `Build ${frontShops} front shop bays & shutters` : floors > 1 && !isApartment ? 'Build upper floor structure & balcony' : 'Fit bedroom beds, wardrobes & bath fixtures',
+      frontShops > 0 ? `Aage ${frontShops} dukan shutters lagayein` : floors > 1 && !isApartment ? 'Upar wali manzil banayein' : 'Beds, wardrobes aur bathroom fit karein',
+      'BWP 710 Marine Ply & Jaquar Sanitary',
+      'चरण 6: बेडरूम में बेड, अलमारी और बाथरूम फिटिंग्स लग रही हैं।',
+      'Step 6: Installing bedroom suites and bath sanitaryware.',
+      'Step 6: Bedrooms aur bathroom set ho rahe hain.'
+    );
+    const s7 = pushStep(
+      'मॉड्यूलर किचन, ग्रेनाइट काउंटर व चिमनी फिट करें',
+      'Install modular kitchen, granite counter & chimney',
+      'Modular kitchen, granite aur chimney lagayein',
+      'Black Granite, Marine Ply & Auto-Clean Chimney',
+      'चरण 7: मॉड्यूलर किचन और चिमनी फिट हो रही है।',
+      'Step 7: Fitting modular kitchen, sink and chimney.',
+      'Step 7: Modular kitchen aur chimney lag rahi hai.'
+    );
+    const s8 = pushStep(
+      'लिविंग रूम सोफा, डाइनिंग व TV यूनिट सजाएं',
+      'Arrange living room sofa, TV console & dining',
+      'Living sofa, TV unit aur dining table lagayein',
+      'Oak Wood Frame, Sofa & Smart TV Panel',
+      'चरण 8: हॉल में सोफा, डाइनिंग और टीवी यूनिट सेट हो रहे हैं।',
+      'Step 8: Furnishing living hall, TV wall and dining.',
+      'Step 8: Living hall me sofa aur TV unit lag rahe hain.'
+    );
+    const s9 = pushStep(
+      'बालकनी कांच रेलिंग, छत कटअवे व सीलिंग पेंडेंट लाइट',
+      'Mount balcony glass railing, roof & pendant lights',
+      'Balcony glass railing aur pendant lights lagayein',
+      '12mm Toughened Glass & Warm Pendant Chandeliers',
+      'चरण 9: बालकनी रेलिंग और पेंडेंट लाइटें लग रही हैं।',
+      'Step 9: Mounting balcony railing and pendant lights.',
+      'Step 9: Glass railing aur pendant lights lag rahi hain.'
+    );
+    const s10 = pushStep(
+      'एम्बिएंट LED लाइट, पौधे व 360° फाइनल वॉकथ्रू',
+      'Switch on warm cove LEDs, indoor plants & final tour',
+      'Warm LED lights, plants aur final 360 tour',
+      '3000K Cove LEDs & Indoor Planters',
+      `चरण 10: आपका ${isApartment ? `${bhkCount}BHK घर` : 'ड्रीम प्रोजेक्ट'} अंदर से बाहर तक बिल्कुल तैयार है!`,
+      `Step 10: Your complete ${isApartment ? `${bhkCount}BHK home` : 'dream project'} is ready!`,
+      `Step 10: Aapka ${isApartment ? `${bhkCount}BHK` : 'dream home'} bilkul taiyaar hai!`
+    );
 
-    const bW = widthFt * (hasGarden ? 0.66 : 0.88);
-    const bD = lengthFt * (hasGarden || hasParking ? 0.68 : 0.86);
-    const zMid = lengthFt * (hasGarden || hasParking ? -0.1 : 0);
+    const bW = isApartment ? widthFt : widthFt * (hasGarden ? 0.72 : 0.9);
+    const bD = isApartment ? lengthFt : lengthFt * (hasGarden || hasParking ? 0.72 : 0.88);
+    const zMid = isApartment ? 0 : lengthFt * (hasGarden || hasParking ? -0.08 : 0);
+    const inW = Math.max(8, bW - 1.5);
+    const inD = Math.max(8, bD - 1.5);
+    const zDiv = zMid - bD * 0.04;
 
-    items.push({ type: 'floor', label: 'Plot Plinth Slab (Locked)', x: 0, y: 0, z: 0, w: widthFt, h: 0.9, d: lengthFt, colorHex: '#CBD5E1', step: s1, locked: true });
-    for (let f = 0; f < floors; f += 1) {
-      const fy = 0.9 + f * wallH;
+    items.push({ type: 'floor', label: isApartment ? 'Slab Foundation (Locked)' : 'Plot Plinth Slab (Locked)', x: 0, y: 0, z: 0, w: widthFt, h: 0.7, d: lengthFt, colorHex: '#CBD5E1', step: s1, locked: true });
+
+    const floorCountToRender = isApartment ? 1 : floors;
+    for (let f = 0; f < floorCountToRender; f += 1) {
+      const fy = 0.7 + f * wallH;
       const colStep = f === 0 ? s2 : s6;
-      const wallStep = f === 0 ? s3 : s6;
+      const wallStep = f === 0 ? s1 : s6;
       items.push(
-        { type: 'column', label: `Floor ${f + 1} Columns`, x: -bW / 2 + 0.6, y: fy, z: zMid - bD / 2 + 0.6, w: 1.1, h: wallH, d: 1.1, colorHex: '#94A3B8', step: colStep },
-        { type: 'column', label: `Floor ${f + 1} Columns`, x: bW / 2 - 0.6, y: fy, z: zMid - bD / 2 + 0.6, w: 1.1, h: wallH, d: 1.1, colorHex: '#94A3B8', step: colStep },
-        { type: 'column', label: `Floor ${f + 1} Front Column`, x: -bW / 2 + 0.6, y: fy, z: zMid + bD / 2 - 0.6, w: 1.1, h: wallH, d: 1.1, colorHex: '#94A3B8', step: colStep },
-        { type: 'column', label: `Floor ${f + 1} Front Right Column`, x: bW / 2 - 0.6, y: fy, z: zMid + bD / 2 - 0.6, w: 1.1, h: wallH, d: 1.1, colorHex: '#94A3B8', step: colStep },
-        { type: 'wall_back', label: `F${f + 1} Back Wall`, x: 0, y: fy, z: zMid - bD / 2, w: bW, h: wallH, d: 0.75, colorHex: '#F8FAFC', step: wallStep },
-        { type: 'wall_left', label: `F${f + 1} Left Wall`, x: -bW / 2, y: fy, z: zMid, w: 0.75, h: wallH, d: bD, colorHex: '#F1F5F9', step: wallStep },
-        { type: 'wall_right', label: `F${f + 1} Right Wall`, x: bW / 2, y: fy, z: zMid, w: 0.75, h: wallH, d: bD, colorHex: '#F1F5F9', step: wallStep },
-        { type: 'window', label: `F${f + 1} Glass Window`, x: bW * 0.22, y: fy + 3, z: zMid + bD / 2, w: bW * 0.32, h: 4.8, d: 0.4, colorHex: '#38BDF8', step: f === 0 ? s4 : s9 },
-        { type: 'roof_slab', label: `F${f + 1} RCC Roof Slab`, x: 0, y: fy + wallH, z: zMid, w: bW + 1.4, h: 0.75, d: bD + 1.4, colorHex: '#CBD5E1', step: f === 0 ? s5 : s6 },
-        { type: 'railing', label: `F${f + 1} Balcony Glass Railing`, x: 0, y: fy + wallH + 0.75, z: zMid + bD / 2 + 0.35, w: bW * 0.8, h: 2.8, d: 0.2, colorHex: '#7DD3FC', step: s9 },
-        { type: 'cove_light', label: `F${f + 1} Facade LED`, x: 0, y: fy + wallH - 0.4, z: zMid + bD / 2 + 0.65, w: bW * 0.72, h: 0.32, d: 0.32, colorHex: '#FDE047', step: s10 }
+        { type: 'column', label: `F${f + 1} Corner Columns`, x: -bW / 2 + 0.5, y: fy, z: zMid - bD / 2 + 0.5, w: 0.95, h: wallH, d: 0.95, colorHex: '#94A3B8', step: colStep },
+        { type: 'column', label: `F${f + 1} Right Rear Column`, x: bW / 2 - 0.5, y: fy, z: zMid - bD / 2 + 0.5, w: 0.95, h: wallH, d: 0.95, colorHex: '#94A3B8', step: colStep },
+        { type: 'column', label: `F${f + 1} Front Left Column`, x: -bW / 2 + 0.5, y: fy, z: zMid + bD / 2 - 0.5, w: 0.95, h: wallH, d: 0.95, colorHex: '#94A3B8', step: colStep },
+        { type: 'column', label: `F${f + 1} Front Right Column`, x: bW / 2 - 0.5, y: fy, z: zMid + bD / 2 - 0.5, w: 0.95, h: wallH, d: 0.95, colorHex: '#94A3B8', step: colStep },
+        { type: 'wall_back', label: `F${f + 1} Back Perimeter Wall`, x: 0, y: fy, z: zMid - bD / 2, w: bW, h: wallH, d: 0.65, colorHex: '#F8FAFC', step: wallStep, locked: f === 0 && isApartment },
+        { type: 'wall_left', label: `F${f + 1} Left Perimeter Wall`, x: -bW / 2, y: fy, z: zMid, w: 0.65, h: wallH, d: bD, colorHex: '#F1F5F9', step: wallStep, locked: f === 0 && isApartment },
+        { type: 'wall_right', label: `F${f + 1} Right Perimeter Wall`, x: bW / 2, y: fy, z: zMid, w: 0.65, h: wallH, d: bD, colorHex: '#F1F5F9', step: wallStep, locked: f === 0 && isApartment },
+        { type: 'roof_slab', label: `F${f + 1} RCC Roof Slab`, x: 0, y: fy + wallH, z: zMid, w: bW + 0.8, h: 0.65, d: bD + 0.8, colorHex: '#CBD5E1', step: f === 0 ? s9 : s6 },
+        { type: 'railing', label: `F${f + 1} Balcony Glass Railing`, x: bW * 0.14, y: fy + (f === 0 ? 0.1 : wallH + 0.65), z: zMid + bD / 2 - 0.2, w: bW * 0.55, h: 3.1, d: 0.22, colorHex: '#7DD3FC', step: s9 },
+        { type: 'cove_light', label: `F${f + 1} Warm Ceiling LED`, x: 0, y: fy + wallH - 0.35, z: zMid + bD * 0.22, w: bW * 0.68, h: 0.25, d: 0.28, colorHex: '#FDE047', step: s10 }
       );
     }
+
+    const gY = 0.72;
+    const partH = wallH - 0.4;
+
+    // Ground/Main Floor Tiles across Living/Hall + Bedrooms
+    items.push(
+      { type: 'floor', label: 'Vitrified Marble Living Tiles', x: 0, y: gY, z: zMid + bD * 0.22, w: inW, h: 0.16, d: inD * 0.52, colorHex: '#F1F5F9', step: s5 },
+      { type: 'floor', label: 'Warm Oak Bedroom Flooring', x: 0, y: gY, z: zMid - bD * 0.24, w: inW, h: 0.16, d: inD * 0.48, colorHex: '#D2A373', step: s5 }
+    );
+
+    // Internal Partition Walls & Detailed Rooms (for both Apartment 1/2/3BHK and Plot Homes)
+    if (frontShops === 0 || floorCountToRender > 1) {
+      const mBedX = -inW * 0.3;
+      const mBedWallX = -inW * 0.12;
+      const bathWallX = inW * 0.11;
+      const rearSpanD = inD * 0.44;
+      const rearCenterZ = zMid - bD * 0.25;
+
+      // Partition 1: Master Bedroom right divider & front wall with door gap
+      items.push(
+        { type: 'partition_wall', label: 'Master Bedroom Partition', zone: 'Master Bedroom', x: mBedWallX, y: gY + 0.16, z: rearCenterZ, w: 0.42, h: partH, d: rearSpanD, colorHex: '#F1F5F9', step: s3 },
+        { type: 'partition_wall', label: 'Master Bedroom Front Wall', x: -inW * 0.34, y: gY + 0.16, z: zDiv, w: inW * 0.3, h: partH, d: 0.42, colorHex: '#F8FAFC', step: s3 },
+        { type: 'door', label: 'Master Bedroom Door', x: mBedWallX - 1.6, y: gY + 0.16, z: zDiv, w: Math.min(3.0, inW * 0.12), h: 7.0, d: 0.36, colorHex: '#B8844F', step: s4 },
+        { type: 'window', label: 'Master Bed Window', x: mBedX, y: gY + 3.2, z: zMid - bD / 2 + 0.35, w: Math.min(4.2, inW * 0.18), h: 4.0, d: 0.3, colorHex: '#38BDF8', step: s4 },
+        { type: 'curtain', label: 'Bedroom Sheer Curtain', x: mBedX, y: gY + 2.0, z: zMid - bD / 2 + 0.62, w: Math.min(4.6, inW * 0.2), h: 5.8, d: 0.25, colorHex: '#E2E8F0', step: s4 },
+        { type: 'bed', label: 'Master King Bed', zone: 'Master Bedroom', x: mBedX - inW * 0.04, y: gY + 0.18, z: rearCenterZ - inD * 0.06, w: clamp(round1(inW * 0.2), 4.2, 6.0), h: 1.9, d: clamp(round1(inD * 0.18), 4.6, 6.2), colorHex: '#F8FAFC', step: s6 },
+        { type: 'wardrobe', label: 'Master Sliding Wardrobe', x: -inW * 0.44, y: gY + 0.18, z: rearCenterZ + inD * 0.06, w: 1.9, h: Math.min(7.8, partH - 0.8), d: clamp(round1(inD * 0.16), 3.6, 5.4), colorHex: '#C4915C', step: s6 },
+        { type: 'ac_unit', label: 'Master Split AC', x: mBedX, y: gY + wallH - 1.3, z: zMid - bD / 2 + 0.65, w: 2.8, h: 0.85, d: 0.65, colorHex: '#FFFFFF', step: s8 }
+      );
+
+      // Partition 2: Modern Bathroom in rear center
+      items.push(
+        { type: 'partition_wall', label: 'Bathroom Side Wall', zone: 'Bath', x: bathWallX, y: gY + 0.16, z: zMid - bD * 0.3, w: 0.42, h: partH, d: inD * 0.34, colorHex: '#E2E8F0', step: s3 },
+        { type: 'door', label: 'Bathroom Flush Door', x: (mBedWallX + bathWallX) / 2 - 0.4, y: gY + 0.16, z: zMid - bD * 0.12, w: Math.min(2.6, inW * 0.11), h: 6.8, d: 0.32, colorHex: '#94A3B8', step: s4 },
+        { type: 'shower_enclosure', label: 'Glass Shower Cubicle', x: mBedWallX + 1.4, y: gY + 0.18, z: zMid - bD * 0.41, w: clamp(round1(inW * 0.11), 2.4, 3.4), h: 6.8, d: clamp(round1(inD * 0.11), 2.4, 3.4), colorHex: '#7DD3FC', step: s6 },
+        { type: 'wc_toilet', label: 'Wall-Hung WC & Flush', zone: 'Bath', x: bathWallX - 1.2, y: gY + 0.18, z: zMid - bD * 0.4, w: 1.5, h: 2.3, d: 2.1, colorHex: '#FFFFFF', step: s6 },
+        { type: 'sink_counter', label: 'Bath Vanity Basin', x: bathWallX - 1.2, y: gY + 0.18, z: zMid - bD * 0.24, w: 1.5, h: 2.6, d: 2.2, colorHex: '#0F766E', step: s6 },
+        { type: 'mirror', label: 'Backlit Bath Mirror', x: bathWallX - 0.35, y: gY + 3.6, z: zMid - bD * 0.24, w: 0.16, h: 2.4, d: 2.0, colorHex: '#7DD3FC', step: s6 }
+      );
+
+      if (bhkCount >= 2 || !isApartment) {
+        // Rear-Right Bedroom 2
+        const b2X = inW * 0.3;
+        items.push(
+          { type: 'partition_wall', label: 'Bedroom 2 Front Wall', zone: 'Bedroom 2', x: inW * 0.34, y: gY + 0.16, z: zDiv, w: inW * 0.28, h: partH, d: 0.42, colorHex: '#F8FAFC', step: s3 },
+          { type: 'door', label: 'Bedroom 2 Door', x: bathWallX + 1.5, y: gY + 0.16, z: zDiv, w: Math.min(2.9, inW * 0.12), h: 7.0, d: 0.36, colorHex: '#B8844F', step: s4 },
+          { type: 'window', label: 'Bedroom 2 Window', x: b2X, y: gY + 3.2, z: zMid - bD / 2 + 0.35, w: Math.min(3.8, inW * 0.16), h: 4.0, d: 0.3, colorHex: '#38BDF8', step: s4 },
+          { type: 'curtain', label: 'Bedroom 2 Curtain', x: b2X, y: gY + 2.0, z: zMid - bD / 2 + 0.62, w: Math.min(4.2, inW * 0.18), h: 5.8, d: 0.25, colorHex: '#E2E8F0', step: s4 },
+          { type: 'bed', label: 'Queen Bedroom 2 Bed', zone: 'Bedroom 2', x: b2X + inW * 0.04, y: gY + 0.18, z: rearCenterZ - inD * 0.06, w: clamp(round1(inW * 0.18), 3.8, 5.4), h: 1.8, d: clamp(round1(inD * 0.17), 4.4, 5.8), colorHex: '#F1F5F9', step: s6 },
+          { type: 'wardrobe', label: 'Bedroom 2 Wardrobe', x: inW * 0.44, y: gY + 0.18, z: rearCenterZ + inD * 0.06, w: 1.8, h: Math.min(7.6, partH - 0.8), d: clamp(round1(inD * 0.15), 3.4, 4.8), colorHex: '#D2A373', step: s6 }
+        );
+      }
+
+      if (bhkCount >= 3) {
+        // Front-Left Guest / Kids Room 3 for 3BHK
+        items.push(
+          { type: 'partition_wall', label: 'Bedroom 3 Divider Wall', zone: 'Bedroom 3', x: -inW * 0.18, y: gY + 0.16, z: zMid + bD * 0.16, w: 0.42, h: partH, d: inD * 0.3, colorHex: '#F1F5F9', step: s3 },
+          { type: 'bed', label: 'Kids / Guest Bed 3', zone: 'Bedroom 3', x: -inW * 0.35, y: gY + 0.18, z: zMid + bD * 0.16, w: clamp(round1(inW * 0.15), 3.2, 4.6), h: 1.7, d: clamp(round1(inD * 0.15), 4.0, 5.2), colorHex: '#E2E8F0', step: s6 },
+          { type: 'desk', label: 'Bedroom 3 Study Desk', x: -inW * 0.36, y: gY + 0.18, z: zMid + bD * 0.36, w: 3.4, h: 2.5, d: 1.8, colorHex: '#D2A373', step: s8 }
+        );
+      }
+
+      // Front-Right Open Modular Kitchen + Chimney + Island
+      items.push(
+        { type: 'cabinet_base', label: 'Modular Kitchen Base', zone: 'Kitchen', x: inW * 0.41, y: gY + 0.18, z: zMid + bD * 0.22, w: 2.1, h: 2.8, d: clamp(round1(inD * 0.26), 5.0, 8.2), colorHex: '#0F766E', step: s7 },
+        { type: 'sink_counter', label: 'Granite Counter & Steel Sink', x: inW * 0.41, y: gY + 2.98, z: zMid + bD * 0.22, w: 2.2, h: 0.3, d: clamp(round1(inD * 0.27), 5.2, 8.4), colorHex: '#1E293B', step: s7 },
+        { type: 'cabinet_upper', label: 'Acrylic Upper Wall Cabinets', x: inW * 0.43, y: gY + 5.1, z: zMid + bD * 0.22, w: 1.3, h: 2.4, d: clamp(round1(inD * 0.22), 4.2, 6.8), colorHex: '#EA580C', step: s7 },
+        { type: 'chimney', label: 'Auto-Clean Kitchen Chimney', x: inW * 0.41, y: gY + 5.2, z: zMid + bD * 0.14, w: 1.4, h: 2.4, d: 2.2, colorHex: '#334155', step: s7 },
+        { type: 'fridge', label: 'Double-Door Refrigerator', x: inW * 0.41, y: gY + 0.18, z: zMid + bD * 0.4, w: 2.2, h: 5.8, d: 2.2, colorHex: '#475569', step: s7 },
+        { type: 'island', label: 'Breakfast Counter Island', x: inW * 0.18, y: gY + 0.18, z: zMid + bD * 0.22, w: 1.8, h: 2.9, d: clamp(round1(inD * 0.18), 3.6, 5.6), colorHex: '#E2E8F0', step: s7 },
+        { type: 'pendant_light', label: 'Kitchen Island Pendants', x: inW * 0.18, y: gY + 6.4, z: zMid + bD * 0.22, w: 0.8, h: 2.2, d: 3.2, colorHex: '#FBBF24', step: s9 }
+      );
+
+      // Front-Left / Center Living & Dining Lounge
+      const livX = bhkCount >= 3 ? inW * 0.02 : -inW * 0.2;
+      items.push(
+        { type: 'tv_unit', label: 'Floating Living TV Wall', x: livX - 0.6, y: gY + 1.6, z: zDiv + 0.72, w: clamp(round1(inW * 0.18), 4.0, 5.8), h: 3.4, d: 0.75, colorHex: '#334155', step: s8 },
+        { type: 'rug', label: 'Woven Living Area Rug', x: livX, y: gY + 0.19, z: zMid + bD * 0.22, w: clamp(round1(inW * 0.22), 4.6, 6.8), h: 0.08, d: clamp(round1(inD * 0.16), 3.8, 5.4), colorHex: '#E2E8F0', step: s8 },
+        { type: 'sofa', label: 'Modern Linen Living Sofa', zone: 'Living Hall', x: livX, y: gY + 0.24, z: zMid + bD * 0.3, w: clamp(round1(inW * 0.22), 4.8, 7.0), h: 2.6, d: 2.7, colorHex: '#64748B', step: s8 },
+        { type: 'dining_table', label: 'Oak Family Dining Set', x: inW * 0.02, y: gY + 0.18, z: zMid + bD * 0.08, w: clamp(round1(inW * 0.15), 3.6, 5.2), h: 2.5, d: 2.8, colorHex: '#C4915C', step: s8 },
+        { type: 'pendant_light', label: 'Warm Chandelier Pendant', x: inW * 0.02, y: gY + 6.6, z: zMid + bD * 0.08, w: 1.4, h: 2.0, d: 1.4, colorHex: '#FDE047', step: s9 },
+        { type: 'plant', label: 'Indoor Living Palm', x: -inW * 0.44, y: gY + 0.18, z: zMid + bD * 0.4, w: 1.6, h: 3.8, d: 1.6, colorHex: '#16A34A', step: s10 }
+      );
+    }
+
     if (frontShops > 0) {
       const shopSpan = Math.min(bW * 0.85, frontShops * 9.2);
       for (let i = 0; i < frontShops; i += 1) {
-        items.push({ type: 'shop_shutter', label: `Shop Bay #${i + 1}`, x: -shopSpan / 2 + (i + 0.5) * (shopSpan / frontShops), y: 0.9, z: zMid + bD / 2 + 0.15, w: shopSpan / frontShops - 0.8, h: Math.min(8.5, wallH - 1), d: 0.45, colorHex: '#1E293B', step: s6 });
+        items.push({ type: 'shop_shutter', label: `Shop Bay #${i + 1}`, x: -shopSpan / 2 + (i + 0.5) * (shopSpan / frontShops), y: 0.72, z: zMid + bD / 2 + 0.15, w: shopSpan / frontShops - 0.8, h: Math.min(8.5, wallH - 1), d: 0.45, colorHex: '#1E293B', step: s6 });
       }
     } else {
-      items.push({ type: 'door', label: 'Teakwood Entrance Door', x: -bW * 0.2, y: 0.9, z: zMid + bD / 2, w: 4.0, h: 7.4, d: 0.45, colorHex: '#B8844F', step: s4 });
+      items.push({ type: 'door', label: 'Main Teakwood Entry Door', x: -bW * 0.38, y: gY, z: zMid + bD / 2 - 0.2, w: 3.6, h: 7.2, d: 0.42, colorHex: '#B8844F', step: s4 });
     }
-    items.push(
-      { type: 'floor', label: 'Vitrified Tiles Floor', x: 0, y: 0.92, z: zMid, w: bW - 1.2, h: 0.18, d: bD - 1.2, colorHex: '#F1F5F9', step: s7 },
-      { type: 'sink_counter', label: 'Ground Kitchen Setup', x: -bW * 0.18, y: 1.1, z: zMid - bD * 0.18, w: Math.min(8, bW * 0.4), h: 2.8, d: 2.3, colorHex: '#0F766E', step: s8 },
-      { type: 'staircase', label: 'Main Staircase', x: widthFt * 0.36, y: 0.9, z: lengthFt * 0.18, w: 3.4, h: wallH, d: 5.8, colorHex: '#D2A373', step: s5 }
-    );
-    if (hasGarden || hasParking) {
-      items.push({ type: 'plant', label: 'Front Garden & Tree', x: -widthFt * 0.3, y: 0.9, z: lengthFt * 0.36, w: 3.6, h: 6.0, d: 3.6, colorHex: '#16A34A', step: s10 });
+
+    if (!isApartment && (floors > 1 || hasRental)) {
+      items.push({ type: 'staircase', label: 'Main Duplex Staircase', x: bW * 0.4, y: gY, z: zMid + bD * 0.1, w: 3.0, h: wallH, d: 5.2, colorHex: '#D2A373', step: s5 });
     }
-    if (floors > 1 || frontShops > 0 || hasRental) {
+    if (!isApartment && (hasGarden || hasParking)) {
+      items.push({ type: 'plant', label: 'Front Garden & Tree', x: -widthFt * 0.32, y: 0.72, z: lengthFt * 0.4, w: 3.2, h: 5.4, d: 3.2, colorHex: '#16A34A', step: s10 });
       const s11 = pushStep('मुख्य गेट व पार्किंग शेड', 'Install gate & parking pergola canopy', 'Main gate aur parking shade lagayein', 'MS Slider Gate & WPC Canopy', 'चरण 11: मुख्य गेट और पार्किंग शेड तैयार है।', 'Step 11: Main gate and parking canopy installed.', 'Step 11: Main gate aur parking canopy ready.');
-      items.push({ type: 'pergola', label: 'Parking Shade Canopy', x: -widthFt * 0.18, y: 0.9, z: lengthFt * 0.35, w: Math.min(9, widthFt * 0.42), h: 8.2, d: 5.2, colorHex: '#334155', step: s11 });
+      items.push({ type: 'pergola', label: 'Parking Shade Canopy', x: -widthFt * 0.16, y: 0.72, z: lengthFt * 0.4, w: Math.min(9, widthFt * 0.44), h: 8.2, d: 4.4, colorHex: '#334155', step: s11 });
     }
   } else {
     const labelMap = {
@@ -403,11 +587,13 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
       );
     } else if (detectedSpace === 'modular_kitchen') {
       items.push(
-        { type: 'cabinet_base', label: 'BWP 710 Kitchen Base Cabinets', x: 0, y: 0.62, z: -lengthFt / 2 + 1.5, w: clearW * 0.8, h: 2.9, d: 2.1, colorHex: '#0F766E', step: s5 },
+        { type: 'cabinet_base', label: 'BWP 710 Kitchen Base Cabinets', zone: 'Kitchen', x: 0, y: 0.62, z: -lengthFt / 2 + 1.5, w: clearW * 0.8, h: 2.9, d: 2.1, colorHex: '#0F766E', step: s5 },
         { type: 'sink_counter', label: 'Black Granite & Steel Sink', x: 0, y: 3.52, z: -lengthFt / 2 + 1.5, w: clearW * 0.82, h: 0.32, d: 2.3, colorHex: '#1E293B', step: s6 },
-        { type: 'cabinet_upper', label: 'Upper Acrylic Wall Cabinets', x: -widthFt * 0.08, y: 5.5, z: -lengthFt / 2 + 1.1, w: clearW * 0.64, h: 2.6, d: 1.3, colorHex: '#EA580C', step: s7 },
-        { type: 'fridge', label: 'Double-Door Refrigerator', x: widthFt * 0.34, y: 0.62, z: -lengthFt / 2 + 1.5, w: Math.min(2.8, clearW * 0.2), h: 6.2, d: 2.2, colorHex: '#475569', step: s8 },
+        { type: 'cabinet_upper', label: 'Upper Acrylic Wall Cabinets', x: -widthFt * 0.1, y: 5.5, z: -lengthFt / 2 + 1.1, w: clearW * 0.54, h: 2.6, d: 1.3, colorHex: '#EA580C', step: s7 },
+        { type: 'chimney', label: 'Auto-Clean Glass Chimney', x: widthFt * 0.16, y: 5.4, z: -lengthFt / 2 + 1.35, w: Math.min(2.6, clearW * 0.2), h: 2.8, d: 1.5, colorHex: '#334155', step: s7 },
+        { type: 'fridge', label: 'Double-Door Refrigerator', x: widthFt * 0.36, y: 0.62, z: -lengthFt / 2 + 1.5, w: Math.min(2.6, clearW * 0.2), h: 6.2, d: 2.2, colorHex: '#475569', step: s8 },
         { type: 'island', label: 'Breakfast Island Counter', x: 0, y: 0.62, z: lengthFt * 0.16, w: Math.min(6.4, clearW * 0.48), h: 3.0, d: 2.4, colorHex: '#E2E8F0', step: s8 },
+        { type: 'pendant_light', label: 'Island Hanging Pendants', x: 0, y: 6.8, z: lengthFt * 0.16, w: Math.min(3.6, clearW * 0.32), h: 2.2, d: 0.8, colorHex: '#FBBF24', step: s9 },
         { type: 'cove_light', label: 'Under-Cabinet Warm LEDs', x: 0, y: 5.2, z: -lengthFt / 2 + 1.4, w: clearW * 0.72, h: 0.24, d: 0.28, colorHex: '#FDE047', step: s9 },
         { type: 'plant', label: 'Kitchen Herb Planter', x: -widthFt * 0.3, y: 0.62, z: lengthFt * 0.28, w: 1.6, h: 3.2, d: 1.6, colorHex: '#16A34A', step: s10 }
       );
@@ -415,7 +601,8 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
       const bedW = clamp(round1(clearW * 0.5), 4.5, 6.6);
       const bedD = clamp(round1(clearD * 0.46), 5.2, 6.8);
       items.push(
-        { type: 'cabinet_base', label: 'Hydraulic Storage Bed Frame', x: -widthFt * 0.08, y: 0.62, z: -lengthFt * 0.14, w: bedW, h: 1.2, d: bedD, colorHex: '#D2A373', step: s5 },
+        { type: 'curtain', label: 'Window Floor-Length Drapes', x: round1(widthFt * 0.24), y: 1.2, z: -lengthFt / 2 + 0.62, w: Math.min(4.4, clearW * 0.34), h: 7.4, d: 0.28, colorHex: '#CBD5E1', step: s4 },
+        { type: 'cabinet_base', label: 'Hydraulic Storage Bed Frame', zone: 'Master Bedroom', x: -widthFt * 0.08, y: 0.62, z: -lengthFt * 0.14, w: bedW, h: 1.2, d: bedD, colorHex: '#D2A373', step: s5 },
         { type: 'bed', label: 'Cushioned King Bed & Mattress', x: -widthFt * 0.08, y: 1.82, z: -lengthFt * 0.14, w: bedW - 0.2, h: 1.1, d: bedD - 0.2, colorHex: '#F8FAFC', step: s6 },
         { type: 'wardrobe', label: 'Sliding 3-Door Wardrobe', x: widthFt * 0.34, y: 0.62, z: -lengthFt * 0.05, w: Math.min(2.4, clearW * 0.22), h: Math.min(8.5, wallH - 1.1), d: Math.min(6.2, clearD * 0.5), colorHex: '#C4915C', step: s7 },
         { type: 'tv_unit', label: 'Bedroom Floating TV Console', x: -widthFt * 0.08, y: 1.6, z: lengthFt / 2 - 1.0, w: Math.min(5.6, clearW * 0.5), h: 3.6, d: 0.9, colorHex: '#334155', step: s8 },
@@ -426,11 +613,11 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
       );
     } else if (detectedSpace === 'bathroom_remodel') {
       items.push(
-        { type: 'cabinet_base', label: 'Floating Vanity Cabinet', x: -widthFt * 0.2, y: 1.3, z: -lengthFt / 2 + 1.2, w: Math.min(4.2, clearW * 0.42), h: 1.8, d: 1.7, colorHex: '#C4915C', step: s5 },
+        { type: 'cabinet_base', label: 'Floating Vanity Cabinet', zone: 'Bath Vanity', x: -widthFt * 0.2, y: 1.3, z: -lengthFt / 2 + 1.2, w: Math.min(4.2, clearW * 0.42), h: 1.8, d: 1.7, colorHex: '#C4915C', step: s5 },
         { type: 'sink_counter', label: 'Quartz Basin Counter & Tap', x: -widthFt * 0.2, y: 3.1, z: -lengthFt / 2 + 1.2, w: Math.min(4.4, clearW * 0.44), h: 0.35, d: 1.8, colorHex: '#1E293B', step: s6 },
-        { type: 'railing', label: 'Toughened Glass Shower Cubicle', x: widthFt * 0.24, y: 0.62, z: -lengthFt * 0.08, w: 0.2, h: 7.2, d: Math.min(5.0, clearD * 0.45), colorHex: '#7DD3FC', step: s7 },
+        { type: 'shower_enclosure', label: 'Toughened Glass Shower & Rainhead', zone: 'Shower', x: widthFt * 0.22, y: 0.62, z: -lengthFt * 0.08, w: Math.min(3.6, clearW * 0.34), h: 7.4, d: Math.min(4.6, clearD * 0.44), colorHex: '#7DD3FC', step: s7 },
         { type: 'mirror', label: 'Backlit Vanity LED Mirror', x: -widthFt * 0.2, y: 4.1, z: -lengthFt / 2 + 0.55, w: Math.min(3.4, clearW * 0.34), h: 3.0, d: 0.16, colorHex: '#7DD3FC', step: s8 },
-        { type: 'cabinet_base', label: 'Wall-Hung WC & Cistern', x: -widthFt * 0.22, y: 0.85, z: lengthFt * 0.18, w: 1.7, h: 1.4, d: 2.2, colorHex: '#FFFFFF', step: s8 },
+        { type: 'wc_toilet', label: 'Wall-Hung Ceramic WC & Flush', zone: 'WC', x: -widthFt * 0.22, y: 0.62, z: lengthFt * 0.18, w: 1.7, h: 2.5, d: 2.2, colorHex: '#FFFFFF', step: s8 },
         { type: 'cove_light', label: 'Waterproof Mirror & Cove LED', x: -widthFt * 0.2, y: wallH - 0.5, z: -lengthFt / 2 + 1.1, w: clearW * 0.6, h: 0.22, d: 0.25, colorHex: '#FEF08A', step: s9 },
         { type: 'plant', label: 'Moisture-Loving Bath Fern', x: widthFt * 0.32, y: 0.62, z: lengthFt * 0.3, w: 1.4, h: 2.6, d: 1.4, colorHex: '#16A34A', step: s10 }
       );
@@ -466,10 +653,12 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
     } else {
       // Modern Living Room (warm oat/stone lounge, coffee table, fluted TV unit, rug, AC & greens)
       items.push(
+        { type: 'curtain', label: 'Window Floor-Length Drapes', x: round1(widthFt * 0.24), y: 1.2, z: -lengthFt / 2 + 0.62, w: Math.min(4.2, clearW * 0.32), h: 7.4, d: 0.28, colorHex: '#E2E8F0', step: s4 },
         { type: 'cabinet_base', label: 'Floating TV Base Console', x: 0, y: 0.62, z: lengthFt / 2 - 1.0, w: Math.min(6.8, clearW * 0.62), h: 1.6, d: 1.3, colorHex: '#C4915C', step: s5 },
-        { type: 'sofa', label: 'Oat Linen Lounge Sofa', x: -widthFt * 0.08, y: 0.62, z: -lengthFt * 0.14, w: Math.min(7.5, clearW * 0.66), h: 2.8, d: 3.1, colorHex: '#D6D3D1', step: s6 },
+        { type: 'sofa', label: 'Oat Linen Lounge Sofa', zone: 'Living Lounge', x: -widthFt * 0.08, y: 0.62, z: -lengthFt * 0.14, w: Math.min(7.5, clearW * 0.66), h: 2.8, d: 3.1, colorHex: '#D6D3D1', step: s6 },
         { type: 'tv_unit', label: 'Floating Entertainment TV Unit', x: 0, y: 2.3, z: lengthFt / 2 - 0.9, w: Math.min(6.4, clearW * 0.56), h: 3.8, d: 0.85, colorHex: '#334155', step: s7 },
         { type: 'dining_table', label: 'Oak Center Coffee Table', x: 0, y: 0.62, z: lengthFt * 0.08, w: Math.min(3.8, clearW * 0.34), h: 1.5, d: 2.2, colorHex: '#D2A373', step: s8 },
+        { type: 'pendant_light', label: 'Center Pendant Chandelier', x: 0, y: wallH - 2.3, z: lengthFt * 0.08, w: 1.6, h: 2.2, d: 1.6, colorHex: '#FDE047', step: s9 },
         { type: 'ac_unit', label: 'Split AC Unit', x: widthFt * 0.22, y: wallH - 1.3, z: -lengthFt / 2 + 0.65, w: 3.0, h: 0.9, d: 0.75, colorHex: '#FFFFFF', step: s8 },
         { type: 'cove_light', label: 'Concealed Ceiling Cove LEDs', x: 0, y: wallH - 0.35, z: 0, w: clearW * 0.82, h: 0.25, d: 0.25, colorHex: '#FDE047', step: s9 },
         { type: 'rug', label: 'Woven Living Area Rug', x: -widthFt * 0.04, y: 0.63, z: lengthFt * 0.04, w: clearW * 0.6, h: 0.08, d: clearD * 0.42, colorHex: '#E2E8F0', step: s10 },
@@ -491,14 +680,31 @@ function buildDeterministicBlueprintShared(params = {}) {
     userPrompt: params.userPrompt || params.prompt,
     noFallback: true,
   });
+  const isApartment = /^apartment_/.test(detectedSpace);
   const mode =
     detectedSpace === 'plot_to_home'
       ? 'plot_to_home'
-      : params.mode === 'room_interior' || (explicitPromptSpace && explicitPromptSpace !== 'plot_to_home')
+      : isApartment || params.mode === 'room_interior' || (explicitPromptSpace && explicitPromptSpace !== 'plot_to_home')
       ? 'room_interior'
       : 'plot_to_home';
-  const widthFt = Math.min(80, Math.max(6, Number(params.widthFt) || (mode === 'plot_to_home' ? 25 : 12)));
-  const lengthFt = Math.min(120, Math.max(6, Number(params.lengthFt) || (mode === 'plot_to_home' ? 40 : 12)));
+
+  let widthFt = Math.min(80, Math.max(6, Number(params.widthFt) || (mode === 'plot_to_home' ? 25 : isApartment ? 28 : 12)));
+  let lengthFt = Math.min(120, Math.max(6, Number(params.lengthFt) || (mode === 'plot_to_home' ? 40 : isApartment ? 34 : 12)));
+  if (!params.lockDimensions) {
+    if (detectedSpace === 'apartment_3bhk' && (!params.widthFt || widthFt <= 18)) {
+      widthFt = 34;
+      lengthFt = 38;
+    } else if (detectedSpace === 'apartment_2bhk' && (!params.widthFt || widthFt <= 18)) {
+      widthFt = 28;
+      lengthFt = 34;
+    } else if (detectedSpace === 'apartment_1bhk' && (!params.widthFt || widthFt <= 18)) {
+      widthFt = 22;
+      lengthFt = 28;
+    } else if (detectedSpace === 'plot_to_home' && (!params.widthFt || widthFt <= 18)) {
+      widthFt = 25;
+      lengthFt = 40;
+    }
+  }
   const floors = mode === 'plot_to_home' ? Math.min(4, Math.max(1, Number(params.floors) || 2)) : 1;
   const frontShops = mode === 'plot_to_home' ? Math.min(4, Math.max(0, Number(params.frontShops) || 0)) : 0;
   const rentalRooms = mode === 'plot_to_home' ? Math.min(6, Math.max(0, Number(params.rentalRooms) || 0)) : 0;
@@ -512,10 +718,10 @@ function buildDeterministicBlueprintShared(params = {}) {
   const userPrompt = String(params.userPrompt || '').trim();
 
   const footprintSqFt = Math.round(widthFt * lengthFt);
-  const totalBuiltUpSqFt = Math.round(footprintSqFt * floors * 0.85);
-  const budgetRate = mode === 'plot_to_home' ? 1420 : 780;
-  const standardRate = mode === 'plot_to_home' ? 1680 : 1120;
-  const luxuryRate = mode === 'plot_to_home' ? 2150 : 1650;
+  const totalBuiltUpSqFt = Math.round(footprintSqFt * floors * (isApartment ? 0.92 : 0.85));
+  const budgetRate = mode === 'plot_to_home' ? 1420 : isApartment ? 1050 : 780;
+  const standardRate = mode === 'plot_to_home' ? 1680 : isApartment ? 1380 : 1120;
+  const luxuryRate = mode === 'plot_to_home' ? 2150 : isApartment ? 1850 : 1650;
 
   const boqTiers = [
     { id: 'budget', label: lang === 'en' ? 'Economy Spec' : lang === 'hinglish' ? 'Economy Spec' : 'इकॉनमी पैकेज', ratePerSqFt: budgetRate, totalCost: totalBuiltUpSqFt * budgetRate, highlights: ['Standard ISI materials', 'Basic electrical & plumbing'] },

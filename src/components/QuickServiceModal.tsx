@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Contractor, QUICK_SERVICES, QuickServiceItem } from '../data/mockData';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { findQuickAvailablePros } from '../utils/contractorMatching';
 import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
@@ -29,7 +30,8 @@ interface QuickServiceModalProps {
     service: QuickServiceItem,
     problem: string,
     matchedPro?: Contractor | null,
-    scheduleSlot?: string
+    scheduleSlot?: string,
+    guestPhone?: string
   ) => Promise<boolean> | boolean | void;
   onPostOpenJob?: (service: QuickServiceItem, problem: string) => void;
 }
@@ -49,6 +51,7 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
   onDispatchConfirmed,
   onPostOpenJob,
 }) => {
+  const { colors: themeColors } = useTheme();
   const lang: Language = language === 'en' || language === 'hinglish' ? language : 'hi';
   const [selectedService, setSelectedService] = useState<QuickServiceItem>(QUICK_SERVICES[0]);
   const [selectedProblem, setSelectedProblem] = useState<string>(QUICK_SERVICES[0].commonProblems[0]);
@@ -99,8 +102,9 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
 
   const handleStartDispatch = async (scheduleSlot?: string) => {
     if (isMatching) return;
-    if (scheduleSlot && !ApiService.getAuthToken()) {
-      const cleanP = contactPhone.replace(/\D/g, '').slice(-10);
+    const isGuest = !ApiService.getAuthToken();
+    const cleanP = contactPhone.replace(/\D/g, '').slice(-10);
+    if (isGuest) {
       if (!/^[6-9]\d{9}$/.test(cleanP)) {
         setPhoneError(
           pickLang(
@@ -113,6 +117,8 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
         return;
       }
       setPhoneError('');
+    }
+    if (scheduleSlot && isGuest) {
       setIsMatching(true);
       try {
         const res = await ApiService.submitQuickVisitRequest({
@@ -150,7 +156,8 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
         selectedService,
         selectedProblem,
         scheduleSlot ? null : topMatchedPro,
-        scheduleSlot
+        scheduleSlot,
+        isGuest ? cleanP : undefined
       );
       if (ok !== false) {
         onClose();
@@ -164,23 +171,23 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
 
   return (
     <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={660}>
-      <View style={[styles.container, { width: '100%', maxHeight: '100%', flexShrink: 1 }]}>
+      <View style={[styles.container, { backgroundColor: themeColors.surface, width: '100%', maxHeight: '100%', flexShrink: 1 }]}>
           <View style={styles.header}>
             <View style={styles.titleRow}>
               <View style={styles.boltIcon}>
                 <SetuIcon name="zap" size={16} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={styles.title}>
+                <Text style={[styles.title, { color: themeColors.text }]}>
                   {pickLang(lang, 'SETU Quick (तत्काल रिपेयर सेवा)', 'SETU Quick (15m Express Repair)', 'SETU Quick (Express Repair)')}
                 </Text>
-                <Text style={styles.subtitle}>
+                <Text style={[styles.subtitle, { color: themeColors.textMuted }]}>
                   {pickLang(lang, '15-30 मिनट में नजदीकी सत्यापित कारीगर या शेड्यूल्ड विजिट', 'Instant 15-30 min dispatch or scheduled home inspection', '15-30 min me verified karigar ya scheduled visit')}
                 </Text>
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
+              <SetuIcon name="x" size={20} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -318,13 +325,14 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
 
             {!ApiService.getAuthToken() && (
               <View style={{ marginBottom: 12 }}>
-                <Text style={styles.sectionLabel}>
+                <Text style={[styles.sectionLabel, { color: themeColors.text }]}>
                   {pickLang(lang, 'आपका संपर्क मोबाइल नंबर (10 अंक):', 'Your 10-Digit Contact Mobile:', 'Mobile Number (10-digit):')}
                 </Text>
                 <TextInput
                   style={[
                     styles.phoneInput,
-                    Boolean(phoneError) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' },
+                    { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder, color: themeColors.text },
+                    Boolean(phoneError) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2', color: '#0F172A' },
                   ]}
                   placeholder={pickLang(lang, 'उदा. 9876543210 (कॉलबैक हेतु)', 'e.g. 9876543210 (for dispatch callback)', 'e.g. 9876543210')}
                   placeholderTextColor="#94A3B8"
@@ -377,16 +385,16 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
           </ScrollView>
 
           {/* FE-23: Sticky bottom CTA footer so Schedule / Request Pro button is NEVER clipped on small mobile viewports */}
-          <View style={{ paddingTop: 10, paddingBottom: 4, borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: COLORS.cardBg, gap: 8 }}>
+          <View style={{ paddingTop: 10, paddingBottom: 4, borderTopWidth: 1, borderTopColor: themeColors.cardBorder, backgroundColor: themeColors.surface, gap: 8 }}>
             {quickMatch.matchedCount > 0 ? (
               <TouchableOpacity
-                style={[styles.dispatchBtn, isMatching && styles.dispatchBtnMatching]}
+                style={[styles.dispatchBtn, { backgroundColor: themeColors.goldCta, minHeight: 48 }, isMatching && styles.dispatchBtnMatching]}
                 onPress={() => void handleStartDispatch()}
                 disabled={isMatching}
                 activeOpacity={0.85}
               >
-                <SetuIcon name="zap" size={16} color="#FFFFFF" />
-                <Text style={styles.dispatchBtnText}>
+                <SetuIcon name="zap" size={16} color="#111827" />
+                <Text style={[styles.dispatchBtnText, { color: '#111827', fontWeight: '900' }]}>
                   {isMatching
                     ? pickLang(lang, 'अनुरोध भेजा जा रहा है...', 'Sending Dispatch Request...', 'Request bhej raha hai...')
                     : pickLang(
@@ -396,12 +404,12 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
                         `Turant Karigar Bulayein (₹${quickMatch.visitFee})`
                       )}
                 </Text>
-                <SetuIcon name="arrow-right" size={16} color="#FFFFFF" />
+                <SetuIcon name="arrow-right" size={16} color="#111827" />
               </TouchableOpacity>
             ) : (
               <View style={{ gap: 8 }}>
                 <TouchableOpacity
-                  style={[styles.dispatchBtn, { backgroundColor: '#EAB308', minHeight: 48 }, isMatching && styles.dispatchBtnMatching]}
+                  style={[styles.dispatchBtn, { backgroundColor: themeColors.goldCta, minHeight: 48 }, isMatching && styles.dispatchBtnMatching]}
                   onPress={() => void handleStartDispatch(pickLang(lang, activeSlotObj.hi, activeSlotObj.en, activeSlotObj.en))}
                   disabled={isMatching}
                   activeOpacity={0.85}

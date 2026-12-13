@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,7 @@ import { WorkVideo } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
+import { pushBackHandler } from '../utils/webBackHandler';
 
 interface VideoPlayerModalProps {
   visible: boolean;
@@ -28,6 +29,17 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const { isTabletOrDesktop } = useResponsive();
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    if (!visible) return;
+    return pushBackHandler('video_player_modal', () => {
+      onCloseRef.current();
+      return true;
+    }, 'video-player');
+  }, [visible]);
 
   if (!video) return null;
 
@@ -58,16 +70,16 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
           {/* Top Bar */}
           <View style={styles.topBar}>
             <View style={styles.badgeWrapper}>
-              <View
-                style={[
-                  styles.typeBadge,
-                  { backgroundColor: video.type === 'CUSTOMER_TESTIMONIAL' ? '#15803D' : COLORS.primary },
-                ]}
-              >
-                <Text style={styles.typeBadgeText}>
-                  {video.type === 'CUSTOMER_TESTIMONIAL' ? '🗣️ ग्राहक वीडियो रिव्यू' : '🎥 कार्य वॉकथ्रू'}
-                </Text>
-              </View>
+                <View
+                  style={[
+                    styles.typeBadge,
+                    { backgroundColor: video.type === 'CUSTOMER_TESTIMONIAL' ? '#15803D' : '#EAB308' },
+                  ]}
+                >
+                  <Text style={[styles.typeBadgeText, video.type !== 'CUSTOMER_TESTIMONIAL' && { color: '#111827' }]}>
+                    {video.type === 'CUSTOMER_TESTIMONIAL' ? '🗣️ ग्राहक वीडियो रिव्यू' : '🎥 कार्य वॉकथ्रू'}
+                  </Text>
+                </View>
               <Text style={styles.videoDate}>📅 {video.date}</Text>
             </View>
 

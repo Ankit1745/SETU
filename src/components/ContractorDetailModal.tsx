@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
   Image,
@@ -14,6 +13,7 @@ import {
 import { MaterialIcons, Ionicons, FontAwesome, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Contractor, MaterialItem, WorkVideo } from '../data/mockData';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { VideoPlayerModal } from './VideoPlayerModal';
 import { RateSurveyModal } from './RateSurveyModal';
 import { ApiService } from '../services/api';
@@ -43,6 +43,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   onToggleCompare,
   isCompared = false,
 }) => {
+  const { colors: themeColors } = useTheme();
   const [activeTab, setActiveTab] = useState<'photos' | 'videos' | 'materials' | 'rates' | 'reviews'>('photos');
   const scrollViewRef = useRef<any>(null);
 
@@ -66,7 +67,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
     reviews: 1300,
   });
   const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({
+  const { containerStyle } = getModalStyles({
     maxWidth: 820,
     fixedHeight: true,
     mobileHeight: '100%',
@@ -74,7 +75,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
     fullScreenOnMobile: true,
   });
 
-  if (!contractor) return null;
+  if (!visible || !contractor) return null;
 
   const reviewsList = [
     ...(addedReviewsByContractor[contractor.id] || []),
@@ -174,15 +175,14 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={820}>
-        <View style={[styles.container, containerStyle, { backgroundColor: '#FFFFFF', width: '100%' }]}>
+    <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={820}>
+        <View style={[styles.container, containerStyle, { backgroundColor: themeColors.surface, width: '100%' }]}>
           {/* Top Modal Navigation Header */}
-          <View style={styles.header}>
+          <View style={[styles.header, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder }]}>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="arrow-back" size={24} color={COLORS.textPrimary} />
+              <MaterialIcons name="arrow-back" size={24} color={themeColors.text} />
             </TouchableOpacity>
-            <Text style={styles.headerTitle} numberOfLines={1}>
+            <Text style={[styles.headerTitle, { color: themeColors.text }]} numberOfLines={1}>
               {contractor.name}
             </Text>
             {onToggleCompare && (
@@ -773,15 +773,15 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             )}
 
             <TouchableOpacity
-              style={styles.bookButton}
+              style={[styles.bookButton, { backgroundColor: themeColors.goldCta, minHeight: 48 }]}
               onPress={() => {
                 onClose();
                 onBookPress(contractor);
               }}
               activeOpacity={0.8}
             >
-              <MaterialIcons name="event-available" size={18} color="#FFFFFF" />
-              <Text style={styles.bookButtonText}>बुकिंग / कोटेशन ➔</Text>
+              <MaterialIcons name="event-available" size={18} color="#111827" />
+              <Text style={[styles.bookButtonText, { color: '#111827' }]}>बुकिंग / कोटेशन ➔</Text>
             </TouchableOpacity>
           </View>
 
@@ -889,8 +889,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             </View>
           )}
         </View>
-      </PortalDialogBackdrop>
-    </Modal>
+    </PortalDialogBackdrop>
   );
 };
 
@@ -1531,15 +1530,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EAB308',
     paddingVertical: 12,
-    borderRadius: 8,
+    borderRadius: 10,
     gap: 6,
   },
   bookButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
+    color: '#111827',
+    fontSize: 13.5,
+    fontWeight: '900',
   },
   addReviewActionBtn: {
     flexDirection: 'row',

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Modal,
   View,
@@ -10,7 +10,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Language } from '../i18n/translations';
+import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
+import { pushBackHandler } from '../utils/webBackHandler';
 
 export interface SetuNotificationItem {
   id: string;
@@ -61,7 +63,19 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
   language = 'hi',
 }) => {
   const isEn = language === 'en';
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+  useEffect(() => {
+    if (!visible) return;
+    return pushBackHandler('notification_center', () => {
+      onCloseRef.current();
+      return true;
+    }, 'notifications');
+  }, [visible]);
   const responsiveModal = getModalStyles({
     maxWidth: 520,
     fixedHeight: true,
@@ -73,7 +87,7 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
   return (
     <Modal visible={visible} animationType={Platform.OS === 'web' ? 'none' : 'fade'} transparent onRequestClose={onClose}>
       <View style={[styles.overlay, responsiveModal.overlayStyle, { backgroundColor: 'rgba(2, 6, 23, 0.80)' }]}>
-        <View style={[styles.card, responsiveModal.containerStyle, { backgroundColor: '#FFFFFF' }]}>
+        <View style={[styles.card, responsiveModal.containerStyle, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
           {/* Header */}
           <View style={styles.header}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -101,7 +115,7 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
           </View>
 
           {/* Action Bar */}
-          <View style={styles.toolbar}>
+          <View style={[styles.toolbar, { backgroundColor: themeColors.surfaceAlt, borderBottomColor: themeColors.cardBorder }]}>
             {onRefresh ? (
               <TouchableOpacity style={styles.toolBtn} onPress={onRefresh} activeOpacity={0.8}>
                 <Ionicons name="refresh" size={14} color="#2563EB" />
@@ -124,11 +138,11 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
           <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
             {notifications.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Ionicons name="notifications-off-outline" size={38} color="#94A3B8" />
-                <Text style={styles.emptyTitle}>
+                <Ionicons name="notifications-off-outline" size={38} color={themeColors.textMuted} />
+                <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
                   {isEn ? 'No notifications yet' : 'अभी कोई नया नोटिफिकेशन नहीं है'}
                 </Text>
-                <Text style={styles.emptySub}>
+                <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
                   {isEn
                     ? 'Booking updates, verified pro matches, new supplier stock & KYC alerts will appear here.'
                     : 'नई बुकिंग, पास के नए कारीगर, सप्लायर माल और KYC से जुड़े सभी लाइव अलर्ट यहाँ दिखेंगे।'}
@@ -142,20 +156,24 @@ export const NotificationCenterModal: React.FC<NotificationCenterModalProps> = (
                     key={item.id}
                     activeOpacity={0.88}
                     onPress={() => onMarkRead(item.id)}
-                    style={[styles.notifCard, !item.read && styles.notifCardUnread]}
+                    style={[
+                      styles.notifCard,
+                      { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
+                      !item.read && (themeColors.isDark ? { backgroundColor: '#1E293B', borderColor: '#3B82F6' } : styles.notifCardUnread),
+                    ]}
                   >
                     <View style={[styles.notifIconBox, { backgroundColor: vis.bg }]}>
                       <Ionicons name={vis.icon} size={18} color={vis.color} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <View style={styles.notifTopRow}>
-                        <Text style={styles.notifTitle} numberOfLines={2}>
+                        <Text style={[styles.notifTitle, { color: themeColors.text }]} numberOfLines={2}>
                           {item.title}
                         </Text>
                         {!item.read && <View style={styles.unreadDot} />}
                       </View>
-                      <Text style={styles.notifBody}>{item.message}</Text>
-                      <Text style={styles.notifTime}>{formatTimeLabel(item.createdAt)}</Text>
+                      <Text style={[styles.notifBody, { color: themeColors.textMuted }]}>{item.message}</Text>
+                      <Text style={[styles.notifTime, { color: themeColors.textMuted }]}>{formatTimeLabel(item.createdAt)}</Text>
                     </View>
                   </TouchableOpacity>
                 );

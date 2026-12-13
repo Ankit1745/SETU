@@ -15,6 +15,7 @@ import {
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { MaterialItem } from '../data/mockData';
 import { SUPPLIER_STORE_CATEGORIES } from '../data/serviceCatalog';
+import { useCategoryVisibility } from '../utils/categoryConfigStore';
 import { COLORS } from '../theme/colors';
 import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
@@ -74,6 +75,8 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
 }) => {
   const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
   const { colors: themeColors } = useTheme();
+  const { visibleSupplierCategories } = useCategoryVisibility();
+  const activeSupplyCats = visibleSupplierCategories.length > 0 ? visibleSupplierCategories : SUPPLIER_STORE_CATEGORIES;
   const currentVendorId = vendorId || 'v1';
   const storeMaterials = materials.filter(
     (m) => (m.vendorId || 'v1') === currentVendorId || (currentUser?.supplierId && (m as any).supplierId === currentUser.supplierId)
@@ -109,7 +112,9 @@ export const VendorDashboard: React.FC<VendorDashboardProps> = ({
 
   const [orders, setOrders] = useState<any[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
-  const [offerDrafts, setOfferDrafts] = useState<Record<string, { deliveryCharge: string; expiry: string; unitPriceOverride: string; subNote: string }>>({});
+  const [offerDrafts, setOfferDrafts] = useState<
+    Record<string, { deliveryCharge: string; expiry: string; itemPrices: Record<string, string>; subNote: string }>
+  >({});
   const [challanDrafts, setChallanDrafts] = useState<Record<string, string>>({});
   const [chatOrder, setChatOrder] = useState<{ id: string; customerName: string } | null>(null);
 
@@ -425,7 +430,8 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           showAppAlert('Error', up?.error || tr('वीडियो अपलोड विफल रहा', 'Video upload failed', 'Video upload fail hua'));
           return;
         }
-        const nextVideos = [{ id: `vid_${Date.now()}`, title: profShopName || 'Store Walkthrough', url: up.fullUrl || up.url, createdAt: new Date().toISOString() }, ...profVideos];
+        const vidSrc = up.fullUrl || up.url;
+        const nextVideos = [{ id: `vid_${Date.now()}`, title: profShopName || 'Store Walkthrough', videoUrl: vidSrc, url: vidSrc, createdAt: new Date().toISOString() }, ...profVideos];
         const saveRes = await ApiService.updateSupplierProfile(sid, { videos: nextVideos });
         if (saveRes?.success) {
           setProfVideos(nextVideos);
@@ -608,36 +614,57 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
               const sIdx = Math.max(0, (ord.stores || []).findIndex((st: any) => st.supplierId === currentVendorId || st.storeName === vendorName));
               const slice = ord.stores?.[sIdx] || ord.stores?.[0];
               if (!slice) return null;
-              const draft = offerDrafts[ord.id] || { deliveryCharge: String(slice.deliveryCharge || 0), expiry: slice.offerExpiry || '', unitPriceOverride: '', subNote: '' };
+              const draft = offerDrafts[ord.id] || {
+                deliveryCharge: String(slice.deliveryCharge || 0),
+                expiry: slice.offerExpiry || '',
+                itemPrices: {},
+                subNote: '',
+              };
               const pendingReturns = (slice.returnRequests || []).filter((r: any) => r.status === 'REQUESTED');
 
               return (
-                <View key={ord.id} style={[styles.itemCard, { marginBottom: 10 }]}>
+                <View key={ord.id} style={[styles.itemCard, { marginBottom: 10, backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <Text style={styles.itemName}>#{ord.id.slice(-8)} • {ord.customerName} ({ord.orderType})</Text>
+                    <Text style={[styles.itemName, { color: themeColors.text }]}>#{ord.id.slice(-8)} • {ord.customerName} ({ord.orderType})</Text>
                     <Text style={{ fontSize: 12, fontWeight: '900', color: '#047857' }}>₹{Number(slice.grandTotal || 0).toLocaleString('en-IN')}</Text>
                   </View>
-                  <Text style={{ fontSize: 11.5, color: '#475569' }}>
+                  <Text style={{ fontSize: 11.5, color: themeColors.textSecondary }}>
                     📍 {ord.deliveryAddress} • Offer: {slice.offerStatus} • Dispatch: {slice.dispatchStatus}
                   </Text>
                   {(slice.items || []).map((it: any, idx: number) => (
-                    <Text key={idx} style={{ fontSize: 12, color: '#0F172A', marginTop: 2 }}>
+                    <Text key={idx} style={{ fontSize: 12, color: themeColors.text, marginTop: 2 }}>
                       • {it.name} ({it.qty} {it.unit}) — {it.unitPrice > 0 ? `₹${it.unitPrice}` : 'भाव बाकी'} • Delivered: {it.fulfilledQty || 0}
                     </Text>
                   ))}
 
                   {slice.offerStatus === 'PENDING' && (
                     <View style={[styles.editPriceBox, { marginTop: 8 }]}>
-                      <View style={styles.editPriceRow}>
-                        <Text style={styles.editPriceLabel}>नया यूनिट भाव (₹ पहला आइटम):</Text>
-                        <TextInput
-                          style={styles.editPriceInput}
-                          keyboardType="numeric"
-                          value={draft.unitPriceOverride}
-                          onChangeText={(v) => setOfferDrafts((p) => ({ ...p, [ord.id]: { ...draft, unitPriceOverride: v } }))}
-                          placeholder={String(slice.items?.[0]?.unitPrice || 400)}
-                        />
-                      </View>
+                      {(slice.items || []).map((it: any, idx: number) => {
+                        const itemKey = String(it.materialId || it.id || idx);
+                        const curVal = draft.itemPrices?.[itemKey] ?? '';
+                        return (
+                          <View key={itemKey} style={styles.editPriceRow}>
+                            <Text style={[styles.editPriceLabel, { flex: 1 }]} numberOfLines={1}>
+                              {idx + 1}. {it.name} (₹/{it.unit}):
+                            </Text>
+                            <TextInput
+                              style={styles.editPriceInput}
+                              keyboardType="numeric"
+                              value={curVal}
+                              onChangeText={(v) =>
+                                setOfferDrafts((p) => ({
+                                  ...p,
+                                  [ord.id]: {
+                                    ...draft,
+                                    itemPrices: { ...(draft.itemPrices || {}), [itemKey]: v.replace(/[^0-9.]/g, '') },
+                                  },
+                                }))
+                              }
+                              placeholder={String(it.unitPrice || 400)}
+                            />
+                          </View>
+                        );
+                      })}
                       <View style={styles.editPriceRow}>
                         <Text style={styles.editPriceLabel}>डिलीवरी शुल्क (₹):</Text>
                         <TextInput
@@ -659,21 +686,29 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                       <TouchableOpacity
                         style={styles.saveEditBtn}
                         onPress={async () => {
-                          const firstIt = slice.items?.[0];
-                          const upPrice = Number(draft.unitPriceOverride) || Number(firstIt?.unitPrice) || 400;
+                          const pricedItems = (slice.items || []).map((it: any, idx: number) => {
+                            const itemKey = String(it.materialId || it.id || idx);
+                            const entered = Number(draft.itemPrices?.[itemKey]);
+                            const unitPrice = Number.isFinite(entered) && entered > 0 ? entered : Number(it.unitPrice) || 400;
+                            return {
+                              materialId: it.materialId || it.id,
+                              unitPrice,
+                              substituteNote: draft.subNote,
+                            };
+                          });
                           const r = await ApiService.sendSupplyOffer(ord.id, {
                             storeIndex: sIdx,
                             deliveryCharge: Number(draft.deliveryCharge) || 0,
                             offerExpiry: draft.expiry || new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10),
-                            itemPrices: firstIt ? [{ materialId: firstIt.materialId, unitPrice: upPrice, substituteNote: draft.subNote }] : [],
+                            itemPrices: pricedItems,
                           });
                           if (r?.success) {
                             await loadVendorOrders();
-                            showAppToast('📩 कोटेशन ऑफर भेजा गया', 'ग्राहक को नया रेट मिल गया है।', 'success');
+                            showAppToast('📩 कोटेशन ऑफर भेजा गया', 'ग्राहक को सभी आइटम के नए रेट मिल गए हैं।', 'success');
                           }
                         }}
                       >
-                        <Text style={styles.saveEditText}>📜 ऑफर व मूल्य भेजें</Text>
+                        <Text style={styles.saveEditText}>📜 सभी आइटम का ऑफर भेजें</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -775,6 +810,23 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                 {Boolean(lead.workDescription) && (
                   <Text style={{ fontSize: 11.5, color: themeColors.textMuted, marginTop: 3 }}>{lead.workDescription}</Text>
                 )}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+                  <TouchableOpacity
+                    style={{ backgroundColor: themeColors.goldCta, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, minHeight: 38, justifyContent: 'center' }}
+                    onPress={() => {
+                      const bidId = String(lead.id || lead.customId || '');
+                      if (bidId) {
+                        setChatOrder({ id: bidId, customerName: lead.customerName || 'Customer' });
+                      } else {
+                        setVendorTab('ORDERS');
+                      }
+                    }}
+                  >
+                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#111827' }}>
+                      💬 {tr('कोटेशन / चैट भेजें', 'Send Quote / Chat', 'Quote / Chat Bhejein')}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             ))
           )}
@@ -810,6 +862,41 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
               <TextInput style={styles.textInput} value={profLocality} onChangeText={setProfLocality} placeholder={tr('उदा. कोलार रोड', 'e.g. Kolar Road', 'Locality')} />
             </View>
           </View>
+
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('पिनकोड (6 अंक):', 'PIN Code (6-digit):', 'PIN Code (6-digit):')}</Text>
+          <TextInput
+            style={styles.textInput}
+            keyboardType="numeric"
+            maxLength={6}
+            value={profPinCode}
+            onChangeText={(v) => setProfPinCode(v.replace(/\D/g, '').slice(0, 6))}
+            placeholder="462011"
+          />
+
+          <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('मुख्य स्टोर सामग्री श्रेणी:', 'Primary Store Category:', 'Main Store Category:')}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
+            {activeSupplyCats.map((sCat) => {
+              const active = profCategoryId === sCat.id;
+              return (
+                <TouchableOpacity
+                  key={sCat.id}
+                  onPress={() => setProfCategoryId(sCat.id)}
+                  style={{
+                    paddingHorizontal: 10,
+                    paddingVertical: 6,
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: active ? '#EA580C' : themeColors.cardBorder,
+                    backgroundColor: active ? '#FFF7ED' : themeColors.surfaceAlt,
+                  }}
+                >
+                  <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#C2410C' : themeColors.text }}>
+                    {pickLang(language, sCat.nameHi, sCat.nameEn, sCat.nameEn)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('स्टोर परिचय (Bio):', 'Store Description:', 'Store Bio:')}</Text>
           <TextInput
@@ -1012,7 +1099,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
 
           <Text style={styles.inputLabel}>दुकान सामग्री / रेंटल श्रेणी चुनें:</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-            {SUPPLIER_STORE_CATEGORIES.map((sCat) => {
+            {activeSupplyCats.map((sCat) => {
               const isSelected = newCategory === sCat.id;
               return (
                 <TouchableOpacity
@@ -1026,7 +1113,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                   }}
                 >
                   <Text style={{ fontSize: 11, fontWeight: '700', color: isSelected ? '#FFF' : '#334155' }}>
-                    {sCat.nameHi}
+                    {pickLang(language, sCat.nameHi, sCat.nameEn, sCat.nameEn)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -1034,7 +1121,8 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           </View>
           {(() => {
             const activeSup =
-              SUPPLIER_STORE_CATEGORIES.find((s) => s.id === newCategory) ||
+              activeSupplyCats.find((s) => s.id === newCategory) ||
+              activeSupplyCats[0] ||
               SUPPLIER_STORE_CATEGORIES[0];
             return (
               <Text style={{ fontSize: 10.5, color: '#64748B', marginBottom: 8 }}>

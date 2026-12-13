@@ -19,6 +19,7 @@ import { showAppToast } from '../utils/appAlert';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
 import { useResponsive } from '../hooks/useResponsive';
 import { triggerSetuBuzz } from '../utils/soundHaptics';
+import { useTheme } from '../theme/ThemeContext';
 import {
   playExclusiveAudioUri,
   speakSetuVoice,
@@ -139,7 +140,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const [lengthInput, setLengthInput] = useState('14');
   const [facing] = useState<'East' | 'West' | 'North' | 'South'>('East');
   const [floors, setFloors] = useState(2);
-  const [frontShops, setFrontShops] = useState(1);
+  const [frontShops, setFrontShops] = useState(0);
   const [hasGarden] = useState(true);
   const [hasParking] = useState(true);
   const [roomType, setRoomType] = useState<string>('living_room');
@@ -183,6 +184,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const orbitPitchRef = useRef<number>(0.54);
   const voiceActiveRef = useRef<boolean>(true);
   const activeAudioElRef = useRef<any>(null);
+  const { colors, isDark } = useTheme();
   const narrationSeqRef = useRef<number>(0);
 
   const widthFt = Math.max(6, Math.min(80, Math.round((Number(widthInput) || 12) * (unitMode === 'm' ? 3.28084 : 1))));
@@ -640,7 +642,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       renderer.domElement.style.touchAction = 'none';
       hostEl.appendChild(renderer.domElement);
 
-      // Clean Bright Architectural Studio 3-Point Lighting + Expanded Shadow Frustum
+      // Clean Bright Architectural Studio 3-Point Lighting + Dynamic Shadow Frustum for any plot/BHK size
+      const liveW = Number(fallbackStudioParamsRef.current?.widthFt) || 12;
+      const liveL = Number(fallbackStudioParamsRef.current?.lengthFt) || 14;
+      const dimW = Number(blueprint?.dimensions?.widthFt) || liveW;
+      const dimL = Number(blueprint?.dimensions?.lengthFt) || liveL;
+      const maxSpan = Math.max(dimW, dimL);
+      const shadowBound = Math.max(32, maxSpan * 0.78);
+
       const hemi = new THREE.HemisphereLight(0xffffff, 0x64748b, isNightRef.current ? 0.5 : 1.25);
       scene.add(hemi);
       const sun = new THREE.DirectionalLight(0xfffdf7, isNightRef.current ? 0.45 : 1.85);
@@ -648,12 +657,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       sun.castShadow = true;
       sun.shadow.mapSize.width = 2048;
       sun.shadow.mapSize.height = 2048;
-      sun.shadow.camera.left = -28;
-      sun.shadow.camera.right = 28;
-      sun.shadow.camera.top = 28;
-      sun.shadow.camera.bottom = -28;
+      sun.shadow.camera.left = -shadowBound;
+      sun.shadow.camera.right = shadowBound;
+      sun.shadow.camera.top = shadowBound;
+      sun.shadow.camera.bottom = -shadowBound;
       sun.shadow.camera.near = 1;
-      sun.shadow.camera.far = 95;
+      sun.shadow.camera.far = Math.max(110, maxSpan * 2.6);
       sun.shadow.bias = -0.0004;
       scene.add(sun);
 
@@ -677,7 +686,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       ground.receiveShadow = true;
       scene.add(ground);
 
-      const gridSpan = Math.max(24, Number(blueprint?.dimensions?.widthFt || widthFt) + 10);
+      const gridSpan = Math.max(24, dimW + 10);
       const grid = new THREE.GridHelper(gridSpan, 14, 0xcbd5e1, 0xe2e8f0);
       grid.position.y = -0.01;
       if (grid.material) {
@@ -762,11 +771,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       }
 
       threeStateRef.current = { renderer, scene, camera };
-      const dimW = Number(blueprint?.dimensions?.widthFt) || widthFt;
-      const dimL = Number(blueprint?.dimensions?.lengthFt) || lengthFt;
-      const maxSpan = Math.max(dimW, dimL);
-
       let lastTick = performance.now();
+      let lastUiSyncMs = 0;
       const renderLoop = (now: number) => {
         if (disposed) return;
         const dt = Math.min(0.08, (now - lastTick) / 1000);
@@ -777,11 +783,15 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           timelineRef.current += dt;
           if (timelineRef.current > totalDur) timelineRef.current = 0;
           const tVal = Number(timelineRef.current.toFixed(1));
-          setTimelineSec(tVal);
           const autoStep = getStudioActiveStepAtTime(tVal, totalStepsRef.current);
           if (autoStep !== activeStepRef.current) {
+            lastUiSyncMs = now;
+            setTimelineSec(tVal);
             setActiveStepView(autoStep);
             if (!voiceActiveRef.current) triggerSetuBuzz('chat_quote', { eventId: `3d_webgl_${autoStep}_${Math.floor(Date.now() / 4000)}` });
+          } else if (now - lastUiSyncMs >= 240) {
+            lastUiSyncMs = now;
+            setTimelineSec(tVal);
           }
         }
 
@@ -812,6 +822,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         camera.lookAt(0, 3.6, 0);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
+        const isMultiRoomInterior = /^apartment_/.test(String(blueprint?.detectedSpace || ''));
         const orderedStepNums = Object.keys(stepGroups).map(Number).sort((a, b) => a - b);
         orderedStepNums.forEach((stepNum) => {
           const list = stepGroups[stepNum] || [];
@@ -819,12 +830,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           list.forEach((grp) => {
             const isLockedShell = Boolean(grp.userData.locked || stepNum === 1);
             const itType = String(grp.userData.itemType || '');
-            const isWallOrOpening = /^wall_|^door$|^window$|^shop_shutter$|^column$/.test(itType);
+            const isOuterWallOrOpening = /^wall_|^door$|^window$|^shop_shutter$|^column$/.test(itType);
             const camDot = grp.position.x * camX + grp.position.z * camZ;
             const isRoofCover = (itType === 'roof_slab' || itType === 'ceiling_frame') && grp.userData.targetY >= 7.2 && camY > 5.2;
-            const cutawayHidden =
-              !isPlotView &&
-              ((isWallOrOpening && camDot > 1.5) || isRoofCover);
+            const cutawayHidden = isPlotView
+              ? (isRoofCover && (camY > maxSpan * 0.42 || curStepLimit <= 8))
+              : ((isOuterWallOrOpening && !isMultiRoomInterior && camDot > 1.5) ||
+                 (isOuterWallOrOpening && isMultiRoomInterior && camDot > maxSpan * 2.2) ||
+                 isRoofCover);
             if (cutawayHidden) {
               grp.visible = false;
               return;
@@ -867,7 +880,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       if (resizeObs) resizeObs.disconnect();
       if (renderer) renderer.dispose();
     };
-  }, [visible, blueprint, widthFt, lengthFt]);
+  }, [visible, blueprint]);
 
   // Animated 2D Isometric Architectural Timelapse Canvas (plays smoothly when WebGL is unavailable & powers video export fallback)
   useEffect(() => {
@@ -1168,7 +1181,21 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         try {
           const AC = (window as any).AudioContext || (window as any).webkitAudioContext;
           audioCtx = new AC();
+          if (audioCtx?.state === 'suspended') {
+            await audioCtx.resume().catch(() => {});
+          }
           audioEl = new Audio(ttsAudioUri);
+          await new Promise<void>((resMeta) => {
+            let done = false;
+            const finishMeta = () => {
+              if (!done) {
+                done = true;
+                resMeta();
+              }
+            };
+            audioEl!.onloadedmetadata = finishMeta;
+            setTimeout(finishMeta, 600);
+          });
           const srcNode = audioCtx.createMediaElementSource(audioEl);
           const dest = audioCtx.createMediaStreamDestination();
           srcNode.connect(dest);
@@ -1190,19 +1217,25 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         recorder.onstop = () => resolve(new Blob(chunks, { type: isMp4 ? 'video/mp4' : 'video/webm' }));
       });
 
+      const exportSteps = Math.max(4, totalStepsRef.current || 10);
+      const exportMaxT = Math.max(10, getStudioTotalDurationSec(exportSteps) - 0.5);
+      const audioDurMs = audioEl && Number.isFinite(audioEl.duration) && audioEl.duration > 3 ? Math.round(audioEl.duration * 1000) : 0;
+      const recordMs = Math.min(24000, Math.max(10500, audioDurMs, Math.round(exportMaxT * 650)));
+
       recorder.start(200);
-      const recordMs = 7000;
       const started = performance.now();
+      let lastExportUiMs = -999;
 
       await new Promise<void>((resolve) => {
-        const exportSteps = Math.max(4, totalStepsRef.current || 10);
-        const exportMaxT = Math.max(10, getStudioTotalDurationSec(exportSteps) - 0.5);
         const drawFrame = () => {
           const elapsed = performance.now() - started;
           const p = Math.min(1, elapsed / recordMs);
-          setExportProgressPct(Math.max(5, Math.round(p * 95)));
           timelineRef.current = p * exportMaxT;
-          setTimelineSec(Number((p * exportMaxT).toFixed(1)));
+          if (elapsed - lastExportUiMs >= 220 || p >= 1) {
+            lastExportUiMs = elapsed;
+            setExportProgressPct(Math.max(5, Math.round(p * 95)));
+            setTimelineSec(Number((p * exportMaxT).toFixed(1)));
+          }
 
           ctx.fillStyle = '#0F172A';
           ctx.fillRect(0, 0, 540, 960);
@@ -1280,19 +1313,19 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   };
 
   return (
-    <FullPageOverlay visible={visible} onRequestClose={onClose} zIndex={99990} backgroundColor="#F8FAFC">
-      <View style={styles.root}>
+    <FullPageOverlay visible={visible} onRequestClose={onClose} zIndex={99990} backgroundColor={colors.bg}>
+      <View style={[styles.root, { backgroundColor: colors.bg }]}>
         {/* Top Bar */}
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.cardBorder }]}>
           <View style={styles.headerLeft}>
             <View style={styles.brandIcon}>
               <SetuIcon name="video" size={18} color="#FFFFFF" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle} numberOfLines={1}>
+              <Text style={[styles.headerTitle, { color: colors.text }]} numberOfLines={1}>
                 {pickLang(language, 'SETU AI 3D डिज़ाइन व वीडियो कॉल स्टूडियो', 'SETU Photo & Video Call 3D Studio', 'SETU Photo & Video 3D Studio')}
               </Text>
-              <Text style={styles.headerSub} numberOfLines={1}>
+              <Text style={[styles.headerSub, { color: colors.textMuted }]} numberOfLines={1}>
                 {engineBadge} {photoMatchedFlag ? '• Photo Matched' : ''}
               </Text>
             </View>
@@ -1300,14 +1333,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
           <View style={styles.headerRight}>
             <TouchableOpacity
-              style={styles.headerPillBtn}
+              style={[styles.headerPillBtn, isDark && { backgroundColor: colors.surfaceAlt }]}
               onPress={() => {
                 const next = !voiceActive;
                 setVoiceActive(next);
                 if (!next) stopNarrationAudio();
               }}
             >
-              <SetuIcon name={voiceActive ? 'volume' : 'volume-x'} size={15} color="#0F172A" />
+              <SetuIcon name={voiceActive ? 'volume' : 'volume-x'} size={15} color={colors.text} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.closeBtn} onPress={onClose} accessibilityLabel="Close 3D Studio">
               <SetuIcon name="x" size={18} color="#0F172A" />
@@ -1318,9 +1351,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
           <View style={[styles.studioGrid, isSplitDesktop && styles.studioGridDesktop]}>
             {/* LEFT PANEL: PHOTO UPLOAD, LIVE VIDEO CALL OR QUICK SIZE */}
-            <View style={[styles.controlsPanel, isSplitDesktop && styles.controlsPanelDesktop]}>
+            <View style={[styles.controlsPanel, isSplitDesktop && styles.controlsPanelDesktop, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
               {/* 3 Big Clear Visual Source Tabs */}
-              <View style={styles.sourceTabsRow}>
+              <View style={[styles.sourceTabsRow, { backgroundColor: colors.surfaceAlt }]}>
                 <TouchableOpacity
                   style={[styles.sourceTab, sourceMode === 'photo' && styles.sourceTabActive]}
                   onPress={() => {
@@ -1328,8 +1361,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                     setSourceMode('photo');
                   }}
                 >
-                  <SetuIcon name="camera" size={15} color={sourceMode === 'photo' ? '#FFFFFF' : '#0F172A'} />
-                  <Text style={[styles.sourceTabText, sourceMode === 'photo' && styles.sourceTabTextActive]}>
+                  <SetuIcon name="camera" size={15} color={sourceMode === 'photo' ? '#FFFFFF' : colors.text} />
+                  <Text style={[styles.sourceTabText, { color: colors.textSecondary }, sourceMode === 'photo' && styles.sourceTabTextActive]}>
                     {pickLang(language, 'फोटो से', 'By Photo', 'Photo Se')}
                   </Text>
                 </TouchableOpacity>
@@ -1338,8 +1371,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   style={[styles.sourceTab, sourceMode === 'video_call' && styles.sourceTabActive]}
                   onPress={() => void handleStartLiveVideoCall()}
                 >
-                  <SetuIcon name="video" size={15} color={sourceMode === 'video_call' ? '#FFFFFF' : '#0F172A'} />
-                  <Text style={[styles.sourceTabText, sourceMode === 'video_call' && styles.sourceTabTextActive]}>
+                  <SetuIcon name="video" size={15} color={sourceMode === 'video_call' ? '#FFFFFF' : colors.text} />
+                  <Text style={[styles.sourceTabText, { color: colors.textSecondary }, sourceMode === 'video_call' && styles.sourceTabTextActive]}>
                     {pickLang(language, 'वीडियो कॉल', 'Video Call', 'Video Call')}
                   </Text>
                 </TouchableOpacity>
@@ -1351,8 +1384,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                     setSourceMode('size');
                   }}
                 >
-                  <SetuIcon name="layers" size={15} color={sourceMode === 'size' ? '#FFFFFF' : '#0F172A'} />
-                  <Text style={[styles.sourceTabText, sourceMode === 'size' && styles.sourceTabTextActive]}>
+                  <SetuIcon name="layers" size={15} color={sourceMode === 'size' ? '#FFFFFF' : colors.text} />
+                  <Text style={[styles.sourceTabText, { color: colors.textSecondary }, sourceMode === 'size' && styles.sourceTabTextActive]}>
                     {pickLang(language, 'साइज से', 'By Size', 'Size Se')}
                   </Text>
                 </TouchableOpacity>
@@ -1361,7 +1394,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               {/* SOURCE A: UPLOAD OR TAKE PHOTO */}
               {sourceMode === 'photo' && (
                 <View style={styles.photoBox}>
-                  <Text style={styles.sectionHeading}>
+                  <Text style={[styles.sectionHeading, { color: colors.text }]}>
                     {pickLang(
                       language,
                       '1. अपने कमरे, दुकान या प्लॉट की फोटो दें:',
@@ -1403,8 +1436,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
               {/* SOURCE B: LIVE VIDEO CALL CAMERA STREAM */}
               {sourceMode === 'video_call' && (
-                <View style={styles.videoCallCard}>
-                  <Text style={styles.sectionHeading}>
+                <View style={[styles.videoCallCard, isDark && { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}>
+                  <Text style={[styles.sectionHeading, { color: colors.text }]}>
                     {pickLang(
                       language,
                       'कैमरा उस दीवार, कमरे या दुकान पर दिखाएं जहाँ काम करवाना है:',
@@ -1450,11 +1483,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               {/* SOURCE C: QUICK PRESET SIZES */}
               {sourceMode === 'size' && (
                 <View style={{ marginBottom: 10 }}>
-                  <Text style={styles.sectionHeading}>
+                  <Text style={[styles.sectionHeading, { color: colors.text }]}>
                     {pickLang(language, '1-क्लिक आसान साइज चुनें:', 'Tap Quick Room / Plot Size:', '1-Tap Size Chunein:')}
                   </Text>
                   <View style={styles.presetsGrid}>
                     {[
+                      { label: pickLang(language, '2BHK घर (28×34)', '2BHK House (28×34)', '2BHK Flat (28×34)'), w: '28', l: '34', m: 'room_interior' as const, r: 'apartment_2bhk' },
                       { label: pickLang(language, 'दुकान (10×8 ft)', 'Shop (10×8)', 'Dukaan (10×8)'), w: '10', l: '8', m: 'room_interior' as const, r: 'shop_counter' },
                       { label: pickLang(language, 'किचन (12×10 ft)', 'Kitchen (12×10)', 'Kitchen (12×10)'), w: '12', l: '10', m: 'room_interior' as const, r: 'modular_kitchen' },
                       { label: pickLang(language, 'बेडरूम (12×14 ft)', 'Bedroom (12×14)', 'Bedroom (12×14)'), w: '12', l: '14', m: 'room_interior' as const, r: 'master_bedroom' },
@@ -1462,7 +1496,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                     ].map((pr, i) => (
                       <TouchableOpacity
                         key={i}
-                        style={styles.presetBtn}
+                        style={[styles.presetBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}
                         onPress={() => {
                           setMode(pr.m);
                           setRoomType(pr.r);
@@ -1479,63 +1513,65 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                           });
                         }}
                       >
-                        <Text style={styles.presetBtnText}>{pr.label}</Text>
+                        <Text style={[styles.presetBtnText, { color: colors.text }]}>{pr.label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
 
                   <View style={[styles.rowGap, { marginTop: 8, alignItems: 'flex-end' }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>Width ({unitMode})</Text>
+                      <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Width ({unitMode})</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
+                        placeholderTextColor={colors.textMuted}
                         keyboardType="numeric"
                         value={widthInput}
                         onChangeText={(v) => setWidthInput(v.replace(/[^0-9.]/g, ''))}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.fieldLabel}>Length ({unitMode})</Text>
+                      <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>Length ({unitMode})</Text>
                       <TextInput
-                        style={styles.input}
+                        style={[styles.input, { backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
+                        placeholderTextColor={colors.textMuted}
                         keyboardType="numeric"
                         value={lengthInput}
                         onChangeText={(v) => setLengthInput(v.replace(/[^0-9.]/g, ''))}
                       />
                     </View>
                     <TouchableOpacity
-                      style={[styles.presetBtn, { paddingVertical: 10, paddingHorizontal: 10, marginBottom: 1 }]}
+                      style={[styles.presetBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder, paddingVertical: 10, paddingHorizontal: 10, marginBottom: 1 }]}
                       onPress={() => setUnitMode((u) => (u === 'ft' ? 'm' : 'ft'))}
                     >
-                      <Text style={styles.presetBtnText}>{unitMode === 'ft' ? 'ft ⇄ m' : 'm ⇄ ft'}</Text>
+                      <Text style={[styles.presetBtnText, { color: colors.text }]}>{unitMode === 'ft' ? 'ft ⇄ m' : 'm ⇄ ft'}</Text>
                     </TouchableOpacity>
                   </View>
                   {mode === 'plot_to_home' && (
                     <View style={[styles.rowGap, { marginTop: 6 }]}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.fieldLabel}>{pickLang(language, 'मंजिल', 'Floors', 'Floors')}</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{pickLang(language, 'मंजिल', 'Floors', 'Floors')}</Text>
                         <View style={styles.rowGap}>
                           {[1, 2, 3].map((f) => (
                             <TouchableOpacity
                               key={f}
-                              style={[styles.numChip, floors === f && styles.numChipActive]}
+                              style={[styles.numChip, { backgroundColor: colors.surfaceAlt }, floors === f && styles.numChipActive]}
                               onPress={() => setFloors(f)}
                             >
-                              <Text style={[styles.numChipText, floors === f && { color: '#FFF' }]}>{f}</Text>
+                              <Text style={[styles.numChipText, { color: colors.textSecondary }, floors === f && { color: '#FFF' }]}>{f}</Text>
                             </TouchableOpacity>
                           ))}
                         </View>
                       </View>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.fieldLabel}>{pickLang(language, 'दुकानें', 'Shops', 'Shops')}</Text>
+                        <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>{pickLang(language, 'दुकानें', 'Shops', 'Shops')}</Text>
                         <View style={styles.rowGap}>
                           {[0, 1, 2].map((s) => (
                             <TouchableOpacity
                               key={s}
-                              style={[styles.numChip, frontShops === s && styles.numChipActive]}
+                              style={[styles.numChip, { backgroundColor: colors.surfaceAlt }, frontShops === s && styles.numChipActive]}
                               onPress={() => setFrontShops(s)}
                             >
-                              <Text style={[styles.numChipText, frontShops === s && { color: '#FFF' }]}>{s}</Text>
+                              <Text style={[styles.numChipText, { color: colors.textSecondary }, frontShops === s && { color: '#FFF' }]}>{s}</Text>
                             </TouchableOpacity>
                           ))}
                         </View>
@@ -1546,7 +1582,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               )}
 
               {/* Simple What Do You Want Built? (Voice / 1-Tap Chips / Input) */}
-              <Text style={styles.sectionHeading}>
+              <Text style={[styles.sectionHeading, { color: colors.text }]}>
                 {pickLang(
                   language,
                   '2. यहाँ क्या बनवाना है? (बोलें या लिखें):',
@@ -1556,7 +1592,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               </Text>
               <View style={styles.goalRow}>
                 <TextInput
-                  style={[styles.input, { flex: 1 }]}
+                  style={[styles.input, { flex: 1, backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
+                  placeholderTextColor={colors.textMuted}
                   placeholder={pickLang(
                     language,
                     'जैसे: यहाँ मॉड्यूलर किचन या अलमारी बनानी है...',
@@ -1576,6 +1613,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
               <View style={styles.quickGoalChips}>
                 {[
+                  { label: pickLang(language, '2BHK घर डिज़ाइन', '2BHK Home', '2BHK House'), q: 'Build modern 2BHK house with 2 bedrooms, bathroom, living hall and modular kitchen' },
                   { label: pickLang(language, 'अलमारी बनाएं', 'Wardrobe', 'Almirah Banao'), q: 'Build modern 3-door sliding wardrobe with warm lights' },
                   { label: pickLang(language, 'मॉड्यूलर किचन', 'Kitchen', 'Modular Kitchen'), q: 'Build modular kitchen with granite counter and upper cabinets' },
                   { label: pickLang(language, 'दुकान रैक/काउंटर', 'Shop Counter', 'Dukaan Counter'), q: 'Modern shop counter with bright LED glass display racks' },
@@ -1583,28 +1621,28 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 ].map((ch, idx) => (
                   <TouchableOpacity
                     key={idx}
-                    style={styles.goalChip}
+                    style={[styles.goalChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}
                     onPress={() => {
                       setUserGoalText(ch.q);
                       void generateForCurrentInputs({ promptOverride: ch.q, autoPlay: true });
                     }}
                   >
-                    <Text style={styles.goalChipText}>{ch.label}</Text>
+                    <Text style={[styles.goalChipText, { color: colors.text }]}>{ch.label}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
               <TouchableOpacity
-                style={styles.generateBtn}
+                style={[styles.generateBtn, { backgroundColor: colors.goldCta }]}
                 onPress={() => void generateForCurrentInputs({ autoPlay: true })}
                 disabled={isGenerating}
               >
                 {isGenerating ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <ActivityIndicator size="small" color={colors.goldCtaText} />
                 ) : (
                   <View style={styles.btnRow}>
-                    <SetuIcon name="sparkles" size={16} color="#FFFFFF" />
-                    <Text style={styles.generateBtnText}>
+                    <SetuIcon name="sparkles" size={16} color={colors.goldCtaText} />
+                    <Text style={[styles.generateBtnText, { color: colors.goldCtaText }]}>
                       {sitePhotoUri
                         ? pickLang(language, 'मेरी फोटो से Step-by-Step 3D बनाएं', 'Build 3D from My Photo', 'Meri Photo Se 3D Banao')
                         : pickLang(language, 'Step-by-Step 3D मॉडल बनाएं', 'Generate Step-by-Step 3D', 'Step-by-Step 3D Banao')}
@@ -1625,17 +1663,17 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               ) : null}
 
               {/* Clean Header & Live Cost Strip ABOVE Canvas (zero overlap with 3D model) */}
-              <View style={styles.hudBarAboveCanvas}>
+              <View style={[styles.hudBarAboveCanvas, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
                 <View style={styles.hudBarLeft}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Text style={styles.hudBarTitle}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
+                    <Text style={[styles.hudBarTitle, { color: colors.text }]}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
                     <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
                       <Text style={{ fontSize: 10, fontWeight: '900', color: '#FFFFFF' }}>
                         {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
                       </Text>
                     </View>
                   </View>
-                  <Text style={styles.hudBarSub} numberOfLines={2}>
+                  <Text style={[styles.hudBarSub, { color: colors.textMuted }]} numberOfLines={2}>
                     {blueprint?.spaceCalculation
                       ? pickLang(
                           language,
@@ -1731,7 +1769,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
               </View>
 
               {/* Adaptive Step 1 -> N Interactive Step Pills */}
-              <View style={styles.stepperCard}>
+              <View style={[styles.stepperCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
                 <View style={styles.stepperHeader}>
                   <TouchableOpacity
                     style={[styles.playPauseBtn, isPlaying && { backgroundColor: '#EA580C' }]}
@@ -1775,9 +1813,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                 </View>
 
                 {activeStepObj ? (
-                  <View style={styles.stepDetailBox}>
+                  <View style={[styles.stepDetailBox, isDark && { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <Text style={styles.stepDetailTitle}>{activeStepObj.title}</Text>
+                      <Text style={[styles.stepDetailTitle, isDark && { color: colors.text }]}>{activeStepObj.title}</Text>
                       <TouchableOpacity
                         style={styles.speakStepBtn}
                         onPress={() => void playNarrationForScript(activeStepObj.voiceLine || activeStepObj.instruction)}
@@ -1786,7 +1824,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         <Text style={styles.speakStepText}>{pickLang(language, 'सुनें', 'Listen', 'Sunein')}</Text>
                       </TouchableOpacity>
                     </View>
-                    <Text style={styles.stepDetailDesc}>{activeStepObj.instruction}</Text>
+                    <Text style={[styles.stepDetailDesc, isDark && { color: colors.textSecondary }]}>{activeStepObj.instruction}</Text>
                     {activeStepObj.materials ? (
                       <Text style={styles.stepMaterials}>
                         {pickLang(language, 'सामान:', 'Materials:', 'Saaman:')} {activeStepObj.materials}
@@ -1843,16 +1881,16 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
               {/* Simple 3 Budget Cards */}
               {Array.isArray(blueprint?.boqTiers) && (
-                <View style={styles.tiersWrap}>
-                  <Text style={styles.sectionHeading}>
+                <View style={[styles.tiersWrap, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
+                  <Text style={[styles.sectionHeading, { color: colors.text }]}>
                     {pickLang(language, 'अनुमानित बजट विकल्प:', 'Estimated Budget Options:', 'Budget Options:')}
                   </Text>
                   <View style={styles.tiersRow}>
                     {blueprint.boqTiers.map((tier: any, idx: number) => (
-                      <View key={tier.id} style={[styles.tierCard, idx === 1 && styles.tierCardHighlight]}>
-                        <Text style={styles.tierLabel}>{tier.label}</Text>
-                        <Text style={styles.tierPrice}>{formatInrCompact(tier.totalCost)}</Text>
-                        <Text style={styles.tierSpec} numberOfLines={2}>
+                      <View key={tier.id} style={[styles.tierCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }, idx === 1 && styles.tierCardHighlight, idx === 1 && isDark && { backgroundColor: '#2A1D12' }]}>
+                        <Text style={[styles.tierLabel, { color: colors.textMuted }]}>{tier.label}</Text>
+                        <Text style={[styles.tierPrice, { color: colors.text }]}>{formatInrCompact(tier.totalCost)}</Text>
+                        <Text style={[styles.tierSpec, { color: colors.textMuted }]} numberOfLines={2}>
                           {(tier.highlights || []).slice(0, 2).join(' • ')}
                         </Text>
                       </View>

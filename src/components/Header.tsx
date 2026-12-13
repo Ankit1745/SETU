@@ -151,8 +151,8 @@ export const Header: React.FC<HeaderProps> = ({
             </View>
           )}
 
-          <View style={[styles.actionsRight, isTightMobile && { gap: 6 }]}>
-            {isTabletOrDesktop && onSelectLanguage && (
+          <View style={[styles.actionsRight, isTightMobile && { gap: 4 }]}>
+            {onSelectLanguage && (
               <View
                 style={{
                   flexDirection: 'row',
@@ -162,7 +162,7 @@ export const Header: React.FC<HeaderProps> = ({
                   borderColor: colors.cardBorder,
                   backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
                   padding: 2,
-                  gap: 2,
+                  gap: isCompactPhone ? 1 : 2,
                 }}
               >
                 {([
@@ -177,7 +177,7 @@ export const Header: React.FC<HeaderProps> = ({
                       onPress={() => onSelectLanguage(opt.id)}
                       activeOpacity={0.85}
                       style={{
-                        paddingHorizontal: 7,
+                        paddingHorizontal: isCompactPhone ? 5 : 7,
                         paddingVertical: 4,
                         borderRadius: 8,
                         backgroundColor: active ? '#EA580C' : 'transparent',
@@ -185,7 +185,7 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <Text
                         style={{
-                          fontSize: 11,
+                          fontSize: isCompactPhone ? 10 : 11,
                           fontWeight: '800',
                           color: active ? '#FFFFFF' : colors.textSecondary,
                         }}

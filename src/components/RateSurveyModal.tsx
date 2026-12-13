@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { INDIAN_RATES_SURVEY } from '../data/indianRatesSurvey';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 import { FullPageOverlay } from './FullPageOverlay';
@@ -26,6 +27,7 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
   selectedTradeId = 'mason',
   language = 'hi',
 }) => {
+  const { colors: themeColors } = useTheme();
   const [userPickedTrade, setUserPickedTrade] = useState<string | null>(null);
   const activeTrade = userPickedTrade || selectedTradeId || 'mason';
   const tradeData = INDIAN_RATES_SURVEY.find((t) => t.tradeId === activeTrade) || INDIAN_RATES_SURVEY[0];
@@ -43,37 +45,41 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
   }, [visible, onClose]);
 
   return (
-    <FullPageOverlay visible={visible} onRequestClose={onClose} zIndex={9050} backgroundColor="#F8FAFC">
-      <View style={styles.container}>
-        <View style={styles.header}>
+    <FullPageOverlay visible={visible} onRequestClose={onClose} zIndex={9050} backgroundColor={themeColors.bg}>
+      <View style={[styles.container, { backgroundColor: themeColors.bg }]}>
+        <View style={[styles.header, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder }]}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, paddingRight: 8 }}>
-            <View style={styles.iconCircle}>
-              <SetuIcon name="trending-up" size={18} color="#FFFFFF" />
+            <View style={[styles.iconCircle, { backgroundColor: themeColors.goldCta }]}>
+              <SetuIcon name="trending-up" size={18} color="#111827" />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.headerTitle} numberOfLines={1}>
+              <Text style={[styles.headerTitle, { color: themeColors.text }]} numberOfLines={1}>
                 {pickLang(language, 'ऑल-इंडिया फेयर रेट सर्वे (Rate Index)', 'All-India Fair Rate Index', 'All-India Fair Rate Index')}
               </Text>
-              <Text style={styles.headerSub} numberOfLines={1}>
+              <Text style={[styles.headerSub, { color: themeColors.textMuted }]} numberOfLines={1}>
                 {pickLang(language, 'भारतीय राज्यों के अनुसार मानक ठेका व दिहाड़ी दरें', 'Verified city & regional labor and turnkey benchmarks', 'City ke hisaab se verified dihadi aur theka rates')}
               </Text>
             </View>
           </View>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <SetuIcon name="x" size={20} color="#0F172A" />
+            <SetuIcon name="x" size={20} color={themeColors.text} />
           </TouchableOpacity>
         </View>
 
-        <View style={styles.tradeTabsWrapper}>
+        <View style={[styles.tradeTabsWrapper, { backgroundColor: themeColors.surfaceAlt, borderBottomColor: themeColors.cardBorder }]}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tradeTabs}>
             {INDIAN_RATES_SURVEY.map((item) => (
               <TouchableOpacity
                 key={item.tradeId}
-                style={[styles.tradeTab, activeTrade === item.tradeId && styles.tradeTabActive]}
+                style={[
+                  styles.tradeTab,
+                  { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
+                  activeTrade === item.tradeId && [styles.tradeTabActive, { backgroundColor: themeColors.goldCta, borderColor: themeColors.goldCta }],
+                ]}
                 onPress={() => setUserPickedTrade(item.tradeId)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.tradeTabText, activeTrade === item.tradeId && styles.tradeTabTextActive]}>
+                <Text style={[styles.tradeTabText, { color: themeColors.text }, activeTrade === item.tradeId && styles.tradeTabTextActive]}>
                   {pickLang(language, item.tradeNameHindi.split(' ')[0], item.tradeNameEng, item.tradeNameEng)}
                 </Text>
               </TouchableOpacity>
@@ -202,7 +208,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EAB308',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -238,8 +244,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   tradeTabActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: '#EAB308',
+    borderColor: '#EAB308',
   },
   tradeTabText: {
     fontSize: 11,
@@ -247,7 +253,8 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   tradeTabTextActive: {
-    color: '#FFFFFF',
+    color: '#111827',
+    fontWeight: '900',
   },
   body: {
     flex: 1,
@@ -264,7 +271,7 @@ const styles = StyleSheet.create({
   tradeName: {
     fontSize: 16,
     fontWeight: '900',
-    color: COLORS.primary,
+    color: '#0F172A',
   },
   tradeSub: {
     fontSize: 11,
@@ -288,7 +295,7 @@ const styles = StyleSheet.create({
   unitChipText: {
     fontSize: 10,
     fontWeight: '600',
-    color: COLORS.primary,
+    color: '#1E293B',
   },
   sectionHeader: {
     fontSize: 13,

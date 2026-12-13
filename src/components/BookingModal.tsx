@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TextInput,
   ScrollView,
@@ -14,6 +13,7 @@ import {
 import { MaterialIcons, Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { Language } from '../i18n/translations';
 import { ApiService } from '../services/api';
 import { pickImageFromGallery } from '../utils/mediaPicker';
@@ -127,8 +127,9 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const [scheduledWindow, setScheduledWindow] = useState<string>('09:00 AM - 12:00 PM');
   const [utrRef, setUtrRef] = useState<string>('');
   const [useRewardCoins, setUseRewardCoins] = useState<boolean>(false);
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
-  const { isDialog, overlayStyle, containerStyle } = getModalStyles({
+  const { containerStyle } = getModalStyles({
     maxWidth: 680,
     fixedHeight: true,
     mobileHeight: '100%',
@@ -136,7 +137,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     fullScreenOnMobile: true,
   });
 
-  // FE-03: Reset booking mode, rate fields & first time slot whenever switching between different pros/categories
+  // FE-03: Reset booking mode, rate fields & payment/slot state whenever switching between different pros/categories
   useEffect(() => {
     if (!contractor || !tradeProfile) return;
     const t = setTimeout(() => {
@@ -168,14 +169,23 @@ export const BookingModal: React.FC<BookingModalProps> = ({
       setSubValues(nextDefaults);
       setDaysCount('1');
       setThekaUnits(nextModeObj?.defaultUnits && nextModeObj.defaultUnits !== 150 ? String(nextModeObj.defaultUnits) : '1');
+      setIncludeHelper(false);
       setIncludeMaterialsCombo(initialIncludeMaterials);
+      setHasPriorityVisitPass(false);
+      setPaymentMethod('CASH');
+      setUtrRef('');
+      setUseRewardCoins(false);
+      setCustomWorkAddress(null);
+      setAttachedMedia([]);
+      setDescription(initialDescription);
+      setScheduledDate('आज / तत्काल');
       setScheduledWindow('09:00 AM - 12:00 PM');
     }, 0);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractor?.id, contractor?.category, visible]);
 
-  if (!contractor || !tradeProfile) return null;
+  if (!visible || !contractor || !tradeProfile) return null;
 
   const activeMode =
     tradeProfile.rateModes.find((m) => m.id === selectedModeId) || tradeProfile.rateModes[0];
@@ -353,6 +363,16 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
 
     if (!isQuoteInquiryMode) {
+      if (!activeMode.isDailyLike && !subFieldsOwnQuantity) {
+        const parsedQty = Number(thekaUnits);
+        if (!thekaUnits.trim() || !Number.isFinite(parsedQty) || parsedQty <= 0) {
+          showAppAlert(
+            isHindi ? 'अमान्य मात्रा (*)' : 'Invalid Quantity (*)',
+            isHindi ? `कृपया "${activeMode.unitHi}" के लिए मान्य संख्या (> 0) दर्ज करें।` : `Enter a positive quantity (${activeMode.unitEn}).`
+          );
+          return;
+        }
+      }
       for (const f of visibleSubFields) {
         if (!f.mandatory) continue;
         const val = (subValues[f.id] || '').trim();
@@ -413,6 +433,21 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
     const isTurnkeyOrQuoteReq = Boolean(isQuoteInquiryMode || contractor.category === 'project_contract' || bookingMode === 'भाव_पूछें');
 
+    if (
+      !isTurnkeyOrQuoteReq &&
+      paymentMethod === 'ONLINE_ESCROW' &&
+      escrowAdvanceToken > 0 &&
+      !/^[A-Za-z0-9]{6,24}$/.test(utrRef.trim())
+    ) {
+      showAppAlert(
+        isHindi ? 'UTR / ट्रांजैक्शन नंबर आवश्यक (*)' : 'Valid UPI UTR Required (*)',
+        isHindi
+          ? 'ऑनलाइन एस्क्रो टोकन सत्यापन हेतु कृपया कम से कम 6 अक्षरों/अंकों का वैध UPI UTR रेफरेंस नंबर दर्ज करें।'
+          : 'Please enter a valid 6+ character UPI UTR/transaction reference after scanning QR.'
+      );
+      return;
+    }
+
     const coinDiscount = useRewardCoins && grandTotal >= 500 ? Math.min(100, Math.round(grandTotal * 0.05)) : 0;
 
     onConfirmBooking({
@@ -455,19 +490,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType={isDialog ? 'fade' : 'slide'} transparent={true} onRequestClose={onClose}>
-      <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={680}>
-        <View style={[styles.container, containerStyle, { backgroundColor: '#FFFFFF', width: '100%' }]}>
+    <PortalDialogBackdrop visible={visible} onClose={onClose} maxWidth={680}>
+        <View style={[styles.container, containerStyle, { backgroundColor: themeColors.surface, width: '100%' }]}>
           {/* Header */}
-          <View style={styles.header}>
+          <View style={[styles.header, { borderBottomColor: themeColors.cardBorder }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={styles.title}>
+              <Text style={[styles.title, { color: themeColors.text }]}>
                 {isHindi ? 'पारदर्शी बुकिंग & एस्क्रो गारंटी' : 'Transparent Booking & Escrow'}
               </Text>
-              <Text style={styles.subtitle} numberOfLines={1}>{contractor.name} • {contractor.specialtyHindi}</Text>
+              <Text style={[styles.subtitle, { color: themeColors.textMuted }]} numberOfLines={1}>{contractor.name} • {contractor.specialtyHindi}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <MaterialIcons name="close" size={24} color={COLORS.textPrimary} />
+              <MaterialIcons name="close" size={24} color={themeColors.text} />
             </TouchableOpacity>
           </View>
 
@@ -1306,11 +1340,19 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
             {/* Confirm & Book */}
             <TouchableOpacity
-              style={[styles.submitBtn, (paymentMethod === 'CASH' || isQuoteInquiryMode || contractor.category === 'project_contract') && styles.submitBtnCash]}
+              style={[
+                styles.submitBtn,
+                { backgroundColor: paymentMethod === 'CASH' && !isQuoteInquiryMode && contractor.category !== 'project_contract' ? '#16A34A' : themeColors.goldCta, minHeight: 48 },
+              ]}
               onPress={handleBookingSubmit}
               activeOpacity={0.85}
             >
-              <Text style={styles.submitBtnText}>
+              <Text
+                style={[
+                  styles.submitBtnText,
+                  { color: paymentMethod === 'CASH' && !isQuoteInquiryMode && contractor.category !== 'project_contract' ? '#FFFFFF' : '#111827', fontWeight: '900' },
+                ]}
+              >
                 {isQuoteInquiryMode || contractor.category === 'project_contract'
                   ? (isHindi ? '📩 कोटेशन अनुरोध भेजें (पुष्टि नहीं) ➔' : 'Send Quotation Request (Unconfirmed) ➔')
                   : paymentMethod === 'CASH'
@@ -1322,8 +1364,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             <View style={{ height: 35 }} />
           </ScrollView>
         </View>
-      </PortalDialogBackdrop>
-    </Modal>
+    </PortalDialogBackdrop>
   );
 };
 
@@ -1800,24 +1841,19 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   submitBtn: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: '#EAB308',
     paddingVertical: 14,
     borderRadius: 10,
     alignItems: 'center',
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.2,
-    shadowRadius: 5,
     elevation: 3,
   },
   submitBtnCash: {
     backgroundColor: '#16A34A',
-    shadowColor: '#16A34A',
   },
   submitBtnText: {
-    color: '#FFFFFF',
+    color: '#111827',
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '900',
   },
   // Dual payment options styles
   paymentOptionsContainer: {

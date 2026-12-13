@@ -9,6 +9,14 @@ import {
   Pressable,
   ScrollView,
 } from 'react-native';
+import { SetuIcon, SetuIconName } from './SetuIcon';
+import {
+  AlertButton,
+  AlertTone,
+  AppAlertPayload,
+  AppToastPayload,
+  subscribeAppAlerts,
+} from '../utils/appAlert';
 
 function renderWebOverlayNode(node: React.ReactNode): React.ReactNode {
   if (Platform.OS === 'web' && typeof document !== 'undefined' && document.body) {
@@ -22,14 +30,6 @@ function renderWebOverlayNode(node: React.ReactNode): React.ReactNode {
   }
   return node;
 }
-import { SetuIcon, SetuIconName } from './SetuIcon';
-import {
-  AlertButton,
-  AlertTone,
-  AppAlertPayload,
-  AppToastPayload,
-  subscribeAppAlerts,
-} from '../utils/appAlert';
 
 const TONE_THEME: Record<
   AlertTone,
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     alignItems: 'center',
-    zIndex: 99999,
+    zIndex: 110000,
   },
   toastCard: {
     width: '100%',

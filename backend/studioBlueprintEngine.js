@@ -5,11 +5,43 @@ const supplyCatalog = require('../shared/indiaSupplyCatalog.json');
 const CITY_LOOKUP = [
   { rx: /\b(?:bhopal|भोपाल)\b/i, city: 'भोपाल', en: 'Bhopal' },
   { rx: /\b(?:indore|इंदौर)\b/i, city: 'इंदौर', en: 'Indore' },
+  { rx: /\b(?:jabalpur|जबलपुर)\b/i, city: 'जबलपुर', en: 'Jabalpur' },
+  { rx: /\b(?:gwalior|ग्वालियर)\b/i, city: 'ग्वालियर', en: 'Gwalior' },
+  { rx: /\b(?:ujjain|उज्जैन)\b/i, city: 'उज्जैन', en: 'Ujjain' },
+  { rx: /\b(?:rewa|रीवा)\b/i, city: 'रीवा', en: 'Rewa' },
+  { rx: /\b(?:satna|सतना)\b/i, city: 'सतना', en: 'Satna' },
+  { rx: /\b(?:sagar|सागर)\b/i, city: 'सागर', en: 'Sagar' },
   { rx: /\b(?:jaipur|जयपुर)\b/i, city: 'जयपुर', en: 'Jaipur' },
+  { rx: /\b(?:jodhpur|जोधपुर)\b/i, city: 'जोधपुर', en: 'Jodhpur' },
+  { rx: /\b(?:udaipur|उदयपुर)\b/i, city: 'उदयपुर', en: 'Udaipur' },
+  { rx: /\b(?:kota|कोटा)\b/i, city: 'कोटा', en: 'Kota' },
   { rx: /\b(?:lucknow|लखनऊ)\b/i, city: 'लखनऊ', en: 'Lucknow' },
-  { rx: /\b(?:delhi|ncr|दिल्ली)\b/i, city: 'दिल्ली', en: 'Delhi' },
-  { rx: /\b(?:mumbai|मुंबई)\b/i, city: 'मुंबई', en: 'Mumbai' },
+  { rx: /\b(?:kanpur|कानपुर)\b/i, city: 'कानपुर', en: 'Kanpur' },
+  { rx: /\b(?:varanasi|banaras|बनारस|वाराणसी)\b/i, city: 'वाराणसी', en: 'Varanasi' },
+  { rx: /\b(?:prayagraj|allahabad|प्रयागराज)\b/i, city: 'प्रयागराज', en: 'Prayagraj' },
+  { rx: /\b(?:agra|आगरा)\b/i, city: 'आगरा', en: 'Agra' },
+  { rx: /\b(?:noida|नोएडा)\b/i, city: 'नोएडा', en: 'Noida' },
+  { rx: /\b(?:ghaziabad|गाजियाबाद)\b/i, city: 'गाजियाबाद', en: 'Ghaziabad' },
+  { rx: /\b(?:gurugram|gurgaon|गुरुग्राम|गुड़गांव)\b/i, city: 'गुरुग्राम', en: 'Gurugram' },
+  { rx: /\b(?:faridabad|फरीदाबाद)\b/i, city: 'फरीदाबाद', en: 'Faridabad' },
+  { rx: /\b(?:delhi|new delhi|ncr|दिल्ली)\b/i, city: 'दिल्ली', en: 'Delhi' },
+  { rx: /\b(?:mumbai|bombay|मुंबई)\b/i, city: 'मुंबई', en: 'Mumbai' },
+  { rx: /\b(?:navi mumbai|नवी मुंबई)\b/i, city: 'नवी मुंबई', en: 'Navi Mumbai' },
+  { rx: /\b(?:thane|ठाणे)\b/i, city: 'ठाणे', en: 'Thane' },
   { rx: /\b(?:pune|पुणे)\b/i, city: 'पुणे', en: 'Pune' },
+  { rx: /\b(?:nagpur|नागपुर)\b/i, city: 'नागपुर', en: 'Nagpur' },
+  { rx: /\b(?:nashik|नासिक)\b/i, city: 'नासिक', en: 'Nashik' },
+  { rx: /\b(?:ahmedabad|अहमदाबाद)\b/i, city: 'अहमदाबाद', en: 'Ahmedabad' },
+  { rx: /\b(?:surat|सूरत)\b/i, city: 'सूरत', en: 'Surat' },
+  { rx: /\b(?:vadodara|baroda|वडोदरा)\b/i, city: 'वडोदरा', en: 'Vadodara' },
+  { rx: /\b(?:patna|पटना)\b/i, city: 'पटना', en: 'Patna' },
+  { rx: /\b(?:ranchi|रांची)\b/i, city: 'रांची', en: 'Ranchi' },
+  { rx: /\b(?:raipur|रायपुर)\b/i, city: 'रायपुर', en: 'Raipur' },
+  { rx: /\b(?:chandigarh|चंडीगढ़)\b/i, city: 'चंडीगढ़', en: 'Chandigarh' },
+  { rx: /\b(?:bengaluru|bangalore|बेंगलुरु)\b/i, city: 'बेंगलुरु', en: 'Bengaluru' },
+  { rx: /\b(?:hyderabad|हैदराबाद)\b/i, city: 'हैदराबाद', en: 'Hyderabad' },
+  { rx: /\b(?:chennai|चेन्नई)\b/i, city: 'चेन्नई', en: 'Chennai' },
+  { rx: /\b(?:kolkata|कलकत्ता|कोलकाता)\b/i, city: 'कोलकाता', en: 'Kolkata' },
 ];
 
 const LOCALITY_LOOKUP = [
@@ -17,58 +49,98 @@ const LOCALITY_LOOKUP = [
   { rx: /mp\s*nagar|एमपी\s*नगर/i, hi: 'एमपी नगर', en: 'MP Nagar' },
   { rx: /arera|अरेरा/i, hi: 'अरेरा कॉलोनी', en: 'Arera Colony' },
   { rx: /shahpura|शाहपुरा/i, hi: 'शाहपुरा', en: 'Shahpura' },
-  { rx: /hoshangabad|होशंगाबाद/i, hi: 'होशंगाबाद रोड', en: 'Hoshangabad Road' },
+  { rx: /hoshangabad|narmadapuram|होशंगाबाद/i, hi: 'होशंगाबाद रोड', en: 'Hoshangabad Road' },
   { rx: /govindpura|गोविंदपुरा/i, hi: 'गोविंदपुरा', en: 'Govindpura' },
   { rx: /ayodhya|अयोध्या/i, hi: 'अयोध्या बायपास', en: 'Ayodhya Bypass' },
   { rx: /vijay\s*nagar|विजय\s*नगर/i, hi: 'विजय नगर', en: 'Vijay Nagar' },
+  { rx: /bairagarh|sant\s*hirdaram|बैरागढ़/i, hi: 'बैरागढ़', en: 'Bairagarh' },
+  { rx: /habibganj|rani\s*kamalapati|हबीबगंज/i, hi: 'हबीबगंज', en: 'Habibganj' },
+  { rx: /misrod|मिसरोद/i, hi: 'मिसरोद', en: 'Misrod' },
+  { rx: /saket|साकेत/i, hi: 'साकेत नगर', en: 'Saket Nagar' },
 ];
+
+const SKILL_STOPWORDS = new Set([
+  'work', 'repair', 'home', 'service', 'services', 'care', 'other', 'new', 'custom',
+  'maker', 'artist', 'designer', 'contractor', 'specialist', 'technician', 'helper',
+  'team', 'staff', 'full', 'house', 'saal', 'years', 'year', 'rate', 'rupay', 'rupees',
+  'bhopal', 'indore', 'delhi', 'mumbai', 'pune', 'jaipur', 'lucknow', 'india', 'karigar',
+  'kam', 'kaam', 'karta', 'hoon', 'hu', 'hai', 'mera', 'naam', 'mobile', 'number',
+]);
 
 const KEYWORD_TO_SKILL_ID = [
-  { rx: /plumb|nal|pipe|bathroom|प्लंबर|नल|पाइप|टॉयलेट/i, subId: 'plumber', mainId: 'construction_home' },
-  { rx: /carpent|furniture|badhai|wardrobe|door|बढ़ई|फर्नीचर|अलमारी|दरवाजा/i, subId: 'carpenter', mainId: 'construction_home' },
-  { rx: /electr|wiring|switch|bijli|मसीबी|वायरिंग|बिजली|इलेक्ट्रीशियन/i, subId: 'electrician', mainId: 'construction_home' },
-  { rx: /paint|putty|polish|पेंट|पुट्टी|पॉलिश/i, subId: 'painter', mainId: 'construction_home' },
-  { rx: /tile|marble|granite|floor|टाइल|मार्बल|फ्लोरिंग/i, subId: 'tiling_marble', mainId: 'construction_home' },
-  { rx: /mason|rajmistri|chinai|plaster|मिस्त्री|राजमिस्त्री|चिनाई/i, subId: 'rajmistri', mainId: 'construction_home' },
-  { rx: /\bac\b|cooling|fridge|repair|एसी|मरम्मत/i, subId: 'ac_tech', mainId: 'repair_appliances' },
-  { rx: /waterproof|seepage|सीपेज|वॉटरप्रूफिंग/i, subId: 'waterproofing', mainId: 'construction_home' },
-  { rx: /weld|grill|gate|fabrication|वेल्डिंग|ग्रिल|गेट/i, subId: 'welding_fab', mainId: 'construction_home' },
-  { rx: /ceiling|pop|gypsum|सीलिंग|पीओपी/i, subId: 'false_ceiling', mainId: 'construction_home' },
-  { rx: /solar|सोलर/i, subId: 'solar_installer', mainId: 'construction_home' },
-  { rx: /cctv|camera|network|कैमरा/i, subId: 'cctv_security', mainId: 'it_digital' },
-  { rx: /tent|event|wedding|cater|टेंट|शादी|इवेंट/i, subId: 'wedding_tent', mainId: 'events_hospitality' },
+  { rx: /plumb|nal|pipe|tap|bathroom|sanitary|प्लंबर|नल|पाइप|टॉयलेट/i, subId: 'rep_plumber', newSubId: 'const_plumbing_new', mainId: 'repair' },
+  { rx: /carpent|furniture|badhai|wardrobe|almirah|modular\s*kitchen|bed|door|बढ़ई|फर्नीचर|अलमारी|दरवाजा/i, subId: 'const_carpenter_new', repairSubId: 'rep_carpenter', mainId: 'construction' },
+  { rx: /electr|wiring|switch|mcb|inverter|bijli|तार|वायरिंग|बिजली|इलेक्ट्रीशियन/i, subId: 'rep_electrician', newSubId: 'const_electrical_new', mainId: 'repair' },
+  { rx: /\bac\b|air\s*condition|cooling|gas\s*refill|fridge|split\s*ac|एसी|फ्रिज/i, subId: 'rep_ac_cooling', mainId: 'repair' },
+  { rx: /geyser|washing\s*machine|microwave|ro\s*purifier|chimney|appliance|गीजर|वॉशिंग/i, subId: 'rep_appliance', mainId: 'repair' },
+  { rx: /paint|putty|polish|whitewash|पेंट|पुट्टी|पॉलिश/i, subId: 'const_painter', mainId: 'construction' },
+  { rx: /tile|tiling|marble|granite|flooring|टाइल|मार्बल|ग्रेनाइट|फ्लोरिंग/i, subId: 'const_tile_marble', mainId: 'construction' },
+  { rx: /mason|rajmistri|chinai|plaster|brick|rcc|civil|मिस्त्री|राजमिस्त्री|चिनाई|प्लास्टर/i, subId: 'const_civil_contractor', mainId: 'construction' },
+  { rx: /architect|map|naksha|3d\s*design|नक्शा|आर्किटेक्ट/i, subId: 'const_architect', mainId: 'construction' },
+  { rx: /interior|modular|इंटीरियर|मॉड्यूलर/i, subId: 'const_interior_modular', mainId: 'construction' },
+  { rx: /waterproof|seepage|seelan|damp|सीपेज|सीलन|वॉटरप्रूफिंग/i, subId: 'const_waterproofing', mainId: 'construction' },
+  { rx: /weld|grill|gate|sariya|iron|fabrication|वेल्डिंग|ग्रिल|गेट|सरिया/i, subId: 'const_sariya_grill', mainId: 'construction' },
+  { rx: /aluminium|upvc|glass\s*work|sliding\s*window|एल्युमिनियम|ग्लास/i, subId: 'const_aluminium_upvc', mainId: 'construction' },
+  { rx: /ceiling|pop|gypsum|सीलिंग|पीओपी/i, subId: 'const_pop_ceiling', mainId: 'construction' },
+  { rx: /solar|सोलर/i, subId: 'energy_solar', mainId: 'energy' },
+  { rx: /cctv|biometric|camera|कैमरा|सीसीटीवी/i, subId: 'rep_cctv_biometric', mainId: 'repair' },
+  { rx: /clean|deep\s*clean|bathroom\s*clean|kitchen\s*clean|tank\s*clean|sofa\s*clean|सफाई|क्लीनिंग/i, subId: 'hc_deep_cleaning', mainId: 'home_care' },
+  { rx: /pest|termite|cockroach|deemak|दीमक|पेस्ट/i, subId: 'hc_pest_control', mainId: 'home_care' },
+  { rx: /cook|tiffin|khana|रसोइया|खाना/i, subId: 'hc_home_cook', mainId: 'home_care' },
+  { rx: /driver|car\s*driver|ड्राइवर|गाड़ी\s*चलाना/i, subId: 'auto_driver', mainId: 'auto_transport' },
+  { rx: /packers|movers|tempo|shifting|शिफ्टिंग|टेम्पो/i, subId: 'auto_packers_tempo', mainId: 'auto_transport' },
+  { rx: /car\s*mechanic|bike\s*mechanic|puncture|auto\s*repair|मैकेनिक/i, subId: 'auto_car_mech', mainId: 'auto_transport' },
+  { rx: /website|web\s*dev|react|next|वेबसाइट/i, subId: 'it_web_dev', mainId: 'it_digital' },
+  { rx: /mobile\s*app|android|ios|app\s*dev|ऐप/i, subId: 'it_mobile_app', mainId: 'it_digital' },
+  { rx: /digital\s*marketing|seo|social\s*media|मार्केटिंग/i, subId: 'it_digital_marketing', mainId: 'it_digital' },
+  { rx: /graphic|ui\s*ux|logo|video\s*edit|ग्राफिक|वीडियो\s*एडिट/i, subId: 'it_graphic_ui', mainId: 'it_digital' },
+  { rx: /tent|pandal|stage|wedding|event|टेंट|शादी|इवेंट/i, subId: 'ev_tent_stage', mainId: 'events' },
+  { rx: /cater|halwai|हलवाई|कैटरिंग/i, subId: 'ev_caterer', mainId: 'events' },
+  { rx: /photograph|videograph|drone|फोटोग्राफर/i, subId: 'ev_photo_drone', mainId: 'events' },
+  { rx: /audit|assessor|nsdc|qci|survey|mystery\s*shop|ऑडिट|असेसर|सर्वे/i, subId: 'assessor_skill_nsdc', mainId: 'audit_assessment' },
 ];
 
-function findCatalogSkillMatch(text = '') {
-  const lower = String(text || '').toLowerCase();
+const KEYWORD_TO_TURNKEY_ID = [
+  { rx: /renovat|remodel|मरम्मत|रीमॉडल/i, mainId: 'building', subId: 'renovation' },
+  { rx: /interior|fitout|इंटीरियर/i, mainId: 'building', subId: 'interiors' },
+  { rx: /shop|office|restaurant|showroom|commercial|ऑफिस|दुकान/i, mainId: 'building', subId: 'commercial_fitout' },
+  { rx: /apartment|housing|builder|अपार्टमेंट/i, mainId: 'building', subId: 'apartments' },
+  { rx: /wedding|shaadi|event|शादी|इवेंट/i, mainId: 'events', subId: 'wedding' },
+  { rx: /solar|सोलर/i, mainId: 'engineering', subId: 'solar' },
+  { rx: /software|app|erp|website|डिजिटल|सॉफ्टवेयर/i, mainId: 'digital', subId: 'software' },
+  { rx: /audit|tpi|survey|assessor|ऑडिट|सर्वे/i, mainId: 'audit_research', subId: 'tpi_infra_audit' },
+  { rx: /house|home|villa|kothi|duplex|makan|ghar|मकान|घर|विला/i, mainId: 'building', subId: 'house' },
+];
+
+const KEYWORD_TO_SUPPLY_ID = [
+  { rx: /ply|wood|timber|mica|laminate|hardware|hinge|प्लाई|लकड़ी|माइका/i, groupId: 'construction', categoryId: 'wood' },
+  { rx: /wire|cable|switch|mcb|light|led|वायर|बिजली|स्विच/i, groupId: 'construction', categoryId: 'electrical' },
+  { rx: /pipe|tap|cpvc|upvc|tank|sanitary|पाइप|नल|टंकी/i, groupId: 'construction', categoryId: 'plumbing' },
+  { rx: /paint|putty|primer|waterproof|पेंट|पुट्टी/i, groupId: 'construction', categoryId: 'paint' },
+  { rx: /tile|marble|granite|gypsum|ceiling|टाइल|मार्बल/i, groupId: 'construction', categoryId: 'surface' },
+  { rx: /steel|tmt|sariya|iron|सरिया|स्टील/i, groupId: 'construction', categoryId: 'steel' },
+  { rx: /cement|sand|brick|reti|gitti|aggregate|सीमेंट|रेत|गिट्टी|ईंट/i, groupId: 'construction', categoryId: 'civil' },
+  { rx: /glass|aluminium|window|ग्लास|एल्युमिनियम/i, groupId: 'construction', categoryId: 'glazing' },
+];
+
+function lookupSkillById(subId) {
   const groups = Array.isArray(skillCatalog.groups) ? skillCatalog.groups : [];
   for (const g of groups) {
     for (const sub of g.subcategories || []) {
-      const hay = `${sub.id} ${sub.nameEn || ''} ${sub.nameHi || ''}`.toLowerCase();
-      if (lower.includes(String(sub.nameEn || '').toLowerCase()) && sub.nameEn) {
-        return { mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi };
-      }
-      if (sub.nameHi && text.includes(sub.nameHi)) {
-        return { mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi };
-      }
-      if (hay && lower.split(/\s+/).some((w) => w.length >= 4 && hay.includes(w))) {
+      if (sub.id === subId) {
         return { mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi };
       }
     }
   }
-  for (const rule of KEYWORD_TO_SKILL_ID) {
-    if (rule.rx.test(lower)) {
-      for (const g of groups) {
-        for (const sub of g.subcategories || []) {
-          if (sub.id.includes(rule.subId) || String(sub.nameEn || '').toLowerCase().includes(rule.subId.replace('_', ' '))) {
-            return { mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi };
-          }
-        }
-      }
-    }
-  }
-  const firstG = groups[0] || { id: 'construction_home', subcategories: [] };
-  const firstSub = firstG.subcategories?.[0] || { id: 'masonry_civil', nameEn: 'Mason', nameHi: 'राजमिस्त्री' };
+  return null;
+}
+
+function findCatalogSkillMatch(text = '') {
+  const multi = findMultipleCatalogSkillMatches(text);
+  if (multi.length > 0) return multi[0];
+  const groups = Array.isArray(skillCatalog.groups) ? skillCatalog.groups : [];
+  const firstG = groups[0] || { id: 'construction', subcategories: [] };
+  const firstSub = firstG.subcategories?.[0] || { id: 'const_civil_contractor', nameEn: 'Civil Contractor / Rajmistri', nameHi: 'सिविल ठेकेदार / राजमिस्त्री' };
   return { mainId: firstG.id, subId: firstSub.id, label: firstSub.nameEn, labelHi: firstSub.nameHi };
 }
 
@@ -76,16 +148,24 @@ function findTurnkeyMatch(text = '') {
   const lower = String(text || '').toLowerCase();
   const groups = Array.isArray(projectCatalog.groups) ? projectCatalog.groups : [];
   for (const g of groups) {
-    for (const sub of g.subcategories || []) {
-      const nameEn = String(sub.nameEn || '').toLowerCase();
-      if ((nameEn && lower.includes(nameEn)) || (sub.nameHi && text.includes(sub.nameHi))) {
-        return { mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi };
+    for (const item of g.items || []) {
+      const nameEn = String(item.nameEn || '').toLowerCase();
+      const aliases = Array.isArray(item.aliases) ? item.aliases : [];
+      if ((nameEn && lower.includes(nameEn)) || (item.nameHi && text.includes(item.nameHi)) || aliases.some((a) => a && lower.includes(String(a).toLowerCase()))) {
+        return { mainId: g.id, subId: item.id, label: item.nameEn, labelHi: item.nameHi };
       }
     }
   }
-  const firstG = groups[0] || { id: 'turnkey_building', subcategories: [] };
-  const firstSub = firstG.subcategories?.[0] || { id: 'full_house', nameEn: 'Full House Construction', nameHi: 'संपूर्ण मकान निर्माण' };
-  return { mainId: firstG.id, subId: firstSub.id, label: firstSub.nameEn, labelHi: firstSub.nameHi };
+  for (const rule of KEYWORD_TO_TURNKEY_ID) {
+    if (rule.rx.test(lower)) {
+      const grp = groups.find((g) => g.id === rule.mainId);
+      const item = grp?.items?.find((it) => it.id === rule.subId);
+      if (grp && item) return { mainId: grp.id, subId: item.id, label: item.nameEn, labelHi: item.nameHi };
+    }
+  }
+  const firstG = groups[0] || { id: 'building', items: [] };
+  const firstItem = firstG.items?.[0] || { id: 'house', nameEn: 'Full house / villa construction', nameHi: 'संपूर्ण मकान / विला टर्नकी निर्माण' };
+  return { mainId: firstG.id, subId: firstItem.id, label: firstItem.nameEn, labelHi: firstItem.nameHi };
 }
 
 function findSupplyMatch(text = '') {
@@ -98,40 +178,51 @@ function findSupplyMatch(text = '') {
       }
     }
   }
-  const firstG = groups[0] || { id: 'civil', items: [] };
-  const firstItem = firstG.items?.[0] || { id: 'cement_sand', nameEn: 'Cement & Sand' };
+  for (const rule of KEYWORD_TO_SUPPLY_ID) {
+    if (rule.rx.test(lower)) {
+      const grp = groups.find((g) => g.id === rule.groupId);
+      const item = grp?.items?.find((it) => it.id === rule.categoryId);
+      if (grp && item) return { groupId: grp.id, categoryId: item.id, label: item.nameEn || item.nameHi };
+    }
+  }
+  const firstG = groups[0] || { id: 'construction', items: [] };
+  const firstItem = firstG.items?.[0] || { id: 'civil', nameEn: 'Civil and masonry', nameHi: 'सीमेंट, गिट्टी और चिनाई' };
   return { groupId: firstG.id, categoryId: firstItem.id, label: firstItem.nameEn || firstItem.nameHi };
 }
 
 function findMultipleCatalogSkillMatches(text = '') {
   const lower = String(text || '').toLowerCase();
+  const isNewConstructionContext = /new\s*house|naya\s*ghar|construction|theka|contractor|नया\s*घर|निर्माण/i.test(lower);
   const groups = Array.isArray(skillCatalog.groups) ? skillCatalog.groups : [];
   const found = [];
   const seenSub = new Set();
+
+  for (const rule of KEYWORD_TO_SKILL_ID) {
+    if (rule.rx.test(lower)) {
+      const targetId = isNewConstructionContext && rule.newSubId ? rule.newSubId : (!isNewConstructionContext && rule.repairSubId ? rule.repairSubId : rule.subId);
+      const match = lookupSkillById(targetId) || lookupSkillById(rule.subId);
+      if (match && !seenSub.has(match.subId)) {
+        seenSub.add(match.subId);
+        found.push(match);
+      }
+    }
+  }
 
   for (const g of groups) {
     for (const sub of g.subcategories || []) {
       const nameEn = String(sub.nameEn || '').toLowerCase();
       const nameHi = String(sub.nameHi || '');
-      if ((nameEn && nameEn.length >= 3 && lower.includes(nameEn)) || (nameHi && text.includes(nameHi))) {
+      const cleanAliases = Array.isArray(sub.aliases) ? sub.aliases : [];
+      const exactEn = nameEn && nameEn.length >= 4 && lower.includes(nameEn);
+      const exactHi = nameHi && nameHi.length >= 3 && text.includes(nameHi);
+      const exactAlias = cleanAliases.some((al) => {
+        const a = String(al || '').toLowerCase().trim();
+        return a.length >= 4 && !SKILL_STOPWORDS.has(a) && lower.includes(a);
+      });
+      if (exactEn || exactHi || exactAlias) {
         if (!seenSub.has(sub.id)) {
           seenSub.add(sub.id);
           found.push({ mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi });
-        }
-      }
-    }
-  }
-  for (const rule of KEYWORD_TO_SKILL_ID) {
-    if (rule.rx.test(lower)) {
-      for (const g of groups) {
-        for (const sub of g.subcategories || []) {
-          if (sub.id.includes(rule.subId) || String(sub.nameEn || '').toLowerCase().includes(rule.subId.replace('_', ' '))) {
-            if (!seenSub.has(sub.id)) {
-              seenSub.add(sub.id);
-              found.push({ mainId: g.id, subId: sub.id, label: sub.nameEn, labelHi: sub.nameHi });
-            }
-            break;
-          }
         }
       }
     }
@@ -147,6 +238,12 @@ function extractFormFieldsDeterministic(transcript = '', partnerTier = 'SKILLED_
   const pinMatch = raw.match(/\b([1-9]\d{5})\b/);
   const pinCode = pinMatch ? pinMatch[1] : '';
 
+  const panMatch = raw.match(/\b([A-Z]{5}\d{4}[A-Z])\b/i);
+  const panNumber = panMatch ? panMatch[1].toUpperCase() : '';
+
+  const emailMatch = raw.match(/\b([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[A-Za-z]{2,})\b/);
+  const email = emailMatch ? emailMatch[1].toLowerCase() : '';
+
   const expMatch = raw.match(/(\d{1,2})\s*(?:saal|sal|year|years|yr|yrs|साल|वर्ष)/i);
   const experienceYears = expMatch ? expMatch[1] : '';
 
@@ -160,8 +257,8 @@ function extractFormFieldsDeterministic(transcript = '', partnerTier = 'SKILLED_
   const teamMatch = raw.match(/(\d{1,3})\s*(?:karigar|worker|members|team|लोग|मिस्त्री|कारीगर|टीम)/i);
   const teamSize = teamMatch ? teamMatch[1] : '';
 
-  const upiMatch = raw.match(/\b([a-zA-Z0-9.\-_]{2,40}@[a-zA-Z]{2,20})\b/);
-  const upiId = upiMatch ? upiMatch[1] : '';
+  const upiCandidate = email ? '' : raw.match(/\b([a-zA-Z0-9.\-_]{2,40}@[a-zA-Z]{2,20})\b/)?.[1] || '';
+  const upiId = upiCandidate;
 
   const gstMatch = raw.match(/\b(\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z])\b/i);
   const gstin = gstMatch ? gstMatch[1].toUpperCase() : '';
@@ -179,6 +276,12 @@ function extractFormFieldsDeterministic(transcript = '', partnerTier = 'SKILLED_
       break;
     }
   }
+  if (!city) {
+    const cityPhrase = raw.match(/\b(?:in|from|at)\s+([A-Z][a-zA-Z]{2,20})\b/) || raw.match(/([a-zA-Z\u0900-\u097F]{3,20})\s+(?:में|मे|me|mein|se)\b/i);
+    if (cityPhrase && cityPhrase[1] && !SKILL_STOPWORDS.has(cityPhrase[1].toLowerCase())) {
+      city = cityPhrase[1].trim();
+    }
+  }
   let locality = '';
   for (const loc of LOCALITY_LOOKUP) {
     if (loc.rx.test(raw)) {
@@ -192,21 +295,27 @@ function extractFormFieldsDeterministic(transcript = '', partnerTier = 'SKILLED_
   const namePatterns = [
     /(?:mera naam|my name is|name is|main|i am|मेरा नाम)\s+([a-zA-Z\u0900-\u097F]+(?:\s+[a-zA-Z\u0900-\u097F]+){0,2})/i,
     /(?:shop|store|dukaan|agency|company|firm)\s+(?:ka naam|name is|is)?\s*([a-zA-Z0-9\u0900-\u097F&\s]{3,40})/i,
+    /^([A-Z\u0900-\u097F][a-zA-Z\u0900-\u097F]{1,20}(?:\s+[A-Z\u0900-\u097F][a-zA-Z\u0900-\u097F]{1,20}){0,2})\s*,/,
   ];
   for (const rx of namePatterns) {
     const m = raw.match(rx);
     if (m && m[1]) {
-      name = m[1]
-        .replace(/\b(?:hai|hoon|hu|from|se|in|me|हूँ|है)\b.*$/i, '')
+      const cleanedName = m[1]
+        .replace(/\b(?:hai|hoon|hu|from|se|in|me|mein|हूँ|है)\b.*$/i, '')
         .trim();
-      if (name.length >= 2) break;
+      if (cleanedName.length >= 2 && !SKILL_STOPWORDS.has(cleanedName.toLowerCase())) {
+        name = cleanedName;
+        break;
+      }
     }
   }
 
   let detectedTier = partnerTier;
   if (/thekedar|turnkey|contractor|ठेकेदार|बिल्डर|full\s*house/i.test(raw)) detectedTier = 'TURNKEY_CONTRACTOR';
-  else if (/shop|store|dukaan|supplier|hardware|cement|सप्लायर|दुकान|स्टोर/i.test(raw)) detectedTier = 'SUPPLIER';
+  else if (/shop|store|dukaan|supplier|hardware|cement\s*store|सप्लायर|दुकान|स्टोर/i.test(raw)) detectedTier = 'SUPPLIER';
+  else if (partnerTier) detectedTier = partnerTier;
 
+  const roleMode = detectedTier === 'SUPPLIER' ? 'SUPPLIER' : detectedTier === 'TURNKEY_CONTRACTOR' ? 'AGENCY' : 'KARIGAR';
   const multiSkills = findMultipleCatalogSkillMatches(raw);
   const skill = multiSkills[0] || findCatalogSkillMatch(raw);
   const turnkey = findTurnkeyMatch(raw);
@@ -215,6 +324,8 @@ function extractFormFieldsDeterministic(transcript = '', partnerTier = 'SKILLED_
   return {
     name,
     phone,
+    email,
+    panNumber,
     pinCode,
     city,
     locality,
@@ -226,6 +337,7 @@ function extractFormFieldsDeterministic(transcript = '', partnerTier = 'SKILLED_
     upiId,
     gstin,
     partnerTier: detectedTier,
+    roleMode,
     quickServiceEnabled: /quick|urgent|15\s*m|emergency|तुरंत|इमरजेंसी/i.test(raw) || Boolean(amount),
     budget: amount,
     rateUnit: unit,
@@ -310,6 +422,9 @@ Return STRICT RFC-8259 JSON with keys:
           upiId: String(p.upiId || det.upiId || '').trim(),
           gstin: String(p.gstin || det.gstin || '').trim(),
           partnerTier: resolvedTier,
+          roleMode: resolvedTier === 'SUPPLIER' ? 'SUPPLIER' : resolvedTier === 'TURNKEY_CONTRACTOR' ? 'AGENCY' : 'KARIGAR',
+          email: String(p.email || det.email || '').trim().toLowerCase(),
+          panNumber: String(p.panNumber || det.panNumber || '').trim().toUpperCase(),
           quickServiceEnabled: det.quickServiceEnabled,
           budget: String(p.rate || det.budget || '').replace(/\D/g, ''),
           rateUnit: p.rateUnit || det.rateUnit,

@@ -77,8 +77,13 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
     setAcceptedOptionId(null);
     setBackendMatchedPros([]);
     try {
-      const promptDesc = hintText.trim() || (imgUri ? '' : initialProblemText.trim()) || `${contextCategory || 'home'} inspection`;
-      const res: any = await ApiService.diagnoseVision(imgUri, promptDesc, language);
+      const promptDesc = hintText.trim() || (imgUri ? '' : initialProblemText.trim() || `${contextCategory || 'home'} inspection`);
+      const res: any = await ApiService.diagnoseVision(
+        imgUri,
+        promptDesc,
+        currentLocation || 'भोपाल',
+        language
+      );
       if (res && res.success === false && res.error) {
         throw new Error(res.error);
       }
