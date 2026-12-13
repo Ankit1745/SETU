@@ -1083,7 +1083,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             >
               <Ionicons name="location" size={15} color={themeColors.amber} />
               <Text style={[styles.localityPickerText, { color: themeColors.text }]} numberOfLines={1}>
-                {currentLocation.split('•')[0].trim() || 'इलाका चुनें (भोपाल)'}
+                {langSafe(currentLocation.split('•')[0].trim()) || tr('इलाका चुनें (भोपाल)', 'Select Locality (Bhopal)', 'Locality Chunein (Bhopal)')}
               </Text>
               <Ionicons name="chevron-down" size={14} color={themeColors.textMuted} />
             </TouchableOpacity>
@@ -2475,7 +2475,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                             🏪 {shop.name}
                           </Text>
                           <Text style={{ fontSize: 11.5, color: themeColors.textMuted, marginTop: 3 }}>
-                            📍 {shop.locality}, {shop.city} • {shop.supplyCategoryNameHi || shop.categoryLabel}
+                            📍 {langSafe(shop.locality)}, {langSafe(shop.city)} • {langSafe(shop.supplyCategoryNameHi, shop.supplyCategoryNameEn || shop.categoryLabel)}
                           </Text>
                           <Text style={{ fontSize: 12, color: themeColors.text, fontWeight: '700', marginTop: 5 }} numberOfLines={2}>
                             {tr('उपलब्ध सामान', 'Available Items', 'Available Items')}: {(shop.itemNames || []).map((nm: string) => langSafe(nm)).join(', ')} ({(shop.itemNames || []).length} {tr('आइटम', 'items', 'items')})

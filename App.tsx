@@ -1331,7 +1331,7 @@ function AppContent() {
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: themeColors.headerBg }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: themeColors.bg }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Dedicated Isolated Workspace Top Bar for Partner (Karigar/Turnkey/Vendor) or Super Admin */}

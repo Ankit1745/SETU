@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, Image } from 'react-native';
-import { Language, TRANSLATIONS, pickLang } from '../i18n/translations';
+import { Language, TRANSLATIONS, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { getSetuLogo } from '../constants/logos';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
@@ -43,7 +43,8 @@ export const Header: React.FC<HeaderProps> = ({
   const { isDark, toggleTheme, colors } = useTheme();
   const isTightMobile = width < 440;
   const t = TRANSLATIONS[language];
-  const shortCity = currentLocation.split('•')[0].split(',')[0].trim() || currentLocation;
+  const rawCity = currentLocation.split('•')[0].split(',')[0].trim() || currentLocation;
+  const shortCity = language === 'hi' ? rawCity : transliterateDevanagariToHinglish(rawCity);
 
   return (
     <View
@@ -73,24 +74,25 @@ export const Header: React.FC<HeaderProps> = ({
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={[
-                styles.locationChip,
-                {
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : '#F1F5F9',
-                  borderColor: colors.cardBorder,
-                },
-                isTightMobile && { maxWidth: 120, paddingHorizontal: 7 },
-              ]}
-              activeOpacity={0.8}
-              onPress={onLocationPress}
-            >
-              <SetuIcon name="map-pin" size={12} color="#EA580C" />
-              <Text style={[styles.locationChipText, { color: colors.text }]} numberOfLines={1}>
-                {shortCity}
-              </Text>
-              <SetuIcon name="chevron-down" size={12} color={colors.textMuted} />
-            </TouchableOpacity>
+            {!isTightMobile && (
+              <TouchableOpacity
+                style={[
+                  styles.locationChip,
+                  {
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : '#F1F5F9',
+                    borderColor: colors.cardBorder,
+                  },
+                ]}
+                activeOpacity={0.8}
+                onPress={onLocationPress}
+              >
+                <SetuIcon name="map-pin" size={12} color="#EA580C" />
+                <Text style={[styles.locationChipText, { color: colors.text }]} numberOfLines={1}>
+                  {shortCity}
+                </Text>
+                <SetuIcon name="chevron-down" size={12} color={colors.textMuted} />
+              </TouchableOpacity>
+            )}
           </View>
 
           {isDesktop && onTabPress && (

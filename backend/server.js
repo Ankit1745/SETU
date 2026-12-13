@@ -5294,10 +5294,10 @@ Always start your replyText by explicitly confirming you heard these exact prefe
       .join('\n');
 
     const responseLangInstruction =
-      language === 'en' || demandProfile.toneStyle === 'ENGLISH_CLEAR'
-        ? 'Write conversational replyText in clear, polite Indian English (while keeping JSON structure intact).'
+      language === 'en'
+        ? 'STRICT LANGUAGE LOCK (ENGLISH): Write replyText, visualPlan titles, upsellPrompt, and quickReplies 100% in clear Indian English with ZERO Devanagari/Hindi script.'
         : language === 'hinglish' || demandProfile.toneStyle === 'FRIENDLY_HINGLISH'
-        ? 'Write conversational replyText in warm, friendly, conversational Hindi/Hinglish matching the user style (like a helpful local expert talking with a friend — natural, simple, clear).'
+        ? 'Write conversational replyText in warm, friendly, conversational Hinglish (Roman script + simple English/Hindi terms).'
         : 'Write conversational replyText in super simple, warm conversational Hindi so even a 5-year-old child or semi-literate artisan understands in 2 seconds (never use complex jargon; pure Devanagari spelling).';
 
     const demandModeRule = `STRICT CUSTOMER DEMAND COMPLIANCE (CRITICAL — DO NOT GIVE UNREQUESTED THINGS!):
@@ -5421,8 +5421,8 @@ Return ONLY valid JSON:
   "inPlaceEditPrompt": "Clear architectural photo-renovation prompt: 'Preserve this space camera angle, room walls and floor layout, while completely decluttering and removing loose hanging bags, messy jars, cables and harsh flash glare in the target work zone. Install and build a spotless, sharp modern <requested item> using <exact selected raw materials>, clean edges, warm recessed lighting, crystal-clear architectural photograph, no distorted text.'",
   "visualPlan": {
     "designType": "bed" | "kitchen" | "wardrobe" | "tv_unit_living" | "door_window" | "house" | "tiles_flooring" | "false_ceiling" | "bathroom" | "painting" | "electrical" | "iron_gate" | "custom" | "repair_fix",
-    "title": "Short Hindi title strictly matching user request",
-    "finishLabel": "Selected raw materials / texture finish summary in Hindi",
+    "title": "${language === 'en' ? 'Short crisp English title strictly matching user request' : 'Short Hindi title strictly matching user request'}",
+    "finishLabel": "${language === 'en' ? 'Selected raw materials / texture finish summary in English' : 'Selected raw materials / texture finish summary in Hindi'}",
     "dimensionsLabel": "e.g. ~6x6.5 फीट",
     "afterCaption": "1-line caption describing the design built from chosen raw materials"
   },
@@ -5455,7 +5455,7 @@ Return ONLY valid JSON:
     const aiRes = await fetchGeminiJsonWithCascade({
       apiKey,
       parts,
-      timeoutMs: 12000,
+      timeoutMs: 16000,
       label: 'SetuChat',
     });
 
@@ -5487,17 +5487,17 @@ Return ONLY valid JSON:
       const finalVisualPlan = parsed.visualPlan && typeof parsed.visualPlan === 'object'
         ? {
             designType: parsed.intentMode === 'repair' ? 'repair_fix' : normalizedType,
-            title: sanitizePromptText(parsed.visualPlan.title || cfg.titleHi, 100),
-            finishLabel: sanitizePromptText(parsed.visualPlan.finishLabel || 'स्टैंडर्ड कच्चा माल मॉडल', 100),
+            title: sanitizePromptText(parsed.visualPlan.title || (language === 'en' ? normalizedType.replace(/_/g, ' ') : cfg.titleHi), 100),
+            finishLabel: sanitizePromptText(parsed.visualPlan.finishLabel || (language === 'en' ? 'Standard Quality Spec' : 'स्टैंडर्ड कच्चा माल मॉडल'), 100),
             dimensionsLabel: sanitizePromptText(dimInfo.summaryLabel || parsed.visualPlan.dimensionsLabel || cfg.dimensions, 80),
-            afterCaption: sanitizePromptText(parsed.visualPlan.afterCaption || 'कच्चे माल के हिसाब से तैयार असली मॉडल', 140),
+            afterCaption: sanitizePromptText(parsed.visualPlan.afterCaption || (language === 'en' ? 'Clean design tailored to selected materials' : 'कच्चे माल के हिसाब से तैयार असली मॉडल'), 140),
           }
         : {
             designType: normalizedType,
-            title: cfg.titleHi,
-            finishLabel: cleanSelectedProducts.length > 0 ? cleanSelectedProducts.map((x) => x.name).join(' + ') : 'स्टैंडर्ड कच्चा माल मॉडल',
+            title: language === 'en' ? normalizedType.replace(/_/g, ' ') : cfg.titleHi,
+            finishLabel: cleanSelectedProducts.length > 0 ? cleanSelectedProducts.map((x) => x.name).join(' + ') : (language === 'en' ? 'Standard Quality Spec' : 'स्टैंडर्ड कच्चा माल मॉडल'),
             dimensionsLabel: dimInfo.summaryLabel || cfg.dimensions,
-            afterCaption: 'कच्चे माल के हिसाब से तैयार असली मॉडल',
+            afterCaption: language === 'en' ? 'Clean design tailored to selected materials' : 'कच्चे माल के हिसाब से तैयार असली मॉडल',
           };
 
       const selectedDesc = cleanSelectedProducts.length > 0
@@ -5583,7 +5583,7 @@ Return ONLY valid JSON:
 
       const responseData = {
         ...parsed,
-        replyText: parsed.replyText || `आपका ${finalVisualPlan.title} मॉडल तैयार है।`,
+        replyText: parsed.replyText || (language === 'en' ? `Your ${finalVisualPlan.title} plan is ready.` : `आपका ${finalVisualPlan.title} मॉडल तैयार है।`),
         intentMode: isObservationOnly ? 'observation' : effectiveStageOut === 'quote_ready' ? 'rate_quote' : effectiveStageOut === 'repair' ? 'repair' : 'build_design',
         interactionStage: effectiveStageOut,
         tradeCategory: parsed.tradeCategory || cfg.tradeCategory,

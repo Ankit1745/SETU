@@ -711,7 +711,7 @@ export const ApiService = {
             body: chatRequestBody,
             signal,
           },
-          targetBase === PRODUCTION_API_URL ? 28000 : 25000
+          targetBase === PRODUCTION_API_URL ? 42000 : 35000
         );
         const json = await res.json().catch(() => null);
         if (res.ok && json?.success && json?.data) {
@@ -2178,7 +2178,7 @@ export const ApiService = {
       method: 'POST',
       headers: ApiService.getHeaders(),
       body: JSON.stringify(payload),
-    }, 12000);
+    }, 25000);
   },
 
   generateStudioBlueprint: async (payload: any) => {

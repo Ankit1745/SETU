@@ -111,14 +111,16 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
               {safeMrp > safePrice && <Text style={styles.mrpText}>₹{safeMrp}</Text>}
             </>
           )}
-          <Text style={styles.unitText}>{item.unit}</Text>
+          <Text style={[styles.unitText, { color: colors.textMuted }]}>
+            {language === 'hi' ? item.unit : transliterateDevanagariToHinglish(item.unit || '')}
+          </Text>
         </View>
 
         {item.bulkOffer ? (
           <View style={styles.bulkOfferPill}>
             <MaterialCommunityIcons name="tag-outline" size={12} color="#C2410C" />
             <Text style={styles.bulkOfferText} numberOfLines={1}>
-              {item.bulkOffer}
+              {language === 'hi' ? item.bulkOffer : transliterateDevanagariToHinglish(item.bulkOffer)}
             </Text>
           </View>
         ) : null}

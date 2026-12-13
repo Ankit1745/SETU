@@ -130,7 +130,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
     <View style={[styles.footerWrap, isMobile && styles.footerWrapMobile]}>
       <View style={[styles.footerInner, isTabletOrDesktop && styles.footerGrid]}>
         <View style={[styles.col, isTabletOrDesktop && { flex: 1.4 }]}>
-          <Text style={styles.brandHead}>SETU • सेतु नेटवर्क</Text>
+          <Text style={styles.brandHead}>{tr('SETU • सेतु नेटवर्क', 'SETU • India Network', 'SETU • India Network')}</Text>
           <Text style={styles.brandDesc}>
             {tr(
               'सत्यापित कारीगर, ए-टू-जेड टर्नकी ठेकेदार और थोक निर्माण सामग्री सप्लायर्स का पारदर्शी भारतीय बाज़ार।',

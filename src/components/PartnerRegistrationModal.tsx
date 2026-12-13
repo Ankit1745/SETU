@@ -1334,7 +1334,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   language={language}
                   onApplyFields={handleApplyVoiceFields}
                 />
-                <Text style={styles.stepHeader}>
+                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
                   {pickLang(
                     language,
                     'चरण 1: नाम, मोबाइल व श्रेणी',
@@ -1342,7 +1342,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     'Step 1: Naam, Phone & Category'
                   )}
                 </Text>
-                <Text style={styles.stepHint}>
+                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                   {pickLang(
                     language,
                     'श्रेणी चुनें — बाकी फॉर्म अपने आप सेट हो जाएगा।',
@@ -1351,11 +1351,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   )}
                 </Text>
 
-                <Text style={styles.label}>
+                <Text style={[styles.label, { color: themeColors.text }]}>
                   {pickLang(language, archetypeSchema.nameFieldLabelHi, 'Full Name / Business Name', 'Poora Naam / Firm Name')}<Text style={styles.reqStar}> *</Text>
                 </Text>
                 <TextInput
-                  style={[styles.input, Boolean(fieldErrors.fullName) && styles.inputError]}
+                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.fullName) && styles.inputError]}
                   placeholder={pickLang(language, archetypeSchema.namePlaceholderHi, 'e.g. Ramesh Sharma', 'Example: Ramesh Sharma')}
                   value={fullName}
                   onChangeText={(txt) => {
@@ -1365,13 +1365,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 />
                 {fieldErrors.fullName ? <Text style={styles.inlineErrorText}>{fieldErrors.fullName}</Text> : null}
 
-                <Text style={styles.label}>
+                <Text style={[styles.label, { color: themeColors.text }]}>
                   {pickLang(language, 'मोबाइल नंबर (WhatsApp/OTP)', 'Mobile Number (WhatsApp/OTP)', 'Mobile Number (WhatsApp/OTP)')}<Text style={styles.reqStar}> *</Text>
                 </Text>
-                <View style={[styles.phoneBox, Boolean(fieldErrors.phone) && styles.inputError]}>
-                  <Text style={styles.prefix}>+91</Text>
+                <View style={[styles.phoneBox, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }, Boolean(fieldErrors.phone) && styles.inputError]}>
+                  <Text style={[styles.prefix, { color: themeColors.text }]}>+91</Text>
                   <TextInput
-                    style={styles.phoneInput}
+                    style={[styles.phoneInput, { color: themeColors.text }]}
                     placeholder={pickLang(language, '10 अंकों का मोबाइल नंबर', '10-digit Indian mobile', '10-digit mobile number')}
                     keyboardType="phone-pad"
                     maxLength={10}
@@ -1387,10 +1387,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 {/* BE-01: Optional Email + Password for direct backup login */}
                 <View style={[styles.row, { marginTop: 4 }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>ईमेल (लॉगिन बैकअप - ऐच्छिक):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
+                      {pickLang(language, 'ईमेल (लॉगिन बैकअप - ऐच्छिक):', 'Email (Login Backup - Optional):', 'Email (Backup - Optional):')}
+                    </Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.optionalEmail) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.optionalEmail) && styles.inputError]}
                       placeholder="partner@email.com"
+                      placeholderTextColor={themeColors.textMuted}
                       keyboardType="email-address"
                       autoCapitalize="none"
                       value={optionalEmail}
@@ -1402,10 +1405,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     {fieldErrors.optionalEmail ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalEmail}</Text> : null}
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={styles.label}>पासवर्ड बनाएं (ऐच्छिक):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
+                      {pickLang(language, 'पासवर्ड बनाएं (ऐच्छिक):', 'Create Password (Optional):', 'Password Banayein (Optional):')}
+                    </Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.optionalPassword) && styles.inputError]}
-                      placeholder="कम से कम 6 अक्षर"
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.optionalPassword) && styles.inputError]}
+                      placeholder={pickLang(language, 'कम से कम 6 अक्षर', 'Min 6 characters', 'Min 6 chars')}
+                      placeholderTextColor={themeColors.textMuted}
                       secureTextEntry
                       value={optionalPassword}
                       onChangeText={(v) => {
@@ -1418,7 +1424,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 </View>
 
                 {/* Profile Photo / Selfie Upload */}
-                <Text style={styles.label}>आपकी असली प्रोफाइल फोटो / सेल्फी (ऐच्छिक):</Text>
+                <Text style={[styles.label, { color: themeColors.text }]}>
+                  {pickLang(language, 'आपकी असली प्रोफाइल फोटो / सेल्फी (ऐच्छिक):', 'Real Profile Photo / Selfie (Optional):', 'Aapki Real Profile Photo / Selfie (Optional):')}
+                </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                   <TouchableOpacity
                     style={{
@@ -1463,7 +1471,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     </View>
 
                     {/* 1. Role Mode */}
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       1. आपकी कंपनी / एजेंसी SETU पर क्या करना चाहती है?<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <View style={{ gap: 6, marginBottom: 12 }}>
@@ -1491,7 +1499,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     </View>
 
                     {/* 2. Legal Entity Type + Live KYC Requirement Guide */}
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       2. संस्था / फर्म का प्रकार चुनें (Company Type)<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
@@ -1538,7 +1546,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     })()}
 
                     {/* 3. Single Unified A-to-Z Project Category Selector (Auto-syncs industry & Step 3 form!) */}
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       3. आपकी मुख्य श्रेणी व विशेषज्ञ क्षेत्र चुनें (A-to-Z Domain)<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <CascadingCategoryDropdowns
@@ -1637,9 +1645,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           />
                         </View>
 
-                        <Text style={styles.label}>न्यूनतम प्रोजेक्ट बजट (₹ जिसमें आप काम लेते हैं — ऐच्छिक):</Text>
+                        <Text style={[styles.label, { color: themeColors.text }]}>न्यूनतम प्रोजेक्ट बजट (₹ जिसमें आप काम लेते हैं — ऐच्छिक):</Text>
                         <TextInput
-                          style={styles.input}
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                           placeholder="उदा. 50000"
                           keyboardType="numeric"
                           value={minProjectBudget}
@@ -1782,7 +1790,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ) : (
                   <>
                     {/* FE-11 / Table A: Seller Legal Scale Selector for Conditional KYC */}
-                    <Text style={[styles.label, { marginTop: 12 }]}>
+                    <Text style={[styles.label, { color: themeColors.text }, { marginTop: 12 }]}>
                       {pickLang(
                         language,
                         'दुकान / कंपनी का स्केल (Seller Legal Scale चुनें)',
@@ -1814,11 +1822,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         );
                       })}
                     </View>
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       प्रतिष्ठान / स्टोर का पूरा नाम (Shop / Agency Name)<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.storeName) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.storeName) && styles.inputError]}
                       placeholder={pickLang(language, 'उदा. विंध्य बिल्डमार्ट एवं निर्माण ट्रेडर्स', 'e.g. Malwa Building Traders', 'Example: Malwa Building Traders')}
                       value={storeName}
                       onChangeText={(v) => {
@@ -1828,7 +1836,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     />
                     {fieldErrors.storeName ? <Text style={styles.inlineErrorText}>{fieldErrors.storeName}</Text> : null}
 
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       {pickLang(language, 'सामग्री, उपकरण या रेंटल श्रेणी चुनें:', 'Select Material / Rental Category:', 'Supply Category Chunein:')}
                     </Text>
                     <SupplyCategoryPicker
@@ -1970,11 +1978,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                 <View style={styles.row}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       {pickLang(language, 'शहर (City)', 'City', 'City')}<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.city) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.city) && styles.inputError]}
                       value={city}
                       onChangeText={(v) => {
                         setCity(v);
@@ -1984,11 +1992,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     {fieldErrors.city ? <Text style={styles.inlineErrorText}>{fieldErrors.city}</Text> : null}
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       {pickLang(language, 'कार्य क्षेत्र / इलाका', 'Locality / Area', 'Locality / Area')}<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.locality) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.locality) && styles.inputError]}
                       value={locality}
                       onChangeText={(v) => {
                         setLocality(v);
@@ -1999,11 +2007,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   </View>
                 </View>
 
-                <Text style={styles.label}>
+                <Text style={[styles.label, { color: themeColors.text }]}>
                   {pickLang(language, 'पिन कोड (6-अंकीय PIN Code):', 'PIN Code (6 digits):', 'PIN Code (6 digits):')}
                 </Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                   value={pinCode}
                   keyboardType="numeric"
                   maxLength={6}
@@ -2023,7 +2031,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
                   return (
                     <View>
-                      <Text style={styles.stepHeader}>
+                      <Text style={[styles.stepHeader, { color: themeColors.text }]}>
                         {pickLang(
                           language,
                           'चरण 2: सरकारी पहचान & सुरक्षा सत्यापन (KYC)',
@@ -2031,7 +2039,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           'Step 2: Govt ID & Security KYC Verification'
                         )}
                       </Text>
-                      <Text style={styles.stepHint}>
+                      <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                         {pickLang(
                           language,
                           'आपके चुने गए स्केल / कानूनी प्रारूप के अनुसार * अनिवार्य दस्तावेज़ यहाँ दिखाए जा रहे हैं।',
@@ -2042,14 +2050,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                       {kycRules.aadhaar !== 'NA' && (
                         <>
-                          <Text style={styles.label}>
+                          <Text style={[styles.label, { color: themeColors.text }]}>
                             {pickLang(language, '12 अंकों का आधार नंबर (Verhoeff सत्यापित)', '12-Digit Aadhaar Number (Verhoeff Checked)', '12-Digit Aadhaar Number')}
                             {kycRules.aadhaar === 'MANDATORY'
                               ? <Text style={styles.reqStar}> *</Text>
                               : pickLang(language, ' (वैकल्पिक — अधिकृत व्यक्ति)', ' (Optional — Authorized Person)', ' (Optional)')}
                           </Text>
                           <TextInput
-                            style={[styles.input, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
+                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
                             placeholder={pickLang(language, 'उदा. 12 अंकों का सही आधार नंबर', 'e.g. 12-digit valid Aadhaar number', 'e.g. 12-digit Aadhaar number')}
                             placeholderTextColor="#94A3B8"
                             keyboardType="numeric"
@@ -2062,7 +2070,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           />
                           {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
 
-                          <Text style={styles.label}>
+                          <Text style={[styles.label, { color: themeColors.text }]}>
                             📷 {pickLang(language, 'आधार / ID दस्तावेज़ फोटो (Front/Back):', 'Aadhaar / Govt ID Document Photo:', 'Aadhaar / ID Document Photo:')}
                           </Text>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
@@ -2088,14 +2096,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         </>
                       )}
 
-                      <Text style={styles.label}>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
                         {pickLang(language, 'पैन कार्ड नंबर (PAN)', 'PAN Card Number', 'PAN Card Number')}
                         {kycRules.pan === 'MANDATORY'
                           ? <Text style={styles.reqStar}> *</Text>
                           : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
                       </Text>
                       <TextInput
-                        style={[styles.input, Boolean(fieldErrors.panNumber) && styles.inputError]}
+                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.panNumber) && styles.inputError]}
                         placeholder={pickLang(language, 'उदा. ABCDE1234F', 'e.g. ABCDE1234F', 'e.g. ABCDE1234F')}
                         placeholderTextColor="#94A3B8"
                         autoCapitalize="characters"
@@ -2108,14 +2116,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       />
                       {fieldErrors.panNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.panNumber}</Text> : null}
 
-                      <Text style={styles.label}>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
                         {pickLang(language, 'GSTIN नंबर (15 अंक)', 'GSTIN Number (15-digit)', 'GSTIN Number (15-digit)')}
                         {kycRules.gstin === 'MANDATORY'
                           ? <Text style={styles.reqStar}> *</Text>
                           : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
                       </Text>
                       <TextInput
-                        style={[styles.input, Boolean(fieldErrors.gstin) && styles.inputError]}
+                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.gstin) && styles.inputError]}
                         placeholder={pickLang(language, 'उदा. 23AABCU9603R1ZM', 'e.g. 23AABCU9603R1ZM', 'e.g. 23AABCU9603R1ZM')}
                         placeholderTextColor="#94A3B8"
                         autoCapitalize="characters"
@@ -2130,7 +2138,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                       {kycRules.regNo !== 'NA' && (
                         <>
-                          <Text style={styles.label}>
+                          <Text style={[styles.label, { color: themeColors.text }]}>
                             {partnerTier === 'SUPPLIER'
                               ? getSellerScaleMeta(sellerScale).rules.regLabelHi || pickLang(language, 'CIN / LLPIN / पंजीयन नंबर', 'CIN / LLPIN / Reg No.', 'CIN / LLPIN / Reg No.')
                               : pickLang(language, 'CIN / LLPIN / संस्था पंजीयन संख्या', 'CIN / LLPIN / Entity Registration Number', 'CIN / LLPIN / Registration No.')}
@@ -2139,7 +2147,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
                           </Text>
                           <TextInput
-                            style={[styles.input, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
+                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
                             placeholder={pickLang(language, 'उदा. U12345MP2023PTC123456 या Udyam', 'e.g. U12345MP2023PTC123456 or Udyam', 'e.g. U12345MP2023PTC123456')}
                             placeholderTextColor="#94A3B8"
                             autoCapitalize="characters"
@@ -2155,7 +2163,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                       {partnerType === 'CONTRACTOR' && (
                         <View style={{ marginBottom: 10 }}>
-                          <Text style={styles.label}>
+                          <Text style={[styles.label, { color: themeColors.text }]}>
                             🎓 {pickLang(
                               language,
                               'ITI / कौशल प्रमाणपत्र / ट्रेड लाइसेंस (वैकल्पिक — भरोसेमंद बैज हेतु):',
@@ -2224,10 +2232,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             {/* ================= STEP 3: PROFESSION-ADAPTIVE WORKFLOW, QUOTATION & RATES ================= */}
             {currentStep === 3 && (
               <View>
-                <Text style={styles.stepHeader}>
+                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
                   चरण 3: {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? 'हायरिंग आवश्यकता (Client Scope)' : `${archetypeSchema.badgeHi} — कार्य प्रणाली व कोटेशन`}
                 </Text>
-                <Text style={styles.stepHint}>
+                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                   {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER'
                     ? 'चूँकि आपने "काम देना है" चुना है, इसलिए दर-कार्ड व लेबर टीम चरण छोड़ा गया है। बताएं आपको किस टीम की जरूरत है।'
                     : archetypeSchema.hintHi}
@@ -2235,11 +2243,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                 {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? (
                   <View style={{ backgroundColor: '#F5F3FF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#DDD6FE', gap: 10 }}>
-                    <Text style={styles.label}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
                       किस श्रेणी के कारीगर, सर्वेयर या टर्नकी एजेंसी की ज़रूरत है?<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <TextInput
-                      style={[styles.input, { minHeight: 86, textAlignVertical: 'top' }, Boolean(fieldErrors.neededWorkersScope) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, { minHeight: 86, textAlignVertical: 'top' }, Boolean(fieldErrors.neededWorkersScope) && styles.inputError]}
                       multiline
                       placeholder="उदा. हमें भोपाल और इंदौर में रिटेल स्टोर मिस्ट्री ऑडिट व इलेक्ट्रिकल फिट-आउट के लिए टीमें हायर करनी हैं..."
                       value={neededWorkersScope}
@@ -2371,7 +2379,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       <View key={ef.key} style={{ marginTop: 8 }}>
                         <Text style={styles.archetypeSubLabel}>{ef.labelHi}:</Text>
                         <TextInput
-                          style={styles.input}
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                           placeholder={ef.placeholderHi}
                           keyboardType={ef.type === 'number' ? 'numeric' : 'default'}
                           value={currentVal}
@@ -2388,7 +2396,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     प्रोफाइल परिचय व कार्य का मुख्य दायरा (Bio & Deliverables):
                   </Text>
                   <TextInput
-                    style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+                    style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, { minHeight: 68, textAlignVertical: 'top' }]}
                     multiline
                     placeholder={archetypeSchema.sampleProfile.sampleBio}
                     value={workBioText}
@@ -2398,14 +2406,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                 {partnerType === 'CONTRACTOR' ? (
                   <>
-                    <Text style={styles.stepHeader}>ट्रेड अनुभव, टीम एवं डिजिटल रेट-कार्ड</Text>
-                    <Text style={styles.stepHint}>
+                    <Text style={[styles.stepHeader, { color: themeColors.text }]}>ट्रेड अनुभव, टीम एवं डिजिटल रेट-कार्ड</Text>
+                    <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                       SETU पर आप अपनी दरें और कार्य का दायरा पूरी पारदर्शिता से खुद तय करते हैं।
                     </Text>
 
-                    <Text style={styles.label}>काम का कुल अनुभव (Years):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>काम का कुल अनुभव (Years):</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                       placeholder="उदा. 8 वर्ष"
                       keyboardType="numeric"
                       value={experienceYears}
@@ -2440,13 +2448,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                     {isTeamThekedar && (
                       <View style={{ marginTop: 8 }}>
-                        <Text style={styles.label}>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
                           {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
                             ? 'आपकी टीम / नेटवर्क में कितने विशेषज्ञ जुड़े हैं?'
                             : 'आपकी टीम में कितने कारीगर/सदस्य हैं?'}
                         </Text>
                         <TextInput
-                          style={styles.input}
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                           placeholder="उदा. 4-10 लोग"
                           keyboardType="numeric"
                           value={teamSize}
@@ -2470,7 +2478,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       </View>
 
                       {/* 1. First-visible Priority Rate Mode Selector */}
-                      <Text style={styles.rateFieldLabel}>
+                      <Text style={[styles.rateFieldLabel, { color: themeColors.text }]}>
                         ग्राहक फॉर्म में सबसे पहले दिखने वाला आपका मुख्य दर विकल्प चुनें
                         <Text style={styles.reqStar}> *</Text>
                       </Text>
@@ -2523,16 +2531,17 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         return (
                           <View key={field.key} style={styles.dynamicRateFieldWrap}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                              <Text style={styles.rateFieldLabel}>
+                              <Text style={[styles.rateFieldLabel, { color: themeColors.text }]}>
                                 {field.labelHi.replace(' *', '')}
                                 {isMandatory && <Text style={styles.reqStar}> * अनिवार्य</Text>}
                               </Text>
                               <Text style={styles.rateUnitPill}>{field.unitHi}</Text>
                             </View>
-                            <Text style={styles.rateFieldSub}>{field.subLabelHi}</Text>
+                            <Text style={[styles.rateFieldSub, { color: themeColors.textMuted }]}>{field.subLabelHi}</Text>
                             <TextInput
                               style={[
                                 styles.rateInput,
+                                { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
                                 isMandatory && !val.trim() && styles.rateInputMandatoryHighlight,
                                 Boolean(fErr) && styles.inputError,
                               ]}
@@ -2553,30 +2562,30 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   </>
                 ) : (
                   <>
-                    <Text style={styles.stepHeader}>चरण 3: दुकान की डिलीवरी दायरा & शर्तें</Text>
-                    <Text style={styles.stepHint}>
+                    <Text style={[styles.stepHeader, { color: themeColors.text }]}>चरण 3: दुकान की डिलीवरी दायरा & शर्तें</Text>
+                    <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                       तय करें कि आप कितने किलोमीटर तक निर्माण सामग्री डिलीवर करेंगे।
                     </Text>
 
-                    <Text style={styles.label}>अधिकतम डिलीवरी दायरा (Kilometers):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>अधिकतम डिलीवरी दायरा (Kilometers):</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                       placeholder="उदा. 10 km"
                       keyboardType="numeric"
                       value={deliveryRadiusKm}
                       onChangeText={setDeliveryRadiusKm}
                     />
 
-                    <Text style={styles.label}>फ्री डिलीवरी की न्यूनतम आर्डर सीमा (₹):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>फ्री डिलीवरी की न्यूनतम आर्डर सीमा (₹):</Text>
                     <TextInput
-                      style={styles.input}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                       placeholder="उदा. 3000"
                       keyboardType="numeric"
                       value={minFreeDeliveryAmount}
                       onChangeText={setMinFreeDeliveryAmount}
                     />
 
-                    <Text style={styles.label}>व्यवसाय प्रकार (Supplier Business Mode):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>व्यवसाय प्रकार (Supplier Business Mode):</Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
                       {([
                         { id: 'RETAILER', label: '🏪 रिटेलर' },
@@ -2606,18 +2615,18 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                     <View style={styles.row}>
                       <View style={{ flex: 1 }}>
-                        <Text style={styles.label}>दुकान खुलने का समय:</Text>
+                        <Text style={[styles.label, { color: themeColors.text }]}>दुकान खुलने का समय:</Text>
                         <TextInput
-                          style={styles.input}
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                           value={supplierWorkingHours}
                           onChangeText={setSupplierWorkingHours}
                           placeholder="09:00 AM - 08:00 PM"
                         />
                       </View>
                       <View style={{ flex: 1, marginLeft: 10 }}>
-                        <Text style={styles.label}>डिफ़ॉल्ट न्यूनतम मात्रा (MOQ):</Text>
+                        <Text style={[styles.label, { color: themeColors.text }]}>डिफ़ॉल्ट न्यूनतम मात्रा (MOQ):</Text>
                         <TextInput
-                          style={styles.input}
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                           keyboardType="numeric"
                           value={supplierDefaultMoq}
                           onChangeText={setSupplierDefaultMoq}
@@ -2635,7 +2644,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             {/* ================= STEP 4: WORK / SHOP PHOTOS (All 3 Tiers) ================= */}
             {currentStep === 4 && (
               <View>
-                <Text style={styles.stepHeader}>
+                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
                   {pickLang(
                     language,
                     partnerType === 'VENDOR' ? 'चरण 4: दुकान व उत्पाद की तस्वीरें (Store Photos)' : 'चरण 4: पिछले काम की तस्वीरें (Portfolio)',
@@ -2643,7 +2652,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     partnerType === 'VENDOR' ? 'Step 4: Store & Product Photos' : 'Step 4: Kaam Ki Photos (Portfolio)'
                   )}
                 </Text>
-                <Text style={styles.stepHint}>
+                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                   {pickLang(
                     language,
                     partnerType === 'VENDOR'
@@ -2658,18 +2667,18 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   )}
                 </Text>
 
-                <Text style={styles.label}>
+                <Text style={[styles.label, { color: themeColors.text }]}>
                   {pickLang(language, 'हाल ही में किए गए प्रोजेक्ट का नाम (वैकल्पिक):', 'Recent Project / Work Title (Optional):', 'Project / Work Title (Optional):')}
                 </Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                   placeholder={pickLang(language, 'उदा. लक्ज़री 10x8 मॉड्यूलर किचन - सिविल लाइन्स', 'e.g. 10x8 Modular Kitchen - Civil Lines', 'e.g. 10x8 Modular Kitchen')}
                   placeholderTextColor="#94A3B8"
                   value={workPhotoTitle}
                   onChangeText={setWorkPhotoTitle}
                 />
 
-                <Text style={styles.label}>
+                <Text style={[styles.label, { color: themeColors.text }]}>
                   {pickLang(language, 'काम की असली तस्वीरें अपलोड करें (1 से अधिक जोड़ें):', 'Upload Real Work Photos (Add 1 or more):', 'Apne Kaam Ki Asli Photos Upload Karein:')}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
@@ -2751,26 +2760,26 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               const isBankMandatory = bankRules.bank === 'MANDATORY';
               return (
               <View>
-                <Text style={styles.stepHeader}>
+                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
                   चरण 5: बैंक खाता & UPI ({isBankMandatory ? 'अनिवार्य — कंपनी/संस्था खाता' : 'वैकल्पिक — बाद में भी जोड़ सकते हैं'})
                 </Text>
-                <Text style={styles.stepHint}>
+                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
                   {isBankMandatory
                     ? 'Pvt. Ltd. / LLP / NGO श्रेणी के लिए करंट/संस्थागत बैंक खाता + IFSC जोड़ना अनिवार्य है।'
                     : 'यह विवरण अभी वैकल्पिक है। आप इसे खाली छोड़कर भी सबमिट कर सकते हैं और बाद में अपनी प्रोफाइल से जोड़/एडिट कर सकते हैं।'}
                 </Text>
 
-                <Text style={styles.label}>खाताधारक / कंपनी का नाम{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
+                <Text style={[styles.label, { color: themeColors.text }]}>खाताधारक / कंपनी का नाम{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                   placeholder="खाताधारक या फर्म का पूरा नाम"
                   value={accountHolderName}
                   onChangeText={setAccountHolderName}
                 />
 
-                <Text style={styles.label}>बैंक खाता संख्या{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
+                <Text style={[styles.label, { color: themeColors.text }]}>बैंक खाता संख्या{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
                 <TextInput
-                  style={[styles.input, Boolean(fieldErrors.bankAccount) && styles.inputError]}
+                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.bankAccount) && styles.inputError]}
                   placeholder="9 से 18 अंकों का खाता नंबर"
                   keyboardType="numeric"
                   value={bankAccountNumber}
@@ -2781,9 +2790,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 />
                 {fieldErrors.bankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.bankAccount}</Text> : null}
 
-                <Text style={styles.label}>बैंक खाता संख्या दोबारा दर्ज करें (Confirm Account No.):</Text>
+                <Text style={[styles.label, { color: themeColors.text }]}>बैंक खाता संख्या दोबारा दर्ज करें (Confirm Account No.):</Text>
                 <TextInput
-                  style={[styles.input, Boolean(fieldErrors.confirmBankAccount) && styles.inputError]}
+                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.confirmBankAccount) && styles.inputError]}
                   placeholder="दोनों खाता संख्या समान होनी चाहिए"
                   keyboardType="numeric"
                   value={confirmBankAccount}
@@ -2796,9 +2805,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
 
                 <View style={styles.row}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.label}>IFSC कोड{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>IFSC कोड{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.ifscCode) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.ifscCode) && styles.inputError]}
                       placeholder="SBIN0001234"
                       autoCapitalize="characters"
                       maxLength={11}
@@ -2811,9 +2820,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     {fieldErrors.ifscCode ? <Text style={styles.inlineErrorText}>{fieldErrors.ifscCode}</Text> : null}
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={styles.label}>UPI ID (वैकल्पिक):</Text>
+                    <Text style={[styles.label, { color: themeColors.text }]}>UPI ID (वैकल्पिक):</Text>
                     <TextInput
-                      style={[styles.input, Boolean(fieldErrors.upiId) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.upiId) && styles.inputError]}
                       placeholder="name@okaxis"
                       autoCapitalize="none"
                       value={upiId}
