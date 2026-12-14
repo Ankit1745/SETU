@@ -204,34 +204,34 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
     return [
       {
         id: 'deal_eco',
-        tierLabel: tr('💡 विकल्प 1: किफ़ायती (Economy Quote)', '💡 Option 1: Economy Quote', '💡 Option 1: Budget Deal'),
+        tierLabel: pickLang(language, '💡 विकल्प 1: किफ़ायती (Economy Quote)', '💡 Option 1: Economy Quote', '💡 Option 1: Budget Deal'),
         specialist: p1,
-        specialistName: p1 ? `${p1.name}${p1.verified ? ' ✓' : ''}` : tr(`ओपन ${detectedTrade} अलर्ट`, `Open ${detectedTrade} Alert`, `Open ${detectedTrade} Alert`),
+        specialistName: p1 ? `${p1.name}${p1.verified ? ' ✓' : ''}` : pickLang(language, `ओपन ${detectedTrade} अलर्ट`, `Open ${detectedTrade} Alert`, `Open ${detectedTrade} Alert`),
         estimatedAmount: Math.round(base * 0.85),
         scopeSummary: p1
-          ? tr(`केवल आवश्यक लेबर • ${p1.locality || currentLocation}`, `Essential labour • ${p1.locality || currentLocation}`, 'Zaroori labour & primary fix')
-          : tr('सभी नज़दीकी सत्यापित कारीगरों को अलर्ट जाएगा', 'Broadcasts directly to nearby verified pros', 'Sabhi nazdeeki pros ko alert jayega'),
-        etaText: p1?.etaMinutes ? `~${p1.etaMinutes}m` : tr('आज उपलब्ध', 'Today', 'Today'),
+          ? pickLang(language, `केवल आवश्यक लेबर • ${p1.locality || currentLocation}`, `Essential labour • ${p1.locality || currentLocation}`, 'Zaroori labour & primary fix')
+          : pickLang(language, 'सभी नज़दीकी सत्यापित कारीगरों को अलर्ट जाएगा', 'Broadcasts directly to nearby verified pros', 'Sabhi nazdeeki pros ko alert jayega'),
+        etaText: p1?.etaMinutes ? `~${p1.etaMinutes}m` : pickLang(language, 'आज उपलब्ध', 'Today', 'Today'),
       },
       {
         id: 'deal_std',
-        tierLabel: tr('⭐ विकल्प 2: मानक अनुशंसित (Best Match)', '⭐ Option 2: Recommended Match', '⭐ Option 2: Recommended'),
+        tierLabel: pickLang(language, '⭐ विकल्प 2: मानक अनुशंसित (Best Match)', '⭐ Option 2: Recommended Match', '⭐ Option 2: Recommended'),
         specialist: p2,
-        specialistName: p2 ? `${p2.name}${p2.verified ? ' ✓' : ''}` : tr(`प्राथमिकता ${detectedTrade} अनुरोध`, `Priority ${detectedTrade} Request`, `Priority ${detectedTrade} Request`),
+        specialistName: p2 ? `${p2.name}${p2.verified ? ' ✓' : ''}` : pickLang(language, `प्राथमिकता ${detectedTrade} अनुरोध`, `Priority ${detectedTrade} Request`, `Priority ${detectedTrade} Request`),
         estimatedAmount: base,
         scopeSummary: p2
-          ? tr(`संपूर्ण जाँच + 30 दिन कार्य वारंटी (${p2.rating || 4.8}★)`, `Full check + 30-day warranty (${p2.rating || 4.8}★)`, 'Poori jaanch + warranty')
-          : tr('जांच + 30 दिन कार्य सुरक्षा सहित ओपन जॉब', 'Includes full inspection + 30-day guarantee', 'Poori jaanch + guarantee'),
+          ? pickLang(language, `संपूर्ण जाँच + 30 दिन कार्य वारंटी (${p2.rating || 4.8}★)`, `Full check + 30-day warranty (${p2.rating || 4.8}★)`, 'Poori jaanch + warranty')
+          : pickLang(language, 'जांच + 30 दिन कार्य सुरक्षा सहित ओपन जॉब', 'Includes full inspection + 30-day guarantee', 'Poori jaanch + guarantee'),
         etaText: p2?.etaMinutes ? `~${p2.etaMinutes}m` : '15–30 min',
       },
       {
         id: 'deal_pro',
-        tierLabel: tr('🛡️ विकल्प 3: प्रीमियम (सामग्री + वारंटी)', '🛡️ Option 3: Complete + Parts', '🛡️ Option 3: Material + Guarantee'),
+        tierLabel: pickLang(language, '🛡️ विकल्प 3: प्रीमियम (सामग्री + वारंटी)', '🛡️ Option 3: Complete + Parts', '🛡️ Option 3: Material + Guarantee'),
         specialist: p3,
-        specialistName: p3 ? `${p3.name}${p3.verified ? ' ✓' : ''}` : tr('मास्टर पैकेज (माल + काम)', 'Master Package (Parts + Work)', 'Master Package'),
+        specialistName: p3 ? `${p3.name}${p3.verified ? ' ✓' : ''}` : pickLang(language, 'मास्टर पैकेज (माल + काम)', 'Master Package (Parts + Work)', 'Master Package'),
         estimatedAmount: Math.round(base * 1.35),
-        scopeSummary: tr('मानक स्पेयर पार्ट्स + 90 दिन SETU सुरक्षा गारंटी', 'Includes standard consumables + 90-day coverage', 'Material + 90-day safety'),
-        etaText: p3?.etaMinutes ? `~${p3.etaMinutes}m` : tr('प्राथमिकता स्लॉट', 'Priority Slot', 'Priority Slot'),
+        scopeSummary: pickLang(language, 'मानक स्पेयर पार्ट्स + 90 दिन SETU सुरक्षा गारंटी', 'Includes standard consumables + 90-day coverage', 'Material + 90-day safety'),
+        etaText: p3?.etaMinutes ? `~${p3.etaMinutes}m` : pickLang(language, 'प्राथमिकता स्लॉट', 'Priority Slot', 'Priority Slot'),
       },
     ];
   }, [verifyState, contractors, backendMatchedPros, detectedTrade, currentLocation, estimatedBaseCost, language]);

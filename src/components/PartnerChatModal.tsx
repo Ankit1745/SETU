@@ -15,7 +15,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { ApiService } from '../services/api';
 import { Language } from '../i18n/translations';
-import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
@@ -41,7 +40,7 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
   language = 'hi',
   currentUser,
 }) => {
-  const { isDark, colors: themeColors } = useTheme();
+  const { colors: themeColors } = useTheme();
   const { getModalStyles } = useResponsive();
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 580 });
 

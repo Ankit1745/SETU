@@ -198,7 +198,7 @@ export const AdminSecurityModal: React.FC<AdminSecurityModalProps> = ({
               />
               <TouchableOpacity
                 onPress={() => setShowPasscode(!showPasscode)}
-                style={{ padding: 6 }}
+                style={{ padding: 6, flexShrink: 0 }}
                 accessibilityLabel={showPasscode ? 'Hide password' : 'Show password'}
               >
                 <SetuIcon name={showPasscode ? 'eye-off' : 'eye'} size={17} color="#64748B" />
@@ -331,9 +331,11 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
     paddingHorizontal: 10,
     gap: 8,
+    overflow: 'hidden',
   },
   pinInput: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 10,
     fontSize: 15,
     fontWeight: '700',

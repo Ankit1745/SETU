@@ -7,7 +7,6 @@ import {
   TextInput,
   ScrollView,
   StyleSheet,
-  ActivityIndicator,
   Image,
   Pressable,
   Platform,

@@ -31,7 +31,6 @@ import { pushBackHandler } from '../utils/webBackHandler';
 import { SpaceDesignCanvas, SetuVisualPlan } from './SpaceDesignCanvas';
 import { VisualMaterialPicker } from './VisualMaterialPicker';
 import { ThreeWayQuotationCard, QuoteModeKey } from './ThreeWayQuotationCard';
-import { FEATURE_FLAGS } from '../config/featureFlags';
 import {
   parseExplicitBudget,
   parseStructuredQuoteInputs,

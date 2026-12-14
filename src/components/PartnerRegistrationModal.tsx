@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TextInput,
   ScrollView,
@@ -19,7 +18,6 @@ import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPick
 import { ApiService } from '../services/api';
 import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
-import { useResponsive } from '../hooks/useResponsive';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { FullPageOverlay } from './FullPageOverlay';
@@ -175,7 +173,6 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     visibleTurnkeyCategories,
     visibleSupplyGroups,
   } = useCategoryVisibility();
-  const _isEn = language === 'en';
   const resolvedIncomingTier: PartnerTierType =
     initialTier || (initialType === 'VENDOR' ? 'SUPPLIER' : 'SKILLED_WORKER');
   const initialDraft = readPartnerDraft();

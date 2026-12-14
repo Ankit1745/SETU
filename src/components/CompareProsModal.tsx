@@ -13,7 +13,6 @@ import {
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { Contractor } from '../data/mockData';
 import { Language } from '../i18n/translations';
-import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';

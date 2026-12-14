@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Platform, Vie
 import { MaterialIcons, Ionicons, FontAwesome } from '@expo/vector-icons';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
-import { Language, TRANSLATIONS, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';

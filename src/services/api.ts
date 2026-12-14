@@ -1961,7 +1961,7 @@ export const ApiService = {
     });
   },
 
-  checkSupplyStock: async (items: Array<{ materialId: string; qty: number }>) => {
+  checkSupplyStock: async (items: { materialId: string; qty: number }[]) => {
     return ApiService.requestJson('/supply-orders/check-availability', {
       method: 'POST',
       headers: ApiService.getHeaders(),
@@ -1970,7 +1970,7 @@ export const ApiService = {
   },
 
   createSupplyOrder: async (payload: {
-    items: Array<{ materialId: string; qty: number }>;
+    items: { materialId: string; qty: number }[];
     orderType?: 'QUOTE_CART' | 'DIRECT_ORDER' | 'SAMPLE_REQUEST';
     deliveryAddress: string;
     customerName?: string;

@@ -714,11 +714,11 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   const logoSource = getSetuLogo(language);
   const { isCompactPhone, isSplitDesktop, isTabletOrDesktop } = useResponsive();
 
-  const roleOptions: Array<{
+  const roleOptions: {
     id: AuthRoleTab;
     icon: 'user' | 'wrench' | 'hammer' | 'store';
     label: string;
-  }> = [
+  }[] = [
     {
       id: 'CUSTOMER',
       icon: 'user',

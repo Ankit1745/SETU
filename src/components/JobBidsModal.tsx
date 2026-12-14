@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   View,
@@ -144,10 +144,12 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
   const { getModalStyles } = useResponsive();
   const { isDark, colors: themeColors } = useTheme();
   const { visibleTurnkeyCategories } = useCategoryVisibility();
-  const visibleDomainIds = new Set(visibleTurnkeyCategories.map((c) => c.id.replace(/^project_/, '')));
-  const activeTurnkeyDomains = TURNKEY_VACANCY_DOMAINS.filter(
-    (d) => visibleDomainIds.size === 0 || visibleDomainIds.has(d.id)
-  );
+  const activeTurnkeyDomains = useMemo(() => {
+    const visibleDomainIds = new Set(visibleTurnkeyCategories.map((c) => c.id.replace(/^project_/, '')));
+    return TURNKEY_VACANCY_DOMAINS.filter(
+      (d) => visibleDomainIds.size === 0 || visibleDomainIds.has(d.id)
+    );
+  }, [visibleTurnkeyCategories]);
   const tr = (hi: string, en: string, hg: string) => pickLang(language, hi, en, hg);
   const { overlayStyle, containerStyle } = getModalStyles({ maxWidth: 880 });
 
@@ -277,7 +279,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
       cancelled = true;
       if (typeof unsubBack === 'function') unsubBack();
     };
-  }, [visible, initialTab, initialPostKind, initialDomainFilter, activeSpecialist, isTurnkeyCreator, resolveInitialDomain, loadJobsData]);
+  }, [visible, initialTab, initialPostKind, initialDomainFilter, activeSpecialist, isTurnkeyCreator, resolveInitialDomain, loadJobsData, activeTurnkeyDomains]);
 
   const handleAddPhoto = async () => {
     const picked = await pickImageFromGallery();

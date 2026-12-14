@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
 import { Language, pickLang } from '../i18n/translations';
-import { SetuIcon } from './SetuIcon';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
 import { showAppAlert } from '../utils/appAlert';

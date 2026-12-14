@@ -30,7 +30,7 @@ interface LocationPickerModalProps {
   language?: Language;
 }
 
-const CITY_LOCALITIES_BY_NAME: Record<string, Array<{ name: string; pincode: string; eta: string }>> = {
+const CITY_LOCALITIES_BY_NAME: Record<string, { name: string; pincode: string; eta: string }[]> = {
   दिल्ली: [
     { name: 'कनॉट प्लेस / करोल बाग, दिल्ली', pincode: '110001', eta: '15-25 मिनट' },
     { name: 'रोहिणी / पीतमपुरा, दिल्ली', pincode: '110085', eta: '18-25 मिनट' },

@@ -8,7 +8,6 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';

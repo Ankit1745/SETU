@@ -234,9 +234,9 @@ export interface JobRequest {
   revisedQuotation?: any;
   scheduledSlot?: { date?: string; window?: string; inspectionDate?: string; etaText?: string };
   cancellationTerms?: string;
-  timeline?: Array<{ stage: string; status: string; label: string; note?: string; actorRole?: string; timestamp: string }>;
-  milestones?: Array<{ id: string; title: string; plannedAmount: number; actualAmount?: number; status: string; note?: string }>;
-  progressPhotos?: Array<{ id: string; url: string; caption?: string; stage?: string; uploadedByRole?: string; createdAt?: string }>;
+  timeline?: { stage: string; status: string; label: string; note?: string; actorRole?: string; timestamp: string }[];
+  milestones?: { id: string; title: string; plannedAmount: number; actualAmount?: number; status: string; note?: string }[];
+  progressPhotos?: { id: string; url: string; caption?: string; stage?: string; uploadedByRole?: string; createdAt?: string }[];
   workMeasurementSpec?: any;
   description: string;
   status:
@@ -286,7 +286,7 @@ export interface BidItem {
   applicantRole?: string;
   applicantAnswers?: Record<string, string>;
   shortlisted?: boolean;
-  questions?: Array<{ senderRole: string; senderName: string; text: string; createdAt: string }>;
+  questions?: { senderRole: string; senderName: string; text: string; createdAt: string }[];
   status: 'SUBMITTED' | 'SHORTLISTED' | 'ACCEPTED' | 'REJECTED';
   createdAt?: string;
 }
