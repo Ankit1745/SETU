@@ -287,7 +287,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                   onOpenPartnerLogin();
                 }}
               >
-                <View style={{ flex: 1 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={[styles.directSwitchTitle, { marginBottom: 2 }]}>
                     {pickLang(language, 'पहले से पंजीकृत पार्टनर हैं?', 'Already registered on SETU Partner?', 'Pehle se Partner account hai?')}
                   </Text>
@@ -295,8 +295,20 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                     {pickLang(language, 'सीधे कारीगर, टर्नकी एजेंसी या सप्लायर ऐप पोर्टल में लॉगिन करें।', 'Open the dedicated SETU Partner sign-in & dashboard.', 'Seedhe Partner login & dashboard kholein.')}
                   </Text>
                 </View>
-                <View style={[styles.directBtn, { flex: 0, paddingHorizontal: 12, backgroundColor: '#EA580C', borderColor: '#EA580C' }]}>
-                  <Text style={[styles.directBtnText, { color: '#FFFFFF' }]}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    flexShrink: 0,
+                    flexGrow: 0,
+                    paddingHorizontal: 14,
+                    paddingVertical: 10,
+                    borderRadius: 10,
+                    backgroundColor: '#EA580C',
+                  }}
+                >
+                  <Text numberOfLines={1} style={[styles.directBtnText, { color: '#FFFFFF', flexShrink: 0 }]}>
                     {pickLang(language, 'पार्टनर लॉगिन', 'Partner Login', 'Partner Login')}
                   </Text>
                   <SetuIcon name="arrow-right" size={13} color="#FFFFFF" />
