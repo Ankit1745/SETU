@@ -23,6 +23,7 @@ interface HeaderProps {
   onTabPress?: (tab: NavTabType) => void;
   unreadNotifications?: number;
   onOpenNotifications?: () => void;
+  showPartnerButton?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -37,6 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
   onTabPress,
   unreadNotifications = 0,
   onOpenNotifications,
+  showPartnerButton = true,
 }) => {
   const logoSource = getSetuLogo(language);
   const { width, isCompactPhone, isTabletOrDesktop, isDesktop, shellStyle } = useResponsive();
@@ -255,7 +257,7 @@ export const Header: React.FC<HeaderProps> = ({
               </TouchableOpacity>
             )}
 
-            {isTabletOrDesktop && (
+            {isTabletOrDesktop && showPartnerButton && (
               <TouchableOpacity
                 style={[
                   styles.partnerSoftBtn,

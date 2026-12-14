@@ -27,6 +27,7 @@ interface WorkWithUsModalProps {
   onClose: () => void;
   onOpenPartnerRegistration: (type: 'CONTRACTOR' | 'VENDOR', tier?: PartnerTierType) => void;
   onSelectPartnerRole: (role: 'CONTRACTOR' | 'VENDOR' | 'ADMIN') => void;
+  onOpenPartnerLogin?: () => void;
 }
 
 export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
@@ -36,6 +37,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
   onClose,
   onOpenPartnerRegistration,
   onSelectPartnerRole,
+  onOpenPartnerLogin,
 }) => {
   const isEn = language === 'en';
   const handleOpenContractorDashboard = () => {
@@ -255,7 +257,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
               </View>
             </TouchableOpacity>
 
-            {(currentUser?.role === 'CONTRACTOR' || currentUser?.role === 'VENDOR' || currentUser?.role === 'ADMIN') && (
+            {(currentUser?.role === 'CONTRACTOR' || currentUser?.role === 'VENDOR' || currentUser?.role === 'ADMIN') ? (
             <View style={styles.directSwitchBox}>
               <Text style={styles.directSwitchTitle}>
                 {pickLang(language, 'पहले से जुड़े पार्टनर? अपना डैशबोर्ड खोलें:', 'Already registered? Open your partner portal:', 'Already registered? Apna portal kholein:')}
@@ -276,7 +278,31 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                 </TouchableOpacity>
               </View>
             </View>
-            )}
+            ) : onOpenPartnerLogin ? (
+              <TouchableOpacity
+                style={[styles.directSwitchBox, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }]}
+                activeOpacity={0.86}
+                onPress={() => {
+                  onClose();
+                  onOpenPartnerLogin();
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.directSwitchTitle, { marginBottom: 2 }]}>
+                    {pickLang(language, 'पहले से पंजीकृत पार्टनर हैं?', 'Already registered on SETU Partner?', 'Pehle se Partner account hai?')}
+                  </Text>
+                  <Text style={{ fontSize: 11.5, color: '#475569', fontWeight: '600' }}>
+                    {pickLang(language, 'सीधे कारीगर, टर्नकी एजेंसी या सप्लायर ऐप पोर्टल में लॉगिन करें।', 'Open the dedicated SETU Partner sign-in & dashboard.', 'Seedhe Partner login & dashboard kholein.')}
+                  </Text>
+                </View>
+                <View style={[styles.directBtn, { flex: 0, paddingHorizontal: 12, backgroundColor: '#EA580C', borderColor: '#EA580C' }]}>
+                  <Text style={[styles.directBtnText, { color: '#FFFFFF' }]}>
+                    {pickLang(language, 'पार्टनर लॉगिन', 'Partner Login', 'Partner Login')}
+                  </Text>
+                  <SetuIcon name="arrow-right" size={13} color="#FFFFFF" />
+                </View>
+              </TouchableOpacity>
+            ) : null}
 
             <View style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 12, marginTop: 6, marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>

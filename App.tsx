@@ -51,6 +51,7 @@ import {
 import { COLORS } from './src/theme/colors';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { useResponsive } from './src/hooks/useResponsive';
+import { detectAppVariant, syncWebAppVariantUrl, SetuAppVariant } from './src/config/appVariant';
 
 export type UserRole = 'CUSTOMER' | 'CONTRACTOR' | 'VENDOR' | 'ADMIN';
 
@@ -134,6 +135,10 @@ function decodeJwtPayload(token: string | null): any | null {
 function AppContent() {
   const { isCompactPhone, isTabletOrDesktop, shellStyle } = useResponsive();
   const { isDark, toggleTheme, colors: themeColors } = useTheme();
+  const [appVariant, setAppVariant] = useState<SetuAppVariant>(() => detectAppVariant());
+  const [authInitialRole, setAuthInitialRole] = useState<'CUSTOMER' | 'KARIGAR' | 'CONTRACTOR' | 'VENDOR'>(() =>
+    detectAppVariant() === 'partner' ? 'KARIGAR' : 'CUSTOMER'
+  );
   const [currentUser, setCurrentUser] = useState<any>(() => {
     try {
       const savedToken = safeWebGet('setu_session_token');
@@ -164,11 +169,13 @@ function AppContent() {
   });
 
   const [currentRole, setCurrentRole] = useState<UserRole>(() => {
+    const initialVariant = detectAppVariant();
     const savedToken = safeWebGet('setu_session_token');
     const payload = decodeJwtPayload(savedToken);
     if (!payload) return savedScreenState?.currentRole || 'CUSTOMER';
     const savedRole = safeWebGet('setu_current_role') as UserRole | null;
     if (savedRole === 'ADMIN' && payload.role === 'ADMIN') return 'ADMIN';
+    if (initialVariant === 'customer') return 'CUSTOMER';
     if (savedRole === 'CONTRACTOR' && (payload.role === 'CONTRACTOR' || payload.role === 'ADMIN')) return 'CONTRACTOR';
     if (savedRole === 'VENDOR' && (payload.role === 'VENDOR' || payload.role === 'ADMIN')) return 'VENDOR';
     return savedScreenState?.currentRole || 'CUSTOMER';
@@ -276,6 +283,7 @@ function AppContent() {
     isAdminAuthRef.current = isAdminAuthenticated;
   }, [isAdminAuthenticated]);
   const [isGuestBrowsing, setIsGuestBrowsing] = useState<boolean>(() => {
+    if (detectAppVariant() === 'partner') return false;
     if (initialHash.includes('login')) return false;
     return savedScreenState?.isGuestBrowsing !== false;
   });
@@ -1276,13 +1284,37 @@ function AppContent() {
     }
   };
 
-  // 🚪 0. APP OPENS WITH LOGIN SCREEN FIRST (If not logged in & not guest)
-  if (!currentUser && !isGuestBrowsing) {
+  const handleSwitchAppVariant = (nextVariant: 'customer' | 'partner') => {
+    setAppVariant(nextVariant);
+    syncWebAppVariantUrl(nextVariant);
+    if (nextVariant === 'partner') {
+      setAuthInitialRole('KARIGAR');
+      setShowWorkWithUsModal(false);
+      if (currentUser && (currentUser.role === 'CONTRACTOR' || currentUser.role === 'VENDOR' || currentUser.role === 'ADMIN')) {
+        setCurrentRole(currentUser.role === 'ADMIN' ? 'ADMIN' : currentUser.role);
+        setIsGuestBrowsing(true);
+      } else {
+        setIsGuestBrowsing(false);
+      }
+    } else {
+      setAuthInitialRole('CUSTOMER');
+      setCurrentRole('CUSTOMER');
+      setShowWorkWithUsModal(false);
+      setShowPartnerRegistrationModal(false);
+      setIsGuestBrowsing(true);
+    }
+  };
+
+  // 🚪 0. APP OPENS WITH LOGIN SCREEN FIRST (If not logged in & not guest; Partner app always authenticates/onboards first)
+  if (!currentUser && (!isGuestBrowsing || appVariant === 'partner')) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? '#0B1120' : '#F4F6F9', paddingTop: 0 }}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
         <AuthLandingScreen
+          key={`auth-${appVariant}-${authInitialRole}`}
           language={language}
+          variantMode={appVariant}
+          initialRoleTab={authInitialRole}
           onToggleLanguage={handleSetLanguage}
           onLoginSuccess={handleLoginSuccess}
           onContinueAsGuest={() => {
@@ -1293,6 +1325,10 @@ function AppContent() {
               } catch {}
             }
             clearScreenState();
+            if (appVariant === 'partner') {
+              handleSwitchAppVariant('customer');
+              return;
+            }
             if (Platform.OS === 'web' && typeof window !== 'undefined') {
               try { window.history.replaceState(null, '', '#/home'); } catch {}
             }
@@ -1307,7 +1343,24 @@ function AppContent() {
             setShowProfileModal(false);
             setIsGuestBrowsing(true);
           }}
+          onOpenPartnerOnboarding={(role) => {
+            setPartnerRegistrationType(role === 'VENDOR' ? 'VENDOR' : 'CONTRACTOR');
+            setPartnerRegistrationTier(
+              role === 'VENDOR' ? 'SUPPLIER' : role === 'CONTRACTOR' ? 'TURNKEY_CONTRACTOR' : 'SKILLED_WORKER'
+            );
+            setShowPartnerRegistrationModal(true);
+          }}
+          onSwitchAppVariant={Platform.OS === 'web' ? handleSwitchAppVariant : undefined}
           onRequestAdmin={() => setShowAdminSecurityModal(true)}
+        />
+        <PartnerRegistrationModal
+          key={`${partnerRegistrationType}-${partnerRegistrationTier}-${showPartnerRegistrationModal ? 'open' : 'closed'}`}
+          visible={showPartnerRegistrationModal}
+          initialType={partnerRegistrationType}
+          initialTier={partnerRegistrationTier}
+          language={language}
+          onClose={() => setShowPartnerRegistrationModal(false)}
+          onRegistrationComplete={handlePartnerRegistrationComplete}
         />
         <AdminSecurityModal
           visible={showAdminSecurityModal}
@@ -1485,6 +1538,7 @@ function AppContent() {
           onLocationPress={() => setShowLocationPicker(true)}
           onQuickModePress={() => setShowQuickModalDirectly(true)}
           onOpenWorkWithUs={() => setShowWorkWithUsModal(true)}
+          showPartnerButton={appVariant === 'all'}
           onOpenProfile={() => {
             if (!currentUser) {
               setIsGuestBrowsing(false);
@@ -1538,8 +1592,49 @@ function AppContent() {
           { backgroundColor: themeColors.bg },
         ]}
       >
-        {/* 1. DEFAULT: CUSTOMER SHOPPING & BOOKING EXPERIENCE */}
-        {currentRole === 'CUSTOMER' && (
+        {/* 1. CUSTOMER EXPERIENCE (Strictly hidden inside dedicated Partner App unless Customer mode active) */}
+        {currentRole === 'CUSTOMER' && appVariant === 'partner' && (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+            <View style={{ maxWidth: 440, width: '100%', backgroundColor: themeColors.surface, borderRadius: 20, borderWidth: 1, borderColor: themeColors.cardBorder, padding: 24, alignItems: 'center', gap: 10 }}>
+              <SetuIcon name="briefcase" size={32} color="#EA580C" />
+              <Text style={{ fontSize: 18, fontWeight: '900', color: themeColors.text, textAlign: 'center' }}>
+                {pickLang(language, 'यह SETU पार्टनर ऐप है', 'SETU Partner Account Required', 'SETU Partner App Portal')}
+              </Text>
+              <Text style={{ fontSize: 13, color: themeColors.textMuted, textAlign: 'center', lineHeight: 19 }}>
+                {pickLang(
+                  language,
+                  'आप अभी ग्राहक (Customer) खाते से लॉगिन हैं। कारीगर, टर्नकी एजेंसी या सप्लायर डैशबोर्ड खोलने के लिए नीचे पंजीकरण या लॉगिन करें।',
+                  'You are currently signed in with a Customer account. Complete Partner Onboarding or sign in with a Karigar, Turnkey Agency, or Supplier ID.',
+                  'Aap abhi Customer ID se logged in hain. Partner Dashboard ke liye Onboarding karein ya Partner ID se login karein.'
+                )}
+              </Text>
+              <TouchableOpacity
+                style={{ width: '100%', minHeight: 46, borderRadius: 12, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center', marginTop: 4 }}
+                onPress={() => {
+                  setPartnerRegistrationType('CONTRACTOR');
+                  setPartnerRegistrationTier('SKILLED_WORKER');
+                  setShowPartnerRegistrationModal(true);
+                }}
+              >
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13.5 }}>
+                  {pickLang(language, '2 मिनट में पार्टनर ID बनाएँ →', 'Complete 2-Min Partner Onboarding →', '2-Min Partner Onboarding Karein →')}
+                </Text>
+              </TouchableOpacity>
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  style={{ width: '100%', minHeight: 42, borderRadius: 12, backgroundColor: themeColors.surfaceAlt, borderWidth: 1, borderColor: themeColors.cardBorder, alignItems: 'center', justifyContent: 'center' }}
+                  onPress={() => handleSwitchAppVariant('customer')}
+                >
+                  <Text style={{ color: themeColors.text, fontWeight: '800', fontSize: 12.5 }}>
+                    {pickLang(language, 'ग्राहक वेबसाइट (SETU Home) खोलें', 'Open SETU Customer Home', 'Customer Website Kholein')}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
+        {currentRole === 'CUSTOMER' && appVariant !== 'partner' && (
           <CustomerHome
             contractors={contractors}
             materials={materials}
@@ -1670,6 +1765,9 @@ function AppContent() {
           setShowPartnerRegistrationModal(true);
         }}
         onSelectPartnerRole={handleRoleSwitch}
+        onOpenPartnerLogin={() => {
+          handleSwitchAppVariant('partner');
+        }}
       />
 
       {/* SETU Multi-Step 3-Tier Partner Onboarding Modal */}

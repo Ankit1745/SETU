@@ -20,6 +20,7 @@ import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
 import { detectLiveGpsLocation } from '../utils/liveLocation';
+import { detectAppVariant } from '../config/appVariant';
 
 interface CustomerProfileModalProps {
   visible: boolean;
@@ -659,24 +660,26 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     <MaterialIcons name="chevron-right" size={20} color={themeColors.textMuted} />
                   </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[styles.menuItem, { borderBottomColor: themeColors.cardBorder }]}
-                    onPress={() => {
-                      onClose();
-                      onOpenWorkWithUs();
-                    }}
-                  >
-                    <MaterialIcons name="work-outline" size={20} color="#EA580C" />
-                    <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={[styles.menuItemTextBold, { color: themeColors.text }]}>
-                        {tr('हमारे साथ काम करें (पार्टनर बनें)', 'Work With Us (Become a Partner)', 'Partner Banein / Kaam Paayein')}
-                      </Text>
-                      <Text style={[styles.menuItemSub, { color: themeColors.textMuted }]}>
-                        {tr('कारीगर, कंपनी या सप्लायर पोर्टल', 'Karigar, Turnkey Agency or Store Portal', 'Karigar, Contractor ya Store')}
-                      </Text>
-                    </View>
-                    <MaterialIcons name="chevron-right" size={20} color={themeColors.textMuted} />
-                  </TouchableOpacity>
+                  {detectAppVariant() !== 'customer' && (
+                    <TouchableOpacity
+                      style={[styles.menuItem, { borderBottomColor: themeColors.cardBorder }]}
+                      onPress={() => {
+                        onClose();
+                        onOpenWorkWithUs();
+                      }}
+                    >
+                      <MaterialIcons name="work-outline" size={20} color="#EA580C" />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={[styles.menuItemTextBold, { color: themeColors.text }]}>
+                          {tr('हमारे साथ काम करें (पार्टनर बनें)', 'Work With Us (Become a Partner)', 'Partner Banein / Kaam Paayein')}
+                        </Text>
+                        <Text style={[styles.menuItemSub, { color: themeColors.textMuted }]}>
+                          {tr('कारीगर, कंपनी या सप्लायर पोर्टल', 'Karigar, Turnkey Agency or Store Portal', 'Karigar, Contractor ya Store')}
+                        </Text>
+                      </View>
+                      <MaterialIcons name="chevron-right" size={20} color={themeColors.textMuted} />
+                    </TouchableOpacity>
+                  )}
 
                   <TouchableOpacity style={[styles.menuItem, { borderBottomColor: themeColors.cardBorder }]} onPress={() => setLegalModalType('PRIVACY')}>
                     <MaterialIcons name="privacy-tip" size={20} color="#4F46E5" />

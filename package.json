@@ -25,10 +25,18 @@
   },
   "scripts": {
     "start": "expo start",
+    "start:customer": "node scripts/run-variant.js customer expo start",
+    "start:partner": "node scripts/run-variant.js partner expo start",
     "android": "expo start --android",
+    "android:customer": "node scripts/run-variant.js customer expo start --android",
+    "android:partner": "node scripts/run-variant.js partner expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build": "expo export -p web",
+    "build:customer:web": "node scripts/run-variant.js customer expo export -p web",
+    "build:partner:web": "node scripts/run-variant.js partner expo export -p web",
+    "eas:customer": "eas build --platform android --profile customer-production",
+    "eas:partner": "eas build --platform android --profile partner-production",
     "lint": "expo lint"
   },
   "private": true,

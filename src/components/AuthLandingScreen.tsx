@@ -17,6 +17,7 @@ import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
 import { SetuIcon } from './SetuIcon';
+import { detectAppVariant, SetuAppVariant } from '../config/appVariant';
 import {
   signInWithFirebaseGoogle,
   consumeFirebaseRedirectResult,
@@ -40,6 +41,10 @@ interface AuthLandingScreenProps {
   onLoginSuccess: (user: any) => void;
   onContinueAsGuest: () => void;
   onRequestAdmin: () => void;
+  variantMode?: SetuAppVariant;
+  initialRoleTab?: AuthRoleTab;
+  onOpenPartnerOnboarding?: (role: AuthRoleTab) => void;
+  onSwitchAppVariant?: (nextVariant: 'customer' | 'partner') => void;
 }
 
 export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
@@ -48,9 +53,29 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   onLoginSuccess,
   onContinueAsGuest,
   onRequestAdmin,
+  variantMode,
+  initialRoleTab,
+  onOpenPartnerOnboarding,
+  onSwitchAppVariant,
 }) => {
+  const effectiveVariant: SetuAppVariant = variantMode || detectAppVariant();
+  const isPartnerPortal = effectiveVariant === 'partner';
+  const isCustomerLocked = effectiveVariant === 'customer';
   const t = TRANSLATIONS[language];
-  const [roleTab, setRoleTab] = useState<AuthRoleTab>('CUSTOMER');
+  const [roleTab, setRoleTab] = useState<AuthRoleTab>(() => {
+    if (isCustomerLocked) return 'CUSTOMER';
+    if (isPartnerPortal) {
+      return initialRoleTab && initialRoleTab !== 'CUSTOMER' ? initialRoleTab : 'KARIGAR';
+    }
+    return initialRoleTab || 'CUSTOMER';
+  });
+  const activeRoleTab: AuthRoleTab = isCustomerLocked
+    ? 'CUSTOMER'
+    : isPartnerPortal && roleTab === 'CUSTOMER'
+    ? initialRoleTab && initialRoleTab !== 'CUSTOMER'
+      ? initialRoleTab
+      : 'KARIGAR'
+    : roleTab;
   const [authChannel, setAuthChannel] = useState<'PHONE' | 'EMAIL'>('PHONE');
   const [step, setStep] = useState<'PHONE' | 'OTP' | 'COMPLETE_PHONE' | 'VERIFY_EMAIL'>('PHONE');
 
@@ -134,7 +159,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   };
 
   const persistWebUserAndNotify = (userObj: any, refreshTok?: string) => {
-    const selectedTier = partnerTierForTab(roleTab);
+    const selectedTier = partnerTierForTab(activeRoleTab);
     const enrichedUser =
       selectedTier && !userObj?.partnerTier && (userObj?.role === 'CONTRACTOR' || userObj?.role === 'VENDOR')
         ? { ...userObj, partnerTier: selectedTier }
@@ -152,8 +177,8 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   };
 
   const completeBackendFirebaseExchange = async (fbAuth: FirebaseSignInOutput, phoneOverride?: string) => {
-    const safeRole = backendRoleForTab(roleTab);
-    const safeTier = partnerTierForTab(roleTab);
+    const safeRole = backendRoleForTab(activeRoleTab);
+    const safeTier = partnerTierForTab(activeRoleTab);
     const cleanPhone = (phoneOverride || fbAuth.phone || '').replace(/\D/g, '').slice(-10);
     const data = await ApiService.firebaseAuth({
       idToken: fbAuth.idToken,
@@ -163,7 +188,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
       partnerTier: safeTier,
       tradeOrShop:
         tradeOrShop.trim() ||
-        (roleTab === 'KARIGAR' ? 'Karigar' : undefined),
+        (activeRoleTab === 'KARIGAR' ? 'Karigar' : undefined),
       avatarUrl: fbAuth.avatarUrl || undefined,
     });
 
@@ -321,8 +346,8 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
           password,
           phone: cleanSignupPhone,
           fullName: name.trim(),
-          role: backendRoleForTab(roleTab),
-          partnerTier: partnerTierForTab(roleTab),
+          role: backendRoleForTab(activeRoleTab),
+          partnerTier: partnerTierForTab(activeRoleTab),
         }).catch((err: any) => ({ success: false, error: err?.message }));
         if (directReg && directReg.success && directReg.token && directReg.user) {
           ApiService.setAuthToken(directReg.token);
@@ -645,17 +670,17 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
         return;
       }
 
-      const safeRole = backendRoleForTab(roleTab);
+      const safeRole = backendRoleForTab(activeRoleTab);
       const data = await ApiService.verifyOtp({
         phone: cleanPhone,
         otp: otp.trim(),
         verificationToken,
         fullName: name.trim() || undefined,
         role: safeRole,
-        partnerTier: partnerTierForTab(roleTab),
+        partnerTier: partnerTierForTab(activeRoleTab),
         tradeOrShop:
           tradeOrShop.trim() ||
-          (roleTab === 'KARIGAR' ? 'Karigar' : undefined),
+          (activeRoleTab === 'KARIGAR' ? 'Karigar' : undefined),
       });
 
       if (data && data.success && data.user) {
@@ -716,6 +741,11 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
       label: pickLang(language, 'सप्लायर दुकान', 'Supplier Store', 'Supplier Store'),
     },
   ];
+  const visibleRoleOptions = isCustomerLocked
+    ? roleOptions.filter((r) => r.id === 'CUSTOMER')
+    : isPartnerPortal
+    ? roleOptions.filter((r) => r.id !== 'CUSTOMER')
+    : roleOptions;
 
   const renderTermsCheckbox = () => (
     <View style={styles.termsWrap}>
@@ -760,10 +790,18 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
             </View>
             <View>
               <Text style={[styles.brandTitle, { color: colors.headerText }, isCompactPhone && { fontSize: 16 }]}>
-                {language === 'hi' ? 'सेतु' : 'SETU'}
+                {isPartnerPortal
+                  ? language === 'hi'
+                    ? 'सेतु पार्टनर'
+                    : 'SETU Partner'
+                  : language === 'hi'
+                  ? 'सेतु'
+                  : 'SETU'}
               </Text>
               <Text style={[styles.brandSub, { color: colors.textMuted }]}>
-                {pickLang(language, 'निर्माण & सेवा नेटवर्क', 'Build & Home Network', 'Build & Service Network')}
+                {isPartnerPortal
+                  ? pickLang(language, 'कारीगर • टर्नकी एजेंसी • सप्लायर ऐप', 'Karigar • Turnkey Agency • Store App', 'Karigar • Agency • Store Partner App')
+                  : pickLang(language, 'निर्माण & सेवा नेटवर्क', 'Build & Home Network', 'Build & Service Network')}
               </Text>
             </View>
           </View>
@@ -821,7 +859,9 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 isSplitDesktop && { fontSize: 30, textAlign: 'left', marginBottom: 8 },
               ]}
             >
-              {t.welcomeTitle}
+              {isPartnerPortal
+                ? pickLang(language, 'SETU पार्टनर वर्कस्पेस', 'SETU Partner App', 'SETU Partner Workspace')
+                : t.welcomeTitle}
             </Text>
             <Text
               style={[
@@ -829,7 +869,14 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 isSplitDesktop && { fontSize: 16, textAlign: 'left', marginBottom: 10 },
               ]}
             >
-              {t.welcomeSub}
+              {isPartnerPortal
+                ? pickLang(
+                    language,
+                    'सीधे ग्राहक लीड्स, क्विक 15m अलर्ट और पक्का पेमेंट',
+                    'Direct Local Leads, 15m Urgent Rings & Escrow Payouts',
+                    'Seedhe Leads, Quick 15m Alerts & Safe Payouts'
+                  )
+                : t.welcomeSub}
             </Text>
             <Text
               style={[
@@ -838,7 +885,14 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 isSplitDesktop && { fontSize: 14, textAlign: 'left', lineHeight: 22, maxWidth: 440 },
               ]}
             >
-              {t.welcomeDesc}
+              {isPartnerPortal
+                ? pickLang(
+                    language,
+                    'कारीगर, टर्नकी कॉन्ट्रैक्टर और मटेरियल सप्लायर के लिए समर्पित बिज़नेस ऐप। शुरुआती 30 दिन ₹0 प्लेटफॉर्म शुल्क।',
+                    'Dedicated business app for verified artisans, turnkey contractors, and material suppliers. First 30 days ₹0 platform fee.',
+                    'Karigar, Turnkey Contractors aur Suppliers ka alag business app. Pehle 30 din ₹0 platform fee.'
+                  )
+                : t.welcomeDesc}
             </Text>
 
             <View
@@ -931,14 +985,17 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
               </View>
             )}
 
-            {/* 4 Role Tabs: Customer | Karigar | Contractor | Store */}
+            {/* Role Tabs: Hidden on single-purpose Customer App, Partner-only on Partner App, Full 4-tab on Unified Web */}
+            {visibleRoleOptions.length > 1 && (
             <View style={styles.roleTabsWrap}>
               <Text style={[styles.roleTabsLabel, { color: colors.textSecondary }]}>
-                {pickLang(language, 'अपनी भूमिका चुनें:', 'Select your role:', 'Apna role chunein:')}
+                {isPartnerPortal
+                  ? pickLang(language, 'अपना पार्टनर वर्ग चुनें:', 'Select your partner role:', 'Apna partner role chunein:')
+                  : pickLang(language, 'अपनी भूमिका चुनें:', 'Select your role:', 'Apna role chunein:')}
               </Text>
               <View style={[styles.roleTabsGrid, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
-                {roleOptions.map((item) => {
-                  const active = roleTab === item.id;
+                {visibleRoleOptions.map((item) => {
+                  const active = activeRoleTab === item.id;
                   return (
                     <TouchableOpacity
                       key={item.id}
@@ -963,6 +1020,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 })}
               </View>
             </View>
+            )}
 
             <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
               {step === 'PHONE' ? (
@@ -1372,7 +1430,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                     <Text style={styles.errorText}>{fieldErrors.completeName}</Text>
                   ) : null}
 
-                  {(roleTab === 'KARIGAR' || roleTab === 'CONTRACTOR') && (
+                  {(activeRoleTab === 'KARIGAR' || activeRoleTab === 'CONTRACTOR') && (
                     <TextInput
                       style={styles.nameInput}
                       placeholder={pickLang(
@@ -1387,7 +1445,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                     />
                   )}
 
-                  {roleTab === 'VENDOR' && (
+                  {activeRoleTab === 'VENDOR' && (
                     <TextInput
                       style={styles.nameInput}
                       placeholder={pickLang(
@@ -1461,7 +1519,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                     onChangeText={setName}
                   />
 
-                  {(roleTab === 'KARIGAR' || roleTab === 'CONTRACTOR') && (
+                  {(activeRoleTab === 'KARIGAR' || activeRoleTab === 'CONTRACTOR') && (
                     <TextInput
                       style={styles.nameInput}
                       placeholder={pickLang(
@@ -1476,7 +1534,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                     />
                   )}
 
-                  {roleTab === 'VENDOR' && (
+                  {activeRoleTab === 'VENDOR' && (
                     <TextInput
                       style={styles.nameInput}
                       placeholder={pickLang(
@@ -1509,17 +1567,62 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 </View>
               )}
 
-              {/* Guest / Explore Button */}
-              <TouchableOpacity
-                style={[styles.guestBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.cardBorder }]}
-                onPress={onContinueAsGuest}
-                activeOpacity={0.85}
-              >
-                <View style={styles.btnContentRow}>
-                  <Text style={[styles.guestBtnText, { color: colors.text }]}>{t.browseAsGuest}</Text>
-                  <SetuIcon name="arrow-right" size={14} color={colors.textSecondary} />
-                </View>
-              </TouchableOpacity>
+              {/* Primary Portal Action: Onboarding on Partner App, Explore as Guest on Customer / Unified Web */}
+              {isPartnerPortal ? (
+                <TouchableOpacity
+                  style={[
+                    styles.guestBtn,
+                    {
+                      backgroundColor: isDark ? 'rgba(234,88,12,0.16)' : '#FFF7ED',
+                      borderColor: '#EA580C',
+                    },
+                  ]}
+                  onPress={() => {
+                    if (onOpenPartnerOnboarding) {
+                      onOpenPartnerOnboarding(activeRoleTab === 'CUSTOMER' ? 'KARIGAR' : activeRoleTab);
+                    }
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.btnContentRow}>
+                    <Text style={[styles.guestBtnText, { color: isDark ? '#FDBA74' : '#C2410C' }]}>
+                      {pickLang(
+                        language,
+                        'नए पार्टनर? 2 मिनट में पंजीकरण करें',
+                        'New Partner? Complete 2-Min Onboarding',
+                        'Naye Partner? 2-Min Onboarding Karein'
+                      )}
+                    </Text>
+                    <SetuIcon name="arrow-right" size={14} color={isDark ? '#FDBA74' : '#C2410C'} />
+                  </View>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.guestBtn, { backgroundColor: isDark ? '#1E293B' : '#F8FAFC', borderColor: colors.cardBorder }]}
+                  onPress={onContinueAsGuest}
+                  activeOpacity={0.85}
+                >
+                  <View style={styles.btnContentRow}>
+                    <Text style={[styles.guestBtnText, { color: colors.text }]}>{t.browseAsGuest}</Text>
+                    <SetuIcon name="arrow-right" size={14} color={colors.textSecondary} />
+                  </View>
+                </TouchableOpacity>
+              )}
+
+              {onSwitchAppVariant && Platform.OS === 'web' && (
+                <TouchableOpacity
+                  style={styles.adminEntryBtn}
+                  onPress={() => onSwitchAppVariant(isPartnerPortal ? 'customer' : 'partner')}
+                  activeOpacity={0.78}
+                >
+                  <SetuIcon name={isPartnerPortal ? 'user' : 'briefcase'} size={13} color={colors.trustBlue} />
+                  <Text style={[styles.adminEntryText, { color: colors.trustBlue }]}>
+                    {isPartnerPortal
+                      ? pickLang(language, 'ग्राहक साइट (SETU Home) पर जाएँ', 'Switch to Customer Website (SETU)', 'Customer Site Par Jaayein')
+                      : pickLang(language, 'पार्टनर हैं? SETU Partner ऐप पोर्टल खोलें', 'Are you a Partner? Open SETU Partner Portal', 'Partner Portal Kholein')}
+                  </Text>
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 style={styles.adminEntryBtn}

@@ -1301,24 +1301,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
             {(isTabletOrDesktop || showToolsRow) && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: isTabletOrDesktop ? 0 : 6 }}>
-                {onOpenWorkWithUs && (
-                  <TouchableOpacity
-                    style={{
-                      backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
-                      borderWidth: 1,
-                      borderColor: isDark ? 'rgba(96,165,250,0.35)' : '#BFDBFE',
-                      paddingHorizontal: 10,
-                      paddingVertical: 6,
-                      borderRadius: 10,
-                    }}
-                    onPress={() => onOpenWorkWithUs()}
-                  >
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>
-                      💼 {tr('पार्टनर पोर्टल (कारीगर / कंपनी)', 'Partner Portal (Jobs & Onboarding)', 'Partner Portal')}
-                    </Text>
-                  </TouchableOpacity>
-                )}
-
                 <TouchableOpacity
                   style={{
                     backgroundColor: isDark ? 'rgba(34,197,94,0.14)' : '#ECFDF5',
