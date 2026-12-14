@@ -40,7 +40,7 @@ interface AuthLandingScreenProps {
   onToggleLanguage: (lang: Language) => void;
   onLoginSuccess: (user: any) => void;
   onContinueAsGuest: () => void;
-  onRequestAdmin: () => void;
+  onRequestAdmin?: () => void;
   variantMode?: SetuAppVariant;
   initialRoleTab?: AuthRoleTab;
   onOpenPartnerOnboarding?: (role: AuthRoleTab) => void;
@@ -52,7 +52,6 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
   onToggleLanguage,
   onLoginSuccess,
   onContinueAsGuest,
-  onRequestAdmin,
   variantMode,
   initialRoleTab,
   onOpenPartnerOnboarding,
@@ -60,7 +59,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
 }) => {
   const effectiveVariant: SetuAppVariant = variantMode || detectAppVariant();
   const isPartnerPortal = effectiveVariant === 'partner';
-  const isCustomerLocked = effectiveVariant === 'customer';
+  const isCustomerLocked = !isPartnerPortal;
   const t = TRANSLATIONS[language];
   const [roleTab, setRoleTab] = useState<AuthRoleTab>(() => {
     if (isCustomerLocked) return 'CUSTOMER';
@@ -1609,7 +1608,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 </TouchableOpacity>
               )}
 
-              {onSwitchAppVariant && Platform.OS === 'web' && (
+              {onSwitchAppVariant && Platform.OS === 'web' && (isPartnerPortal || effectiveVariant === 'all') && (
                 <TouchableOpacity
                   style={styles.adminEntryBtn}
                   onPress={() => onSwitchAppVariant(isPartnerPortal ? 'customer' : 'partner')}
@@ -1623,17 +1622,6 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                   </Text>
                 </TouchableOpacity>
               )}
-
-              <TouchableOpacity
-                style={styles.adminEntryBtn}
-                onPress={onRequestAdmin}
-                activeOpacity={0.75}
-              >
-                <SetuIcon name="shield-check" size={13} color={colors.textMuted} />
-                <Text style={[styles.adminEntryText, { color: colors.textMuted }]}>
-                  {pickLang(language, 'प्रतिबंधित एडमिन साइन-इन', 'Restricted Admin Sign-In', 'Restricted Admin Sign-In')}
-                </Text>
-              </TouchableOpacity>
             </View>
           </View>
         </View>
