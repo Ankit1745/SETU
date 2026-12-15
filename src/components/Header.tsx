@@ -481,9 +481,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
     backgroundColor: '#2563EB',
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 10,
+    borderRadius: 999,
   },
   loginPillText: {
     color: '#FFFFFF',
@@ -491,9 +491,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   partnerSoftBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 10,
+    borderRadius: 999,
     borderWidth: 1,
   },
   partnerSoftBtnText: {
