@@ -11,11 +11,15 @@ import {
   NativeScrollEvent,
 } from 'react-native';
 import { MaterialIcons, Ionicons, FontAwesome, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Contractor, MaterialItem, WorkVideo } from '../data/mockData';
+import { Contractor, MaterialItem, SupplierProfile, WorkVideo } from '../data/mockData';
+import { Language, pickLang } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { VideoPlayerModal } from './VideoPlayerModal';
 import { RateSurveyModal } from './RateSurveyModal';
+import { WorkSupplyList } from './WorkSupplyList';
+import { getWorkSupplyIds } from '../data/supplyCatalog';
+import { normalizeTradeCategory } from '../data/tradeRateConfig';
 import { ApiService } from '../services/api';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
@@ -25,23 +29,33 @@ import { pickImageFromGallery } from '../utils/mediaPicker';
 interface ContractorDetailModalProps {
   visible: boolean;
   contractor: Contractor | null;
+  allMaterials?: MaterialItem[];
+  allSuppliers?: SupplierProfile[];
+  language?: Language;
   onClose: () => void;
   onBookPress: (contractor: Contractor) => void;
   onCallPress: (contractor: Contractor) => void;
   onOpenChat?: (contractor: Contractor) => void;
   onToggleCompare?: (contractor: Contractor) => void;
   isCompared?: boolean;
+  onAddToCart?: (item: MaterialItem) => void;
+  onOpenSupplierShop?: (shop: SupplierProfile) => void;
 }
 
 export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   visible,
   contractor,
+  allMaterials = [],
+  allSuppliers = [],
+  language = 'hi',
   onClose,
   onBookPress,
   onCallPress,
   onOpenChat,
   onToggleCompare,
   isCompared = false,
+  onAddToCart,
+  onOpenSupplierShop,
 }) => {
   const { colors: themeColors } = useTheme();
   const [activeTab, setActiveTab] = useState<'photos' | 'videos' | 'materials' | 'rates' | 'reviews'>('photos');
@@ -76,6 +90,33 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
   });
 
   if (!visible || !contractor) return null;
+
+  const contractorWorkSupplyIds = getWorkSupplyIds(
+    contractor.subCategory || contractor.category,
+    contractor.partnerTier === 'TURNKEY_CONTRACTOR'
+  );
+  const tradeMatNorm = normalizeTradeCategory(contractor.category || 'general');
+  const seenMatIds = new Set<string>();
+  const tradeLinkedMaterials: MaterialItem[] = [];
+  for (const rm of contractor.recommendedMaterials || []) {
+    if (!seenMatIds.has(rm.id)) {
+      seenMatIds.add(rm.id);
+      tradeLinkedMaterials.push(rm);
+    }
+  }
+  for (const m of allMaterials) {
+    if (m.inStock === false || seenMatIds.has(m.id)) continue;
+    const mNorm = normalizeTradeCategory(m.category || 'general');
+    const matchesSupply = Boolean(m.supplyCategoryId && contractorWorkSupplyIds.includes(m.supplyCategoryId));
+    if (mNorm === tradeMatNorm || matchesSupply) {
+      seenMatIds.add(m.id);
+      tradeLinkedMaterials.push(m);
+    }
+  }
+  const tradeLinkedSuppliers = allSuppliers.filter((sp) => {
+    if (contractorWorkSupplyIds.length === 0) return false;
+    return contractorWorkSupplyIds.includes(sp.supplyCategoryId);
+  });
 
   const reviewsList = [
     ...(addedReviewsByContractor[contractor.id] || []),
@@ -251,7 +292,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                 color={activeTab === 'materials' ? COLORS.secondary : COLORS.textSecondary}
               />
               <Text style={[styles.tabButtonText, activeTab === 'materials' && styles.tabButtonTextActive]}>
-                सामग्री ({contractor.recommendedMaterials?.length || 0})
+                {pickLang(language, 'सामग्री', 'Materials', 'Samaan')} ({tradeLinkedMaterials.length + tradeLinkedSuppliers.length})
               </Text>
             </TouchableOpacity>
 
@@ -552,42 +593,128 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.sectionTitle}>
-                    🛍️ आवश्यक सामान ({contractor.recommendedMaterials?.length || 0} ब्रांडेड सामग्री)
+                    {pickLang(
+                      language,
+                      `${contractor.specialtyHindi} के लिए आवश्यक सामान (${tradeLinkedMaterials.length})`,
+                      `Trade-Linked Materials (${tradeLinkedMaterials.length})`,
+                      `${contractor.specialtyHindi} Ke Liye Samaan (${tradeLinkedMaterials.length})`
+                    )}
                   </Text>
                   <Text style={styles.sectionSub}>
-                    {contractor.name} द्वारा अनुशंसित सामान (लोकल सप्लायर स्टोर से)
+                    {pickLang(
+                      language,
+                      `${contractor.name} के काम से जुड़ी प्रमाणित सामग्री व स्थानीय सप्लायर`,
+                      `Matched supplies & verified stores linked specifically to ${contractor.name}'s work`,
+                      `${contractor.name} ke kaam se juda zaroori samaan & local stores`
+                    )}
                   </Text>
                 </View>
               </View>
 
-              {(!contractor.recommendedMaterials || contractor.recommendedMaterials.length === 0) ? (
+              <WorkSupplyList
+                ids={contractorWorkSupplyIds}
+                isEn={language === 'en'}
+                language={language}
+              />
+
+              {tradeLinkedSuppliers.length > 0 && (
+                <View style={{ marginBottom: 12, gap: 8 }}>
+                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                    {pickLang(
+                      language,
+                      `इस काम के सत्यापित स्थानीय स्टोर (${tradeLinkedSuppliers.length}):`,
+                      `Verified Local Stores for This Trade (${tradeLinkedSuppliers.length}):`,
+                      `Is Kaam Ke Local Stores (${tradeLinkedSuppliers.length}):`
+                    )}
+                  </Text>
+                  {tradeLinkedSuppliers.map((shop) => (
+                    <TouchableOpacity
+                      key={shop.id}
+                      onPress={() => onOpenSupplierShop?.(shop)}
+                      disabled={!onOpenSupplierShop}
+                      activeOpacity={0.85}
+                      style={{
+                        backgroundColor: '#F0FDFA',
+                        borderWidth: 1,
+                        borderColor: '#99F6E4',
+                        borderRadius: 10,
+                        padding: 10,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#115E59' }}>{shop.name}</Text>
+                        <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                          {shop.locality}, {shop.city} • {shop.supplyCategoryNameHi || shop.categoryLabel}
+                        </Text>
+                      </View>
+                      {onOpenSupplierShop && (
+                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0F766E' }}>
+                          {pickLang(language, 'भाव पूछें →', 'Ask Quote →', 'Rate →')}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+
+              {tradeLinkedMaterials.length === 0 ? (
                 <View style={styles.emptyBox}>
-                  <Text style={styles.emptyText}>इस श्रेणी में कोई सामग्री लिस्टेड नहीं है।</Text>
+                  <Text style={styles.emptyText}>
+                    {pickLang(
+                      language,
+                      'इस काम की मुख्य सामग्री श्रेणी ऊपर दी गई है — सीधे कारीगर के साथ बुकिंग में शामिल कर सकते हैं।',
+                      'Relevant material categories for this work are listed above — include them directly when booking.',
+                      'Is kaam se judi samagri categories upar hain — seedhe booking me add kar sakte hain.'
+                    )}
+                  </Text>
                 </View>
               ) : (
-                contractor.recommendedMaterials.map((mat) => (
+                tradeLinkedMaterials.map((mat) => (
                   <View key={mat.id} style={styles.materialItemCard}>
                     <Image source={{ uri: mat.image }} style={styles.matImage} />
                     <View style={{ flex: 1, marginLeft: 10 }}>
                       <Text style={styles.matBrand}>{mat.brand}</Text>
                       <Text style={styles.matName}>{mat.name}</Text>
                       <View style={styles.matPriceRow}>
-                        <Text style={styles.matPrice}>₹{mat.sellingPrice}</Text>
-                        <Text style={styles.matMrp}>MRP ₹{mat.mrp}</Text>
+                        <Text style={styles.matPrice}>
+                          {Number(mat.sellingPrice) > 0 ? `₹${mat.sellingPrice}` : pickLang(language, 'भाव पूछें', 'Ask Quote', 'Ask Quote')}
+                        </Text>
+                        {Number(mat.mrp) > Number(mat.sellingPrice) && (
+                          <Text style={styles.matMrp}>MRP ₹{mat.mrp}</Text>
+                        )}
                         <Text style={styles.matUnit}>({mat.unit})</Text>
                       </View>
-                      <Text style={styles.matStore}>🏪 {mat.storeName}</Text>
+                      <Text style={styles.matStore}>{mat.storeName}</Text>
                       {mat.bulkOffer ? (
-                        <Text style={styles.matOffer}>🏷️ {mat.bulkOffer}</Text>
+                        <Text style={styles.matOffer}>{mat.bulkOffer}</Text>
                       ) : null}
 
-                      <TouchableOpacity
-                        style={styles.addMatBtn}
-                        onPress={() => handleOrderMaterial(mat)}
-                        activeOpacity={0.8}
-                      >
-                        <Text style={styles.addMatBtnText}>+ सामान जोड़ें (Order)</Text>
-                      </TouchableOpacity>
+                      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+                        {onAddToCart && (
+                          <TouchableOpacity
+                            style={[styles.addMatBtn, { backgroundColor: '#0F766E' }]}
+                            onPress={() => onAddToCart(mat)}
+                            activeOpacity={0.8}
+                          >
+                            <Text style={styles.addMatBtnText}>
+                              + {pickLang(language, 'कार्ट में जोड़ें', 'Add to Cart', 'Cart Me Jodein')}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          style={styles.addMatBtn}
+                          onPress={() => handleOrderMaterial(mat)}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.addMatBtnText}>
+                            {pickLang(language, 'कारीगर संग बुक करें', 'Book with Pro', 'Pro Sang Book Karein')}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   </View>
                 ))

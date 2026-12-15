@@ -25,7 +25,6 @@ import {
 } from '../data/mockData';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
 import { ContractorCard } from '../components/ContractorCard';
-import { MaterialCard } from '../components/MaterialCard';
 import { BookingModal } from '../components/BookingModal';
 import { ContractorDetailModal } from '../components/ContractorDetailModal';
 import { QuickServiceModal } from '../components/QuickServiceModal';
@@ -52,16 +51,12 @@ import {
   ALL_SERVICE_CATEGORIES,
   ServiceSubcategoryItem,
   getMainCategoryById,
-  getSupplierCategoryById,
 } from '../data/serviceCatalog';
-import { SupplyCategoryPicker } from '../components/SupplyCategoryPicker';
-import { WorkSupplyList } from '../components/WorkSupplyList';
-import { getWorkSupplyIds, matchesSupplyCategory, getSupplyCategory } from '../data/supplyCatalog';
 import { CascadingCategoryDropdowns } from '../components/CascadingCategoryDropdowns';
 import { HorizontalScrollChips } from '../components/HorizontalScrollChips';
 import { AppFooter } from '../components/AppFooter';
 import { pushBackHandler } from '../utils/webBackHandler';
-import { isContractorQuickEligible, doesContractorServeLocation, resolveCanonicalCity } from '../utils/contractorMatching';
+import { isContractorQuickEligible, doesContractorServeLocation } from '../utils/contractorMatching';
 import { useCategoryVisibility } from '../utils/categoryConfigStore';
 
 const CATEGORY_SVG_MAP: Record<string, SetuIconName> = {
@@ -211,14 +206,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const {
     visibleCustomerSkillCategories,
     visibleCustomerTurnkeyCategories,
-    visibleSupplyGroups,
   } = useCategoryVisibility();
   const proCols = width >= 1180 ? 3 : width >= 720 ? 2 : 1;
   const proCardWidth = proCols === 3 ? '32.2%' : proCols === 2 ? '48.8%' : '100%';
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [marketFlow, setMarketFlow] = useState<'SERVICES' | 'TURNKEY' | 'SUPPLIERS'>('SERVICES');
-  const [selectedSupplyCatId, setSelectedSupplyCatId] = useState<string>('all');
+  const [marketFlow, setMarketFlow] = useState<'SERVICES' | 'TURNKEY'>('SERVICES');
   const [selectedSupplierShop, setSelectedSupplierShop] = useState<SupplierProfile | null>(null);
   const [quoteMaterialItem, setQuoteMaterialItem] = useState<MaterialItem | null>(null);
   const [quoteQtyText, setQuoteQtyText] = useState('10');
@@ -252,7 +245,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const [minRatingFilter, setMinRatingFilter] = useState<number>(0);
   const [maxPriceFilter, setMaxPriceFilter] = useState<string>('');
   const [sortBy, setSortBy] = useState<'RELEVANCE' | 'RATING' | 'PRICE_ASC' | 'ETA' | 'JOBS'>('RELEVANCE');
-  const [showAllSupplierCities, setShowAllSupplierCities] = useState(false);
   const [favouriteIds, setFavouriteIds] = useState<string[]>(() => {
     try {
       const raw = safeLocalGet('setu_favourites');
@@ -333,7 +325,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   );
 
   const [visibleProsLimit, setVisibleProsLimit] = useState<number>(12);
-  const [visibleMaterialsLimit, setVisibleMaterialsLimit] = useState<number>(12);
 
   const [showSetuAI, setShowSetuAI] = useState(() => {
     if (hasExplicitHomeHash) return false;
@@ -1100,7 +1091,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       { label: tr('इलेक्ट्रीशियन', 'Electrician', 'Electrician'), q: tr('इलेक्ट्रीशियन', 'Electrician', 'Electrician') },
                       { label: tr('बढ़ई / फर्नीचर', 'Carpenter', 'Carpenter'), q: tr('बढ़ई', 'Carpenter', 'Carpenter') },
                       { label: tr('पेंटिंग', 'Painter', 'Painter'), q: tr('पेंट', 'Painter', 'Painter') },
-                      { label: tr('सीमेंट / सामग्री', 'Cement', 'Cement'), q: tr('सीमेंट', 'Cement', 'Cement') },
+                      { label: tr('AC / कूलिंग', 'AC Repair', 'AC Repair'), q: 'AC' },
                     ].map((chip) => (
                       <TouchableOpacity
                         key={chip.label}
@@ -1341,33 +1332,57 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </TouchableOpacity>
               </View>
 
-              {/* Sleek Utility Bar: Cart + Saved + Local Mandi Rate Shortcut */}
+              {/* Sleek Utility Bar: Saved + Mandi Benchmark (Cart appears once item added inside Pro profile) */}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                <TouchableOpacity
-                  style={{
-                    flex: 1,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    backgroundColor: isDark ? 'rgba(34,197,94,0.14)' : '#F0FDF4',
-                    borderWidth: 1,
-                    borderColor: isDark ? 'rgba(74,222,128,0.32)' : '#BBF7D0',
-                    paddingHorizontal: 10,
-                    paddingVertical: 8,
-                    borderRadius: 11,
-                  }}
-                  onPress={() => setShowSupplyCartModal(true)}
-                >
-                  <SetuIcon name="cart" size={14} color={themeColors.verified} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.verified }}>
-                    {tr(
-                      `सामग्री कार्ट (${supplyCart.reduce((s, i) => s + i.qty, 0)})`,
-                      `Supply Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`,
-                      `Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`
-                    )}
-                  </Text>
-                </TouchableOpacity>
+                {supplyCart.length > 0 ? (
+                  <TouchableOpacity
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      backgroundColor: isDark ? 'rgba(34,197,94,0.14)' : '#F0FDF4',
+                      borderWidth: 1,
+                      borderColor: isDark ? 'rgba(74,222,128,0.32)' : '#BBF7D0',
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 11,
+                    }}
+                    onPress={() => setShowSupplyCartModal(true)}
+                  >
+                    <SetuIcon name="cart" size={14} color={themeColors.verified} />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.verified }}>
+                      {tr(
+                        `सामग्री कार्ट (${supplyCart.reduce((s, i) => s + i.qty, 0)})`,
+                        `Supply Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`,
+                        `Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`
+                      )}
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6,
+                      backgroundColor: themeColors.surfaceAlt,
+                      borderWidth: 1,
+                      borderColor: themeColors.cardBorder,
+                      paddingHorizontal: 10,
+                      paddingVertical: 8,
+                      borderRadius: 11,
+                    }}
+                    onPress={() => setShowRateSurveyModal(true)}
+                  >
+                    <SetuIcon name="trending-up" size={14} color={themeColors.amber} />
+                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.text }}>
+                      {tr('ताज़ा मंडी भाव', 'City Rate Index', 'Aaj Ke Rates')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
                 <TouchableOpacity
                   style={{
@@ -1394,7 +1409,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
           </View>
 
-        {/* 2. 3-FLOW MARKETPLACE SWITCHER + VISUAL CATEGORY TILES */}
+        {/* 2. 2-FLOW MARKETPLACE SWITCHER (Karigar & Turnkey Only — Materials Live Inside Karigar Profile) + VISUAL CATEGORY TILES */}
         <View
           style={[
             styles.categoriesSection,
@@ -1402,7 +1417,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             isTabletOrDesktop && styles.categoriesSectionDesktop,
           ]}
         >
-          {/* Systematic Balanced 3-Tab Segmented Switcher (Pure Vector Icons) */}
+          {/* Balanced 2-Tab Segmented Switcher */}
           <View
             style={{
               flexDirection: 'row',
@@ -1422,8 +1437,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 id: 'SERVICES' as const,
                 icon: 'hammer' as SetuIconName,
                 label: tr(
-                  `कारीगर (${visibleCustomerSkillCategories.length})`,
-                  `Karigar (${visibleCustomerSkillCategories.length})`,
+                  `कारीगर व विशेषज्ञ (${visibleCustomerSkillCategories.length})`,
+                  `Skilled Karigar (${visibleCustomerSkillCategories.length})`,
                   `Karigar (${visibleCustomerSkillCategories.length})`
                 ),
                 color: '#2563EB',
@@ -1432,19 +1447,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 id: 'TURNKEY' as const,
                 icon: 'building' as SetuIconName,
                 label: tr(
-                  `टर्नकी (${visibleCustomerTurnkeyCategories.length})`,
-                  `Turnkey (${visibleCustomerTurnkeyCategories.length})`,
+                  `टर्नकी प्रोजेक्ट (${visibleCustomerTurnkeyCategories.length})`,
+                  `Turnkey Agencies (${visibleCustomerTurnkeyCategories.length})`,
                   `Turnkey (${visibleCustomerTurnkeyCategories.length})`
                 ),
                 color: '#7C3AED',
-              },
-              {
-                id: 'SUPPLIERS' as const,
-                icon: 'store' as SetuIconName,
-                label: supplierProfiles.length > 0
-                  ? tr(`सप्लायर्स (${supplierProfiles.length})`, `Suppliers (${supplierProfiles.length})`, `Suppliers (${supplierProfiles.length})`)
-                  : tr('सप्लायर्स व स्टोर', 'Suppliers & Stores', 'Suppliers & Stores'),
-                color: '#0F766E',
               },
             ].map((tab) => {
               const active = marketFlow === tab.id;
@@ -1547,7 +1554,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
           )}
 
-          {marketFlow !== 'SUPPLIERS' && (() => {
+          {(() => {
             const activeCatalogList = marketFlow === 'TURNKEY' ? visibleCustomerTurnkeyCategories : visibleCustomerSkillCategories;
             const catList = [
               {
@@ -1764,16 +1771,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         {langSafe(selectedSubCategory?.billingBasisHi)}
                       </Text>
                     )}
-                    {selectedSubCategory && (
-                      <WorkSupplyList
-                        ids={getWorkSupplyIds(selectedSubCategory.id, marketFlow === 'TURNKEY')}
-                        isEn={language !== 'hi'}
-                        onSelectSupply={(supplyId) => {
-                          setSelectedSupplyCatId(supplyId);
-                          setMarketFlow('SUPPLIERS');
-                        }}
-                      />
-                    )}
                   </View>
                 )}
               </View>
@@ -1905,7 +1902,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           </View>
 
           {/* Compact Single-Row Progressive Filter Bar (Zero 3-Row Stack Clutter) */}
-          {marketFlow !== 'SUPPLIERS' && (() => {
+          {(() => {
             const hasActiveAdvanceFilters =
               selectedRateType !== 'ALL' ||
               availableTodayOnly ||
@@ -2155,8 +2152,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             );
           })()}
 
-          {marketFlow !== 'SUPPLIERS' && (
-            <>
+          <>
           <View style={styles.prosHeaderRow}>
             <View>
               <Text style={[styles.prosSectionTitle, { color: themeColors.text }]}>
@@ -2316,305 +2312,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
           )}
             </>
-          )}
-
-          {/* 6. FLOW 3: MATERIAL & EQUIPMENT SUPPLIERS (40 Categories + Shop Profiles + "भाव पूछें") */}
-          {(marketFlow === 'SUPPLIERS' || materials.length > 0 || supplierProfiles.length > 0) && (() => {
-            const linkedWorkSupplySet = selectedSubCategory
-              ? new Set(getWorkSupplyIds(selectedSubCategory.id, marketFlow === 'TURNKEY'))
-              : new Set<string>();
-
-            const activeSupplySet =
-              marketFlow === 'SUPPLIERS'
-                ? new Set([selectedSupplyCatId])
-                : linkedWorkSupplySet;
-
-            const activeSupplyUserCity = resolveCanonicalCity(currentLocation);
-            const matchingSuppliers = supplierProfiles.filter((sp) => {
-              if (!showAllSupplierCities && !searchQuery.trim() && activeSupplyUserCity) {
-                const spCity = resolveCanonicalCity([sp.city, sp.locality].filter(Boolean).join(' '));
-                if (spCity && spCity !== activeSupplyUserCity) return false;
-              }
-              if (showSavedOnly && !favouriteIds.includes(sp.id)) return false;
-              if (searchQuery.trim()) {
-                const tradeSyn = searchQuery.toLowerCase();
-                const synQuery = /plumb|नल|पाइप/.test(tradeSyn)
-                  ? `${searchQuery} sanitary pipe tap cpvc upvc bathroom`
-                  : /electri|बिजली|वायर/.test(tradeSyn)
-                  ? `${searchQuery} wire switch mcb led lighting`
-                  : /carpent|बढ़ई|फर्नीचर|wood/.test(tradeSyn)
-                  ? `${searchQuery} plywood mica timber hardware`
-                  : /paint|पेंट|पुट्टी/.test(tradeSyn)
-                  ? `${searchQuery} paint putty primer distemper`
-                  : searchQuery;
-                const sc = scoreSearchMatch(synQuery, [sp.name, (sp as any).shopName, sp.locality, sp.city, sp.categoryLabel, sp.itemNames]);
-                if (sc <= 0) return false;
-              }
-              if (marketFlow === 'SUPPLIERS') {
-                if (!selectedSupplyCatId || selectedSupplyCatId === 'all' || selectedSupplyCatId === 'general') return true;
-                return sp.supplyCategoryId === selectedSupplyCatId || sp.supplyCategoryId === 'general';
-              }
-              if (linkedWorkSupplySet.size > 0) {
-                return linkedWorkSupplySet.has(sp.supplyCategoryId);
-              }
-              return true;
-            });
-
-            const visibleMaterials = materials.filter((m) => {
-              if (m.inStock === false) return false;
-              if (!showAllSupplierCities && !searchQuery.trim() && activeSupplyUserCity) {
-                const matCity = resolveCanonicalCity([m.storeDistance, m.storeName, (m as any).city].filter(Boolean).join(' '));
-                if (matCity && matCity !== activeSupplyUserCity) return false;
-              }
-              if (showSavedOnly && !favouriteIds.includes(m.id)) return false;
-              if (marketFlow === 'SUPPLIERS') {
-                if (selectedSupplyCatId !== 'all' && selectedSupplyCatId !== 'general' && !matchesSupplyCategory(m, activeSupplySet)) return false;
-              } else if (selectedSubCategory || selectedCategory !== 'all') {
-                if (linkedWorkSupplySet.size > 0 && m.supplyCategoryId) {
-                  if (!linkedWorkSupplySet.has(m.supplyCategoryId)) return false;
-                } else {
-                  const rawMatCat = String(m.category || 'general').toLowerCase();
-                  if (rawMatCat !== 'general') {
-                    const targetCat = selectedSubCategory?.canonicalTradeId || selectedCategory;
-                    const normSel = normalizeTradeCategory(targetCat);
-                    const matCat = normalizeTradeCategory(rawMatCat);
-                    if (matCat !== normSel) return false;
-                  }
-                }
-              } else if (selectedMainCategory !== 'all') {
-                const rawMatCat = String(m.category || 'general').toLowerCase();
-                if (rawMatCat !== 'general') {
-                  const allowed = getMainCategoryById(selectedMainCategory, ALL_SERVICE_CATEGORIES).subcategories.map((s) => s.canonicalTradeId);
-                  const matCat = normalizeTradeCategory(rawMatCat);
-                  if (!allowed.includes(matCat)) return false;
-                }
-              }
-              if (searchQuery.trim()) {
-                const tradeSyn = searchQuery.toLowerCase();
-                const synQuery = /plumb|नल|पाइप/.test(tradeSyn)
-                  ? `${searchQuery} sanitary pipe tap cpvc upvc`
-                  : /electri|बिजली|वायर/.test(tradeSyn)
-                  ? `${searchQuery} wire switch mcb led`
-                  : /carpent|बढ़ई|फर्नीचर|wood/.test(tradeSyn)
-                  ? `${searchQuery} plywood mica timber`
-                  : /paint|पेंट|पुट्टी/.test(tradeSyn)
-                  ? `${searchQuery} paint putty primer`
-                  : searchQuery;
-                return scoreSearchMatch(synQuery, [m.name, m.brand, m.storeName, m.category, m.sku]) > 0;
-              }
-              return true;
-            });
-
-            const selectedSupplyCatObj = getSupplyCategory(selectedSupplyCatId);
-            const totalSupplyCategories = visibleSupplyGroups.reduce((sum, g) => sum + g.items.length, 0);
-
-            return (
-              <View style={{ marginTop: 22 }}>
-                <View style={styles.prosHeaderRow}>
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                      <SetuIcon name="store" size={16} color="#0F766E" />
-                      <Text style={[styles.prosSectionTitle, { color: themeColors.text }]}>
-                        {marketFlow === 'SUPPLIERS'
-                          ? tr(
-                              `सामग्री व रेंटल सप्लायर (${matchingSuppliers.length} स्टोर)`,
-                              `Suppliers & Stores (${matchingSuppliers.length})`,
-                              `Suppliers & Stores (${matchingSuppliers.length})`
-                            )
-                          : tr('स्थानीय सामग्री सप्लायर', 'Nearby Material Suppliers', 'Local Material Suppliers')}
-                      </Text>
-                    </View>
-                    <Text style={[styles.prosSectionSub, { color: themeColors.textMuted, marginTop: 2 }]}>
-                      {visibleMaterials.length > 0
-                        ? tr(
-                            `${totalSupplyCategories} श्रेणियाँ • ${matchingSuppliers.length} स्टोर • ${visibleMaterials.length} उत्पाद`,
-                            `${totalSupplyCategories} categories • ${matchingSuppliers.length} stores • ${visibleMaterials.length} items`,
-                            `${totalSupplyCategories} categories • ${matchingSuppliers.length} stores • ${visibleMaterials.length} items`
-                          )
-                        : tr(
-                            `${totalSupplyCategories} सामग्री श्रेणियाँ • ${matchingSuppliers.length} सक्रिय स्टोर`,
-                            `${totalSupplyCategories} material categories • ${matchingSuppliers.length} active stores`,
-                            `${totalSupplyCategories} categories • ${matchingSuppliers.length} active stores`
-                          )}
-                    </Text>
-                  </View>
-                </View>
-
-                {marketFlow === 'SUPPLIERS' && (
-                  <SupplyCategoryPicker
-                    value={selectedSupplyCatId}
-                    onChange={setSelectedSupplyCatId}
-                    isEn={language === 'en'}
-                    language={language}
-                    groups={visibleSupplyGroups}
-                  />
-                )}
-
-                {marketFlow === 'SUPPLIERS' && matchingSuppliers.length === 0 && visibleMaterials.length === 0 && (
-                  <View style={[styles.emptyCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
-                    <Ionicons name="storefront-outline" size={32} color={themeColors.verified} />
-                    <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
-                      {selectedSupplyCatObj ? (language === 'en' ? selectedSupplyCatObj.nameEn : selectedSupplyCatObj.nameHi) : 'सप्लायर श्रेणी'}
-                    </Text>
-                    <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
-                      {!showAllSupplierCities && activeSupplyUserCity && supplierProfiles.length > 0
-                        ? tr('इस शहर में अभी कोई स्टोर सूचीबद्ध नहीं। नीचे बटन से अन्य शहरों के सप्लायर देख सकते हैं या नया स्टोर रजिस्टर करें।', 'No suppliers matched this city yet. Toggle Show All Cities below to view pan-India stores.', 'Is city me abhi stores kam hain.')
-                        : tr('इस श्रेणी में नए स्थानीय स्टोर जुड़ रहे हैं। "पार्टनर बनें" में सप्लायर दुकान रजिस्टर करें।', 'Suppliers are joining this category.', 'Is category me stores jud rahe hain.')}
-                    </Text>
-                    {!showAllSupplierCities && activeSupplyUserCity && (
-                      <TouchableOpacity
-                        style={{ marginTop: 8, backgroundColor: '#0F766E', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8 }}
-                        onPress={() => setShowAllSupplierCities(true)}
-                      >
-                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                          {tr('सभी शहरों के सप्लायर देखें', 'Show All Cities Suppliers', 'All Cities Suppliers Dekhein')}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                    <TouchableOpacity
-                      style={[styles.resetBtn, { backgroundColor: '#0F766E' }]}
-                      onPress={() => {
-                        const sc = getSupplierCategoryById(selectedSupplyCatId);
-                        setQuoteMaterialItem({
-                          id: `ask_${selectedSupplyCatId}`,
-                          name: (language === 'hi' ? sc?.nameHi : sc?.nameEn) || 'Material / Supply',
-                          brand: '',
-                          category: sc?.legacyCategory || 'general',
-                          supplyCategoryId: selectedSupplyCatId,
-                          mrp: 0,
-                          sellingPrice: 0,
-                          quoteOnly: true,
-                          unit: tr('मात्रा अनुसार', 'Per Quantity', 'Per Quantity'),
-                          bulkOffer: '',
-                          storeName: 'SETU Local Supplier Network',
-                          storeDistance: currentLocation.split('•')[0].trim(),
-                          inStock: true,
-                          image: '',
-                        });
-                      }}
-                    >
-                      <Text style={[styles.resetBtnText, { color: '#FFFFFF', fontWeight: '800' }]}>
-                        {tr('सीधे स्थानीय सप्लायर से भाव पूछें', 'Ask Quote from Local Suppliers', 'Local Suppliers se Rate Poochen')}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-
-                {/* Supplier Store Profiles List */}
-                {matchingSuppliers.length > 0 && (
-                  <View style={{ marginBottom: 14, gap: 10 }}>
-                    <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
-                      {matchingSuppliers.map((shop) => (
-                        <TouchableOpacity
-                          key={shop.id}
-                          onPress={() => {
-                            setQuoteCityText(currentLocation.split('•')[0].trim());
-                            setSelectedSupplierShop(shop);
-                          }}
-                          activeOpacity={0.86}
-                          style={[
-                            {
-                              backgroundColor: themeColors.surface,
-                              borderWidth: 1,
-                              borderColor: themeColors.cardBorder,
-                              borderRadius: 16,
-                              padding: 14,
-                              marginBottom: 8,
-                            },
-                            proCols > 1 ? { width: proCardWidth as any, marginBottom: 0 } : undefined,
-                          ]}
-                        >
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                            <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: isDark ? 'rgba(20,184,166,0.16)' : '#F0FDFA', alignItems: 'center', justifyContent: 'center' }}>
-                              <SetuIcon name="store" size={18} color="#0F766E" />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 14, fontWeight: '900', color: themeColors.text }} numberOfLines={1}>
-                                {shop.name}
-                              </Text>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                                <SetuIcon name="map-pin" size={11} color={themeColors.textMuted} />
-                                <Text style={{ fontSize: 11.5, color: themeColors.textMuted }} numberOfLines={1}>
-                                  {langSafe(shop.locality)}, {langSafe(shop.city)}
-                                </Text>
-                              </View>
-                            </View>
-                            <SetuIcon name="arrow-right" size={14} color={themeColors.verified} />
-                          </View>
-                          <Text style={{ fontSize: 12, color: themeColors.textSecondary, fontWeight: '700', marginTop: 10 }} numberOfLines={2}>
-                            {langSafe(shop.supplyCategoryNameHi, shop.supplyCategoryNameEn || shop.categoryLabel)} • {(shop.itemNames || []).slice(0, 3).map((nm: string) => langSafe(nm)).join(', ')}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-                )}
-
-                {visibleMaterials.length > 0 && (
-                  <View>
-                    <View style={proCols > 1 ? styles.prosGridContainer : undefined}>
-                      {visibleMaterials.slice(0, visibleMaterialsLimit).map((item) => (
-                        <View
-                          key={item.id}
-                          style={proCols > 1 ? { width: proCardWidth as any } : undefined}
-                        >
-                          <MaterialCard
-                            item={item}
-                            language={language}
-                            isFavourite={favouriteIds.includes(item.id)}
-                            onToggleFavourite={(mat) => handleToggleFavourite('MATERIAL', mat.id)}
-                            cartQty={supplyCart.find((c) => c.material.id === item.id)?.qty || 0}
-                            onPressCard={(mat) => {
-                              const matchedShop =
-                                supplierProfiles.find(
-                                  (s) =>
-                                    s.id === mat.supplierId ||
-                                    s.id === mat.vendorId ||
-                                    (s as any).customId === mat.supplierId ||
-                                    s.name === mat.storeName
-                                ) ||
-                                ({
-                                  id: mat.supplierId || mat.vendorId || mat.id,
-                                  vendorId: mat.vendorId || mat.supplierId,
-                                  name: mat.storeName || mat.brand || 'SETU Supplier',
-                                  city: (mat as any).city || currentLocation.split('•')[0].trim(),
-                                  locality: (mat as any).locality || mat.storeDistance || '',
-                                  categoryLabel: mat.category || 'Building Materials',
-                                  supplyCategoryId: mat.supplyCategoryId || 'general',
-                                  itemNames: [mat.name],
-                                } as any);
-                              setQuoteCityText(currentLocation.split('•')[0].trim());
-                              setSelectedSupplierShop(matchedShop);
-                            }}
-                            onAddToCart={(mat) => {
-                              handleAddSupplyCartItem(mat, 1);
-                            }}
-                          />
-                        </View>
-                      ))}
-                    </View>
-                    {visibleMaterials.length > visibleMaterialsLimit && (
-                      <View style={{ alignItems: 'center', marginTop: 10 }}>
-                        <TouchableOpacity
-                          style={{ backgroundColor: '#0F766E', paddingHorizontal: 16, paddingVertical: 9, borderRadius: 999 }}
-                          onPress={() => setVisibleMaterialsLimit((prev) => prev + 24)}
-                          activeOpacity={0.85}
-                        >
-                          <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
-                            {tr(
-                              `और सामग्री देखें (${visibleMaterials.length - visibleMaterialsLimit} शेष)`,
-                              `Show More Items (${visibleMaterials.length - visibleMaterialsLimit} left)`,
-                              `Aur Items Dekhein (${visibleMaterials.length - visibleMaterialsLimit})`
-                            )}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
-                )}
-              </View>
-            );
-          })()}
 
           {/* Saved Non-Confirmed Quotation & Rate Inquiry Requests */}
           {savedRequests.length > 0 && (
@@ -2764,11 +2461,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         onRequestLogin={onRequestLogin}
       />
 
-      {/* 1. Contractor Detail Profile Modal */}
+      {/* 1. Contractor Detail Profile Modal (includes Trade-Linked Materials & Local Stores) */}
       {selectedContractorForDetail && (
         <ContractorDetailModal
           visible={!!selectedContractorForDetail}
           contractor={selectedContractorForDetail}
+          allMaterials={materials}
+          allSuppliers={supplierProfiles}
+          language={language}
           onClose={handleCloseContractorDetail}
           onBookPress={(c) => {
             handleCloseContractorDetail();
@@ -2777,6 +2477,12 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           onCallPress={handleCall}
           isCompared={compareIds.includes(selectedContractorForDetail.id)}
           onToggleCompare={handleToggleCompare}
+          onAddToCart={(mat) => handleAddSupplyCartItem(mat, 1)}
+          onOpenSupplierShop={(shop) => {
+            handleCloseContractorDetail();
+            setQuoteCityText(currentLocation.split('•')[0].trim());
+            setSelectedSupplierShop(shop);
+          }}
           onOpenChat={(c) => {
             if (!ApiService.getAuthToken()) {
               showAppAlert('लॉगिन आवश्यक', 'चैट शुरू करने के लिए कृपया लॉगिन करें।');
