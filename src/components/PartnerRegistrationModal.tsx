@@ -185,9 +185,16 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     initialMatchedDraft?.partnerTier || resolvedIncomingTier
   );
   const partnerType: 'CONTRACTOR' | 'VENDOR' = partnerTier === 'SUPPLIER' ? 'VENDOR' : 'CONTRACTOR';
-  const [currentStep, setCurrentStep] = useState<number>(initialMatchedDraft?.currentStep || 1);
+  const [currentStep, setCurrentStep] = useState<number>(
+    Math.min(3, Math.max(1, Number(initialMatchedDraft?.currentStep) || 1))
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [showExtraServices, setShowExtraServices] = useState(false);
+  const [showOptionalBackup, setShowOptionalBackup] = useState(false);
+  const [showMoreStep2, setShowMoreStep2] = useState(false);
+  const [showOptionalKyc, setShowOptionalKyc] = useState(false);
+  const [showBankForm, setShowBankForm] = useState(false);
   const scrollViewRef = useRef<any>(null);
   const [submittedSuccessInfo, setSubmittedSuccessInfo] = useState<{
     applicationRefId: string;
@@ -389,6 +396,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   const switchPartnerTier = useCallback((nextTier: PartnerTierType, resetStep = true) => {
     setPartnerTier(nextTier);
     setSelectedExtraServices([]);
+    setFieldErrors({});
+    setShowExtraServices(false);
+    setShowMoreStep2(false);
+    setShowOptionalKyc(false);
+    setShowBankForm(false);
     if (resetStep) setCurrentStep(1);
     if (nextTier === 'TURNKEY_CONTRACTOR') {
       const firstGrp = visibleTurnkeyCategories[0] || PROJECT_SERVICE_CATEGORIES[0];
@@ -434,6 +446,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       const timer = setTimeout(() => {
         setPartnerTier(resolvedIncomingTier);
         setCurrentStep(1);
+      }, 0);
+      return () => clearTimeout(timer);
+    } else {
+      const timer = setTimeout(() => {
+        setCurrentStep((prev) => Math.min(3, Math.max(1, prev)));
       }, 0);
       return () => clearTimeout(timer);
     }
@@ -583,6 +600,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     setSubmittedSuccessInfo(null);
     setFieldErrors({});
     setCurrentStep(1);
+    setShowExtraServices(false);
+    setShowOptionalBackup(false);
+    setShowMoreStep2(false);
+    setShowOptionalKyc(false);
+    setShowBankForm(false);
     onClose();
   }, [onClose]);
 
@@ -682,8 +704,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     }
   };
 
-  // FE-11: All 3 tiers now include Photo Upload Step 4 + Bank Step 5 (totalSteps = 5)
-  const totalSteps = 5;
+  // Fast 3-step partner onboarding: 1. Trade & City -> 2. Rate & Photos -> 3. KYC & Payout
+  const totalSteps = 3;
 
   const parseSafeOptionalRate = (raw: string): number | null | 'INVALID' => {
     if (!raw.trim()) return null;
@@ -707,14 +729,26 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       if (effectiveTier === 'SUPPLIER' && !storeName.trim()) setStoreName(f.name);
     }
     if (f.phone) setPhone(f.phone);
-    if (f.email) setOptionalEmail(f.email);
-    if (f.panNumber) setPanNumber(f.panNumber);
-    if (f.pinCode) setPinCode(f.pinCode);
+    if (f.email) {
+      setOptionalEmail(f.email);
+      setShowOptionalBackup(true);
+    }
+    if (f.panNumber) {
+      setPanNumber(f.panNumber);
+      setShowOptionalKyc(true);
+    }
+    if (f.pinCode) {
+      setPinCode(f.pinCode);
+      setShowOptionalBackup(true);
+    }
     if (f.city) setCity(f.city);
     if (f.locality) setLocality(f.locality);
     if (f.experienceYears) setExperienceYears(f.experienceYears);
     if (f.upiId) setUpiId(f.upiId);
-    if (f.gstin) setGstNumber(f.gstin);
+    if (f.gstin) {
+      setGstNumber(f.gstin);
+      setShowOptionalKyc(true);
+    }
     if (f.teamSize) {
       setIsTeamThekedar(Number(f.teamSize) > 1);
       setTeamSize(f.teamSize);
@@ -762,6 +796,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     if (Array.isArray(f.services) && f.services.length > 0) {
       const subIds = Array.from(new Set(f.services.map((sv) => sv.subId).filter(Boolean)));
       setSelectedExtraServices(subIds);
+      if (subIds.length > 0) setShowExtraServices(true);
     }
 
     // Sync rate BOTH to top-level state AND directly to Step 3 rate columns (never clobbering unrelated numeric fields like teamSize)
@@ -796,6 +831,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     const cleanPhone = phone.replace(/\D/g, '').slice(-10);
     const errs: Record<string, string> = {};
     if (currentStep === 1) {
+      let backupErr = false;
       if (fullName.trim().length < 2) {
         errs.fullName = pickLang(language, 'कृपया पूरा नाम (कम से कम 2 अक्षर) दर्ज करें।', 'Please enter full name (min 2 chars).', 'Full name daalein (min 2 chars).');
       }
@@ -804,9 +840,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       }
       if (optionalEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(optionalEmail.trim())) {
         errs.optionalEmail = pickLang(language, 'अमान्य ईमेल पता।', 'Invalid email format.', 'Email galat hai.');
+        backupErr = true;
       }
       if (optionalPassword && optionalPassword.length < 6) {
         errs.optionalPassword = pickLang(language, 'पासवर्ड कम से कम 6 अक्षरों का रखें।', 'Password must be at least 6 chars.', 'Password min 6 chars.');
+        backupErr = true;
       }
       const activeMain = SERVICE_CATEGORIES.find((m) => m.id === selectedMainCatId);
       const activeSub = activeMain?.subcategories.find((s) => s.id === selectedSubCatId);
@@ -828,14 +866,113 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       }
       if (pinCode.trim() && !/^[1-9]\d{5}$/.test(pinCode.trim())) {
         errs.pinCode = pickLang(language, 'कृपया मान्य 6-अंकीय पिनकोड डालें (जैसे 462011)।', 'Enter a valid 6-digit Indian PIN code.', 'Sahi 6-digit PIN code daalein.');
+        backupErr = true;
       }
       if (Object.keys(errs).length > 0) {
+        if (backupErr) setShowOptionalBackup(true);
         setFieldErrors(errs);
         scrollViewRef.current?.scrollTo({ y: 0, animated: true });
         return;
       }
     } else if (currentStep === 2) {
-      const kycCheck = validatePartnerKycFields({
+      let moreStep2Err = false;
+      if (partnerType === 'CONTRACTOR') {
+        if (partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER') {
+          if (neededWorkersScope.trim().length < 3) {
+            errs.neededWorkersScope = pickLang(
+              language,
+              'कृपया बताएं आपको किस श्रेणी के कारीगर या एजेंसी की आवश्यकता है।',
+              'Specify which workers or agencies you want to hire.',
+              'Batayein aapko kaunsi team ya karigar chahiye.'
+            );
+          }
+        } else {
+          if (!selectedPrimaryModeId) {
+            errs.rateMode = pickLang(language, 'कृपया मुख्य दर तरीका चुनें।', 'Select primary rate mode.', 'Rate mode chunein.');
+          }
+          for (const field of activeTradeProfile.contractorFields) {
+            const matchesSelectedPrimary =
+              Boolean(field.alwaysMandatory) ||
+              Boolean(field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId));
+            const rawVal = (tradeFieldValues[field.key] || '').trim();
+
+            if (matchesSelectedPrimary && !rawVal) {
+              errs[field.key] = pickLang(
+                language,
+                `"${field.labelHi.replace(' *', '')}" भरना अनिवार्य है।`,
+                `"${field.labelHi.replace(' *', '')}" is required.`,
+                `"${field.labelHi.replace(' *', '')}" bharna zaroori hai.`
+              );
+              continue;
+            }
+
+            if (rawVal && field.isNumeric) {
+              const num = Number(rawVal);
+              if (!Number.isFinite(num) || num <= 0) {
+                errs[field.key] = pickLang(
+                  language,
+                  '0 या नकारात्मक दर मान्य नहीं — कृपया ₹ > 0 दर्ज करें।',
+                  'Enter a positive rate greater than 0.',
+                  '0 se zyada sahi rate daalein.'
+                );
+                if (!matchesSelectedPrimary) moreStep2Err = true;
+              } else if (field.min !== undefined && num < field.min) {
+                errs[field.key] = pickLang(
+                  language,
+                  `न्यूनतम ${field.min} (${field.unitHi}) आवश्यक है।`,
+                  `Minimum ${field.min} (${field.unitHi}) required.`,
+                  `Minimum ${field.min} (${field.unitHi}) chahiye.`
+                );
+                if (!matchesSelectedPrimary) moreStep2Err = true;
+              } else if (field.max !== undefined && num > field.max) {
+                errs[field.key] = pickLang(
+                  language,
+                  `अधिकतम ${field.max} (${field.unitHi}) तक मान्य है।`,
+                  `Maximum allowed is ${field.max} (${field.unitHi}).`,
+                  `Maximum ${field.max} (${field.unitHi}) tak valid hai.`
+                );
+                if (!matchesSelectedPrimary) moreStep2Err = true;
+              }
+            }
+          }
+        }
+      } else {
+        const radiusNum = Number(deliveryRadiusKm);
+        if (!Number.isFinite(radiusNum) || radiusNum <= 0) {
+          errs.deliveryRadiusKm = pickLang(
+            language,
+            'कृपया डिलीवरी दायरा (Km > 0) दर्ज करें।',
+            'Enter a valid delivery radius in km.',
+            'Delivery radius (km > 0) daalein.'
+          );
+        }
+      }
+
+      const candidateUrl = workPhotoUrl.trim();
+      if (candidateUrl && !candidateUrl.startsWith('/uploads/') && !/^https:\/\//i.test(candidateUrl)) {
+        errs.workPhotoUrl = pickLang(
+          language,
+          'कृपया वैध HTTPS इमेज URL डालें या ऊपर बटन से फोटो चुनें।',
+          'Upload a photo above or enter a valid HTTPS image URL.',
+          'Photo button se chunein ya valid HTTPS image URL daalein.'
+        );
+      }
+
+      if (Object.keys(errs).length > 0) {
+        if (moreStep2Err) setShowMoreStep2(true);
+        setFieldErrors(errs);
+        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+        return;
+      }
+    } else if (currentStep === totalSteps) {
+      const kycRules =
+        partnerTier === 'SUPPLIER'
+          ? getSellerScaleMeta(sellerScale).rules
+          : partnerTier === 'TURNKEY_CONTRACTOR'
+          ? getEntityKycRuleForContractor(legalEntityType)
+          : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
+
+      const finalCheck = validatePartnerKycFields({
         partnerTier,
         role: partnerType,
         legalEntityType,
@@ -844,105 +981,51 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
         panNumber,
         gstin: gstNumber,
         registrationNumber,
-      });
-      for (const k of ['aadhaarNumber', 'panNumber', 'gstin', 'registrationNumber']) {
-        if (kycCheck.errors[k]) errs[k] = kycCheck.errors[k];
-      }
-      if (!noCriminalRecord) {
-        errs.noCriminalRecord = pickLang(language, 'स्वच्छ पृष्ठभूमि एवं सत्यता घोषणा स्वीकार करना अनिवार्य है।', 'Please accept the integrity self-declaration.', 'Self declaration tick karein.');
-      }
-      if (Object.keys(errs).length > 0) {
-        setFieldErrors(errs);
-        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-        return;
-      }
-    } else if (currentStep === 3) {
-      if (partnerType === 'CONTRACTOR') {
-        if (partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER') {
-          if (neededWorkersScope.trim().length < 3) {
-            setFieldErrors({ neededWorkersScope: 'कृपया बताएं आपको किस श्रेणी के कारीगर या एजेंसी की आवश्यकता है।' });
-            scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-            return;
-          }
-        } else {
-          if (!selectedPrimaryModeId) {
-            setFieldErrors({ rateMode: pickLang(language, 'कृपया मुख्य दर तरीका चुनें।', 'Select primary rate mode.', 'Rate mode chunein.') });
-            scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-            return;
-          }
-          // FE-14 & FE-07: Check BOTH alwaysMandatory and mandatoryWhenModes cleanly across all domain rate schemas
-          for (const field of activeTradeProfile.contractorFields) {
-            const matchesSelectedPrimary =
-              Boolean(field.alwaysMandatory) ||
-              Boolean(field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId));
-            const rawVal = (tradeFieldValues[field.key] || '').trim();
-
-            if (matchesSelectedPrimary && !rawVal) {
-              setFieldErrors({ [field.key]: `"${field.labelHi.replace(' *', '')}" भरना अनिवार्य है।` });
-              scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-              return;
-            }
-
-            if (rawVal && field.isNumeric) {
-              const num = Number(rawVal);
-              if (!Number.isFinite(num) || num <= 0) {
-                setFieldErrors({ [field.key]: '0 या नकारात्मक दर मान्य नहीं — कृपया ₹ > 0 दर्ज करें।' });
-                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-                return;
-              }
-              if (field.min !== undefined && num < field.min) {
-                setFieldErrors({ [field.key]: `न्यूनतम ${field.min} (${field.unitHi}) आवश्यक है।` });
-                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-                return;
-              }
-              if (field.max !== undefined && num > field.max) {
-                setFieldErrors({ [field.key]: `अधिकतम ${field.max} (${field.unitHi}) तक मान्य है।` });
-                scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-                return;
-              }
-            }
-          }
-        }
-      } else {
-        const radiusNum = Number(deliveryRadiusKm);
-        if (!Number.isFinite(radiusNum) || radiusNum <= 0) {
-          setFieldErrors({ deliveryRadiusKm: 'कृपया डिलीवरी दायरा (Km > 0) दर्ज करें।' });
-          scrollViewRef.current?.scrollTo({ y: 0, animated: true });
-          return;
-        }
-      }
-    } else if (currentStep === 4) {
-      const candidateUrl = workPhotoUrl.trim();
-      if (candidateUrl && !candidateUrl.startsWith('/uploads/') && !/^https:\/\//i.test(candidateUrl)) {
-        setFieldErrors({ workPhotoUrl: 'कृपया वैध HTTPS इमेज URL डालें या ऊपर बटन से फोटो चुनें।' });
-        return;
-      }
-    } else if (currentStep === totalSteps) {
-      const bankCheck = validatePartnerKycFields({
-        partnerTier,
-        role: partnerType,
-        legalEntityType,
-        sellerScale,
         accountHolderName,
         bankAccount: bankAccountNumber,
         confirmBankAccount,
         ifscCode,
         upiId,
       });
-      const bankErrs: Record<string, string> = {};
-      for (const k of ['accountHolderName', 'bankAccount', 'confirmBankAccount', 'ifscCode', 'upiId']) {
-        if (bankCheck.errors[k]) bankErrs[k] = bankCheck.errors[k];
+
+      let optionalKycErr = false;
+      let optionalBankErr = false;
+
+      for (const k of ['aadhaarNumber', 'panNumber', 'gstin', 'registrationNumber'] as const) {
+        if (finalCheck.errors[k]) {
+          errs[k] = finalCheck.errors[k];
+          const isMand =
+            k === 'aadhaarNumber'
+              ? kycRules.aadhaar === 'MANDATORY'
+              : k === 'panNumber'
+              ? kycRules.pan === 'MANDATORY'
+              : k === 'gstin'
+              ? kycRules.gstin === 'MANDATORY'
+              : kycRules.regNo === 'MANDATORY';
+          if (!isMand) optionalKycErr = true;
+        }
       }
+
+      for (const k of ['accountHolderName', 'bankAccount', 'confirmBankAccount', 'ifscCode', 'upiId'] as const) {
+        if (finalCheck.errors[k]) {
+          errs[k] = finalCheck.errors[k];
+          if (k !== 'upiId' && kycRules.bank !== 'MANDATORY') optionalBankErr = true;
+        }
+      }
+
       if (!acceptedPartnerTerms) {
-        bankErrs.acceptedPartnerTerms = pickLang(
+        errs.acceptedPartnerTerms = pickLang(
           language,
-          'कृपया SETU पार्टनर शर्तें, कमीशन नियम व एंटी-फ्रॉड सहमति स्वीकार करें।',
-          'Please accept SETU Partner SLA, Fee Disclosure & Anti-Fraud Terms.',
-          'Kripya SETU Partner Terms & SLA accept karein.'
+          'कृपया SETU पार्टनर नियम, सत्यता घोषणा व शर्तें स्वीकार करें।',
+          'Please accept SETU Partner Terms, Truthfulness & Anti-Fraud Policy.',
+          'Kripya SETU Partner Terms aur Self-Declaration accept karein.'
         );
       }
-      if (Object.keys(bankErrs).length > 0) {
-        setFieldErrors(bankErrs);
+
+      if (Object.keys(errs).length > 0) {
+        if (optionalKycErr) setShowOptionalKyc(true);
+        if (optionalBankErr) setShowBankForm(true);
+        setFieldErrors(errs);
         scrollViewRef.current?.scrollTo({ y: 0, animated: true });
         return;
       }
@@ -951,6 +1034,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
     setFieldErrors({});
     if (currentStep < totalSteps) {
       setCurrentStep(currentStep + 1);
+      scrollViewRef.current?.scrollTo({ y: 0, animated: false });
     } else {
       handleFinalSubmit();
     }
@@ -1156,17 +1240,17 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             <View style={{ flex: 1, paddingRight: 10 }}>
               <Text style={[styles.headerTitle, { color: themeColors.text }]}>
                 {partnerTier === 'TURNKEY_CONTRACTOR'
-                  ? pickLang(language, 'टर्नकी प्रोजेक्ट कॉन्ट्रैक्टर व एजेंसी पंजीकरण', 'Turnkey Contractor & Agency Onboarding', 'Turnkey Contractor Onboarding')
+                  ? pickLang(language, 'टर्नकी एजेंसी पंजीकरण', 'Turnkey Agency Onboarding', 'Turnkey Agency Setup')
                   : partnerTier === 'SUPPLIER'
-                  ? pickLang(language, 'सामग्री, मशीनरी व सप्लाई स्टोर पंजीकरण', 'Material & Rental Supplier Onboarding', 'Material Supplier Onboarding')
-                  : pickLang(language, 'विशेषज्ञ, कारीगर एवं सलाहकार पंजीकरण', 'Skilled Karigar & Specialist Onboarding', 'Skilled Karigar Onboarding')}
+                  ? pickLang(language, 'सप्लायर / स्टोर पंजीकरण', 'Supplier Store Onboarding', 'Supplier Store Setup')
+                  : pickLang(language, 'कारीगर व विशेषज्ञ पंजीकरण', 'Karigar & Pro Onboarding', 'Karigar & Pro Setup')}
               </Text>
               <Text style={[styles.headerSub, { color: themeColors.trustBlue }]}>
                 {pickLang(
                   language,
-                  `चरण ${currentStep} / ${totalSteps} • 3-टियर पार्टनर नेटवर्क`,
-                  `Step ${currentStep} of ${totalSteps} • 3-Tier Partner Network`,
-                  `Step ${currentStep} of ${totalSteps} • 3-Tier Partner Network`
+                  `आसान 3-चरण पंजीकरण • चरण ${currentStep} / ${totalSteps}`,
+                  `Quick 3-Step Setup • Step ${currentStep} of ${totalSteps}`,
+                  `Easy 3-Step Setup • Step ${currentStep} of ${totalSteps}`
                 )}
               </Text>
             </View>
@@ -1200,7 +1284,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ]}
                 numberOfLines={1}
               >
-                {pickLang(language, '1. कारीगर / विशेषज्ञ', '1. Karigar / Pro', '1. Karigar / Pro')}
+                {pickLang(language, '1. कारीगर', '1. Karigar', '1. Karigar')}
               </Text>
             </TouchableOpacity>
 
@@ -1227,7 +1311,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ]}
                 numberOfLines={1}
               >
-                {pickLang(language, '2. टर्नकी एजेंसी', '2. Turnkey Agency', '2. Turnkey Agency')}
+                {pickLang(language, '2. टर्नकी एजेंसी', '2. Turnkey', '2. Turnkey')}
               </Text>
             </TouchableOpacity>
 
@@ -1254,9 +1338,65 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 ]}
                 numberOfLines={1}
               >
-                {pickLang(language, '3. सप्लायर / रेंटल', '3. Supplier / Rental', '3. Supplier / Store')}
+                {pickLang(language, '3. सप्लायर', '3. Supplier', '3. Supplier')}
               </Text>
             </TouchableOpacity>
+          </View>
+
+          {/* Visual 3-Step Pill Stepper (Uber / Rapido / Blinkit style) */}
+          <View style={[styles.stepperRow, { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder }]}>
+            {[
+              { num: 1, title: pickLang(language, 'काम व शहर', 'Trade & City', 'Kaam & City') },
+              { num: 2, title: pickLang(language, 'रेट व फोटो', 'Rate & Photo', 'Rate & Photo') },
+              { num: 3, title: pickLang(language, 'KYC व भुगतान', 'KYC & Payout', 'KYC & Payout') },
+            ].map((st) => {
+              const isDone = st.num < currentStep;
+              const isActive = st.num === currentStep;
+              const activeAccent =
+                partnerTier === 'TURNKEY_CONTRACTOR'
+                  ? '#6D28D9'
+                  : partnerTier === 'SUPPLIER'
+                  ? '#EA580C'
+                  : themeColors.goldCta;
+              const activeTextColor = partnerTier === 'SKILLED_WORKER' ? '#111827' : '#FFFFFF';
+              return (
+                <TouchableOpacity
+                  key={st.num}
+                  disabled={st.num > currentStep}
+                  onPress={() => {
+                    if (st.num < currentStep) setCurrentStep(st.num);
+                  }}
+                  style={[
+                    styles.stepperPill,
+                    {
+                      backgroundColor: isActive
+                        ? activeAccent
+                        : isDone
+                        ? (themeColors.isDark ? 'rgba(34, 197, 94, 0.14)' : '#DCFCE7')
+                        : themeColors.surfaceAlt,
+                      borderColor: isActive
+                        ? activeAccent
+                        : isDone
+                        ? themeColors.verified
+                        : themeColors.cardBorder,
+                    },
+                  ]}
+                  activeOpacity={0.85}
+                >
+                  <Text
+                    style={[
+                      styles.stepperBadge,
+                      {
+                        color: isActive ? activeTextColor : isDone ? themeColors.verified : themeColors.textMuted,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {isDone ? '✓' : `${st.num}.`} {st.title}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
           {/* Animated Step Progress Bar */}
@@ -1322,276 +1462,369 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               </View>
             ) : (
             <>
-            {/* ================= STEP 1: BASIC INFO & TRADE ================= */}
+            {/* ================= STEP 1: ULTRA-SIMPLE TRADE, NAME & CITY ================= */}
             {currentStep === 1 && (
-              <View>
+              <View style={{ gap: 12 }}>
                 <AIVoiceFormAssistant
                   formType="onboarding"
                   partnerTier={partnerTier}
                   language={language}
                   onApplyFields={handleApplyVoiceFields}
                 />
-                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
-                  {pickLang(
-                    language,
-                    'चरण 1: नाम, मोबाइल व श्रेणी',
-                    'Step 1: Name, Phone & Trade',
-                    'Step 1: Naam, Phone & Category'
-                  )}
-                </Text>
-                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                  {pickLang(
-                    language,
-                    'श्रेणी चुनें — बाकी फॉर्म अपने आप सेट हो जाएगा।',
-                    'Pick your work category — fields adjust automatically.',
-                    'Category chunein — form khud adjust ho jayega.'
-                  )}
-                </Text>
 
-                <Text style={[styles.label, { color: themeColors.text }]}>
-                  {pickLang(language, archetypeSchema.nameFieldLabelHi, 'Full Name / Business Name', 'Poora Naam / Firm Name')}<Text style={styles.reqStar}> *</Text>
-                </Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.fullName) && styles.inputError]}
-                  placeholder={pickLang(language, archetypeSchema.namePlaceholderHi, 'e.g. Ramesh Sharma', 'Example: Ramesh Sharma')}
-                  value={fullName}
-                  onChangeText={(txt) => {
-                    setFullName(txt);
-                    if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: '' }));
-                  }}
-                />
-                {fieldErrors.fullName ? <Text style={styles.inlineErrorText}>{fieldErrors.fullName}</Text> : null}
+                {/* Card 1: Essential Identity */}
+                <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                  <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                    {pickLang(language, '1. आपकी पहचान व संपर्क', '1. Basic Details & Phone', '1. Naam aur Phone')}
+                  </Text>
 
-                <Text style={[styles.label, { color: themeColors.text }]}>
-                  {pickLang(language, 'मोबाइल नंबर (WhatsApp/OTP)', 'Mobile Number (WhatsApp/OTP)', 'Mobile Number (WhatsApp/OTP)')}<Text style={styles.reqStar}> *</Text>
-                </Text>
-                <View style={[styles.phoneBox, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }, Boolean(fieldErrors.phone) && styles.inputError]}>
-                  <Text style={[styles.prefix, { color: themeColors.text }]}>+91</Text>
+                  <Text style={[styles.label, { color: themeColors.text, marginTop: 4 }]}>
+                    {pickLang(language, archetypeSchema.nameFieldLabelHi, 'Full Name / Business Name', 'Poora Naam / Firm Name')}<Text style={styles.reqStar}> *</Text>
+                  </Text>
                   <TextInput
-                    style={[styles.phoneInput, { color: themeColors.text }]}
-                    placeholder={pickLang(language, '10 अंकों का मोबाइल नंबर', '10-digit Indian mobile', '10-digit mobile number')}
-                    keyboardType="phone-pad"
-                    maxLength={10}
-                    value={phone}
+                    style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.fullName) && styles.inputError]}
+                    placeholder={pickLang(language, archetypeSchema.namePlaceholderHi, 'e.g. Ramesh Sharma', 'Example: Ramesh Sharma')}
+                    placeholderTextColor={themeColors.textMuted}
+                    value={fullName}
                     onChangeText={(txt) => {
-                      setPhone(txt.replace(/\D/g, '').slice(0, 10));
-                      if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: '' }));
+                      setFullName(txt);
+                      if (fieldErrors.fullName) setFieldErrors((p) => ({ ...p, fullName: '' }));
                     }}
                   />
-                </View>
-                {fieldErrors.phone ? <Text style={styles.inlineErrorText}>{fieldErrors.phone}</Text> : null}
+                  {fieldErrors.fullName ? <Text style={styles.inlineErrorText}>{fieldErrors.fullName}</Text> : null}
 
-                {/* BE-01: Optional Email + Password for direct backup login */}
-                <View style={[styles.row, { marginTop: 4 }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      {pickLang(language, 'ईमेल (लॉगिन बैकअप - ऐच्छिक):', 'Email (Login Backup - Optional):', 'Email (Backup - Optional):')}
-                    </Text>
+                  <Text style={[styles.label, { color: themeColors.text }]}>
+                    {pickLang(language, 'मोबाइल नंबर (WhatsApp/OTP)', 'Mobile Number (WhatsApp/OTP)', 'Mobile Number (WhatsApp/OTP)')}<Text style={styles.reqStar}> *</Text>
+                  </Text>
+                  <View style={[styles.phoneBox, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder }, Boolean(fieldErrors.phone) && styles.inputError]}>
+                    <Text style={[styles.prefix, { color: themeColors.text }]}>+91</Text>
                     <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.optionalEmail) && styles.inputError]}
-                      placeholder="partner@email.com"
+                      style={[styles.phoneInput, { color: themeColors.text }]}
+                      placeholder={pickLang(language, '10 अंकों का मोबाइल नंबर', '10-digit Indian mobile', '10-digit mobile number')}
                       placeholderTextColor={themeColors.textMuted}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      value={optionalEmail}
-                      onChangeText={(v) => {
-                        setOptionalEmail(v);
-                        if (fieldErrors.optionalEmail) setFieldErrors((p) => ({ ...p, optionalEmail: '' }));
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                      value={phone}
+                      onChangeText={(txt) => {
+                        setPhone(txt.replace(/\D/g, '').slice(0, 10));
+                        if (fieldErrors.phone) setFieldErrors((p) => ({ ...p, phone: '' }));
                       }}
                     />
-                    {fieldErrors.optionalEmail ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalEmail}</Text> : null}
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      {pickLang(language, 'पासवर्ड बनाएं (ऐच्छिक):', 'Create Password (Optional):', 'Password Banayein (Optional):')}
-                    </Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.optionalPassword) && styles.inputError]}
-                      placeholder={pickLang(language, 'कम से कम 6 अक्षर', 'Min 6 characters', 'Min 6 chars')}
-                      placeholderTextColor={themeColors.textMuted}
-                      secureTextEntry
-                      value={optionalPassword}
-                      onChangeText={(v) => {
-                        setOptionalPassword(v);
-                        if (fieldErrors.optionalPassword) setFieldErrors((p) => ({ ...p, optionalPassword: '' }));
-                      }}
-                    />
-                    {fieldErrors.optionalPassword ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalPassword}</Text> : null}
-                  </View>
-                </View>
+                  {fieldErrors.phone ? <Text style={styles.inlineErrorText}>{fieldErrors.phone}</Text> : null}
 
-                {/* Profile Photo / Selfie Upload */}
-                <Text style={[styles.label, { color: themeColors.text }]}>
-                  {pickLang(language, 'आपकी असली प्रोफाइल फोटो / सेल्फी (ऐच्छिक):', 'Real Profile Photo / Selfie (Optional):', 'Aapki Real Profile Photo / Selfie (Optional):')}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                  <TouchableOpacity
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                      backgroundColor: '#EEF2FF',
-                      borderWidth: 1,
-                      borderColor: '#C7D2FE',
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                      borderRadius: 8,
-                    }}
-                    onPress={() => handlePickImage('avatar')}
-                    disabled={isUploading}
-                  >
-                    <Ionicons name="person-circle-outline" size={18} color="#4F46E5" />
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#4F46E5' }}>
-                      {avatarUrl ? '✓ प्रोफाइल फोटो बदलें' : '📷 प्रोफाइल फोटो चुनें / खींचें'}
-                    </Text>
-                  </TouchableOpacity>
+                  {partnerTier === 'TURNKEY_CONTRACTOR' && (
+                    <View style={{ marginTop: 10 }}>
+                      <Text style={[styles.label, { color: themeColors.text, marginTop: 0 }]}>
+                        {pickLang(language, 'आपका रोल:', 'Your Role:', 'Aapka Role:')}<Text style={styles.reqStar}> *</Text>
+                      </Text>
+                      <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
+                        {CONTRACTOR_ROLE_MODES.map((rm) => {
+                          const active = roleMode === rm.id;
+                          const shortLbl =
+                            rm.id === 'TAKER'
+                              ? pickLang(language, 'ठेका लेना है', 'Take Projects', 'Work Taker')
+                              : rm.id === 'GIVER'
+                              ? pickLang(language, 'टीम हायर करनी है', 'Hire Teams', 'Hire Teams')
+                              : pickLang(language, 'दोनों (लें व दें)', 'Both', 'Both');
+                          return (
+                            <TouchableOpacity
+                              key={rm.id}
+                              onPress={() => setRoleMode(rm.id)}
+                              style={{
+                                flex: 1,
+                                paddingVertical: 8,
+                                paddingHorizontal: 6,
+                                borderRadius: 8,
+                                borderWidth: 1.5,
+                                borderColor: active ? '#6D28D9' : themeColors.cardBorder,
+                                backgroundColor: active ? '#6D28D9' : themeColors.surface,
+                                alignItems: 'center',
+                              }}
+                            >
+                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
+                                {shortLbl}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
 
-                  {isUploading ? (
-                    <ActivityIndicator size="small" color="#4F46E5" />
-                  ) : avatarUrl ? (
-                    <Image
-                      source={{ uri: avatarUrl }}
-                      style={{ width: 42, height: 42, borderRadius: 21, borderWidth: 1.5, borderColor: '#10B981' }}
-                    />
-                  ) : (
-                    <Text style={{ fontSize: 11, color: '#64748B' }}>चेहरे की साफ फोटो से 3x बुकिंग्स</Text>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
+                        {pickLang(language, 'कंपनी / फर्म का प्रकार:', 'Firm / Company Type:', 'Company / Firm Type:')}<Text style={styles.reqStar}> *</Text>
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                        {LEGAL_ENTITY_TYPES.map((ent) => {
+                          const active = legalEntityType === ent.id;
+                          return (
+                            <TouchableOpacity
+                              key={ent.id}
+                              onPress={() => setLegalEntityType(ent.id)}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: active ? '#6D28D9' : themeColors.cardBorder,
+                                backgroundColor: active ? '#6D28D9' : themeColors.surface,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
+                                {pickLang(language, ent.labelHi, ent.id.replace(/_/g, ' '), ent.id.replace(/_/g, ' '))}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      {(() => {
+                        const previewRule = getEntityKycRuleForContractor(legalEntityType);
+                        const reqs = [
+                          previewRule.aadhaar === 'MANDATORY' ? pickLang(language, 'आधार', 'Aadhaar', 'Aadhaar') : '',
+                          previewRule.pan === 'MANDATORY' ? 'PAN' : '',
+                          previewRule.gstin === 'MANDATORY' ? 'GSTIN' : '',
+                          previewRule.regNo === 'MANDATORY' ? 'CIN/Reg' : '',
+                          previewRule.bank === 'MANDATORY' ? pickLang(language, 'बैंक खाता', 'Bank', 'Bank') : '',
+                        ].filter(Boolean);
+                        return (
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.verified, marginTop: 6 }}>
+                            ✓ {pickLang(language, 'Step 3 KYC में आवश्यक:', 'Step 3 KYC Required:', 'Step 3 KYC Zaroori:')} {reqs.join(' + ') || 'Aadhaar'}
+                          </Text>
+                        );
+                      })()}
+                    </View>
+                  )}
+
+                  {partnerTier === 'SUPPLIER' && (
+                    <View style={{ marginTop: 10 }}>
+                      <Text style={[styles.label, { color: themeColors.text, marginTop: 0 }]}>
+                        {pickLang(language, 'दुकान / कंपनी का स्केल:', 'Store / Company Scale:', 'Shop Scale:')}<Text style={styles.reqStar}> *</Text>
+                      </Text>
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                        {SELLER_SCALES.map((sc) => {
+                          const active = sellerScale === sc.id;
+                          return (
+                            <TouchableOpacity
+                              key={sc.id}
+                              onPress={() => setSellerScale(sc.id)}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: active ? '#EA580C' : themeColors.cardBorder,
+                                backgroundColor: active ? '#EA580C' : themeColors.surface,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
+                                {pickLang(language, sc.labelHi, sc.id.replace(/_/g, ' '), sc.id.replace(/_/g, ' '))}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
+                        {pickLang(language, 'दुकान / स्टोर का नाम', 'Shop / Store Name', 'Shop / Store Name')}<Text style={styles.reqStar}> *</Text>
+                      </Text>
+                      <TextInput
+                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.storeName) && styles.inputError]}
+                        placeholder={pickLang(language, 'उदा. मालवा बिल्डमार्ट ट्रेडर्स', 'e.g. Malwa Building Traders', 'Example: Malwa Building Traders')}
+                        placeholderTextColor={themeColors.textMuted}
+                        value={storeName}
+                        onChangeText={(v) => {
+                          setStoreName(v);
+                          if (fieldErrors.storeName) setFieldErrors((p) => ({ ...p, storeName: '' }));
+                        }}
+                      />
+                      {fieldErrors.storeName ? <Text style={styles.inlineErrorText}>{fieldErrors.storeName}</Text> : null}
+                    </View>
                   )}
                 </View>
 
-                {partnerTier === 'TURNKEY_CONTRACTOR' ? (
-                  <View style={{ marginTop: 6 }}>
-                    <View style={styles.turnkeyInfoBanner}>
-                      <MaterialCommunityIcons name="crown-outline" size={18} color="#5B21B6" />
-                      <Text style={styles.turnkeyInfoText}>
-                        🏢 टर्नकी एजेंसी / कंपनी (आसान हिंदी गाइड): पहले बताएं आप काम लेंगे, टीम हायर करेंगे या दोनों — बाकी सवाल आपकी चुनी श्रेणी के अनुसार अपने आप सेट हो जाएंगे।
-                      </Text>
-                    </View>
+                {/* Card 2: Work Category */}
+                <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                  <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                    {partnerTier === 'SUPPLIER'
+                      ? pickLang(language, '2. आप क्या बेचते / रेंट देते हैं?', '2. What Do You Supply?', '2. Samaan / Supply Category')
+                      : pickLang(language, '2. आपका मुख्य काम (Category)', '2. Primary Trade / Domain', '2. Aapka Mukhya Kaam')}
+                  </Text>
 
-                    {/* 1. Role Mode */}
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      1. आपकी कंपनी / एजेंसी SETU पर क्या करना चाहती है?<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <View style={{ gap: 6, marginBottom: 12 }}>
-                      {CONTRACTOR_ROLE_MODES.map((rm) => {
-                        const active = roleMode === rm.id;
-                        return (
-                          <TouchableOpacity
-                            key={rm.id}
-                            onPress={() => setRoleMode(rm.id)}
-                            style={{
-                              padding: 10,
-                              borderRadius: 10,
-                              borderWidth: 1.5,
-                              borderColor: active ? '#6D28D9' : '#CBD5E1',
-                              backgroundColor: active ? '#F5F3FF' : '#F8FAFC',
-                            }}
-                          >
-                            <Text style={{ fontSize: 12.5, fontWeight: '800', color: active ? '#4C1D95' : '#0F172A' }}>
-                              {rm.labelHi}
+                  {partnerTier === 'TURNKEY_CONTRACTOR' ? (
+                    <View style={{ marginTop: 4 }}>
+                      <CascadingCategoryDropdowns
+                        selectedMainId={selectedTurnkeyMainId}
+                        selectedSubId={selectedTurnkeyId}
+                        customWorkText={customSkillText}
+                        categories={visibleTurnkeyCategories}
+                        language={language}
+                        onChangeMain={(main, defaultSub) => {
+                          setSelectedTurnkeyMainId(main.id);
+                          const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === defaultSub.id);
+                          if (matchTk) applySelectedTurnkey(matchTk, main.id);
+                        }}
+                        onChangeSub={(sub) => {
+                          const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === sub.id);
+                          if (matchTk) applySelectedTurnkey(matchTk, selectedTurnkeyMainId);
+                        }}
+                        onChangeCustomWork={setCustomSkillText}
+                      />
+
+                      {!['audit_research', 'digital'].includes(activeTurnkeyDomain) && roleMode !== 'GIVER' && (
+                        <View style={[styles.toggleCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginTop: 10 }]}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={[styles.toggleTitle, { color: themeColors.text }]}>
+                              {pickLang(language, 'क्या सामग्री (Material) सहित ठेका लेते हैं?', 'Include Material in Contract?', 'Material Sahit Theka Lete Hain?')}
                             </Text>
-                            <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>{rm.descHi}</Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-
-                    {/* 2. Legal Entity Type + Live KYC Requirement Guide */}
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      2. संस्था / फर्म का प्रकार चुनें (Company Type)<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
-                      {LEGAL_ENTITY_TYPES.map((ent) => {
-                        const active = legalEntityType === ent.id;
-                        return (
-                          <TouchableOpacity
-                            key={ent.id}
-                            onPress={() => setLegalEntityType(ent.id)}
-                            style={{
-                              paddingHorizontal: 10,
-                              paddingVertical: 7,
-                              borderRadius: 10,
-                              borderWidth: 1,
-                              borderColor: active ? '#6D28D9' : '#CBD5E1',
-                              backgroundColor: active ? '#6D28D9' : '#FFFFFF',
-                            }}
-                          >
-                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : '#334155' }}>
-                              {ent.labelHi}
+                            <Text style={[styles.toggleSub, { color: themeColors.textMuted }]}>
+                              {includesMaterialSupply
+                                ? pickLang(language, 'हाँ — मटेरियल + लेबर दोनों', 'Yes — Material + Labour turnkey', 'Haan — Material + Labour dono')
+                                : pickLang(language, 'केवल लेबर व सुपरविज़न', 'Labour & supervision only', 'Sirf Labour & Supervision')}
                             </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                    {(() => {
-                      const previewRule = getEntityKycRuleForContractor(legalEntityType);
-                      return (
-                        <View style={{ backgroundColor: '#ECFDF5', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, borderWidth: 1, borderColor: '#A7F3D0', marginBottom: 12 }}>
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: '#065F46' }}>
-                            📋 अगले चरण (KYC) में आवश्यक:{' '}
-                            {[
-                              previewRule.aadhaar === 'MANDATORY' ? '12-अंक आधार *' : '',
-                              previewRule.pan === 'MANDATORY' ? 'PAN कार्ड *' : '',
-                              previewRule.gstin === 'MANDATORY' ? 'GSTIN *' : '',
-                              previewRule.regNo === 'MANDATORY' ? 'CIN / कंपनी रजि. नं. *' : '',
-                              previewRule.bank === 'MANDATORY' ? 'कंपनी बैंक खाता *' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' • ') || 'केवल आधार कार्ड'}
-                          </Text>
-                        </View>
-                      );
-                    })()}
-
-                    {/* 3. Single Unified A-to-Z Project Category Selector (Auto-syncs industry & Step 3 form!) */}
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      3. आपकी मुख्य श्रेणी व विशेषज्ञ क्षेत्र चुनें (A-to-Z Domain)<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <CascadingCategoryDropdowns
-                      selectedMainId={selectedTurnkeyMainId}
-                      selectedSubId={selectedTurnkeyId}
-                      customWorkText={customSkillText}
-                      categories={visibleTurnkeyCategories}
-                      language={language}
-                      onChangeMain={(main, defaultSub) => {
-                        setSelectedTurnkeyMainId(main.id);
-                        const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === defaultSub.id);
-                        if (matchTk) applySelectedTurnkey(matchTk, main.id);
-                      }}
-                      onChangeSub={(sub) => {
-                        const matchTk = TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === sub.id);
-                        if (matchTk) applySelectedTurnkey(matchTk, selectedTurnkeyMainId);
-                      }}
-                      onChangeCustomWork={setCustomSkillText}
-                    />
-
-                    {(() => {
-                      const activeTk =
-                        TURNKEY_ATOZ_CATEGORIES.find((t) => t.id === selectedTurnkeyId) ||
-                        TURNKEY_ATOZ_CATEGORIES[0];
-                      const activeTkGroup = visibleTurnkeyCategories.find((g) => g.id === selectedTurnkeyMainId) || visibleTurnkeyCategories[0];
-                      const siblingProjects = (activeTkGroup?.subcategories || []).filter((s) => s.id !== selectedTurnkeyId);
-                      return (
-                        <>
-                          <View style={[styles.turnkeyCatCard, { borderColor: activeTk.color || '#6D28D9', backgroundColor: '#F5F3FF', marginTop: 8 }]}>
-                            <Text style={[styles.turnkeyCatTitle, { color: '#4C1D95' }]}>{activeTk.nameHi}</Text>
-                            <Text style={styles.turnkeyCatScope}>{activeTk.scopeSummaryHi}</Text>
-                            <Text style={styles.turnkeyCatRate}>बाजार मानक: {activeTk.benchmarkRateHi}</Text>
                           </View>
+                          <Switch
+                            value={includesMaterialSupply}
+                            onValueChange={setIncludesMaterialSupply}
+                            trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
+                            thumbColor={includesMaterialSupply ? '#6D28D9' : '#94A3B8'}
+                          />
+                        </View>
+                      )}
 
-                          {siblingProjects.length > 0 && (
-                            <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
-                                4. {pickLang(
+                      {(() => {
+                        const activeTkGroup = visibleTurnkeyCategories.find((g) => g.id === selectedTurnkeyMainId) || visibleTurnkeyCategories[0];
+                        const siblingProjects = (activeTkGroup?.subcategories || []).filter((s) => s.id !== selectedTurnkeyId);
+                        return (
+                          <View style={{ marginTop: 8 }}>
+                            <TouchableOpacity
+                              onPress={() => setShowExtraServices((p) => !p)}
+                              style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}
+                            >
+                              <Text style={[styles.collapsiblePillText, { color: themeColors.trustBlue }]}>
+                                {showExtraServices ? '▲ ' : '+ '}
+                                {pickLang(
                                   language,
-                                  `अतिरिक्त प्रोजेक्ट व जॉब श्रेणियाँ चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चुनी गईं` : ''}):`,
-                                  `Select Additional Project Capabilities (Multi-Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} selected` : ''}):`,
-                                  `Aur Project / Services Chunein (Multiple Choice):`
+                                  `अतिरिक्त प्रोजेक्ट्स व न्यूनतम बजट (ऐच्छिक${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`,
+                                  `Extra Projects & Min Budget (Optional${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`,
+                                  `Aur Projects & Min Budget (Optional${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`
                                 )}
                               </Text>
-                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                                {siblingProjects.map((sub) => {
+                            </TouchableOpacity>
+
+                            {showExtraServices && (
+                              <View style={{ marginTop: 8, gap: 8 }}>
+                                {siblingProjects.length > 0 && (
+                                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                                    {siblingProjects.map((sub) => {
+                                      const chipId = sub.id;
+                                      const checked = selectedExtraServices.includes(chipId);
+                                      const chipLabel = pickLang(language, sub.nameHi, sub.nameEn, sub.nameEn);
+                                      return (
+                                        <TouchableOpacity
+                                          key={sub.id}
+                                          onPress={() =>
+                                            setSelectedExtraServices((prev) =>
+                                              prev.includes(chipId) ? prev.filter((x) => x !== chipId) : [...prev, chipId]
+                                            )
+                                          }
+                                          style={{
+                                            paddingHorizontal: 10,
+                                            paddingVertical: 6,
+                                            borderRadius: 999,
+                                            borderWidth: 1,
+                                            borderColor: checked ? '#6D28D9' : themeColors.cardBorder,
+                                            backgroundColor: checked ? '#6D28D9' : themeColors.surface,
+                                          }}
+                                        >
+                                          <Text style={{ fontSize: 11, fontWeight: '800', color: checked ? '#FFFFFF' : themeColors.text }}>
+                                            {checked ? '✓ ' : '+ '}{chipLabel}
+                                          </Text>
+                                        </TouchableOpacity>
+                                      );
+                                    })}
+                                  </View>
+                                )}
+                                {!['audit_research', 'digital'].includes(activeTurnkeyDomain) && roleMode !== 'GIVER' && (
+                                  <View>
+                                    <Text style={[styles.label, { color: themeColors.text }]}>
+                                      {pickLang(language, 'न्यूनतम प्रोजेक्ट बजट (₹):', 'Min Project Budget (₹):', 'Min Project Budget (₹):')}
+                                    </Text>
+                                    <TextInput
+                                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                                      placeholder="50000"
+                                      placeholderTextColor={themeColors.textMuted}
+                                      keyboardType="numeric"
+                                      value={minProjectBudget}
+                                      onChangeText={setMinProjectBudget}
+                                    />
+                                  </View>
+                                )}
+                              </View>
+                            )}
+                          </View>
+                        );
+                      })()}
+                    </View>
+                  ) : partnerType === 'CONTRACTOR' ? (
+                    <View style={{ marginTop: 4 }}>
+                      <CascadingCategoryDropdowns
+                        selectedMainId={selectedMainCatId}
+                        selectedSubId={selectedSubCatId}
+                        customWorkText={customSkillText}
+                        categories={visibleKarigarCategories}
+                        language={language}
+                        onChangeMain={(main, defaultSub) => applySelectedSubcategory(main, defaultSub)}
+                        onChangeSub={(sub) => {
+                          const main = visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
+                          applySelectedSubcategory(main, sub);
+                        }}
+                        onChangeCustomWork={(txt) => {
+                          setCustomSkillText(txt);
+                          if (fieldErrors.customSkill) setFieldErrors((p) => ({ ...p, customSkill: '' }));
+                        }}
+                      />
+                      {fieldErrors.customSkill ? <Text style={styles.inlineErrorText}>{fieldErrors.customSkill}</Text> : null}
+
+                      {EMERGENCY_QUICK_TRADES.has(resolvedCanonicalCat) && (
+                        <View style={[styles.toggleCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginTop: 10 }]}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
+                              ⚡ {pickLang(language, '15-मिनट क्विक सर्विस अलर्ट पाएं?', 'Get 15-min Quick Visit Alerts?', '15-min Quick Service Alerts chahiye?')}
+                            </Text>
+                          </View>
+                          <Switch
+                            value={quickServiceEnabled}
+                            onValueChange={setQuickServiceEnabled}
+                            trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
+                            thumbColor={quickServiceEnabled ? '#EA580C' : '#94A3B8'}
+                          />
+                        </View>
+                      )}
+
+                      {(() => {
+                        const activeMainObj =
+                          visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
+                        const dynamicSiblings = (activeMainObj?.subcategories || []).filter((sub) => sub.id !== selectedSubCatId);
+                        if (dynamicSiblings.length === 0) return null;
+                        return (
+                          <View style={{ marginTop: 8 }}>
+                            <TouchableOpacity
+                              onPress={() => setShowExtraServices((p) => !p)}
+                              style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}
+                            >
+                              <Text style={[styles.collapsiblePillText, { color: themeColors.trustBlue }]}>
+                                {showExtraServices ? '▲ ' : '+ '}
+                                {pickLang(
+                                  language,
+                                  `अतिरिक्त कौशल जोड़ें (ऐच्छिक${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`,
+                                  `Add Extra Skills (Optional${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`,
+                                  `Aur Skills Jodein (Optional${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`
+                                )}
+                              </Text>
+                            </TouchableOpacity>
+                            {showExtraServices && (
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                                {dynamicSiblings.map((sub) => {
                                   const chipId = sub.id;
-                                  const checked = selectedExtraServices.includes(chipId);
+                                  const checked = selectedExtraServices.includes(chipId) || selectedExtraServices.includes(sub.canonicalTradeId);
                                   const chipLabel = pickLang(language, sub.nameHi, sub.nameEn, sub.nameEn);
                                   return (
                                     <TouchableOpacity
@@ -1606,647 +1839,253 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                         paddingVertical: 6,
                                         borderRadius: 999,
                                         borderWidth: 1,
-                                        borderColor: checked ? '#6D28D9' : '#CBD5E1',
-                                        backgroundColor: checked ? '#6D28D9' : '#FFFFFF',
+                                        borderColor: checked ? '#EAB308' : themeColors.cardBorder,
+                                        backgroundColor: checked ? '#EAB308' : themeColors.surface,
                                       }}
                                     >
-                                      <Text style={{ fontSize: 11, fontWeight: '800', color: checked ? '#FFFFFF' : '#1E293B' }}>
+                                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: checked ? '#111827' : themeColors.text }}>
                                         {checked ? '✓ ' : '+ '}{chipLabel}
                                       </Text>
                                     </TouchableOpacity>
                                   );
                                 })}
                               </View>
-                            </View>
-                          )}
-                        </>
-                      );
-                    })()}
-
-                    {!['audit_research', 'digital'].includes(activeTurnkeyDomain) && roleMode !== 'GIVER' && (
-                      <>
-                        <View style={[styles.toggleCard, { marginTop: 10 }]}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.toggleTitle}>क्या आप सामग्री (Material) सहित ठेका लेते हैं?</Text>
-                            <Text style={styles.toggleSub}>
-                              {includesMaterialSupply
-                                ? 'हाँ — सभी सामग्री, कारीगर टीम व गुणवत्ता प्रबंधन मेरी जिम्मेदारी'
-                                : 'केवल लेबर, तकनीकी निष्पादन व सुपरविज़न अनुबंध'}
-                            </Text>
+                            )}
                           </View>
-                          <Switch
-                            value={includesMaterialSupply}
-                            onValueChange={setIncludesMaterialSupply}
-                            trackColor={{ false: '#CBD5E1', true: '#C4B5FD' }}
-                            thumbColor={includesMaterialSupply ? '#6D28D9' : '#94A3B8'}
-                          />
-                        </View>
-
-                        <Text style={[styles.label, { color: themeColors.text }]}>न्यूनतम प्रोजेक्ट बजट (₹ जिसमें आप काम लेते हैं — ऐच्छिक):</Text>
-                        <TextInput
-                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                          placeholder="उदा. 50000"
-                          keyboardType="numeric"
-                          value={minProjectBudget}
-                          onChangeText={setMinProjectBudget}
-                        />
-                      </>
-                    )}
-                  </View>
-                ) : partnerType === 'CONTRACTOR' ? (
-                <>
-                  <View style={{ marginTop: 4 }}>
-                    <CascadingCategoryDropdowns
-                      selectedMainId={selectedMainCatId}
-                      selectedSubId={selectedSubCatId}
-                      customWorkText={customSkillText}
-                      categories={visibleKarigarCategories}
-                      language={language}
-                      onChangeMain={(main, defaultSub) => applySelectedSubcategory(main, defaultSub)}
-                      onChangeSub={(sub) => {
-                        const main = visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
-                        applySelectedSubcategory(main, sub);
-                      }}
-                      onChangeCustomWork={setCustomSkillText}
-                    />
-
-                    {/* Dynamic Multi-Service Chips strictly matched to active Main Category */}
-                    {(() => {
-                      const activeMainObj =
-                        visibleKarigarCategories.find((m) => m.id === selectedMainCatId) || visibleKarigarCategories[0] || SERVICE_CATEGORIES[0];
-                      const dynamicSiblings = (activeMainObj?.subcategories || []).filter(
-                        (sub) => sub.id !== selectedSubCatId
-                      );
-                      if (dynamicSiblings.length === 0) return null;
-                      return (
-                    <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 8 }}>
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
-                        {pickLang(
-                          language,
-                          `अतिरिक्त कौशल व सेवाएं चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चयनित` : ''}):`,
-                          `Select Additional Skills / Services (Multi-Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} selected` : ''}):`,
-                          `Aur Skills / Services Chunein (Multiple Choice):`
-                        )}
-                      </Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                        {dynamicSiblings.map((sub) => {
-                          const chipId = sub.id;
-                          const checked = selectedExtraServices.includes(chipId) || selectedExtraServices.includes(sub.canonicalTradeId);
-                          const chipLabel = pickLang(language, sub.nameHi, sub.nameEn, sub.nameEn);
-                          return (
+                        );
+                      })()}
+                    </View>
+                  ) : (
+                    <View style={{ marginTop: 4 }}>
+                      <SupplyCategoryPicker
+                        value={vendorCategoryId}
+                        onChange={setVendorCategoryId}
+                        language={language}
+                        groups={visibleSupplyGroups}
+                      />
+                      {(() => {
+                        const activeSupGrp =
+                          visibleSupplyGroups.find((g) => g.items.some((i) => i.id === vendorCategoryId)) || visibleSupplyGroups[0];
+                        const extraSupItems = (activeSupGrp?.items || []).filter((i) => i.id !== vendorCategoryId);
+                        if (extraSupItems.length === 0) return null;
+                        return (
+                          <View style={{ marginTop: 8 }}>
                             <TouchableOpacity
-                              key={sub.id}
-                              onPress={() =>
-                                setSelectedExtraServices((prev) =>
-                                  prev.includes(chipId) ? prev.filter((x) => x !== chipId) : [...prev, chipId]
-                                )
-                              }
-                              style={{
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
-                                borderRadius: 999,
-                                borderWidth: 1,
-                                borderColor: checked ? '#EAB308' : '#CBD5E1',
-                                backgroundColor: checked ? '#EAB308' : '#FFFFFF',
-                              }}
+                              onPress={() => setShowExtraServices((p) => !p)}
+                              style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#111827' }}>
-                                {checked ? '✓ ' : '+ '}{chipLabel}
+                              <Text style={[styles.collapsiblePillText, { color: themeColors.trustBlue }]}>
+                                {showExtraServices ? '▲ ' : '+ '}
+                                {pickLang(
+                                  language,
+                                  `अतिरिक्त सामग्री चुनें (ऐच्छिक${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`,
+                                  `Add Extra Supply Categories (Optional${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`,
+                                  `Aur Supply Chunein (Optional${selectedExtraServices.length > 0 ? ` • ${selectedExtraServices.length}` : ''})`
+                                )}
                               </Text>
                             </TouchableOpacity>
-                          );
-                        })}
-                      </View>
-                      {/* Cross-category quick multi-skill chips — shown ONLY for hands-on construction/repair/industrial/energy/home-care trades */}
-                      {['construction', 'repair', 'industrial', 'energy', 'home_care'].includes(selectedMainCatId) && (
-                        <>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569', marginTop: 2 }}>
-                        {pickLang(language, 'अन्य विभागों के लोकप्रिय कौशल (यदि लागू हों):', 'Other Popular Multi-Trade Skills:', 'Doosri Categories Ki Skills (Optional):')}
-                      </Text>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                        {[
-                          { id: 'rep_plumber', label: pickLang(language, 'प्लंबर', 'Plumber', 'Plumber') },
-                          { id: 'rep_electrician', label: pickLang(language, 'इलेक्ट्रीशियन', 'Electrician', 'Electrician') },
-                          { id: 'rep_ac_cooling', label: pickLang(language, 'AC / फ्रिज', 'AC & Appliance', 'AC / Fridge') },
-                          { id: 'const_carpenter_new', label: pickLang(language, 'बढ़ई / फर्नीचर', 'Carpenter', 'Carpenter') },
-                          { id: 'const_painter', label: pickLang(language, 'पेंटिंग / पुट्टी', 'Painter / Putty', 'Painter / Putty') },
-                          { id: 'const_tile_marble', label: pickLang(language, 'राजमिस्त्री / टाइल्स', 'Mason & Tiles', 'Mistri / Tiles') },
-                          { id: 'const_sariya_grill', label: pickLang(language, 'वेल्डर / ग्रिल', 'Welder & Metal', 'Welder') },
-                          { id: 'energy_solar', label: pickLang(language, 'सोलर / CCTV', 'Solar & CCTV', 'Solar / CCTV') },
-                        ]
-                          .filter((ct) => ct.id !== selectedSubCatId)
-                          .map((ct) => {
-                            const picked = selectedExtraServices.includes(ct.id);
-                            return (
-                              <TouchableOpacity
-                                key={ct.id}
-                                onPress={() =>
-                                  setSelectedExtraServices((prev) =>
-                                    prev.includes(ct.id) ? prev.filter((x) => x !== ct.id) : [...prev, ct.id]
-                                  )
-                                }
-                                style={{
-                                  paddingHorizontal: 9,
-                                  paddingVertical: 5,
-                                  borderRadius: 8,
-                                  borderWidth: 1,
-                                  borderColor: picked ? '#0F766E' : '#CBD5E1',
-                                  backgroundColor: picked ? '#CCFBF1' : '#FFFFFF',
-                                }}
-                              >
-                                <Text style={{ fontSize: 10.5, fontWeight: '800', color: picked ? '#115E59' : '#334155' }}>
-                                  {picked ? '✓ ' : '+ '}{ct.label}
-                                </Text>
-                              </TouchableOpacity>
-                            );
-                          })}
-                      </View>
-                        </>
-                      )}
-
-                      {EMERGENCY_QUICK_TRADES.has(resolvedCanonicalCat) && (
-                        <View style={[styles.toggleCard, { marginTop: 6, padding: 8 }]}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
-                              ⚡ {pickLang(language, '15-मिनट क्विक सर्विस अलर्ट प्राप्त करें?', 'Receive 15-min Quick Service Alerts?', '15-min Quick Service Alerts chahiye?')}
-                            </Text>
-                          </View>
-                          <Switch
-                            value={quickServiceEnabled}
-                            onValueChange={setQuickServiceEnabled}
-                            trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
-                            thumbColor={quickServiceEnabled ? '#EA580C' : '#94A3B8'}
-                          />
-                        </View>
-                      )}
-                    </View>
-                      );
-                    })()}
-                  </View>
-                </>
-                ) : (
-                  <>
-                    {/* FE-11 / Table A: Seller Legal Scale Selector for Conditional KYC */}
-                    <Text style={[styles.label, { color: themeColors.text }, { marginTop: 12 }]}>
-                      {pickLang(
-                        language,
-                        'दुकान / कंपनी का स्केल (Seller Legal Scale चुनें)',
-                        'Store / Company Legal Scale',
-                        'Shop / Company Scale Chunein'
-                      )}
-                      <Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-                      {SELLER_SCALES.map((sc) => {
-                        const active = sellerScale === sc.id;
-                        return (
-                          <TouchableOpacity
-                            key={sc.id}
-                            onPress={() => setSellerScale(sc.id)}
-                            style={{
-                              paddingHorizontal: 10,
-                              paddingVertical: 7,
-                              borderRadius: 10,
-                              borderWidth: 1,
-                              borderColor: active ? '#EA580C' : '#CBD5E1',
-                              backgroundColor: active ? '#FFF7ED' : '#F8FAFC',
-                            }}
-                          >
-                            <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#C2410C' : '#334155' }}>
-                              {sc.labelHi}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      प्रतिष्ठान / स्टोर का पूरा नाम (Shop / Agency Name)<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.storeName) && styles.inputError]}
-                      placeholder={pickLang(language, 'उदा. विंध्य बिल्डमार्ट एवं निर्माण ट्रेडर्स', 'e.g. Malwa Building Traders', 'Example: Malwa Building Traders')}
-                      value={storeName}
-                      onChangeText={(v) => {
-                        setStoreName(v);
-                        if (fieldErrors.storeName) setFieldErrors((p) => ({ ...p, storeName: '' }));
-                      }}
-                    />
-                    {fieldErrors.storeName ? <Text style={styles.inlineErrorText}>{fieldErrors.storeName}</Text> : null}
-
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      {pickLang(language, 'सामग्री, उपकरण या रेंटल श्रेणी चुनें:', 'Select Material / Rental Category:', 'Supply Category Chunein:')}
-                    </Text>
-                    <SupplyCategoryPicker
-                      value={vendorCategoryId}
-                      onChange={setVendorCategoryId}
-                      language={language}
-                      groups={visibleSupplyGroups}
-                    />
-                    {(() => {
-                      const activeSupGrp =
-                        visibleSupplyGroups.find((g) => g.items.some((i) => i.id === vendorCategoryId)) ||
-                        visibleSupplyGroups[0];
-                      const extraSupItems = (activeSupGrp?.items || []).filter((i) => i.id !== vendorCategoryId);
-                      if (extraSupItems.length === 0) return null;
-                      return (
-                        <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', marginTop: 8, gap: 6 }}>
-                          <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
-                            {pickLang(
-                              language,
-                              `अतिरिक्त सामग्री श्रेणियाँ चुनें (Multiple Choice${selectedExtraServices.length > 0 ? ` — ${selectedExtraServices.length} चयनित` : ''}):`,
-                              `Select Additional Supply Categories (Multi-Choice):`,
-                              `Aur Supply Categories Chunein (Multiple):`
+                            {showExtraServices && (
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                                {extraSupItems.map((supIt) => {
+                                  const picked = selectedExtraServices.includes(supIt.id);
+                                  const supLbl = pickLang(language, supIt.nameHi, supIt.nameEn || supIt.nameHi, supIt.nameEn || supIt.nameHi);
+                                  return (
+                                    <TouchableOpacity
+                                      key={supIt.id}
+                                      onPress={() =>
+                                        setSelectedExtraServices((prev) =>
+                                          prev.includes(supIt.id) ? prev.filter((x) => x !== supIt.id) : [...prev, supIt.id]
+                                        )
+                                      }
+                                      style={{
+                                        paddingHorizontal: 10,
+                                        paddingVertical: 6,
+                                        borderRadius: 999,
+                                        borderWidth: 1,
+                                        borderColor: picked ? '#0F766E' : themeColors.cardBorder,
+                                        backgroundColor: picked ? '#0F766E' : themeColors.surface,
+                                      }}
+                                    >
+                                      <Text style={{ fontSize: 11, fontWeight: '800', color: picked ? '#FFFFFF' : themeColors.text }}>
+                                        {picked ? '✓ ' : '+ '}{supLbl}
+                                      </Text>
+                                    </TouchableOpacity>
+                                  );
+                                })}
+                              </View>
                             )}
-                          </Text>
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                            {extraSupItems.map((supIt) => {
-                              const picked = selectedExtraServices.includes(supIt.id);
-                              const supLbl = pickLang(language, supIt.nameHi, supIt.nameEn || supIt.nameHi, supIt.nameEn || supIt.nameHi);
-                              return (
-                                <TouchableOpacity
-                                  key={supIt.id}
-                                  onPress={() =>
-                                    setSelectedExtraServices((prev) =>
-                                      prev.includes(supIt.id) ? prev.filter((x) => x !== supIt.id) : [...prev, supIt.id]
-                                    )
-                                  }
-                                  style={{
-                                    paddingHorizontal: 10,
-                                    paddingVertical: 6,
-                                    borderRadius: 999,
-                                    borderWidth: 1,
-                                    borderColor: picked ? '#0F766E' : '#CBD5E1',
-                                    backgroundColor: picked ? '#0F766E' : '#FFFFFF',
-                                  }}
-                                >
-                                  <Text style={{ fontSize: 11, fontWeight: '800', color: picked ? '#FFFFFF' : '#1E293B' }}>
-                                    {picked ? '✓ ' : '+ '}{supLbl}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
                           </View>
-                        </View>
-                      );
-                    })()}
-                  </>
-                )}
-
-                {/* Adaptive Archetype & Sample Profile Preview Card */}
-                <View style={styles.archetypePreviewBanner}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.archetypeBadgeText}>{archetypeSchema.badgeHi}</Text>
-                      <Text style={styles.archetypeTitleText}>{archetypeSchema.titleHi}</Text>
+                        );
+                      })()}
                     </View>
+                  )}
+                </View>
+
+                {/* Card 3: Location (1-Tap GPS + City + Locality) */}
+                <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                    <Text style={[styles.sectionCardTitle, { color: themeColors.text, marginBottom: 0 }]}>
+                      {pickLang(language, '3. शहर व कार्य क्षेत्र', '3. City & Service Area', '3. Shehar aur Area')}
+                    </Text>
                     <TouchableOpacity
-                      style={styles.sampleToggleBtn}
-                      onPress={() => setShowSampleProfilePreview((prev) => !prev)}
-                      activeOpacity={0.8}
+                      onPress={handleDetectPartnerGps}
+                      disabled={isDetectingGps}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: themeColors.surface,
+                        borderWidth: 1,
+                        borderColor: themeColors.trustBlue,
+                        borderRadius: 999,
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                      }}
                     >
-                      <Text style={styles.sampleToggleBtnText}>
-                        {showSampleProfilePreview ? 'उदाहरण छिपाएं ▲' : '👁️ उदाहरण प्रोफाइल देखें ▼'}
+                      {isDetectingGps ? (
+                        <ActivityIndicator size="small" color={themeColors.trustBlue} />
+                      ) : (
+                        <MaterialIcons name="my-location" size={14} color={themeColors.trustBlue} />
+                      )}
+                      <Text style={{ fontSize: 11, fontWeight: '800', color: themeColors.trustBlue }}>
+                        {isDetectingGps
+                          ? pickLang(language, 'खोज रहे...', 'Locating...', 'Locating...')
+                          : pickLang(language, 'GPS से भरें', 'Use GPS', 'Live GPS')}
                       </Text>
                     </TouchableOpacity>
                   </View>
-                  <Text style={styles.archetypeHintText}>{archetypeSchema.hintHi}</Text>
 
-                  {showSampleProfilePreview && (
-                    <View style={styles.sampleCardBox}>
-                      <Text style={styles.sampleCardHeader}>
-                        📋 भरा हुआ आदर्श प्रोफाइल उदाहरण ({archetypeSchema.badgeHi})
+                  <View style={styles.row}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
+                        {pickLang(language, 'शहर', 'City', 'City')}<Text style={styles.reqStar}> *</Text>
                       </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>नाम / संस्था: </Text>
-                        {archetypeSchema.sampleProfile.samplePersonOrFirm} ({archetypeSchema.sampleProfile.entityType})
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>कार्य क्षेत्र: </Text>
-                        {archetypeSchema.sampleProfile.cityLocality}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>कोटेशन प्रणाली: </Text>
-                        {archetypeSchema.sampleProfile.quotationMethod}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>दर विवरण: </Text>
-                        {archetypeSchema.sampleProfile.rateBreakdown}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>शर्तें व TA/DA: </Text>
-                        {archetypeSchema.sampleProfile.termsAndTaDa}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>प्रोफाइल परिचय: </Text>
-                        {archetypeSchema.sampleProfile.sampleBio}
-                      </Text>
+                      <TextInput
+                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.city) && styles.inputError]}
+                        placeholder={pickLang(language, 'जैसे भोपाल', 'e.g. Bhopal', 'e.g. Bhopal')}
+                        placeholderTextColor={themeColors.textMuted}
+                        value={city}
+                        onChangeText={(v) => {
+                          setCity(v);
+                          if (fieldErrors.city) setFieldErrors((p) => ({ ...p, city: '' }));
+                        }}
+                      />
+                      {fieldErrors.city ? <Text style={styles.inlineErrorText}>{fieldErrors.city}</Text> : null}
                     </View>
-                  )}
+                    <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
+                      <Text style={[styles.label, { color: themeColors.text }]}>
+                        {pickLang(language, 'इलाका / क्षेत्र', 'Locality', 'Area / Locality')}<Text style={styles.reqStar}> *</Text>
+                      </Text>
+                      <TextInput
+                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.locality) && styles.inputError]}
+                        placeholder={pickLang(language, 'जैसे कोलार रोड', 'e.g. Kolar Road', 'e.g. Kolar Road')}
+                        placeholderTextColor={themeColors.textMuted}
+                        value={locality}
+                        onChangeText={(v) => {
+                          setLocality(v);
+                          if (fieldErrors.locality) setFieldErrors((p) => ({ ...p, locality: '' }));
+                        }}
+                      />
+                      {fieldErrors.locality ? <Text style={styles.inlineErrorText}>{fieldErrors.locality}</Text> : null}
+                    </View>
+                  </View>
                 </View>
 
-                {/* Single Clean Live GPS Quick Autofill */}
+                {/* Optional Backup Email / Password / PIN Accordion */}
                 <TouchableOpacity
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
-                    backgroundColor: '#EFF6FF',
-                    borderWidth: 1,
-                    borderColor: '#BFDBFE',
-                    borderRadius: 10,
-                    paddingHorizontal: 12,
-                    paddingVertical: 9,
-                    marginTop: 12,
-                  }}
-                  onPress={handleDetectPartnerGps}
-                  disabled={isDetectingGps}
+                  onPress={() => setShowOptionalBackup((p) => !p)}
+                  style={[styles.collapsiblePill, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}
                 >
-                  {isDetectingGps ? (
-                    <ActivityIndicator size="small" color={COLORS.primary} />
-                  ) : (
-                    <MaterialIcons name="my-location" size={16} color={COLORS.primary} />
-                  )}
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.primary }}>
-                    {isDetectingGps
-                      ? 'लाइव GPS लोकेशन खोजी जा रही है...'
-                      : '📍 लाइव GPS से मेरा शहर व इलाका स्वतः भरें'}
+                  <Text style={[styles.collapsiblePillText, { color: themeColors.textMuted }]}>
+                    {showOptionalBackup ? '▲ ' : '+ '}
+                    {pickLang(
+                      language,
+                      'ईमेल बैकअप, पासवर्ड व पिनकोड जोड़ें (ऐच्छिक)',
+                      'Add Backup Email, Password & PIN Code (Optional)',
+                      'Backup Email, Password & PIN Code Jodein (Optional)'
+                    )}
                   </Text>
                 </TouchableOpacity>
 
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
+                {showOptionalBackup && (
+                  <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                    <View style={styles.row}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={[styles.label, { color: themeColors.text, marginTop: 2 }]}>
+                          {pickLang(language, 'ईमेल (ऐच्छिक):', 'Email (Optional):', 'Email (Optional):')}
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.optionalEmail) && styles.inputError]}
+                          placeholder="partner@email.com"
+                          placeholderTextColor={themeColors.textMuted}
+                          keyboardType="email-address"
+                          autoCapitalize="none"
+                          value={optionalEmail}
+                          onChangeText={(v) => {
+                            setOptionalEmail(v);
+                            if (fieldErrors.optionalEmail) setFieldErrors((p) => ({ ...p, optionalEmail: '' }));
+                          }}
+                        />
+                        {fieldErrors.optionalEmail ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalEmail}</Text> : null}
+                      </View>
+                      <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
+                        <Text style={[styles.label, { color: themeColors.text, marginTop: 2 }]}>
+                          {pickLang(language, 'पासवर्ड (ऐच्छिक):', 'Password (Optional):', 'Password (Optional):')}
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.optionalPassword) && styles.inputError]}
+                          placeholder={pickLang(language, 'कम से कम 6 अक्षर', 'Min 6 chars', 'Min 6 chars')}
+                          placeholderTextColor={themeColors.textMuted}
+                          secureTextEntry
+                          value={optionalPassword}
+                          onChangeText={(v) => {
+                            setOptionalPassword(v);
+                            if (fieldErrors.optionalPassword) setFieldErrors((p) => ({ ...p, optionalPassword: '' }));
+                          }}
+                        />
+                        {fieldErrors.optionalPassword ? <Text style={styles.inlineErrorText}>{fieldErrors.optionalPassword}</Text> : null}
+                      </View>
+                    </View>
                     <Text style={[styles.label, { color: themeColors.text }]}>
-                      {pickLang(language, 'शहर (City)', 'City', 'City')}<Text style={styles.reqStar}> *</Text>
+                      {pickLang(language, 'पिन कोड (6 अंक - ऐच्छिक):', 'PIN Code (6 digits - Optional):', 'PIN Code (6 digits - Optional):')}
                     </Text>
                     <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.city) && styles.inputError]}
-                      value={city}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.pinCode) && styles.inputError]}
+                      value={pinCode}
+                      keyboardType="numeric"
+                      maxLength={6}
+                      placeholder="462011"
+                      placeholderTextColor={themeColors.textMuted}
                       onChangeText={(v) => {
-                        setCity(v);
-                        if (fieldErrors.city) setFieldErrors((p) => ({ ...p, city: '' }));
+                        setPinCode(v.replace(/\D/g, '').slice(0, 6));
+                        if (fieldErrors.pinCode) setFieldErrors((p) => ({ ...p, pinCode: '' }));
                       }}
                     />
-                    {fieldErrors.city ? <Text style={styles.inlineErrorText}>{fieldErrors.city}</Text> : null}
+                    {fieldErrors.pinCode ? <Text style={styles.inlineErrorText}>{fieldErrors.pinCode}</Text> : null}
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      {pickLang(language, 'कार्य क्षेत्र / इलाका', 'Locality / Area', 'Locality / Area')}<Text style={styles.reqStar}> *</Text>
-                    </Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.locality) && styles.inputError]}
-                      value={locality}
-                      onChangeText={(v) => {
-                        setLocality(v);
-                        if (fieldErrors.locality) setFieldErrors((p) => ({ ...p, locality: '' }));
-                      }}
-                    />
-                    {fieldErrors.locality ? <Text style={styles.inlineErrorText}>{fieldErrors.locality}</Text> : null}
-                  </View>
-                </View>
-
-                <Text style={[styles.label, { color: themeColors.text }]}>
-                  {pickLang(language, 'पिन कोड (6-अंकीय PIN Code):', 'PIN Code (6 digits):', 'PIN Code (6 digits):')}
-                </Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                  value={pinCode}
-                  keyboardType="numeric"
-                  maxLength={6}
-                  placeholder="462011"
-                  onChangeText={(v) => setPinCode(v.replace(/\D/g, '').slice(0, 6))}
-                />
+                )}
               </View>
             )}
 
-                {/* ================= STEP 2: CONDITIONAL TIERED IDENTITY & KYC (Table A & Verhoeff Checksum) ================= */}
-                {currentStep === 2 && (() => {
-                  const kycRules =
-                    partnerTier === 'SUPPLIER'
-                      ? getSellerScaleMeta(sellerScale).rules
-                      : partnerTier === 'TURNKEY_CONTRACTOR'
-                      ? getEntityKycRuleForContractor(legalEntityType)
-                      : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
-                  return (
-                    <View>
-                      <Text style={[styles.stepHeader, { color: themeColors.text }]}>
-                        {pickLang(
-                          language,
-                          'चरण 2: सरकारी पहचान & सुरक्षा सत्यापन (KYC)',
-                          'Step 2: Identity & Security Verification (KYC)',
-                          'Step 2: Govt ID & Security KYC Verification'
-                        )}
-                      </Text>
-                      <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                        {pickLang(
-                          language,
-                          'आपके चुने गए स्केल / कानूनी प्रारूप के अनुसार * अनिवार्य दस्तावेज़ यहाँ दिखाए जा रहे हैं।',
-                          'Mandatory (*) documents below adapt automatically to your chosen entity or seller tier.',
-                          'Aapki chuni hui entity category ke hisaab se * zaroori KYC documents yahan dikhe hain.'
-                        )}
-                      </Text>
-
-                      {kycRules.aadhaar !== 'NA' && (
-                        <>
-                          <Text style={[styles.label, { color: themeColors.text }]}>
-                            {pickLang(language, '12 अंकों का आधार नंबर (Verhoeff सत्यापित)', '12-Digit Aadhaar Number (Verhoeff Checked)', '12-Digit Aadhaar Number')}
-                            {kycRules.aadhaar === 'MANDATORY'
-                              ? <Text style={styles.reqStar}> *</Text>
-                              : pickLang(language, ' (वैकल्पिक — अधिकृत व्यक्ति)', ' (Optional — Authorized Person)', ' (Optional)')}
-                          </Text>
-                          <TextInput
-                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
-                            placeholder={pickLang(language, 'उदा. 12 अंकों का सही आधार नंबर', 'e.g. 12-digit valid Aadhaar number', 'e.g. 12-digit Aadhaar number')}
-                            placeholderTextColor="#94A3B8"
-                            keyboardType="numeric"
-                            maxLength={14}
-                            value={aadhaarNumber}
-                            onChangeText={(v) => {
-                              setAadhaarNumber(v);
-                              if (fieldErrors.aadhaarNumber) setFieldErrors((p) => ({ ...p, aadhaarNumber: '' }));
-                            }}
-                          />
-                          {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
-
-                          <Text style={[styles.label, { color: themeColors.text }]}>
-                            📷 {pickLang(language, 'आधार / ID दस्तावेज़ फोटो (Front/Back):', 'Aadhaar / Govt ID Document Photo:', 'Aadhaar / ID Document Photo:')}
-                          </Text>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}>
-                            <TouchableOpacity
-                              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#EEF2FF', borderWidth: 1, borderColor: '#C7D2FE', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
-                              onPress={() => handlePickImage('aadhaar')}
-                            >
-                              <Ionicons name="camera" size={16} color="#2563EB" />
-                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>
-                                {aadhaarPhotoUrl
-                                  ? pickLang(language, '✓ दस्तावेज बदलें', '✓ Replace Document Photo', '✓ Photo Badlein')
-                                  : pickLang(language, 'दस्तावेज फोटो चुनें', 'Upload ID Photo', 'Document Photo Chunein')}
-                              </Text>
-                            </TouchableOpacity>
-                            {isUploading ? (
-                              <ActivityIndicator size="small" color="#2563EB" />
-                            ) : aadhaarPhotoUrl ? (
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: '#16A34A' }} numberOfLines={1}>
-                                🔒 {pickLang(language, 'अपलोड हुआ', 'Uploaded', 'Uploaded')}
-                              </Text>
-                            ) : null}
-                          </View>
-                        </>
-                      )}
-
-                      <Text style={[styles.label, { color: themeColors.text }]}>
-                        {pickLang(language, 'पैन कार्ड नंबर (PAN)', 'PAN Card Number', 'PAN Card Number')}
-                        {kycRules.pan === 'MANDATORY'
-                          ? <Text style={styles.reqStar}> *</Text>
-                          : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
-                      </Text>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.panNumber) && styles.inputError]}
-                        placeholder={pickLang(language, 'उदा. ABCDE1234F', 'e.g. ABCDE1234F', 'e.g. ABCDE1234F')}
-                        placeholderTextColor="#94A3B8"
-                        autoCapitalize="characters"
-                        maxLength={10}
-                        value={panNumber}
-                        onChangeText={(v) => {
-                          setPanNumber(v.toUpperCase());
-                          if (fieldErrors.panNumber) setFieldErrors((p) => ({ ...p, panNumber: '' }));
-                        }}
-                      />
-                      {fieldErrors.panNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.panNumber}</Text> : null}
-
-                      <Text style={[styles.label, { color: themeColors.text }]}>
-                        {pickLang(language, 'GSTIN नंबर (15 अंक)', 'GSTIN Number (15-digit)', 'GSTIN Number (15-digit)')}
-                        {kycRules.gstin === 'MANDATORY'
-                          ? <Text style={styles.reqStar}> *</Text>
-                          : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
-                      </Text>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.gstin) && styles.inputError]}
-                        placeholder={pickLang(language, 'उदा. 23AABCU9603R1ZM', 'e.g. 23AABCU9603R1ZM', 'e.g. 23AABCU9603R1ZM')}
-                        placeholderTextColor="#94A3B8"
-                        autoCapitalize="characters"
-                        maxLength={15}
-                        value={gstNumber}
-                        onChangeText={(v) => {
-                          setGstNumber(v.toUpperCase());
-                          if (fieldErrors.gstin) setFieldErrors((p) => ({ ...p, gstin: '' }));
-                        }}
-                      />
-                      {fieldErrors.gstin ? <Text style={styles.inlineErrorText}>{fieldErrors.gstin}</Text> : null}
-
-                      {kycRules.regNo !== 'NA' && (
-                        <>
-                          <Text style={[styles.label, { color: themeColors.text }]}>
-                            {partnerTier === 'SUPPLIER'
-                              ? getSellerScaleMeta(sellerScale).rules.regLabelHi || pickLang(language, 'CIN / LLPIN / पंजीयन नंबर', 'CIN / LLPIN / Reg No.', 'CIN / LLPIN / Reg No.')
-                              : pickLang(language, 'CIN / LLPIN / संस्था पंजीयन संख्या', 'CIN / LLPIN / Entity Registration Number', 'CIN / LLPIN / Registration No.')}
-                            {kycRules.regNo === 'MANDATORY'
-                              ? <Text style={styles.reqStar}> *</Text>
-                              : pickLang(language, ' (वैकल्पिक)', ' (Optional)', ' (Optional)')}
-                          </Text>
-                          <TextInput
-                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
-                            placeholder={pickLang(language, 'उदा. U12345MP2023PTC123456 या Udyam', 'e.g. U12345MP2023PTC123456 or Udyam', 'e.g. U12345MP2023PTC123456')}
-                            placeholderTextColor="#94A3B8"
-                            autoCapitalize="characters"
-                            value={registrationNumber}
-                            onChangeText={(v) => {
-                              setRegistrationNumber(v.toUpperCase());
-                              if (fieldErrors.registrationNumber) setFieldErrors((p) => ({ ...p, registrationNumber: '' }));
-                            }}
-                          />
-                          {fieldErrors.registrationNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.registrationNumber}</Text> : null}
-                        </>
-                      )}
-
-                      {partnerType === 'CONTRACTOR' && (
-                        <View style={{ marginBottom: 10 }}>
-                          <Text style={[styles.label, { color: themeColors.text }]}>
-                            🎓 {pickLang(
-                              language,
-                              'ITI / कौशल प्रमाणपत्र / ट्रेड लाइसेंस (वैकल्पिक — भरोसेमंद बैज हेतु):',
-                              'ITI / Skill Certificate / Trade License (Optional — earns Blue Trust Badge):',
-                              'ITI / Skill Certificate / License (Optional):'
-                            )}
-                          </Text>
-                          <TouchableOpacity
-                            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#ECFEFF', borderWidth: 1, borderColor: '#A5F3FC', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, alignSelf: 'flex-start' }}
-                            onPress={() => handlePickImage('license')}
-                          >
-                            <Ionicons name="ribbon-outline" size={16} color="#0E7490" />
-                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#0E7490' }}>
-                              {tradeLicenseUrl
-                                ? pickLang(language, '✓ प्रमाणपत्र जुड़ा (बदलें)', '✓ Certificate Attached (Replace)', '✓ Certificate Uploaded')
-                                : pickLang(language, 'ITI / लाइसेंस अपलोड करें', 'Upload ITI / License', 'Upload ITI / License')}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      )}
-
-                        <View style={[styles.declarationBox, Boolean(fieldErrors.noCriminalRecord) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}>
-                          <Switch
-                            value={noCriminalRecord}
-                            onValueChange={(v) => {
-                              setNoCriminalRecord(v);
-                              if (fieldErrors.noCriminalRecord) setFieldErrors((p) => ({ ...p, noCriminalRecord: '' }));
-                            }}
-                            trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
-                            thumbColor={noCriminalRecord ? COLORS.accent : '#94A3B8'}
-                          />
-                          <Text style={styles.declarationText}>
-                            {partnerType === 'VENDOR'
-                              ? pickLang(
-                                  language,
-                                  'मैं प्रमाणित करता हूँ कि मैं केवल असली व मानक गुणवत्ता का सामान बेचूंगा/बेचूंगी और कोई नकली या अवैध माल सप्लाई नहीं करूंगा। (Self Declaration)',
-                                  'I solemnly declare that I will supply genuine standard materials with honest GST/billing conduct. (Self Declaration)',
-                                  'Main confirm karta hoon ki sirf asli aur sahi quality ka maal supply karunga. (Self Declaration)'
-                                )
-                              : pickLang(
-                                  language,
-                                  'मैं प्रमाणित करता हूँ कि मेरे विरुद्ध कोई आपराधिक मामला लंबित नहीं है और मेरा व्यवहार स्वच्छ है। (Self Declaration)',
-                                  'I solemnly declare that I have no pending criminal record and will uphold safe, ethical work conduct. (Self Declaration)',
-                                  'Main confirm karta hoon ki mere khilaf koi criminal case nahi hai aur vyavahar swachh hai. (Self Declaration)'
-                                )}
-                            <Text style={styles.reqStar}> *</Text>
-                          </Text>
-                        </View>
-                      {fieldErrors.noCriminalRecord ? <Text style={styles.inlineErrorText}>{fieldErrors.noCriminalRecord}</Text> : null}
-
-                      <View style={styles.kycSecurityBadge}>
-                        <Ionicons name="shield-checkmark" size={18} color="#16A34A" />
-                        <Text style={styles.kycSecurityText}>
-                          {pickLang(
-                            language,
-                            'आपका डेटा सुरक्षित है। SETU एडमिन सत्यापन के बाद आपको वेरीफाइड प्रो ब्लू टिक मिलेगा।',
-                            'Your KYC data is encrypted. After Admin review, you receive the Verified Pro badge.',
-                            'Aapka data safe hai. Admin verification ke baad Verified Badge milega.'
-                          )}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })()}
-
-            {/* ================= STEP 3: PROFESSION-ADAPTIVE WORKFLOW, QUOTATION & RATES ================= */}
-            {currentStep === 3 && (
-              <View>
-                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
-                  चरण 3: {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? 'हायरिंग आवश्यकता (Client Scope)' : `${archetypeSchema.badgeHi} — कार्य प्रणाली व कोटेशन`}
-                </Text>
-                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                  {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER'
-                    ? 'चूँकि आपने "काम देना है" चुना है, इसलिए दर-कार्ड व लेबर टीम चरण छोड़ा गया है। बताएं आपको किस टीम की जरूरत है।'
-                    : archetypeSchema.hintHi}
-                </Text>
-
+            {/* ================= STEP 2: RATE / DELIVERY + REAL PHOTOS ================= */}
+            {currentStep === 2 && (
+              <View style={{ gap: 12 }}>
                 {partnerTier === 'TURNKEY_CONTRACTOR' && roleMode === 'GIVER' ? (
-                  <View style={{ backgroundColor: '#F5F3FF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#DDD6FE', gap: 10 }}>
-                    <Text style={[styles.label, { color: themeColors.text }]}>
-                      किस श्रेणी के कारीगर, सर्वेयर या टर्नकी एजेंसी की ज़रूरत है?<Text style={styles.reqStar}> *</Text>
+                  <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                    <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                      {pickLang(language, 'आपको कैसी टीम हायर करनी है?', 'Hiring Requirement (Client Scope)', 'Aapko Kaunsi Team Chahiye?')}
+                      <Text style={styles.reqStar}> *</Text>
                     </Text>
                     <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, { minHeight: 86, textAlignVertical: 'top' }, Boolean(fieldErrors.neededWorkersScope) && styles.inputError]}
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text, minHeight: 84, textAlignVertical: 'top', paddingTop: 10 }, Boolean(fieldErrors.neededWorkersScope) && styles.inputError]}
                       multiline
-                      placeholder="उदा. हमें भोपाल और इंदौर में रिटेल स्टोर मिस्ट्री ऑडिट व इलेक्ट्रिकल फिट-आउट के लिए टीमें हायर करनी हैं..."
+                      placeholder={pickLang(
+                        language,
+                        'उदा. हमें भोपाल और इंदौर में इलेक्ट्रिकल व फिट-आउट टीम चाहिए...',
+                        'e.g. Need civil & electrical fit-out teams in Bhopal & Indore...',
+                        'Example: Bhopal me civil & electrical team chahiye...'
+                      )}
+                      placeholderTextColor={themeColors.textMuted}
                       value={neededWorkersScope}
                       onChangeText={(v) => {
                         setNeededWorkersScope(v);
@@ -2255,572 +2094,835 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     />
                     {fieldErrors.neededWorkersScope ? <Text style={styles.inlineErrorText}>{fieldErrors.neededWorkersScope}</Text> : null}
                   </View>
-                ) : (
-                <>
-
-                {/* Profession-Adaptive Identity & Quotation Schema Card */}
-                <View style={styles.archetypeStep3Card}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                    <Text style={styles.archetypeStep3Title}>{archetypeSchema.titleHi}</Text>
-                    <TouchableOpacity
-                      style={styles.sampleToggleBtn}
-                      onPress={() => setShowSampleProfilePreview((prev) => !prev)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.sampleToggleBtnText}>
-                        {showSampleProfilePreview ? 'उदाहरण छिपाएं ▲' : '👁️ उदाहरण प्रोफाइल देखें'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {showSampleProfilePreview && (
-                    <View style={[styles.sampleCardBox, { marginBottom: 10 }]}>
-                      <Text style={styles.sampleCardHeader}>
-                        📋 आदर्श भरा हुआ प्रोफाइल ({archetypeSchema.badgeHi})
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>नाम / संस्था: </Text>
-                        {archetypeSchema.sampleProfile.samplePersonOrFirm} ({archetypeSchema.sampleProfile.entityType})
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>कोटेशन प्रणाली: </Text>
-                        {archetypeSchema.sampleProfile.quotationMethod}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>दर / शुल्क विवरण: </Text>
-                        {archetypeSchema.sampleProfile.rateBreakdown}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>शर्तें व TA/DA: </Text>
-                        {archetypeSchema.sampleProfile.termsAndTaDa}
-                      </Text>
-                      <Text style={styles.sampleRowText}>
-                        <Text style={styles.sampleRowLabel}>प्रोफाइल परिचय: </Text>
-                        {archetypeSchema.sampleProfile.sampleBio}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* 1. Entity / Operating Type */}
-                  <Text style={styles.archetypeSubLabel}>
-                    {archetypeSchema.entityLabelHi}<Text style={styles.reqStar}> *</Text>
-                  </Text>
-                  <View style={styles.chipWrapRow}>
-                    {archetypeSchema.entityOptions.map((opt) => {
-                      const active = selectedEntityType === opt;
-                      return (
-                        <TouchableOpacity
-                          key={opt}
-                          style={[styles.archetypeChip, active && styles.archetypeChipActive]}
-                          onPress={() => setEntityType(opt)}
-                        >
-                          <Text style={[styles.archetypeChipText, active && styles.archetypeChipTextActive]}>
-                            {opt}
+                ) : partnerType === 'CONTRACTOR' ? (
+                  <>
+                    {/* Compact Experience + Solo/Team Card */}
+                    <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.label, { color: themeColors.text, marginTop: 0 }]}>
+                            {pickLang(language, 'अनुभव (साल)', 'Experience (Yrs)', 'Experience (Yrs)')}
                           </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  {/* 2. Quotation / Billing Methodology */}
-                  <Text style={styles.archetypeSubLabel}>
-                    ग्राहक को कोटेशन व बिलिंग कैसे देते हैं?<Text style={styles.reqStar}> *</Text>
-                  </Text>
-                  <View style={styles.chipWrapRow}>
-                    {archetypeSchema.quotationModes.map((qMode) => {
-                      const active = selectedQuotationMethod === qMode;
-                      return (
-                        <TouchableOpacity
-                          key={qMode}
-                          style={[styles.archetypeChip, active && styles.archetypeChipActive]}
-                          onPress={() => setQuotationMethod(qMode)}
-                        >
-                          <Text style={[styles.archetypeChipText, active && styles.archetypeChipTextActive]}>
-                            {qMode}
+                          <TextInput
+                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                            placeholder="5"
+                            placeholderTextColor={themeColors.textMuted}
+                            keyboardType="numeric"
+                            value={experienceYears}
+                            onChangeText={setExperienceYears}
+                          />
+                        </View>
+                        <View style={{ flex: 1.5, minWidth: 0 }}>
+                          <Text style={[styles.label, { color: themeColors.text, marginTop: 0 }]}>
+                            {pickLang(language, 'कार्य मोड', 'Work Setup', 'Kaam Setup')}
                           </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  {/* 3. Domain-Specific Extra Fields */}
-                  {archetypeSchema.extraFields.map((ef) => {
-                    const currentVal = extraArchetypeFields[ef.key] || '';
-                    if (ef.type === 'select' && ef.options && ef.options.length > 0) {
-                      const activeOpt = currentVal || ef.options[0];
-                      return (
-                        <View key={ef.key} style={{ marginTop: 8 }}>
-                          <Text style={styles.archetypeSubLabel}>{ef.labelHi}:</Text>
-                          <View style={styles.chipWrapRow}>
-                            {ef.options.map((opt) => {
-                              const active = activeOpt === opt;
-                              return (
-                                <TouchableOpacity
-                                  key={opt}
-                                  style={[styles.archetypeChip, active && styles.archetypeChipActive]}
-                                  onPress={() =>
-                                    setExtraArchetypeFields((prev) => ({ ...prev, [ef.key]: opt }))
-                                  }
-                                >
-                                  <Text style={[styles.archetypeChipText, active && styles.archetypeChipTextActive]}>
-                                    {opt}
-                                  </Text>
-                                </TouchableOpacity>
-                              );
-                            })}
+                          <View style={{ flexDirection: 'row', gap: 6 }}>
+                            <TouchableOpacity
+                              onPress={() => setIsTeamThekedar(false)}
+                              style={{
+                                flex: 1,
+                                height: 40,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: !isTeamThekedar ? themeColors.trustBlue : themeColors.cardBorder,
+                                backgroundColor: !isTeamThekedar ? themeColors.trustBlue : themeColors.surface,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: !isTeamThekedar ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
+                                {pickLang(language, '👤 अकेले', '👤 Solo', '👤 Akela')}
+                              </Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() => setIsTeamThekedar(true)}
+                              style={{
+                                flex: 1,
+                                height: 40,
+                                borderRadius: 8,
+                                borderWidth: 1,
+                                borderColor: isTeamThekedar ? themeColors.trustBlue : themeColors.cardBorder,
+                                backgroundColor: isTeamThekedar ? themeColors.trustBlue : themeColors.surface,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: isTeamThekedar ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
+                                {pickLang(language, '👥 टीम सहित', '👥 With Team', '👥 Team Hai')}
+                              </Text>
+                            </TouchableOpacity>
                           </View>
                         </View>
-                      );
-                    }
-                    return (
-                      <View key={ef.key} style={{ marginTop: 8 }}>
-                        <Text style={styles.archetypeSubLabel}>{ef.labelHi}:</Text>
-                        <TextInput
-                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                          placeholder={ef.placeholderHi}
-                          keyboardType={ef.type === 'number' ? 'numeric' : 'default'}
-                          value={currentVal}
-                          onChangeText={(txt) =>
-                            setExtraArchetypeFields((prev) => ({ ...prev, [ef.key]: txt }))
-                          }
-                        />
                       </View>
-                    );
-                  })}
-
-                  {/* 4. Work Scope / Professional Bio */}
-                  <Text style={styles.archetypeSubLabel}>
-                    प्रोफाइल परिचय व कार्य का मुख्य दायरा (Bio & Deliverables):
-                  </Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, { minHeight: 68, textAlignVertical: 'top' }]}
-                    multiline
-                    placeholder={archetypeSchema.sampleProfile.sampleBio}
-                    value={workBioText}
-                    onChangeText={setWorkBioText}
-                  />
-                </View>
-
-                {partnerType === 'CONTRACTOR' ? (
-                  <>
-                    <Text style={[styles.stepHeader, { color: themeColors.text }]}>ट्रेड अनुभव, टीम एवं डिजिटल रेट-कार्ड</Text>
-                    <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                      SETU पर आप अपनी दरें और कार्य का दायरा पूरी पारदर्शिता से खुद तय करते हैं।
-                    </Text>
-
-                    <Text style={[styles.label, { color: themeColors.text }]}>काम का कुल अनुभव (Years):</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                      placeholder="उदा. 8 वर्ष"
-                      keyboardType="numeric"
-                      value={experienceYears}
-                      onChangeText={setExperienceYears}
-                    />
-
-                    {/* Solo vs Domain-Adapted Team */}
-                    <View style={styles.toggleCard}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.toggleTitle}>
-                          {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
-                            ? 'क्या आपके पास प्रमाणित विशेषज्ञ / असेसर पैनल जुड़ा है?'
-                            : 'क्या आपके पास अपनी काम करने वाली टीम है?'}
-                        </Text>
-                        <Text style={styles.toggleSub}>
-                          {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
-                            ? isTeamThekedar
-                              ? 'हाँ, हमारे साथ कई प्रमाणित विशेषज्ञ / टीम सदस्य काम करते हैं'
-                              : 'नहीं, हम मुख्य रूप से स्वतंत्र रूप से कार्य करते हैं'
-                            : isTeamThekedar
-                            ? 'हाँ, मैं टीम के साथ बड़े प्रोजेक्ट्स का ठेका लेता हूँ'
-                            : 'नहीं, मैं मुख्य रूप से अकेले काम करता हूँ'}
-                        </Text>
-                      </View>
-                      <Switch
-                        value={isTeamThekedar}
-                        onValueChange={setIsTeamThekedar}
-                        trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
-                        thumbColor={isTeamThekedar ? COLORS.primary : '#94A3B8'}
-                      />
+                      {isTeamThekedar && (
+                        <View style={{ marginTop: 8 }}>
+                          <Text style={[styles.label, { color: themeColors.text, marginTop: 0 }]}>
+                            {pickLang(language, 'टीम में कितने लोग हैं?', 'How many people in your team?', 'Team me kitne log hain?')}
+                          </Text>
+                          <TextInput
+                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                            placeholder="6"
+                            placeholderTextColor={themeColors.textMuted}
+                            keyboardType="numeric"
+                            value={teamSize}
+                            onChangeText={setTeamSize}
+                          />
+                        </View>
+                      )}
                     </View>
 
-                    {isTeamThekedar && (
-                      <View style={{ marginTop: 8 }}>
-                        <Text style={[styles.label, { color: themeColors.text }]}>
-                          {partnerTier === 'TURNKEY_CONTRACTOR' && ['audit_research', 'digital'].includes(activeTurnkeyDomain)
-                            ? 'आपकी टीम / नेटवर्क में कितने विशेषज्ञ जुड़े हैं?'
-                            : 'आपकी टीम में कितने कारीगर/सदस्य हैं?'}
-                        </Text>
-                        <TextInput
-                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                          placeholder="उदा. 4-10 लोग"
-                          keyboardType="numeric"
-                          value={teamSize}
-                          onChangeText={setTeamSize}
-                        />
-                      </View>
-                    )}
-
-                    {/* Rates Inputs: Dynamic Trade-First Schema */}
-                    <View style={styles.rateCardInputBox}>
-                      <Text style={styles.rateBoxTitle}>
-                        💰 {activeTradeProfile.nameHindi} — डिजिटल रेट-कार्ड (* अनिवार्य):
+                    {/* Focused Digital Rate Card (Only Mandatory Fields Upfront!) */}
+                    <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                      <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                        💰 {pickLang(language, `${activeTradeProfile.nameHindi} — मुख्य दर कार्ड *`, 'Primary Rate Card *', 'Mukhya Rate Card *')}
                       </Text>
 
-                      {/* Research-backed Fair Benchmark Tip */}
-                      <View style={styles.researchTipBanner}>
-                        <Ionicons name="bulb-outline" size={14} color="#92400E" />
-                        <Text style={styles.researchTipText}>
-                          {activeTradeProfile.researchSummaryHi}
-                        </Text>
-                      </View>
-
-                      {/* 1. First-visible Priority Rate Mode Selector */}
-                      <Text style={[styles.rateFieldLabel, { color: themeColors.text }]}>
-                        ग्राहक फॉर्म में सबसे पहले दिखने वाला आपका मुख्य दर विकल्प चुनें
-                        <Text style={styles.reqStar}> *</Text>
-                      </Text>
                       <View style={styles.modeChipsWrap}>
                         {activeTradeProfile.rateModes.map((mode) => {
                           const isSelected = selectedPrimaryModeId === mode.id;
                           return (
                             <TouchableOpacity
                               key={mode.id}
-                              style={[styles.modeChip, isSelected && styles.modeChipActive]}
+                              style={[
+                                styles.modeChip,
+                                { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
+                                isSelected && { backgroundColor: themeColors.trustBlue, borderColor: themeColors.trustBlue },
+                              ]}
                               onPress={() => {
                                 setSelectedPrimaryModeId(mode.id);
                                 setThekaUnitLabel(mode.unitHi);
                               }}
                             >
-                              <Text
-                                style={[
-                                  styles.modeChipText,
-                                  isSelected && styles.modeChipTextActive,
-                                ]}
-                              >
+                              <Text style={[styles.modeChipText, { color: isSelected ? '#FFFFFF' : themeColors.text }]}>
                                 {mode.labelHi}
                               </Text>
                             </TouchableOpacity>
                           );
                         })}
                       </View>
+                      {fieldErrors.rateMode ? <Text style={styles.inlineErrorText}>{fieldErrors.rateMode}</Text> : null}
 
                       {(() => {
                         const selMode =
-                          activeTradeProfile.rateModes.find((m) => m.id === selectedPrimaryModeId) ||
-                          activeTradeProfile.rateModes[0];
+                          activeTradeProfile.rateModes.find((m) => m.id === selectedPrimaryModeId) || activeTradeProfile.rateModes[0];
                         return (
-                          <View style={styles.modeFairHintBox}>
-                            <Text style={styles.modeFairRangeText}>
-                              📊 बाजार मानक ({selMode.labelHi}): {selMode.fairRangeHi}
-                            </Text>
-                            <Text style={styles.modeResearchSub}>{selMode.researchNoteHi}</Text>
-                          </View>
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.trustBlue, marginBottom: 6 }}>
+                            📊 {pickLang(language, 'बाजार मानक:', 'Market Benchmark:', 'Market Rate:')} {selMode.fairRangeHi}
+                          </Text>
                         );
                       })()}
 
-                      {/* Dynamic Trade-Specific Rate Entries */}
-                      {activeTradeProfile.contractorFields.map((field) => {
-                        const isMandatory = Boolean(
-                          field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId)
-                        );
-                        const val = tradeFieldValues[field.key] || '';
-                        const fErr = fieldErrors[field.key];
-                        return (
-                          <View key={field.key} style={styles.dynamicRateFieldWrap}>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                              <Text style={[styles.rateFieldLabel, { color: themeColors.text }]}>
-                                {field.labelHi.replace(' *', '')}
-                                {isMandatory && <Text style={styles.reqStar}> * अनिवार्य</Text>}
-                              </Text>
-                              <Text style={styles.rateUnitPill}>{field.unitHi}</Text>
+                      {activeTradeProfile.contractorFields
+                        .filter((field) =>
+                          Boolean(field.alwaysMandatory || (field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId)))
+                        )
+                        .map((field) => {
+                          const val = tradeFieldValues[field.key] || '';
+                          const fErr = fieldErrors[field.key];
+                          return (
+                            <View key={field.key} style={styles.dynamicRateFieldWrap}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <Text style={[styles.rateFieldLabel, { color: themeColors.text }]}>
+                                  {field.labelHi.replace(' *', '')}<Text style={styles.reqStar}> *</Text>
+                                </Text>
+                                <Text style={styles.rateUnitPill}>{field.unitHi}</Text>
+                              </View>
+                              <TextInput
+                                style={[
+                                  styles.rateInput,
+                                  { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
+                                  Boolean(fErr) && styles.inputError,
+                                ]}
+                                placeholder={field.placeholder ? (String(field.placeholder).startsWith('उदा.') ? field.placeholder : `e.g. ${field.placeholder}`) : '500'}
+                                placeholderTextColor={themeColors.textMuted}
+                                keyboardType={field.isNumeric ? 'numeric' : 'default'}
+                                value={val}
+                                onChangeText={(txt) => {
+                                  handleTradeFieldChange(field.key, txt, field.mapsToColumn);
+                                  if (fErr) setFieldErrors((p) => ({ ...p, [field.key]: '' }));
+                                }}
+                              />
+                              {fErr ? <Text style={styles.inlineErrorText}>{fErr}</Text> : null}
                             </View>
-                            <Text style={[styles.rateFieldSub, { color: themeColors.textMuted }]}>{field.subLabelHi}</Text>
-                            <TextInput
-                              style={[
-                                styles.rateInput,
-                                { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text },
-                                isMandatory && !val.trim() && styles.rateInputMandatoryHighlight,
-                                Boolean(fErr) && styles.inputError,
-                              ]}
-                              placeholder={field.placeholder ? (String(field.placeholder).startsWith('उदा.') ? field.placeholder : `उदा. ${field.placeholder}`) : 'उदा. 500'}
-                              placeholderTextColor="#94A3B8"
-                              keyboardType={field.isNumeric ? 'numeric' : 'default'}
-                              value={val}
-                              onChangeText={(txt) => {
-                                handleTradeFieldChange(field.key, txt, field.mapsToColumn);
-                                if (fErr) setFieldErrors((p) => ({ ...p, [field.key]: '' }));
-                              }}
-                            />
-                            {fErr ? <Text style={styles.inlineErrorText}>{fErr}</Text> : null}
+                          );
+                        })}
+
+                      {/* Progressive Disclosure for Bio, Entity, Quotation Style, Sample & Optional Rates */}
+                      <TouchableOpacity
+                        onPress={() => setShowMoreStep2((p) => !p)}
+                        style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginTop: 10 }]}
+                      >
+                        <Text style={[styles.collapsiblePillText, { color: themeColors.textMuted }]}>
+                          {showMoreStep2 ? '▲ ' : '+ '}
+                          {pickLang(
+                            language,
+                            'प्रोफाइल बायो, कोटेशन, उदाहरण व अन्य दरें (ऐच्छिक)',
+                            'Add Bio, Quotation Style, Sample & Extra Rates (Optional)',
+                            'Bio, Quotation Style, Sample & Extra Rates (Optional)'
+                          )}
+                        </Text>
+                      </TouchableOpacity>
+
+                      {showMoreStep2 && (
+                        <View style={{ marginTop: 10, gap: 8 }}>
+                          {activeTradeProfile.contractorFields
+                            .filter(
+                              (field) =>
+                                !Boolean(
+                                  field.alwaysMandatory || (field.mandatoryWhenModes && field.mandatoryWhenModes.includes(selectedPrimaryModeId))
+                                )
+                            )
+                            .map((field) => {
+                              const val = tradeFieldValues[field.key] || '';
+                              const fErr = fieldErrors[field.key];
+                              return (
+                                <View key={field.key}>
+                                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                                    <Text style={[styles.rateFieldLabel, { color: themeColors.text }]}>
+                                      {field.labelHi.replace(' *', '')}
+                                    </Text>
+                                    <Text style={styles.rateUnitPill}>{field.unitHi}</Text>
+                                  </View>
+                                  <TextInput
+                                    style={[styles.rateInput, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fErr) && styles.inputError]}
+                                    placeholder={field.placeholder ? String(field.placeholder) : 'Optional'}
+                                    placeholderTextColor={themeColors.textMuted}
+                                    keyboardType={field.isNumeric ? 'numeric' : 'default'}
+                                    value={val}
+                                    onChangeText={(txt) => {
+                                      handleTradeFieldChange(field.key, txt, field.mapsToColumn);
+                                      if (fErr) setFieldErrors((p) => ({ ...p, [field.key]: '' }));
+                                    }}
+                                  />
+                                  {fErr ? <Text style={styles.inlineErrorText}>{fErr}</Text> : null}
+                                </View>
+                              );
+                            })}
+
+                          <Text style={[styles.label, { color: themeColors.text }]}>{archetypeSchema.entityLabelHi}:</Text>
+                          <View style={styles.chipWrapRow}>
+                            {archetypeSchema.entityOptions.map((opt) => {
+                              const active = selectedEntityType === opt;
+                              return (
+                                <TouchableOpacity
+                                  key={opt}
+                                  style={[styles.archetypeChip, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }, active && styles.archetypeChipActive]}
+                                  onPress={() => setEntityType(opt)}
+                                >
+                                  <Text style={[styles.archetypeChipText, { color: active ? '#FFFFFF' : themeColors.text }]}>{opt}</Text>
+                                </TouchableOpacity>
+                              );
+                            })}
                           </View>
-                        );
-                      })}
+
+                          <Text style={[styles.label, { color: themeColors.text }]}>
+                            {pickLang(language, 'कोटेशन / बिलिंग तरीका:', 'Quotation / Billing Mode:', 'Quotation Mode:')}
+                          </Text>
+                          <View style={styles.chipWrapRow}>
+                            {archetypeSchema.quotationModes.map((qMode) => {
+                              const active = selectedQuotationMethod === qMode;
+                              return (
+                                <TouchableOpacity
+                                  key={qMode}
+                                  style={[styles.archetypeChip, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }, active && styles.archetypeChipActive]}
+                                  onPress={() => setQuotationMethod(qMode)}
+                                >
+                                  <Text style={[styles.archetypeChipText, { color: active ? '#FFFFFF' : themeColors.text }]}>{qMode}</Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+
+                          {archetypeSchema.extraFields.map((ef) => {
+                            const currentVal = extraArchetypeFields[ef.key] || '';
+                            if (ef.type === 'select' && ef.options && ef.options.length > 0) {
+                              const activeOpt = currentVal || ef.options[0];
+                              return (
+                                <View key={ef.key}>
+                                  <Text style={[styles.label, { color: themeColors.text }]}>{ef.labelHi}:</Text>
+                                  <View style={styles.chipWrapRow}>
+                                    {ef.options.map((opt) => {
+                                      const active = activeOpt === opt;
+                                      return (
+                                        <TouchableOpacity
+                                          key={opt}
+                                          style={[styles.archetypeChip, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }, active && styles.archetypeChipActive]}
+                                          onPress={() => setExtraArchetypeFields((prev) => ({ ...prev, [ef.key]: opt }))}
+                                        >
+                                          <Text style={[styles.archetypeChipText, { color: active ? '#FFFFFF' : themeColors.text }]}>{opt}</Text>
+                                        </TouchableOpacity>
+                                      );
+                                    })}
+                                  </View>
+                                </View>
+                              );
+                            }
+                            return (
+                              <View key={ef.key}>
+                                <Text style={[styles.label, { color: themeColors.text }]}>{ef.labelHi}:</Text>
+                                <TextInput
+                                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                                  placeholder={ef.placeholderHi}
+                                  placeholderTextColor={themeColors.textMuted}
+                                  keyboardType={ef.type === 'number' ? 'numeric' : 'default'}
+                                  value={currentVal}
+                                  onChangeText={(txt) => setExtraArchetypeFields((prev) => ({ ...prev, [ef.key]: txt }))}
+                                />
+                              </View>
+                            );
+                          })}
+
+                          <Text style={[styles.label, { color: themeColors.text }]}>
+                            {pickLang(language, 'संक्षिप्त परिचय (Bio):', 'Short Bio / Experience Note:', 'Short Bio:')}
+                          </Text>
+                          <TextInput
+                            style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text, minHeight: 60, textAlignVertical: 'top', paddingTop: 8 }]}
+                            multiline
+                            placeholder={archetypeSchema.sampleProfile.sampleBio}
+                            placeholderTextColor={themeColors.textMuted}
+                            value={workBioText}
+                            onChangeText={setWorkBioText}
+                          />
+
+                          <TouchableOpacity
+                            style={[styles.sampleToggleBtn, { alignSelf: 'flex-start' }]}
+                            onPress={() => setShowSampleProfilePreview((prev) => !prev)}
+                          >
+                            <Text style={styles.sampleToggleBtnText}>
+                              {showSampleProfilePreview
+                                ? pickLang(language, 'उदाहरण छिपाएं ▲', 'Hide Sample ▲', 'Hide Sample ▲')
+                                : pickLang(language, '👁️ आदर्श उदाहरण प्रोफाइल देखें ▼', '👁️ View Sample Profile ▼', '👁️ Sample Profile Dekhein ▼')}
+                            </Text>
+                          </TouchableOpacity>
+
+                          {showSampleProfilePreview && (
+                            <View style={[styles.sampleCardBox, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
+                              <Text style={[styles.sampleRowText, { color: themeColors.text }]}>
+                                {archetypeSchema.sampleProfile.samplePersonOrFirm} • {archetypeSchema.sampleProfile.rateBreakdown}
+                              </Text>
+                              <Text style={[styles.sampleRowText, { color: themeColors.textMuted }]}>
+                                {archetypeSchema.sampleProfile.sampleBio}
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+                      )}
                     </View>
                   </>
                 ) : (
-                  <>
-                    <Text style={[styles.stepHeader, { color: themeColors.text }]}>चरण 3: दुकान की डिलीवरी दायरा & शर्तें</Text>
-                    <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                      तय करें कि आप कितने किलोमीटर तक निर्माण सामग्री डिलीवर करेंगे।
+                  /* SUPPLIER DELIVERY & SHOP MODE CARD */
+                  <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                    <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                      🚚 {pickLang(language, 'डिलीवरी दायरा व दुकान प्रकार', 'Delivery Radius & Shop Mode', 'Delivery Radius & Shop Type')}
                     </Text>
 
-                    <Text style={[styles.label, { color: themeColors.text }]}>अधिकतम डिलीवरी दायरा (Kilometers):</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                      placeholder="उदा. 10 km"
-                      keyboardType="numeric"
-                      value={deliveryRadiusKm}
-                      onChangeText={setDeliveryRadiusKm}
-                    />
+                    <Text style={[styles.label, { color: themeColors.text }]}>
+                      {pickLang(language, 'डिलीवरी दायरा (km)', 'Max Delivery Radius (km)', 'Delivery Range (km)')}<Text style={styles.reqStar}> *</Text>
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      {['5', '10', '25', '50'].map((kmVal) => {
+                        const active = deliveryRadiusKm.trim() === kmVal;
+                        return (
+                          <TouchableOpacity
+                            key={kmVal}
+                            onPress={() => {
+                              setDeliveryRadiusKm(kmVal);
+                              if (fieldErrors.deliveryRadiusKm) setFieldErrors((p) => ({ ...p, deliveryRadiusKm: '' }));
+                            }}
+                            style={{
+                              paddingHorizontal: 12,
+                              paddingVertical: 8,
+                              borderRadius: 999,
+                              borderWidth: 1,
+                              borderColor: active ? '#EA580C' : themeColors.cardBorder,
+                              backgroundColor: active ? '#EA580C' : themeColors.surface,
+                            }}
+                          >
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
+                              {kmVal} km
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                      <TextInput
+                        style={[styles.input, { width: 78, backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.deliveryRadiusKm) && styles.inputError]}
+                        placeholder="km"
+                        placeholderTextColor={themeColors.textMuted}
+                        keyboardType="numeric"
+                        value={deliveryRadiusKm}
+                        onChangeText={(v) => {
+                          setDeliveryRadiusKm(v.replace(/\D/g, ''));
+                          if (fieldErrors.deliveryRadiusKm) setFieldErrors((p) => ({ ...p, deliveryRadiusKm: '' }));
+                        }}
+                      />
+                    </View>
+                    {fieldErrors.deliveryRadiusKm ? <Text style={styles.inlineErrorText}>{fieldErrors.deliveryRadiusKm}</Text> : null}
 
-                    <Text style={[styles.label, { color: themeColors.text }]}>फ्री डिलीवरी की न्यूनतम आर्डर सीमा (₹):</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                      placeholder="उदा. 3000"
-                      keyboardType="numeric"
-                      value={minFreeDeliveryAmount}
-                      onChangeText={setMinFreeDeliveryAmount}
-                    />
-
-                    <Text style={[styles.label, { color: themeColors.text }]}>व्यवसाय प्रकार (Supplier Business Mode):</Text>
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                    <Text style={[styles.label, { color: themeColors.text }]}>
+                      {pickLang(language, 'व्यवसाय प्रकार:', 'Business Type:', 'Business Mode:')}
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                       {([
-                        { id: 'RETAILER', label: '🏪 रिटेलर' },
-                        { id: 'WHOLESALER', label: '🏭 थोक विक्रेता' },
-                        { id: 'DISTRIBUTOR', label: '🚚 डिस्ट्रीब्यूटर' },
-                        { id: 'MANUFACTURER', label: '⚙️ निर्माता' },
-                        { id: 'RENTAL', label: '🪜 उपकरण रेंटल' },
-                      ] as const).map((bt) => (
-                        <TouchableOpacity
-                          key={bt.id}
-                          style={{
-                            paddingHorizontal: 10,
-                            paddingVertical: 6,
-                            borderRadius: 14,
-                            borderWidth: 1,
-                            borderColor: supplierBusinessType === bt.id ? '#EA580C' : '#CBD5E1',
-                            backgroundColor: supplierBusinessType === bt.id ? '#FFF7ED' : '#F8FAFC',
-                          }}
-                          onPress={() => setSupplierBusinessType(bt.id)}
-                        >
-                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: supplierBusinessType === bt.id ? '#C2410C' : '#334155' }}>
-                            {bt.label}
-                          </Text>
-                        </TouchableOpacity>
+                        { id: 'RETAILER', label: pickLang(language, '🏪 रिटेलर', '🏪 Retailer', '🏪 Retailer') },
+                        { id: 'WHOLESALER', label: pickLang(language, '🏭 थोक', '🏭 Wholesaler', '🏭 Wholesaler') },
+                        { id: 'DISTRIBUTOR', label: pickLang(language, '🚚 डिस्ट्रीब्यूटर', '🚚 Distributor', '🚚 Distributor') },
+                        { id: 'MANUFACTURER', label: pickLang(language, '⚙️ निर्माता', '⚙️ Manufacturer', '⚙️ Manufacturer') },
+                        { id: 'RENTAL', label: pickLang(language, '🪜 रेंटल', '🪜 Rental', '🪜 Rental') },
+                      ] as const).map((bt) => {
+                        const active = supplierBusinessType === bt.id;
+                        return (
+                          <TouchableOpacity
+                            key={bt.id}
+                            style={{
+                              paddingHorizontal: 10,
+                              paddingVertical: 7,
+                              borderRadius: 10,
+                              borderWidth: 1,
+                              borderColor: active ? '#EA580C' : themeColors.cardBorder,
+                              backgroundColor: active ? '#EA580C' : themeColors.surface,
+                            }}
+                            onPress={() => setSupplierBusinessType(bt.id)}
+                          >
+                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
+                              {bt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() => setShowMoreStep2((p) => !p)}
+                      style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginTop: 10 }]}
+                    >
+                      <Text style={[styles.collapsiblePillText, { color: themeColors.textMuted }]}>
+                        {showMoreStep2 ? '▲ ' : '+ '}
+                        {pickLang(language, 'दुकान समय, MOQ व फ्री डिलीवरी (ऐच्छिक)', 'Shop Hours, MOQ & Free Delivery (Optional)', 'Shop Hours & Free Delivery Limit (Optional)')}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {showMoreStep2 && (
+                      <View style={{ marginTop: 8, gap: 6 }}>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          {pickLang(language, 'फ्री डिलीवरी न्यूनतम आर्डर (₹):', 'Free Delivery Min Order (₹):', 'Free Delivery Min Order (₹):')}
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                          placeholder="3000"
+                          placeholderTextColor={themeColors.textMuted}
+                          keyboardType="numeric"
+                          value={minFreeDeliveryAmount}
+                          onChangeText={setMinFreeDeliveryAmount}
+                        />
+                        <View style={styles.row}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'खुलने का समय:', 'Store Hours:', 'Store Hours:')}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                              value={supplierWorkingHours}
+                              onChangeText={setSupplierWorkingHours}
+                              placeholder="09:00 AM - 08:00 PM"
+                              placeholderTextColor={themeColors.textMuted}
+                            />
+                          </View>
+                          <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
+                            <Text style={[styles.label, { color: themeColors.text }]}>MOQ:</Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
+                              keyboardType="numeric"
+                              value={supplierDefaultMoq}
+                              onChangeText={setSupplierDefaultMoq}
+                              placeholder="1"
+                              placeholderTextColor={themeColors.textMuted}
+                            />
+                          </View>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {/* Unified Clean Photos Card (Merged old Step 4 + Selfie here!) */}
+                <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                  <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                    📷 {pickLang(
+                      language,
+                      partnerType === 'VENDOR' ? 'प्रोफाइल व दुकान की फोटो (ऐच्छिक)' : 'सेल्फी व पिछले काम की फोटो (ऐच्छिक)',
+                      partnerType === 'VENDOR' ? 'Logo & Shop Photos (Optional — 3x Orders)' : 'Selfie & Past Work Photos (Optional — 3x Bookings)',
+                      'Profile Selfie & Kaam Ki Photos (Optional)'
+                    )}
+                  </Text>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        backgroundColor: themeColors.surface,
+                        borderWidth: 1,
+                        borderColor: themeColors.trustBlue,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        minHeight: 42,
+                      }}
+                      onPress={() => handlePickImage('avatar')}
+                      disabled={isUploading}
+                    >
+                      <Ionicons name="person-circle-outline" size={18} color={themeColors.trustBlue} />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
+                        {avatarUrl
+                          ? pickLang(language, '✓ सेल्फी बदलें', '✓ Change Selfie', '✓ Selfie Badlein')
+                          : pickLang(language, 'प्रोफाइल सेल्फी', 'Add Selfie / Logo', 'Profile Selfie')}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        backgroundColor: themeColors.surface,
+                        borderWidth: 1,
+                        borderColor: themeColors.verified,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        minHeight: 42,
+                      }}
+                      onPress={() => handlePickImage('work', false)}
+                      disabled={isUploading}
+                    >
+                      <Ionicons name="images-outline" size={16} color={themeColors.verified} />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.verified }}>
+                        {pickLang(language, 'काम की फोटो (गैलरी)', 'Work Photo (Gallery)', 'Work Photo (Gallery)')}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 5,
+                        backgroundColor: themeColors.surface,
+                        borderWidth: 1,
+                        borderColor: themeColors.cardBorder,
+                        paddingHorizontal: 10,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        minHeight: 42,
+                      }}
+                      onPress={() => handlePickImage('work', true)}
+                      disabled={isUploading}
+                    >
+                      <Ionicons name="camera-outline" size={16} color={themeColors.text} />
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
+                        {pickLang(language, 'कैमरा', 'Camera', 'Camera')}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {isUploading && (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+                      <ActivityIndicator size="small" color={themeColors.trustBlue} />
+                      <Text style={{ fontSize: 11, color: themeColors.textMuted }}>
+                        {pickLang(language, 'फोटो अपलोड हो रही है...', 'Uploading photo...', 'Uploading...')}
+                      </Text>
+                    </View>
+                  )}
+
+                  {(avatarUrl || extraPortfolioPhotos.length > 0) && (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
+                      {avatarUrl ? (
+                        <Image
+                          source={{ uri: avatarUrl }}
+                          style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 2, borderColor: themeColors.verified }}
+                        />
+                      ) : null}
+                      {extraPortfolioPhotos.map((ph) => (
+                        <View key={ph.id} style={{ width: 80, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: themeColors.verified }}>
+                          <Image source={{ uri: ph.imageUrl }} style={{ width: 80, height: 58, backgroundColor: '#E2E8F0' }} resizeMode="cover" />
+                        </View>
                       ))}
                     </View>
-
-                    <View style={styles.row}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.label, { color: themeColors.text }]}>दुकान खुलने का समय:</Text>
-                        <TextInput
-                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                          value={supplierWorkingHours}
-                          onChangeText={setSupplierWorkingHours}
-                          placeholder="09:00 AM - 08:00 PM"
-                        />
-                      </View>
-                      <View style={{ flex: 1, marginLeft: 10 }}>
-                        <Text style={[styles.label, { color: themeColors.text }]}>डिफ़ॉल्ट न्यूनतम मात्रा (MOQ):</Text>
-                        <TextInput
-                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                          keyboardType="numeric"
-                          value={supplierDefaultMoq}
-                          onChangeText={setSupplierDefaultMoq}
-                          placeholder="1"
-                        />
-                      </View>
-                    </View>
-                  </>
-                )}
-                </>
-                )}
-              </View>
-            )}
-
-            {/* ================= STEP 4: WORK / SHOP PHOTOS (All 3 Tiers) ================= */}
-            {currentStep === 4 && (
-              <View>
-                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
-                  {pickLang(
-                    language,
-                    partnerType === 'VENDOR' ? 'चरण 4: दुकान व उत्पाद की तस्वीरें (Store Photos)' : 'चरण 4: पिछले काम की तस्वीरें (Portfolio)',
-                    partnerType === 'VENDOR' ? 'Step 4: Store & Product Photos (Optional)' : 'Step 4: Past Work Portfolio Photos (Optional)',
-                    partnerType === 'VENDOR' ? 'Step 4: Store & Product Photos' : 'Step 4: Kaam Ki Photos (Portfolio)'
                   )}
-                </Text>
-                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                  {pickLang(
-                    language,
-                    partnerType === 'VENDOR'
-                      ? 'अपनी दुकान के काउंटर, गोदाम या मुख्य उत्पादों की असली तस्वीरें जोड़ें — ग्राहकों का भरोसा 3 गुना बढ़ता है।'
-                      : 'अपने बेहतरीन कार्यों की वास्तविक तस्वीरें जोड़ने पर ग्राहकों का भरोसा कई गुना बढ़ जाता है।',
-                    partnerType === 'VENDOR'
-                      ? 'Add real photos of your shop, godown or stock — builds 3x customer trust.'
-                      : 'Add genuine photos of finished projects — boosts customer booking trust 3x.',
-                    partnerType === 'VENDOR'
-                      ? 'Apni shop ya maal ki asli photos daalein — customer trust 3x badhta hai.'
-                      : 'Apne kiye hue kaam ki asli photos upload karein — bookings 3x badhengi.'
+
+                  {extraPortfolioPhotos.length > 0 && (
+                    <TextInput
+                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text, marginTop: 8 }]}
+                      placeholder={pickLang(language, 'काम का शीर्षक (जैसे मॉड्यूलर किचन)', 'Project caption (optional)', 'Project title (optional)')}
+                      placeholderTextColor={themeColors.textMuted}
+                      value={workPhotoTitle}
+                      onChangeText={setWorkPhotoTitle}
+                    />
                   )}
-                </Text>
-
-                <Text style={[styles.label, { color: themeColors.text }]}>
-                  {pickLang(language, 'हाल ही में किए गए प्रोजेक्ट का नाम (वैकल्पिक):', 'Recent Project / Work Title (Optional):', 'Project / Work Title (Optional):')}
-                </Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                  placeholder={pickLang(language, 'उदा. लक्ज़री 10x8 मॉड्यूलर किचन - सिविल लाइन्स', 'e.g. 10x8 Modular Kitchen - Civil Lines', 'e.g. 10x8 Modular Kitchen')}
-                  placeholderTextColor="#94A3B8"
-                  value={workPhotoTitle}
-                  onChangeText={setWorkPhotoTitle}
-                />
-
-                <Text style={[styles.label, { color: themeColors.text }]}>
-                  {pickLang(language, 'काम की असली तस्वीरें अपलोड करें (1 से अधिक जोड़ें):', 'Upload Real Work Photos (Add 1 or more):', 'Apne Kaam Ki Asli Photos Upload Karein:')}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
-                  <TouchableOpacity
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                      backgroundColor: '#EEF2FF',
-                      borderWidth: 1,
-                      borderColor: '#C7D2FE',
-                      paddingHorizontal: 12,
-                      paddingVertical: 9,
-                      borderRadius: 8,
-                    }}
-                    onPress={() => handlePickImage('work', false)}
-                    disabled={isUploading}
-                  >
-                    <Ionicons name="images" size={16} color="#4F46E5" />
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#4F46E5' }}>
-                      {isUploading ? '...' : pickLang(language, '📷 गैलरी से चुनें', '📷 Pick from Gallery', '📷 Gallery se Chunein')}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                      backgroundColor: '#ECFDF5',
-                      borderWidth: 1,
-                      borderColor: '#A7F3D0',
-                      paddingHorizontal: 12,
-                      paddingVertical: 9,
-                      borderRadius: 8,
-                    }}
-                    onPress={() => handlePickImage('work', true)}
-                    disabled={isUploading}
-                  >
-                    <Ionicons name="camera" size={16} color="#059669" />
-                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#059669' }}>
-                      {pickLang(language, '📸 कैमरा से फोटो लें', '📸 Take Photo', '📸 Camera')}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {extraPortfolioPhotos.length > 0 && (
-                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                    {extraPortfolioPhotos.map((ph) => (
-                      <View key={ph.id} style={{ width: 88, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: '#10B981' }}>
-                        <Image source={{ uri: ph.imageUrl }} style={{ width: 88, height: 68, backgroundColor: '#E2E8F0' }} resizeMode="cover" />
-                        <Text style={{ fontSize: 10, padding: 3, fontWeight: '700', color: '#065F46' }} numberOfLines={1}>{ph.title}</Text>
-                      </View>
-                    ))}
-                  </View>
-                )}
-                {fieldErrors.workPhotoUrl ? <Text style={styles.inlineErrorText}>{fieldErrors.workPhotoUrl}</Text> : null}
-
-                <View style={styles.photoTipCard}>
-                  <Ionicons name="camera" size={24} color="#4338CA" />
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={styles.photoTipTitle}>प्रो टिप: साफ और अच्छी लाइटिंग में फोटो लें</Text>
-                    <Text style={styles.photoTipSub}>
-                      फिनिशिंग की तस्वीरें देखकर ग्राहकों का भरोसा 3 गुना बढ़ जाता है।
-                    </Text>
-                  </View>
+                  {fieldErrors.workPhotoUrl ? <Text style={styles.inlineErrorText}>{fieldErrors.workPhotoUrl}</Text> : null}
                 </View>
               </View>
             )}
 
-            {/* ================= STEP 5 (All 3 Tiers): BANK SETTLEMENT + CONFIRM ACCOUNT ================= */}
-            {currentStep === 5 && (() => {
-              const bankRules =
+            {/* ================= STEP 3: SMART MANDATORY KYC + UPI-FIRST PAYOUT + 1-TAP SUBMIT ================= */}
+            {currentStep === 3 && (() => {
+              const kycRules =
                 partnerTier === 'SUPPLIER'
                   ? getSellerScaleMeta(sellerScale).rules
                   : partnerTier === 'TURNKEY_CONTRACTOR'
                   ? getEntityKycRuleForContractor(legalEntityType)
-                  : { bank: 'OPTIONAL' as const };
-              const isBankMandatory = bankRules.bank === 'MANDATORY';
+                  : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
+              const isBankMandatory = kycRules.bank === 'MANDATORY';
+
               return (
-              <View>
-                <Text style={[styles.stepHeader, { color: themeColors.text }]}>
-                  चरण 5: बैंक खाता & UPI ({isBankMandatory ? 'अनिवार्य — कंपनी/संस्था खाता' : 'वैकल्पिक — बाद में भी जोड़ सकते हैं'})
-                </Text>
-                <Text style={[styles.stepHint, { color: themeColors.textMuted }]}>
-                  {isBankMandatory
-                    ? 'Pvt. Ltd. / LLP / NGO श्रेणी के लिए करंट/संस्थागत बैंक खाता + IFSC जोड़ना अनिवार्य है।'
-                    : 'यह विवरण अभी वैकल्पिक है। आप इसे खाली छोड़कर भी सबमिट कर सकते हैं और बाद में अपनी प्रोफाइल से जोड़/एडिट कर सकते हैं।'}
-                </Text>
+                <View style={{ gap: 12 }}>
+                  {/* Card 1: Mandatory KYC First, Optional IDs Collapsible */}
+                  <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                    <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                      🛡️ {pickLang(language, '1. सुरक्षा पहचान सत्यापन (KYC)', '1. Identity Verification (KYC)', '1. Govt ID KYC')}
+                    </Text>
 
-                <Text style={[styles.label, { color: themeColors.text }]}>खाताधारक / कंपनी का नाम{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
-                  placeholder="खाताधारक या फर्म का पूरा नाम"
-                  value={accountHolderName}
-                  onChangeText={setAccountHolderName}
-                />
+                    {kycRules.aadhaar === 'MANDATORY' && (
+                      <>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          {pickLang(language, '12-अंकीय आधार नंबर (Verhoeff सत्यापित)', '12-Digit Aadhaar Number', '12-Digit Aadhaar Number')}
+                          <Text style={styles.reqStar}> *</Text>
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
+                          placeholder={pickLang(language, '12 अंकों का आधार नंबर', '12-digit valid Aadhaar number', '12-digit Aadhaar number')}
+                          placeholderTextColor={themeColors.textMuted}
+                          keyboardType="numeric"
+                          maxLength={14}
+                          value={aadhaarNumber}
+                          onChangeText={(v) => {
+                            setAadhaarNumber(v);
+                            if (fieldErrors.aadhaarNumber) setFieldErrors((p) => ({ ...p, aadhaarNumber: '' }));
+                          }}
+                        />
+                        {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
 
-                <Text style={[styles.label, { color: themeColors.text }]}>बैंक खाता संख्या{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.bankAccount) && styles.inputError]}
-                  placeholder="9 से 18 अंकों का खाता नंबर"
-                  keyboardType="numeric"
-                  value={bankAccountNumber}
-                  onChangeText={(v) => {
-                    setBankAccountNumber(v.replace(/\D/g, '').slice(0, 18));
-                    if (fieldErrors.bankAccount) setFieldErrors((p) => ({ ...p, bankAccount: '' }));
-                  }}
-                />
-                {fieldErrors.bankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.bankAccount}</Text> : null}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+                          <TouchableOpacity
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: themeColors.surface, borderWidth: 1, borderColor: themeColors.trustBlue, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
+                            onPress={() => handlePickImage('aadhaar')}
+                          >
+                            <Ionicons name="camera" size={16} color={themeColors.trustBlue} />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
+                              {aadhaarPhotoUrl
+                                ? pickLang(language, '✓ आधार फोटो बदलें', '✓ Change ID Photo', '✓ ID Photo Badlein')
+                                : pickLang(language, 'आधार फोटो अपलोड (ऐच्छिक)', 'Upload ID Photo (Optional)', 'ID Photo Upload (Optional)')}
+                            </Text>
+                          </TouchableOpacity>
+                          {aadhaarPhotoUrl ? (
+                            <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.verified }}>
+                              🔒 {pickLang(language, 'सुरक्षित अपलोड', 'Uploaded', 'Uploaded')}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </>
+                    )}
 
-                <Text style={[styles.label, { color: themeColors.text }]}>बैंक खाता संख्या दोबारा दर्ज करें (Confirm Account No.):</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.confirmBankAccount) && styles.inputError]}
-                  placeholder="दोनों खाता संख्या समान होनी चाहिए"
-                  keyboardType="numeric"
-                  value={confirmBankAccount}
-                  onChangeText={(v) => {
-                    setConfirmBankAccount(v.replace(/\D/g, '').slice(0, 18));
-                    if (fieldErrors.confirmBankAccount) setFieldErrors((p) => ({ ...p, confirmBankAccount: '' }));
-                  }}
-                />
-                {fieldErrors.confirmBankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.confirmBankAccount}</Text> : null}
+                    {kycRules.pan === 'MANDATORY' && (
+                      <>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          {pickLang(language, 'पैन कार्ड नंबर (PAN)', 'PAN Card Number', 'PAN Number')}<Text style={styles.reqStar}> *</Text>
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.panNumber) && styles.inputError]}
+                          placeholder="ABCDE1234F"
+                          placeholderTextColor={themeColors.textMuted}
+                          autoCapitalize="characters"
+                          maxLength={10}
+                          value={panNumber}
+                          onChangeText={(v) => {
+                            setPanNumber(v.toUpperCase());
+                            if (fieldErrors.panNumber) setFieldErrors((p) => ({ ...p, panNumber: '' }));
+                          }}
+                        />
+                        {fieldErrors.panNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.panNumber}</Text> : null}
+                      </>
+                    )}
 
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.label, { color: themeColors.text }]}>IFSC कोड{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ' (वैकल्पिक)'}:</Text>
-                    <TextInput
-                      style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.ifscCode) && styles.inputError]}
-                      placeholder="SBIN0001234"
-                      autoCapitalize="characters"
-                      maxLength={11}
-                      value={ifscCode}
-                      onChangeText={(v) => {
-                        setIfscCode(v.toUpperCase());
-                        if (fieldErrors.ifscCode) setFieldErrors((p) => ({ ...p, ifscCode: '' }));
-                      }}
-                    />
-                    {fieldErrors.ifscCode ? <Text style={styles.inlineErrorText}>{fieldErrors.ifscCode}</Text> : null}
+                    {kycRules.gstin === 'MANDATORY' && (
+                      <>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          {pickLang(language, 'GSTIN नंबर (15 अंक)', 'GSTIN (15-digit)', 'GSTIN (15-digit)')}<Text style={styles.reqStar}> *</Text>
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.gstin) && styles.inputError]}
+                          placeholder="23AABCU9603R1ZM"
+                          placeholderTextColor={themeColors.textMuted}
+                          autoCapitalize="characters"
+                          maxLength={15}
+                          value={gstNumber}
+                          onChangeText={(v) => {
+                            setGstNumber(v.toUpperCase());
+                            if (fieldErrors.gstin) setFieldErrors((p) => ({ ...p, gstin: '' }));
+                          }}
+                        />
+                        {fieldErrors.gstin ? <Text style={styles.inlineErrorText}>{fieldErrors.gstin}</Text> : null}
+                      </>
+                    )}
+
+                    {kycRules.regNo === 'MANDATORY' && (
+                      <>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          {partnerTier === 'SUPPLIER'
+                            ? getSellerScaleMeta(sellerScale).rules.regLabelHi || 'CIN / LLPIN / Registration No.'
+                            : pickLang(language, 'CIN / संस्था पंजीयन नं.', 'CIN / Registration No.', 'CIN / Reg No.')}
+                          <Text style={styles.reqStar}> *</Text>
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
+                          placeholder="U12345MP2023PTC123456"
+                          placeholderTextColor={themeColors.textMuted}
+                          autoCapitalize="characters"
+                          value={registrationNumber}
+                          onChangeText={(v) => {
+                            setRegistrationNumber(v.toUpperCase());
+                            if (fieldErrors.registrationNumber) setFieldErrors((p) => ({ ...p, registrationNumber: '' }));
+                          }}
+                        />
+                        {fieldErrors.registrationNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.registrationNumber}</Text> : null}
+                      </>
+                    )}
+
+                    <TouchableOpacity
+                      onPress={() => setShowOptionalKyc((p) => !p)}
+                      style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginTop: 10 }]}
+                    >
+                      <Text style={[styles.collapsiblePillText, { color: themeColors.trustBlue }]}>
+                        {showOptionalKyc ? '▲ ' : '+ '}
+                        {pickLang(
+                          language,
+                          'PAN / GSTIN / ITI प्रमाणपत्र जोड़ें (ऐच्छिक — ब्लू टिक)',
+                          'Add PAN / GSTIN / ITI Certificate (Optional — Blue Tick)',
+                          'PAN / GSTIN / ITI Certificate Jodein (Optional — Blue Tick)'
+                        )}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {showOptionalKyc && (
+                      <View style={{ marginTop: 8, gap: 6 }}>
+                        {kycRules.aadhaar === 'OPTIONAL' && (
+                          <>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'आधार नंबर (वैकल्पिक):', 'Aadhaar (Optional):', 'Aadhaar (Optional):')}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.aadhaarNumber) && styles.inputError]}
+                              placeholder="12-digit Aadhaar"
+                              placeholderTextColor={themeColors.textMuted}
+                              keyboardType="numeric"
+                              maxLength={14}
+                              value={aadhaarNumber}
+                              onChangeText={(v) => {
+                                setAadhaarNumber(v);
+                                if (fieldErrors.aadhaarNumber) setFieldErrors((p) => ({ ...p, aadhaarNumber: '' }));
+                              }}
+                            />
+                            {fieldErrors.aadhaarNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.aadhaarNumber}</Text> : null}
+                          </>
+                        )}
+
+                        {kycRules.pan !== 'MANDATORY' && (
+                          <>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'पैन कार्ड (PAN - वैकल्पिक):', 'PAN Card (Optional):', 'PAN Card (Optional):')}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.panNumber) && styles.inputError]}
+                              placeholder="ABCDE1234F"
+                              placeholderTextColor={themeColors.textMuted}
+                              autoCapitalize="characters"
+                              maxLength={10}
+                              value={panNumber}
+                              onChangeText={(v) => {
+                                setPanNumber(v.toUpperCase());
+                                if (fieldErrors.panNumber) setFieldErrors((p) => ({ ...p, panNumber: '' }));
+                              }}
+                            />
+                            {fieldErrors.panNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.panNumber}</Text> : null}
+                          </>
+                        )}
+
+                        {kycRules.gstin !== 'MANDATORY' && (
+                          <>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'GSTIN नंबर (वैकल्पिक):', 'GSTIN (Optional):', 'GSTIN (Optional):')}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.gstin) && styles.inputError]}
+                              placeholder="23AABCU9603R1ZM"
+                              placeholderTextColor={themeColors.textMuted}
+                              autoCapitalize="characters"
+                              maxLength={15}
+                              value={gstNumber}
+                              onChangeText={(v) => {
+                                setGstNumber(v.toUpperCase());
+                                if (fieldErrors.gstin) setFieldErrors((p) => ({ ...p, gstin: '' }));
+                              }}
+                            />
+                            {fieldErrors.gstin ? <Text style={styles.inlineErrorText}>{fieldErrors.gstin}</Text> : null}
+                          </>
+                        )}
+
+                        {kycRules.regNo === 'OPTIONAL' && (
+                          <>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'Udyam / संस्था पंजीयन (वैकल्पिक):', 'Udyam / Reg No. (Optional):', 'Udyam / Reg No. (Optional):')}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
+                              placeholder="UDYAM-MP-01-0001234"
+                              placeholderTextColor={themeColors.textMuted}
+                              autoCapitalize="characters"
+                              value={registrationNumber}
+                              onChangeText={(v) => {
+                                setRegistrationNumber(v.toUpperCase());
+                                if (fieldErrors.registrationNumber) setFieldErrors((p) => ({ ...p, registrationNumber: '' }));
+                              }}
+                            />
+                            {fieldErrors.registrationNumber ? <Text style={styles.inlineErrorText}>{fieldErrors.registrationNumber}</Text> : null}
+                          </>
+                        )}
+
+                        {partnerType === 'CONTRACTOR' && (
+                          <TouchableOpacity
+                            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: themeColors.surface, borderWidth: 1, borderColor: themeColors.trustBlue, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, alignSelf: 'flex-start', marginTop: 4 }}
+                            onPress={() => handlePickImage('license')}
+                          >
+                            <Ionicons name="ribbon-outline" size={16} color={themeColors.trustBlue} />
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
+                              {tradeLicenseUrl
+                                ? pickLang(language, '✓ ITI / लाइसेंस जुड़ा', '✓ Certificate Attached', '✓ Certificate Uploaded')
+                                : pickLang(language, 'ITI / लाइसेंस अपलोड (ऐच्छिक)', 'Upload ITI / License (Optional)', 'Upload ITI / License')}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    )}
                   </View>
-                  <View style={{ flex: 1, marginLeft: 10 }}>
-                    <Text style={[styles.label, { color: themeColors.text }]}>UPI ID (वैकल्पिक):</Text>
+
+                  {/* Card 2: Instant UPI-First Payout Setup */}
+                  <View style={[styles.sectionCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                    <Text style={[styles.sectionCardTitle, { color: themeColors.text }]}>
+                      💳 {pickLang(
+                        language,
+                        isBankMandatory ? '2. कंपनी बैंक खाता * व UPI' : '2. पेमेंट रिसीव विकल्प (UPI / बैंक - ऐच्छिक)',
+                        isBankMandatory ? '2. Company Bank Settlement *' : '2. Payout Option (UPI Recommended - Optional)',
+                        isBankMandatory ? '2. Company Bank Account *' : '2. Payout Option (UPI / Bank - Optional)'
+                      )}
+                    </Text>
+
+                    <Text style={[styles.label, { color: themeColors.text }]}>
+                      {pickLang(language, 'UPI ID (तुरंत पेमेंट - ऐच्छिक):', 'UPI ID (Fastest Payout - Optional):', 'UPI ID (Instant Payout - Optional):')}
+                    </Text>
                     <TextInput
                       style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.upiId) && styles.inputError]}
                       placeholder="name@okaxis"
+                      placeholderTextColor={themeColors.textMuted}
                       autoCapitalize="none"
                       value={upiId}
                       onChangeText={(v) => {
@@ -2829,38 +2931,132 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       }}
                     />
                     {fieldErrors.upiId ? <Text style={styles.inlineErrorText}>{fieldErrors.upiId}</Text> : null}
+
+                    {!isBankMandatory && (
+                      <TouchableOpacity
+                        onPress={() => setShowBankForm((p) => !p)}
+                        style={[styles.collapsiblePill, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginTop: 10 }]}
+                      >
+                        <Text style={[styles.collapsiblePillText, { color: themeColors.textMuted }]}>
+                          {showBankForm ? '▲ ' : '+ '}
+                          {pickLang(language, 'या बैंक खाता व IFSC जोड़ें (ऐच्छिक)', 'Or Add Bank Account & IFSC (Optional)', 'Ya Bank Account & IFSC Jodein (Optional)')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    {(isBankMandatory || showBankForm) && (
+                      <View style={{ marginTop: 8, gap: 4 }}>
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          {pickLang(language, 'खाताधारक का नाम', 'Account Holder Name', 'Account Holder Name')}
+                          {isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ''}
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.accountHolderName) && styles.inputError]}
+                          placeholder={pickLang(language, 'खाताधारक या फर्म का नाम', 'Account holder / firm name', 'Account holder name')}
+                          placeholderTextColor={themeColors.textMuted}
+                          value={accountHolderName}
+                          onChangeText={(v) => {
+                            setAccountHolderName(v);
+                            if (fieldErrors.accountHolderName) setFieldErrors((p) => ({ ...p, accountHolderName: '' }));
+                          }}
+                        />
+                        {fieldErrors.accountHolderName ? <Text style={styles.inlineErrorText}>{fieldErrors.accountHolderName}</Text> : null}
+
+                        <View style={styles.row}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'खाता नंबर', 'Account No.', 'Account No.')}
+                              {isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ''}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.bankAccount) && styles.inputError]}
+                              placeholder="9-18 digits"
+                              placeholderTextColor={themeColors.textMuted}
+                              keyboardType="numeric"
+                              value={bankAccountNumber}
+                              onChangeText={(v) => {
+                                setBankAccountNumber(v.replace(/\D/g, '').slice(0, 18));
+                                if (fieldErrors.bankAccount) setFieldErrors((p) => ({ ...p, bankAccount: '' }));
+                              }}
+                            />
+                            {fieldErrors.bankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.bankAccount}</Text> : null}
+                          </View>
+                          <View style={{ flex: 1, marginLeft: 10, minWidth: 0 }}>
+                            <Text style={[styles.label, { color: themeColors.text }]}>
+                              {pickLang(language, 'दोबारा दर्ज करें', 'Confirm A/c', 'Confirm A/c')}
+                            </Text>
+                            <TextInput
+                              style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.confirmBankAccount) && styles.inputError]}
+                              placeholder="Repeat A/c"
+                              placeholderTextColor={themeColors.textMuted}
+                              keyboardType="numeric"
+                              value={confirmBankAccount}
+                              onChangeText={(v) => {
+                                setConfirmBankAccount(v.replace(/\D/g, '').slice(0, 18));
+                                if (fieldErrors.confirmBankAccount) setFieldErrors((p) => ({ ...p, confirmBankAccount: '' }));
+                              }}
+                            />
+                            {fieldErrors.confirmBankAccount ? <Text style={styles.inlineErrorText}>{fieldErrors.confirmBankAccount}</Text> : null}
+                          </View>
+                        </View>
+
+                        <Text style={[styles.label, { color: themeColors.text }]}>
+                          IFSC{isBankMandatory ? <Text style={styles.reqStar}> *</Text> : ''}
+                        </Text>
+                        <TextInput
+                          style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.ifscCode) && styles.inputError]}
+                          placeholder="SBIN0001234"
+                          placeholderTextColor={themeColors.textMuted}
+                          autoCapitalize="characters"
+                          maxLength={11}
+                          value={ifscCode}
+                          onChangeText={(v) => {
+                            setIfscCode(v.toUpperCase());
+                            if (fieldErrors.ifscCode) setFieldErrors((p) => ({ ...p, ifscCode: '' }));
+                          }}
+                        />
+                        {fieldErrors.ifscCode ? <Text style={styles.inlineErrorText}>{fieldErrors.ifscCode}</Text> : null}
+                      </View>
+                    )}
+                  </View>
+
+                  {/* Unified Truthfulness + SLA Declaration Switch */}
+                  <View style={[styles.declarationBox, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder, marginTop: 2 }, Boolean(fieldErrors.acceptedPartnerTerms) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}>
+                    <Switch
+                      value={acceptedPartnerTerms}
+                      onValueChange={(v) => {
+                        setAcceptedPartnerTerms(v);
+                        setNoCriminalRecord(v);
+                        if (fieldErrors.acceptedPartnerTerms) setFieldErrors((p) => ({ ...p, acceptedPartnerTerms: '' }));
+                        if (fieldErrors.noCriminalRecord) setFieldErrors((p) => ({ ...p, noCriminalRecord: '' }));
+                      }}
+                      trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
+                      thumbColor={acceptedPartnerTerms ? themeColors.verified : '#94A3B8'}
+                    />
+                    <Text style={[styles.declarationText, { color: themeColors.text }]}>
+                      {pickLang(
+                        language,
+                        'मैं सत्यता व स्वच्छ आचरण की पुष्टि करता हूँ और SETU पार्टनर नियम (प्रथम 30 दिन ₹0 शुल्क, बाद में ₹35/5% एस्क्रो व एंटी-फ्रॉड) से सहमत हूँ।',
+                        'I confirm honest conduct / genuine details and agree to SETU Partner SLA, Fee Policy (₹0 first 30 days, ₹35/5% after), and Anti-Fraud Terms.',
+                        'Main apni sahi jankari ki pushti karta hoon aur SETU Partner SLA, Fee Policy (30 din ₹0) aur Anti-Fraud niyamo se sahmat hoon.'
+                      )}
+                      <Text style={styles.reqStar}> *</Text>
+                    </Text>
+                  </View>
+                  {fieldErrors.acceptedPartnerTerms ? <Text style={styles.inlineErrorText}>{fieldErrors.acceptedPartnerTerms}</Text> : null}
+
+                  <View style={[styles.escrowPayoutNote, { marginTop: 2 }]}>
+                    <Ionicons name="shield-checkmark" size={18} color="#059669" />
+                    <Text style={styles.escrowPayoutText}>
+                      {pickLang(
+                        language,
+                        '🔒 आपका KYC सुरक्षित है — एडमिन सत्यापन के बाद ब्लू टिक व सीधी ग्राहक बुकिंग शुरू होंगी।',
+                        '🔒 Encrypted KYC — Verified Blue Tick & direct bookings unlock after Admin approval.',
+                        '🔒 Aapka KYC safe hai — Admin approval ke baad Blue Tick & bookings shuru hongi.'
+                      )}
+                    </Text>
                   </View>
                 </View>
-
-                <View style={styles.escrowPayoutNote}>
-                  <Ionicons name="shield-checkmark" size={20} color="#059669" />
-                  <Text style={styles.escrowPayoutText}>
-                    SETU भुगतान गारंटी: काम पूरा होते ही ग्राहक के OTP सत्यापन के बाद तुरंत ट्रांसफर!
-                  </Text>
-                </View>
-
-                <View style={[styles.declarationBox, { marginTop: 12 }, Boolean(fieldErrors.acceptedPartnerTerms) && { borderColor: '#DC2626', backgroundColor: '#FEF2F2' }]}>
-                  <Switch
-                    value={acceptedPartnerTerms}
-                    onValueChange={(v) => {
-                      setAcceptedPartnerTerms(v);
-                      if (fieldErrors.acceptedPartnerTerms) setFieldErrors((p) => ({ ...p, acceptedPartnerTerms: '' }));
-                    }}
-                    trackColor={{ false: '#CBD5E1', true: '#86EFAC' }}
-                    thumbColor={acceptedPartnerTerms ? COLORS.accent : '#94A3B8'}
-                  />
-                  <Text style={styles.declarationText}>
-                    {pickLang(
-                      language,
-                      'मैं SETU पार्टनर नियम, SLA (समयबद्ध सेवा व तय रेट पालन), शुरुआती 30 दिन ₹0 शुल्क के बाद ₹35/5% एस्क्रो नीति तथा ज़ीरो-फ्रॉड शर्तों से सहमत हूँ।',
-                      'I agree to SETU Partner SLA (punctuality & quote honor), Commission Terms (₹0 first 30 days, then ₹35 cash / 5% escrow), and Zero-Fraud Policy.',
-                      'Main SETU Partner SLA, Fee Niyam (30 din ₹0, baad me ₹35/5% escrow) aur Anti-Fraud Policy se sahmat hoon.'
-                    )}
-                    <Text style={styles.reqStar}> *</Text>
-                  </Text>
-                </View>
-                {fieldErrors.acceptedPartnerTerms ? <Text style={styles.inlineErrorText}>{fieldErrors.acceptedPartnerTerms}</Text> : null}
-              </View>
               );
             })()}
 
@@ -2875,7 +3071,10 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
             {currentStep > 1 && (
               <TouchableOpacity
                 style={[styles.prevBtn, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}
-                onPress={() => setCurrentStep(currentStep - 1)}
+                onPress={() => {
+                  setCurrentStep(currentStep - 1);
+                  scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+                }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <SetuIcon name="arrow-left" size={14} color={themeColors.text} />
@@ -3512,5 +3711,47 @@ const styles = StyleSheet.create({
   },
   archetypeChipTextActive: {
     color: '#FFFFFF',
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 6,
+    borderBottomWidth: 1,
+    flexShrink: 0,
+  },
+  stepperPill: {
+    flex: 1,
+    paddingVertical: 7,
+    paddingHorizontal: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBadge: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  sectionCard: {
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+  },
+  sectionCardTitle: {
+    fontSize: 13,
+    fontWeight: '900',
+    marginBottom: 6,
+  },
+  collapsiblePill: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  collapsiblePillText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
 });
