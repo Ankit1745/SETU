@@ -7,7 +7,6 @@ import { Language, transliterateDevanagariToHinglish } from '../i18n/translation
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
-import { SetuIcon } from './SetuIcon';
 
 interface ContractorCardProps {
   contractor: Contractor;
@@ -58,7 +57,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
         activeOpacity={0.94}
         onPress={() => onViewProfilePress(contractor)}
       >
-        {/* 1. HERO SHOWCASE PHOTO BANNER OR CLEAN TRADE-CODED COVER */}
+        {/* 1. HERO SHOWCASE PHOTO BANNER OR HONEST MISSING-PHOTO PLACEHOLDER */}
         <View style={[styles.heroBanner, isTabletOrDesktop && { height: 170 }]}>
           {showHeroImage ? (
             <Image
@@ -72,37 +71,17 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               style={[
                 styles.heroImg,
                 {
-                  backgroundColor:
-                    contractor.partnerTier === 'TURNKEY_CONTRACTOR'
-                      ? isDark ? '#1E1B4B' : '#4C1D95'
-                      : isDark ? '#16233B' : '#0F294A',
+                  backgroundColor: '#1E293B',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 6,
-                  paddingBottom: 26,
+                  gap: 4,
+                  paddingBottom: 24,
                 },
               ]}
             >
-              <View
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 15,
-                  backgroundColor: 'rgba(255, 255, 255, 0.14)',
-                  borderWidth: 1,
-                  borderColor: 'rgba(255, 255, 255, 0.25)',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <SetuIcon
-                  name={contractor.partnerTier === 'TURNKEY_CONTRACTOR' ? 'building' : 'hammer'}
-                  size={22}
-                  color="#FACC15"
-                />
-              </View>
-              <Text style={{ color: 'rgba(255,255,255,0.88)', fontSize: 11, fontWeight: '800' }} numberOfLines={1}>
-                {contractor.specialtyHindi || tr('SETU सत्यापित प्रोफ़ाइल', 'SETU Verified Profile', 'SETU Verified Profile')}
+              <Ionicons name="construct-outline" size={28} color="#94A3B8" />
+              <Text style={{ color: '#CBD5E1', fontSize: 10.5, fontWeight: '700' }}>
+                {tr('कार्य फोटो अभी अपलोड नहीं', 'Work photo not uploaded yet', 'Kaam ki photo abhi nahi hai')}
               </Text>
             </View>
           )}
@@ -237,18 +216,16 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
           <View style={styles.statsBadgesRow}>
             {(contractor.partnerTier === 'TURNKEY_CONTRACTOR' || contractor.category === 'turnkey_builder' || contractor.category === 'project_contract') && (
               <View style={[styles.statTag, { backgroundColor: isDark ? 'rgba(139,92,246,0.16)' : '#F5F3FF', borderColor: isDark ? 'rgba(167,139,250,0.3)' : '#C4B5FD' }]}>
-                <SetuIcon name="building" size={11} color={isDark ? '#C4B5FD' : '#5B21B6'} />
                 <Text style={[styles.statTagText, { color: isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '900' }]}>
-                  {language === 'en' ? 'Turnkey Contractor' : 'संपूर्ण टर्नकी प्रोजेक्ट'}
+                  🏢 {language === 'en' ? 'Turnkey Project Contractor' : 'संपूर्ण टर्नकी प्रोजेक्ट'}
                 </Text>
               </View>
             )}
 
             {contractor.includesMaterialSupply && (
               <View style={[styles.statTag, { backgroundColor: isDark ? 'rgba(245,158,11,0.16)' : '#FFF7ED', borderColor: isDark ? 'rgba(251,191,36,0.3)' : '#FED7AA' }]}>
-                <SetuIcon name="layers" size={11} color={isDark ? '#FCD34D' : '#C2410C'} />
                 <Text style={[styles.statTagText, { color: isDark ? '#FCD34D' : '#C2410C', fontWeight: '800' }]}>
-                  {language === 'en' ? 'With Material' : 'मटेरियल सहित'}
+                  🧱 {language === 'en' ? 'With Material' : 'मटेरियल सहित'}
                 </Text>
               </View>
             )}
@@ -319,12 +296,12 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 <View style={{ flex: 1 }}>
                   <View style={styles.quoteRateBadge}>
                     <Text style={styles.quoteRateText}>
-                      {tr('दर: भाव पूछें (काम के स्कोप अनुसार)', 'Rate: Ask Quote (Per work scope)', 'Rate: Bhav Poochen')}
+                      💬 {tr('दर: भाव पूछें (काम के स्कोप अनुसार)', 'Rate: Ask Quote (Per work scope)', 'Rate: Bhav Poochen')}
                     </Text>
                   </View>
                   {Boolean(contractor.rateRangeHi) && (
                     <Text style={{ fontSize: 10.5, color: '#0369A1', fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
-                      {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : transliterateDevanagariToHinglish(contractor.rateRangeHi)}
+                      📊 {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : transliterateDevanagariToHinglish(contractor.rateRangeHi)}
                     </Text>
                   )}
                 </View>
