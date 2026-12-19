@@ -671,7 +671,7 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
         { type: 'ac_unit', label: 'Split AC Unit', x: round1(-widthFt * 0.08), y: wallH - 1.35, z: -lengthFt / 2 + 0.65, w: 3.0, h: 0.9, d: 0.75, colorHex: '#FFFFFF', step: s8 },
         { type: 'cove_light', label: 'Concealed Ceiling Cove LEDs', x: 0, y: wallH - 0.35, z: 0, w: clearW * 0.82, h: 0.25, d: 0.25, colorHex: '#FDE047', step: s9 },
         { type: 'rug', label: 'Woven Living Area Rug', x: round1(-widthFt * 0.04), y: 0.63, z: round1(-lengthFt * 0.04), w: clearW * 0.62, h: 0.08, d: clearD * 0.44, colorHex: '#E5DCCD', step: s10 },
-        { type: 'plant', label: 'Indoor Areca Fan Palm', x: round1(widthFt * 0.34), y: 0.62, z: round1(lengthFt * 0.22), w: 2.2, h: 5.0, d: 2.2, colorHex: '#2D6A4F', step: s10 }
+        { type: 'plant', label: 'Indoor Areca Fan Palm', x: round1(-widthFt * 0.36), y: 0.62, z: round1(-lengthFt * 0.32), w: 2.0, h: 4.8, d: 2.0, colorHex: '#2D6A4F', step: s10 }
       );
     }
   }

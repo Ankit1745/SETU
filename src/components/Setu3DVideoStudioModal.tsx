@@ -808,12 +808,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         smoothPitch += (orbitPitchRef.current - smoothPitch) * damp;
         smoothZoom += (orbitZoomRef.current - smoothZoom) * damp;
 
-        const radius = Math.max(21.5, maxSpan * 1.62) * smoothZoom;
+        const radius = Math.max(22.5, maxSpan * 1.68) * smoothZoom;
         const camX = Math.cos(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
-        const camY = Math.max(6.2, radius * Math.sin(smoothPitch));
+        const camY = Math.max(6.4, radius * Math.sin(smoothPitch));
         const camZ = Math.sin(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
         camera.position.set(camX, camY, camZ);
-        camera.lookAt(0, 2.7, 0);
+        camera.lookAt(0, 3.1, 0);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
         const isMultiRoomInterior = /^apartment_/.test(String(blueprint?.detectedSpace || ''));
@@ -1823,7 +1823,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                       </TouchableOpacity>
                     </View>
                     {activeStepObj.instruction &&
-                    activeStepObj.instruction.trim().toLowerCase() !== String(activeStepObj.title || '').trim().toLowerCase() ? (
+                    activeStepObj.instruction.trim().toLowerCase() !==
+                      String(activeStepObj.title || '').replace(/^\d+\.\s*/, '').trim().toLowerCase() ? (
                       <Text style={[styles.stepDetailDesc, isDark && { color: colors.textSecondary }]}>{activeStepObj.instruction}</Text>
                     ) : null}
                     {activeStepObj.materials ? (
