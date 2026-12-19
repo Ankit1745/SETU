@@ -454,6 +454,7 @@ const {
   computeSpaceClearances,
   lockItemsInsideBounds,
   buildAdaptiveSceneAndSteps,
+  applyUserPromptDirectives,
 } = require('./studioSceneBuilder');
 
 function buildDefaultSceneItemsAndSteps(mode, detectedSpace, dims, lang, userPrompt = '') {
@@ -719,6 +720,7 @@ Return STRICT RFC-8259 JSON with 10 to 12 buildSteps matching real physical cons
               w: Math.max(0.2, Math.min(80, Number(it.w) || 2)),
               h: Math.max(0.12, Math.min(25, Number(it.h) || 2)),
               d: Math.max(0.2, Math.min(120, Number(it.d) || 1.5)),
+              rotY: Number.isFinite(Number(it.rotY)) ? Math.max(-Math.PI, Math.min(Math.PI, Number(it.rotY))) : 0,
               colorHex: normalizeHexColor(it.colorHex, '#CBD5E1'),
               locked: Boolean(it.locked || Number(it.step) === 1),
               step: Math.max(1, Math.min(maxAllowedStep, Math.round(Number(it.step) || 2))),
@@ -738,7 +740,13 @@ Return STRICT RFC-8259 JSON with 10 to 12 buildSteps matching real physical cons
             return true;
           });
           if (filteredItems.length >= 4) {
-            base.sceneItems3D = lockItemsInsideBounds(filteredItems, base.dimensions.widthFt, base.dimensions.lengthFt);
+            base.sceneItems3D = applyUserPromptDirectives(
+              lockItemsInsideBounds(filteredItems, base.dimensions.widthFt, base.dimensions.lengthFt),
+              params.userPrompt,
+              base.dimensions.widthFt,
+              base.dimensions.lengthFt,
+              maxAllowedStep
+            );
           }
         }
 

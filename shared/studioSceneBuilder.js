@@ -101,7 +101,7 @@ function detectSpaceFromText(text = '') {
   if (/\b(?:bathroom|toilet|washroom|shower|nahane|vanity)\b|sink.*mirror|बाथरूम|टॉयलेट|शौचालय/.test(text)) {
     return 'bathroom_remodel';
   }
-  if (/\b(?:office|study|cabin|workspace|workstation|computer\s*table|desk|clinic)\b|दफ्तर|ऑफिस|स्टडी|पढ़ाई/.test(text)) {
+  if (/\b(?:office|study|cabin|workspace|workstation|computer\s*table|desk|clinic)\b|दफ्तर|ऑफिस|स्टडी|पढ़ाई/.test(text) && !/\b(?:living\s*room|drawing\s*room|hall|bedroom|master\s*bed|kitchen)\b/.test(text)) {
     return 'office_study';
   }
   if (/\b(?:dining)\b|खान|डाइनिंग/.test(text) && !/\b(?:living|sofa|hall)\b/.test(text)) {
@@ -677,10 +677,126 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
   }
 
   return {
-    items: lockItemsInsideBounds(items, widthFt, lengthFt),
+    items: applyUserPromptDirectives(
+      lockItemsInsideBounds(items, widthFt, lengthFt),
+      userPrompt,
+      widthFt,
+      lengthFt,
+      rawSteps.length
+    ),
     buildSteps: rawSteps,
     spaceCalculation: clearances,
   };
+}
+
+/**
+ * Deterministic prompt-obedience engine: enforces explicit user remove / add / color
+ * instructions on top of any generated or preset 3D scene so the user's wishes ALWAYS win.
+ */
+function applyUserPromptDirectives(items, rawPrompt, widthFt, lengthFt, maxStep = 10) {
+  const q = String(rawPrompt || '').toLowerCase().trim();
+  if (!q || !Array.isArray(items)) return items || [];
+
+  const colorMap = [
+    { rx: /\b(navy|dark blue|royal blue|neela|nila)\b|नीला|नेवी/, hex: '#1E3A8A' },
+    { rx: /\b(blue|sky blue)\b/, hex: '#2563EB' },
+    { rx: /\b(sage|olive|mint)\b/, hex: '#486A60' },
+    { rx: /\b(green|emerald|hara)\b|हरा/, hex: '#15803D' },
+    { rx: /\b(red|maroon|crimson|laal|lal)\b|लाल/, hex: '#991B1B' },
+    { rx: /\b(yellow|mustard|gold|peela|pila)\b|पीला/, hex: '#D97706' },
+    { rx: /\b(orange|terracotta|saffron|narangi)\b|नारंगी/, hex: '#C2410C' },
+    { rx: /\b(teal|aqua|turquoise|firozi)\b/, hex: '#0F766E' },
+    { rx: /\b(pink|blush|rose|gulabi)\b|गुलाबी/, hex: '#BE185D' },
+    { rx: /\b(purple|violet|lavender|baingani)\b/, hex: '#6D28D9' },
+    { rx: /\b(black|charcoal|dark grey|dark gray|kala|kaala)\b|काला/, hex: '#1E293B' },
+    { rx: /\b(grey|gray|slate|ash)\b|ग्रे/, hex: '#64748B' },
+    { rx: /\b(brown|walnut|wood|teak|oak|bhura|chocolate)\b|भूरा|लकड़ी/, hex: '#92400E' },
+    { rx: /\b(beige|cream|oat|ivory|taupe)\b|क्रीम/, hex: '#D6CCB8' },
+    { rx: /\b(white|safed)\b|सफेद/, hex: '#F1F5F9' },
+  ];
+
+  const extractColorFor = (targetRegex) => {
+    const clauses = q.split(/[,.;&]|(?:\band\b|\baur\b)/i);
+    for (const cl of clauses) {
+      if (targetRegex.test(cl)) {
+        for (const cm of colorMap) {
+          if (cm.rx.test(cl)) return cm.hex;
+        }
+      }
+    }
+    return null;
+  };
+
+  const isRemoved = (rx) => {
+    const clauses = q.split(/[,.;&]|(?:\band\b|\baur\b)/i);
+    return clauses.some((cl) => {
+      if (!rx.test(cl)) return false;
+      return /\b(no|without|remove|delete|hide|skip|bina|mat|nahi|hatao|hatana|hata)\b|बिना|हटाओ|हटा|नहीं|मत/.test(cl);
+    });
+  };
+
+  const removeRules = [
+    { types: ['ac_unit'], rx: /\bac\b|air\s*condition|एसी/ },
+    { types: ['tv_unit'], rx: /\btv\b|television|टीवी/ },
+    { types: ['rug'], rx: /\brug\b|carpet|कालीन|रग/ },
+    { types: ['plant', 'planter_box'], rx: /\bplant|palm|tree|gamla|पौध|पेड़/ },
+    { types: ['curtain'], rx: /\bcurtain|drape|parda|पर्द/ },
+    { types: ['coffee_table'], rx: /\bcoffee\s*table|center\s*table|teapoy/ },
+    { types: ['sofa'], rx: /\bsofa|couch|सोफा/ },
+    { types: ['pendant_light'], rx: /\bpendant|chandelier|झूमर/ },
+    { types: ['wardrobe'], rx: /\bwardrobe|almirah|almari|अलमारी/ },
+    { types: ['desk'], rx: /\bdesk|study|computer\s*table/ },
+    { types: ['dining_table'], rx: /\bdining/ },
+    { types: ['bed'], rx: /\bbed\b|पलंग|बेड/ },
+  ];
+
+  let next = items.filter((it) => {
+    if (it.locked) return true;
+    for (const r of removeRules) {
+      if (r.types.includes(it.type) && isRemoved(r.rx)) return false;
+    }
+    return true;
+  });
+
+  // Explicit ADD directives (only when user asks for an item not already in the room)
+  const hasType = (t) => next.some((it) => it.type === t);
+  const addStep = Math.max(4, Math.min(maxStep, 8));
+  const addRules = [
+    { type: 'wardrobe', rx: /\b(add|with|include|chahiye|banao|lagao)\b.*\b(wardrobe|almirah|almari)\b|\bwardrobe\b|अलमारी/, item: { type: 'wardrobe', label: 'Requested Modular Wardrobe', x: round1(widthFt * 0.36), y: 0.62, z: round1(-lengthFt * 0.02), w: Math.min(2.2, widthFt * 0.2), h: 7.4, d: Math.min(4.8, lengthFt * 0.36), colorHex: '#C4915C', step: addStep } },
+    { type: 'desk', rx: /\b(add|with|include|chahiye|banao|lagao)\b.*\b(desk|study|workstation|office\s*table)\b|\bstudy\s*table\b|\bdesk\b/, item: { type: 'desk', label: 'Requested Study Desk', x: round1(widthFt * 0.32), y: 0.62, z: round1(lengthFt * 0.26), w: Math.min(3.6, widthFt * 0.32), h: 2.4, d: 2.0, colorHex: '#C99A69', step: addStep } },
+    { type: 'ac_unit', rx: /\b(add|with|lagao|chahiye)\b.*\bac\b/, item: { type: 'ac_unit', label: 'Requested Split AC', x: 0, y: 8.4, z: round1(-lengthFt / 2 + 0.65), w: 3.0, h: 0.9, d: 0.75, colorHex: '#FFFFFF', step: addStep } },
+    { type: 'mirror', rx: /\bmirror\b|शीशा/, item: { type: 'mirror', label: 'Requested Wall Mirror', x: round1(-widthFt / 2 + 0.6), y: 4.0, z: round1(-lengthFt * 0.14), w: 0.2, h: 3.2, d: 2.6, colorHex: '#7DD3FC', step: addStep } },
+    { type: 'dining_table', rx: /\bdining\s*table\b|डाइनिंग/, item: { type: 'dining_table', label: 'Requested Dining Table', x: round1(widthFt * 0.12), y: 0.62, z: round1(lengthFt * 0.18), w: Math.min(4.6, widthFt * 0.4), h: 2.5, d: Math.min(2.8, lengthFt * 0.28), colorHex: '#C99A69', step: addStep } },
+    { type: 'plant', rx: /\b(add|more|extra|with)\b.*\b(plant|palm|greenery)\b|पौधा/, item: { type: 'plant', label: 'Requested Areca Palm', x: round1(widthFt * 0.34), y: 0.62, z: round1(lengthFt * 0.3), w: 1.9, h: 4.4, d: 1.9, colorHex: '#2D6A4F', step: maxStep } },
+    { type: 'sofa', rx: /\b(add|with|chahiye)\b.*\bsofa\b|सोफा/, item: { type: 'sofa', label: 'Requested Lounge Sofa', x: 0, y: 0.62, z: round1(-lengthFt * 0.12), w: Math.min(5.6, widthFt * 0.48), h: 2.7, d: 2.6, colorHex: '#486A60', step: addStep } },
+    { type: 'tv_unit', rx: /\b(add|with|chahiye)\b.*\btv\b|टीवी/, item: { type: 'tv_unit', label: 'Requested TV Feature Unit', x: round1(-widthFt / 2 + 1.05), y: 0.62, z: round1(lengthFt * 0.14), w: Math.min(5.4, lengthFt * 0.44), h: 4.4, d: 1.1, rotY: Math.PI / 2, colorHex: '#334155', step: addStep } },
+  ];
+
+  for (const ar of addRules) {
+    if (!hasType(ar.type) && !isRemoved(ar.rx) && ar.rx.test(q)) {
+      next.push(ar.item);
+    }
+  }
+
+  // Explicit COLOR overrides per target section
+  const sofaCol = extractColorFor(/\bsofa|couch|सोफा/);
+  const wallCol = extractColorFor(/\bwall|deewar|दीवार|paint|पेंट/);
+  const rugCol = extractColorFor(/\brug|carpet|कालीन|रग/);
+  const curtainCol = extractColorFor(/\bcurtain|drape|parda|पर्द/);
+  const cabCol = extractColorFor(/\bcabinet|wardrobe|almirah|kitchen|किचन|अलमारी/);
+  const bedCol = extractColorFor(/\bbed|पलंग|बेड/);
+
+  next = next.map((it) => {
+    if (sofaCol && it.type === 'sofa') return { ...it, colorHex: sofaCol };
+    if (wallCol && !it.locked && (it.type === 'wall_back' || it.type === 'wall_left' || it.type === 'wall_right')) return { ...it, colorHex: wallCol };
+    if (rugCol && it.type === 'rug') return { ...it, colorHex: rugCol };
+    if (curtainCol && it.type === 'curtain') return { ...it, colorHex: curtainCol };
+    if (cabCol && ['cabinet_base', 'cabinet_upper', 'wardrobe'].includes(it.type)) return { ...it, colorHex: cabCol };
+    if (bedCol && it.type === 'bed') return { ...it, colorHex: bedCol };
+    return it;
+  });
+
+  return lockItemsInsideBounds(next, widthFt, lengthFt);
 }
 
 function buildDeterministicBlueprintShared(params = {}) {
@@ -699,6 +815,15 @@ function buildDeterministicBlueprintShared(params = {}) {
 
   let widthFt = Math.min(80, Math.max(6, Number(params.widthFt) || (mode === 'plot_to_home' ? 25 : isApartment ? 28 : 12)));
   let lengthFt = Math.min(120, Math.max(6, Number(params.lengthFt) || (mode === 'plot_to_home' ? 40 : isApartment ? 34 : 12)));
+  const rawPromptDims = String(params.userPrompt || params.prompt || '').match(/(\d{1,2}(?:\.\d+)?)\s*(?:x|×|\*|by)\s*(\d{1,3}(?:\.\d+)?)/i);
+  if (rawPromptDims && !params.lockDimensions) {
+    const pw = Number(rawPromptDims[1]);
+    const pl = Number(rawPromptDims[2]);
+    if (Number.isFinite(pw) && pw >= 6 && pw <= 80 && Number.isFinite(pl) && pl >= 6 && pl <= 120) {
+      widthFt = Math.round(pw);
+      lengthFt = Math.round(pl);
+    }
+  }
   if (!params.lockDimensions) {
     if (detectedSpace === 'apartment_3bhk' && (!params.widthFt || widthFt <= 18)) {
       widthFt = 34;
@@ -796,5 +921,6 @@ module.exports = {
   computeSpaceClearances,
   lockItemsInsideBounds,
   buildAdaptiveSceneAndSteps,
+  applyUserPromptDirectives,
   buildDeterministicBlueprintShared,
 };

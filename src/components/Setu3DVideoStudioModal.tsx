@@ -89,6 +89,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const [style] = useState('Modern Indian');
 
   const [sitePhotoUri, setSitePhotoUri] = useState<string>(initialPhotoBase64 || '');
+  const [photoCompareMode, setPhotoCompareMode] = useState<'off' | 'split' | 'overlay'>('off');
+  const [focusedItemIdx, setFocusedItemIdx] = useState<number | null>(null);
   const [userGoalText, setUserGoalText] = useState<string>(initialPrompt || '');
   const [isMicListening, setIsMicListening] = useState(false);
 
@@ -125,6 +127,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const orbitYawRef = useRef<number>(0.84);
   const orbitPitchRef = useRef<number>(0.56);
   const orbitZoomRef = useRef<number>(1.0);
+  const targetFocusRef = useRef<{ x: number; y: number; z: number; zoom: number } | null>(null);
   const voiceActiveRef = useRef<boolean>(true);
   const activeAudioElRef = useRef<any>(null);
   const { colors, isDark } = useTheme();
@@ -707,6 +710,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       let smoothYaw = orbitYawRef.current;
       let smoothPitch = orbitPitchRef.current;
       let smoothZoom = orbitZoomRef.current;
+      let smoothTargetX = 0;
+      let smoothTargetY = 3.1;
+      let smoothTargetZ = 0;
       const dom = renderer.domElement;
       const onDown = (e: PointerEvent) => {
         dragging = true;
@@ -804,16 +810,24 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           }
         }
         const damp = Math.min(1, dt * 8.0);
+        const focusTarget = targetFocusRef.current;
+        const desiredZoom = focusTarget ? focusTarget.zoom : orbitZoomRef.current;
+        const desiredTX = focusTarget ? focusTarget.x : 0;
+        const desiredTY = focusTarget ? focusTarget.y : 3.1;
+        const desiredTZ = focusTarget ? focusTarget.z : 0;
         smoothYaw += (orbitYawRef.current - smoothYaw) * damp;
         smoothPitch += (orbitPitchRef.current - smoothPitch) * damp;
-        smoothZoom += (orbitZoomRef.current - smoothZoom) * damp;
+        smoothZoom += (desiredZoom - smoothZoom) * damp;
+        smoothTargetX += (desiredTX - smoothTargetX) * damp;
+        smoothTargetY += (desiredTY - smoothTargetY) * damp;
+        smoothTargetZ += (desiredTZ - smoothTargetZ) * damp;
 
         const radius = Math.max(22.5, maxSpan * 1.68) * smoothZoom;
-        const camX = Math.cos(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
-        const camY = Math.max(6.4, radius * Math.sin(smoothPitch));
-        const camZ = Math.sin(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
+        const camX = smoothTargetX + Math.cos(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
+        const camY = Math.max(3.6, smoothTargetY + radius * Math.sin(smoothPitch));
+        const camZ = smoothTargetZ + Math.sin(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
         camera.position.set(camX, camY, camZ);
-        camera.lookAt(0, 3.1, 0);
+        camera.lookAt(smoothTargetX, smoothTargetY, smoothTargetZ);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
         const isMultiRoomInterior = /^apartment_/.test(String(blueprint?.detectedSpace || ''));
@@ -1423,12 +1437,92 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                       <Image source={{ uri: sitePhotoUri }} style={styles.photoPreviewImg} resizeMode="cover" />
                       <TouchableOpacity
                         style={styles.removePhotoBtn}
-                        onPress={() => setSitePhotoUri('')}
+                        onPress={() => {
+                          setSitePhotoUri('');
+                          setPhotoCompareMode('off');
+                        }}
                       >
                         <SetuIcon name="x" size={14} color="#FFFFFF" />
                       </TouchableOpacity>
                     </View>
                   ) : null}
+
+                  {/* Compact Live Room Size Adjuster (Adjust real photo dimensions anytime) */}
+                  <View style={{ marginTop: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.surfaceAlt, gap: 6 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.text }}>
+                        {pickLang(language, 'असली जगह का साइज (बदलें):', 'Exact Space Size (Adjust):', 'Asli Size (Adjust Karein):')}
+                      </Text>
+                      <TouchableOpacity onPress={() => setUnitMode((u) => (u === 'ft' ? 'm' : 'ft'))}>
+                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563EB' }}>
+                          {unitMode === 'ft' ? 'ft ⇄ m' : 'm ⇄ ft'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: '700' }}>W</Text>
+                        <TouchableOpacity
+                          onPress={() => {
+                            const nextW = String(Math.max(6, Math.round((Number(widthInput) || 12) - 1)));
+                            setWidthInput(nextW);
+                            void generateForCurrentInputs({ widthOverride: nextW, autoPlay: false });
+                          }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>-</Text>
+                        </TouchableOpacity>
+                        <TextInput
+                          style={[styles.input, { flex: 1, minWidth: 42, paddingVertical: 5, paddingHorizontal: 6, textAlign: 'center', backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
+                          keyboardType="numeric"
+                          value={widthInput}
+                          onChangeText={(v) => setWidthInput(v.replace(/[^0-9.]/g, ''))}
+                          onBlur={() => void generateForCurrentInputs({ widthOverride: widthInput, autoPlay: false })}
+                        />
+                        <TouchableOpacity
+                          onPress={() => {
+                            const nextW = String(Math.min(80, Math.round((Number(widthInput) || 12) + 1)));
+                            setWidthInput(nextW);
+                            void generateForCurrentInputs({ widthOverride: nextW, autoPlay: false });
+                          }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>+</Text>
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={{ color: colors.textMuted, fontWeight: '800' }}>×</Text>
+                      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                        <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: '700' }}>L</Text>
+                        <TouchableOpacity
+                          onPress={() => {
+                            const nextL = String(Math.max(6, Math.round((Number(lengthInput) || 14) - 1)));
+                            setLengthInput(nextL);
+                            void generateForCurrentInputs({ lengthOverride: nextL, autoPlay: false });
+                          }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>-</Text>
+                        </TouchableOpacity>
+                        <TextInput
+                          style={[styles.input, { flex: 1, minWidth: 42, paddingVertical: 5, paddingHorizontal: 6, textAlign: 'center', backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
+                          keyboardType="numeric"
+                          value={lengthInput}
+                          onChangeText={(v) => setLengthInput(v.replace(/[^0-9.]/g, ''))}
+                          onBlur={() => void generateForCurrentInputs({ lengthOverride: lengthInput, autoPlay: false })}
+                        />
+                        <TouchableOpacity
+                          onPress={() => {
+                            const nextL = String(Math.min(120, Math.round((Number(lengthInput) || 14) + 1)));
+                            setLengthInput(nextL);
+                            void generateForCurrentInputs({ lengthOverride: nextL, autoPlay: false });
+                          }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                        >
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>+</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
                 </View>
               )}
 
@@ -1738,6 +1832,39 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   </Text>
                 </View>
 
+                {/* Real Photo Compare / Overlay inside 3D Viewport */}
+                {sitePhotoUri && photoCompareMode === 'overlay' ? (
+                  <View pointerEvents="none" style={{ position: 'absolute', inset: 0, opacity: 0.42, borderRadius: 14, overflow: 'hidden' }}>
+                    <Image source={{ uri: sitePhotoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  </View>
+                ) : null}
+                {sitePhotoUri && photoCompareMode === 'split' ? (
+                  <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '48%', borderRightWidth: 2, borderRightColor: '#EAB308', borderTopLeftRadius: 14, borderBottomLeftRadius: 14, overflow: 'hidden', backgroundColor: '#0F172A' }}>
+                    <Image source={{ uri: sitePhotoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                    <View style={{ position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(15,23,42,0.82)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                        {pickLang(language, 'आपकी असली फोटो', 'REAL PHOTO', 'REAL PHOTO')}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {sitePhotoUri ? (
+                  <TouchableOpacity
+                    style={[styles.overlayLightBtn, { right: 126, backgroundColor: photoCompareMode !== 'off' ? '#EA580C' : 'rgba(15,23,42,0.8)' }]}
+                    onPress={() => setPhotoCompareMode((m) => (m === 'off' ? 'split' : m === 'split' ? 'overlay' : 'off'))}
+                  >
+                    <SetuIcon name="camera" size={14} color="#FFFFFF" />
+                    <Text style={styles.overlayBtnText}>
+                      {photoCompareMode === 'off'
+                        ? pickLang(language, 'फोटो तुलना', 'Compare Photo', 'Compare')
+                        : photoCompareMode === 'split'
+                        ? pickLang(language, 'ओवरले मोड', 'Overlay View', 'Overlay')
+                        : pickLang(language, 'सिर्फ 3D', '3D Only', '3D Only')}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+
                 <TouchableOpacity
                   style={styles.overlayLightBtn}
                   onPress={() => setIsNightMode(!isNightMode)}
@@ -1809,6 +1936,96 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                     })}
                   </ScrollView>
                 </View>
+
+                {/* Interactive Section Inspector (Zoom straight onto any built furniture / section) */}
+                {(() => {
+                  const inspectables = (blueprint?.sceneItems3D || [])
+                    .map((it: any, idx: number) => ({ it, idx }))
+                    .filter(({ it }: { it: any }) => !it?.locked && !/^(floor|wall_back|wall_left|wall_right|cove_light|joist_beam|roof_slab)$/.test(String(it?.type || '')));
+                  if (inspectables.length === 0) return null;
+                  const activeInspect = focusedItemIdx !== null ? inspectables.find((e: any) => e.idx === focusedItemIdx) : null;
+                  return (
+                    <View style={{ marginTop: 8, gap: 6 }}>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setFocusedItemIdx(null);
+                            targetFocusRef.current = null;
+                          }}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 999,
+                            backgroundColor: focusedItemIdx === null ? '#0F172A' : colors.surfaceAlt,
+                            borderWidth: 1,
+                            borderColor: focusedItemIdx === null ? '#0F172A' : colors.cardBorder,
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, fontWeight: '800', color: focusedItemIdx === null ? '#FFFFFF' : colors.text }}>
+                            {pickLang(language, 'पूरा कमरा', 'Full Room', 'Full Room')}
+                          </Text>
+                        </TouchableOpacity>
+                        {inspectables.map(({ it, idx }: { it: any; idx: number }) => {
+                          const isSel = focusedItemIdx === idx;
+                          return (
+                            <TouchableOpacity
+                              key={`sec_${idx}`}
+                              onPress={() => {
+                                setFocusedItemIdx(idx);
+                                setIsPlaying(false);
+                                const targetStep = Math.max(1, Math.min(totalStepsCount, Number(it.step) || totalStepsCount));
+                                setActiveStepView(targetStep);
+                                timelineRef.current = getStudioSeekTimeForStep(targetStep, totalStepsCount);
+                                setTimelineSec(timelineRef.current);
+                                targetFocusRef.current = {
+                                  x: Number(it.x) || 0,
+                                  y: Math.max(1.2, (Number(it.y) || 0) + (Number(it.h) || 2) * 0.45),
+                                  z: Number(it.z) || 0,
+                                  zoom: 0.56,
+                                };
+                              }}
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                backgroundColor: isSel ? '#EA580C' : colors.surfaceAlt,
+                                borderWidth: 1,
+                                borderColor: isSel ? '#EA580C' : colors.cardBorder,
+                              }}
+                            >
+                              <Text style={{ fontSize: 11, fontWeight: '800', color: isSel ? '#FFFFFF' : colors.text }}>
+                                {it.label}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </ScrollView>
+                      {activeInspect ? (
+                        <View style={{ backgroundColor: isDark ? '#1E293B' : '#FFF7ED', borderWidth: 1, borderColor: isDark ? 'rgba(234,88,12,0.45)' : '#FED7AA', borderRadius: 10, padding: 9, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <View style={{ flex: 1 }}>
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>
+                              {activeInspect.it.label}
+                            </Text>
+                            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+                              {pickLang(language, 'साइज:', 'Size:', 'Size:')} {Number(activeInspect.it.w || 0).toFixed(1)} × {Number(activeInspect.it.d || 0).toFixed(1)} × {Number(activeInspect.it.h || 0).toFixed(1)} ft • Step {activeInspect.it.step}
+                            </Text>
+                          </View>
+                          <TouchableOpacity
+                            onPress={() => {
+                              setFocusedItemIdx(null);
+                              targetFocusRef.current = null;
+                            }}
+                            style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
+                          >
+                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                              {pickLang(language, 'रीसेट', 'Reset', 'Reset')}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      ) : null}
+                    </View>
+                  );
+                })()}
 
                 {activeStepObj ? (
                   <View style={[styles.stepDetailBox, isDark && { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}>
