@@ -15,17 +15,27 @@ import { MyBookingsModal } from './src/components/MyBookingsModal';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Header } from './src/components/Header';
 import { CustomerHome } from './src/screens/CustomerHome';
-import { ContractorDashboard } from './src/screens/ContractorDashboard';
-import { VendorDashboard } from './src/screens/VendorDashboard';
-import { AdminDashboard } from './src/screens/AdminDashboard';
+const ContractorDashboard = React.lazy(() =>
+  import('./src/screens/ContractorDashboard').then((m) => ({ default: m.ContractorDashboard }))
+);
+const VendorDashboard = React.lazy(() =>
+  import('./src/screens/VendorDashboard').then((m) => ({ default: m.VendorDashboard }))
+);
+const AdminDashboard = React.lazy(() =>
+  import('./src/screens/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const PartnerRegistrationModal = React.lazy(() =>
+  import('./src/components/PartnerRegistrationModal').then((m) => ({ default: m.PartnerRegistrationModal }))
+);
+const Setu3DVideoStudioModal = React.lazy(() =>
+  import('./src/components/Setu3DVideoStudioModal').then((m) => ({ default: m.Setu3DVideoStudioModal }))
+);
 import { LocationPickerModal } from './src/components/LocationPickerModal';
 import { WorkWithUsModal } from './src/components/WorkWithUsModal';
 import { CustomerProfileModal } from './src/components/CustomerProfileModal';
-import { PartnerRegistrationModal } from './src/components/PartnerRegistrationModal';
 import { AdminSecurityModal } from './src/components/AdminSecurityModal';
 import { BottomNavBar, NavTabType } from './src/components/BottomNavBar';
 import { AuthLandingScreen } from './src/components/AuthLandingScreen';
-import { Setu3DVideoStudioModal } from './src/components/Setu3DVideoStudioModal';
 import { SetuIcon } from './src/components/SetuIcon';
 import { ApiService } from './src/services/api';
 import { triggerSetuBuzz } from './src/utils/soundHaptics';
@@ -1364,15 +1374,19 @@ function AppContent() {
           onSwitchAppVariant={Platform.OS === 'web' ? handleSwitchAppVariant : undefined}
           onRequestAdmin={() => setShowAdminSecurityModal(true)}
         />
-        <PartnerRegistrationModal
-          key={`${partnerRegistrationType}-${partnerRegistrationTier}-${showPartnerRegistrationModal ? 'open' : 'closed'}`}
-          visible={showPartnerRegistrationModal}
-          initialType={partnerRegistrationType}
-          initialTier={partnerRegistrationTier}
-          language={language}
-          onClose={() => setShowPartnerRegistrationModal(false)}
-          onRegistrationComplete={handlePartnerRegistrationComplete}
-        />
+        {showPartnerRegistrationModal && (
+          <React.Suspense fallback={null}>
+            <PartnerRegistrationModal
+              key={`${partnerRegistrationType}-${partnerRegistrationTier}-open`}
+              visible={showPartnerRegistrationModal}
+              initialType={partnerRegistrationType}
+              initialTier={partnerRegistrationTier}
+              language={language}
+              onClose={() => setShowPartnerRegistrationModal(false)}
+              onRegistrationComplete={handlePartnerRegistrationComplete}
+            />
+          </React.Suspense>
+        )}
         <AdminSecurityModal
           visible={showAdminSecurityModal}
           language={language}
@@ -1714,40 +1728,46 @@ function AppContent() {
             );
           }
           return (
-            <ContractorDashboard
-              contractor={matchedPro}
-              allContractors={contractors}
-              onUpdateContractorProfile={handleUpdateContractorProfile}
-              jobRequests={jobRequests}
-              onUpdateJobRequestStatus={handleUpdateJobRequestStatus}
-              onRefreshBookings={refreshBookings}
-              onRefreshData={handleRefreshAll}
-              isRefreshing={isRefreshing}
-              currentUser={currentUser}
-              language={language}
-            />
+            <React.Suspense fallback={null}>
+              <ContractorDashboard
+                contractor={matchedPro}
+                allContractors={contractors}
+                onUpdateContractorProfile={handleUpdateContractorProfile}
+                jobRequests={jobRequests}
+                onUpdateJobRequestStatus={handleUpdateJobRequestStatus}
+                onRefreshBookings={refreshBookings}
+                onRefreshData={handleRefreshAll}
+                isRefreshing={isRefreshing}
+                currentUser={currentUser}
+                language={language}
+              />
+            </React.Suspense>
           );
         })()}
 
         {/* 3. MATERIAL VENDOR / SHOPKEEPER DASHBOARD */}
         {currentRole === 'VENDOR' && (
-          <VendorDashboard
-            materials={materials}
-            vendorId={currentUser?.vendorId || currentUser?.setuId || 'v1'}
-            vendorName={currentUser?.tradeOrShop || currentUser?.name}
-            language={language}
-            onUpdateMaterial={handleUpdateMaterial}
-            onAddNewMaterial={handleAddNewMaterial}
-            onDeleteMaterial={handleDeleteMaterial}
-            onRefreshData={handleRefreshAll}
-            isRefreshing={isRefreshing}
-            currentUser={currentUser}
-          />
+          <React.Suspense fallback={null}>
+            <VendorDashboard
+              materials={materials}
+              vendorId={currentUser?.vendorId || currentUser?.setuId || 'v1'}
+              vendorName={currentUser?.tradeOrShop || currentUser?.name}
+              language={language}
+              onUpdateMaterial={handleUpdateMaterial}
+              onAddNewMaterial={handleAddNewMaterial}
+              onDeleteMaterial={handleDeleteMaterial}
+              onRefreshData={handleRefreshAll}
+              isRefreshing={isRefreshing}
+              currentUser={currentUser}
+            />
+          </React.Suspense>
         )}
 
         {/* 4. SUPER ADMIN CONTROL DASHBOARD */}
         {currentRole === 'ADMIN' && isAdminAuthenticated && (
-          <AdminDashboard language={language} />
+          <React.Suspense fallback={null}>
+            <AdminDashboard language={language} />
+          </React.Suspense>
         )}
       </View>
 
@@ -1782,18 +1802,22 @@ function AppContent() {
       />
 
       {/* SETU Multi-Step 3-Tier Partner Onboarding Modal */}
-      <PartnerRegistrationModal
-        key={`${partnerRegistrationType}-${partnerRegistrationTier}-${showPartnerRegistrationModal ? 'open' : 'closed'}`}
-        visible={showPartnerRegistrationModal}
-        initialType={partnerRegistrationType}
-        initialTier={partnerRegistrationTier}
-        language={language}
-        onClose={() => {
-          setShowPartnerRegistrationModal(false);
-          setBottomTab('home');
-        }}
-        onRegistrationComplete={handlePartnerRegistrationComplete}
-      />
+      {showPartnerRegistrationModal && (
+        <React.Suspense fallback={null}>
+          <PartnerRegistrationModal
+            key={`${partnerRegistrationType}-${partnerRegistrationTier}-open`}
+            visible={showPartnerRegistrationModal}
+            initialType={partnerRegistrationType}
+            initialTier={partnerRegistrationTier}
+            language={language}
+            onClose={() => {
+              setShowPartnerRegistrationModal(false);
+              setBottomTab('home');
+            }}
+            onRegistrationComplete={handlePartnerRegistrationComplete}
+          />
+        </React.Suspense>
+      )}
 
       {/* Customer Profile & Rewards (Points) Modal */}
       <CustomerProfileModal
@@ -1865,31 +1889,35 @@ function AppContent() {
       />
 
       {/* Lifetime-Free Flagship 3D Video Studio (#/ai-video) */}
-      <Setu3DVideoStudioModal
-        visible={show3DVideoStudio}
-        onClose={() => {
-          setShow3DVideoStudio(false);
-          setStudio3DPrefill(null);
-          setBottomTab('home');
-        }}
-        language={language}
-        currentLocation={currentLocation}
-        initialPhotoBase64={studio3DPrefill?.photoBase64}
-        initialPrompt={studio3DPrefill?.prompt}
-        initialSourceMode={studio3DPrefill?.sourceMode}
-        onPostDesignAsJob={(prefill) => {
-          setShow3DVideoStudio(false);
-          setBottomTab('home');
-          setCurrentRole('CUSTOMER');
-          setOpenPostJobSignal({
-            nonce: Date.now(),
-            title: prefill.title,
-            description: prefill.description,
-            budget: prefill.budget,
-            categoryId: prefill.categoryId,
-          });
-        }}
-      />
+      {show3DVideoStudio && (
+        <React.Suspense fallback={null}>
+          <Setu3DVideoStudioModal
+            visible={show3DVideoStudio}
+            onClose={() => {
+              setShow3DVideoStudio(false);
+              setStudio3DPrefill(null);
+              setBottomTab('home');
+            }}
+            language={language}
+            currentLocation={currentLocation}
+            initialPhotoBase64={studio3DPrefill?.photoBase64}
+            initialPrompt={studio3DPrefill?.prompt}
+            initialSourceMode={studio3DPrefill?.sourceMode}
+            onPostDesignAsJob={(prefill) => {
+              setShow3DVideoStudio(false);
+              setBottomTab('home');
+              setCurrentRole('CUSTOMER');
+              setOpenPostJobSignal({
+                nonce: Date.now(),
+                title: prefill.title,
+                description: prefill.description,
+                budget: prefill.budget,
+                categoryId: prefill.categoryId,
+              });
+            }}
+          />
+        </React.Suspense>
+      )}
 
       {/* In-App SETU Notification Center Drawer */}
       <NotificationCenterModal

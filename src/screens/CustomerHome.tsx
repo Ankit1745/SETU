@@ -30,7 +30,7 @@ import { ContractorDetailModal } from '../components/ContractorDetailModal';
 import { QuickServiceModal } from '../components/QuickServiceModal';
 import { MegaContractModal } from '../components/MegaContractModal';
 import { RateSurveyModal } from '../components/RateSurveyModal';
-import { SetuAIStudioModal, SetuBookingPrefill } from '../components/SetuAIStudioModal';
+import type { SetuBookingPrefill } from '../components/SetuAIStudioModal';
 import { CompareProsModal } from '../components/CompareProsModal';
 import { SupplyCartModal } from '../components/SupplyCartModal';
 import { PartnerChatModal } from '../components/PartnerChatModal';
@@ -58,6 +58,10 @@ import { AppFooter } from '../components/AppFooter';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { isContractorQuickEligible, doesContractorServeLocation } from '../utils/contractorMatching';
 import { useCategoryVisibility } from '../utils/categoryConfigStore';
+
+const SetuAIStudioModal = React.lazy(() =>
+  import('../components/SetuAIStudioModal').then((m) => ({ default: m.SetuAIStudioModal }))
+);
 
 interface CustomerHomeProps {
   contractors: Contractor[];
@@ -2308,66 +2312,70 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
       {/* MODALS */}
       {/* 0. Unified SETU Master Artisan Chat & In-Photo Designer */}
-      <SetuAIStudioModal
-        visible={Boolean(isSetuModalOpen && !isLocationPickerOpen)}
-        onClose={() => {
-          setShowSetuAI(false);
-          setSetuInitialPrompt('');
-          if (showEstimatorDirectly && onCloseEstimatorDirectly) {
-            onCloseEstimatorDirectly();
-          }
-        }}
-        language={language}
-        currentLocation={currentLocation}
-        contractors={contractors}
-        materials={materials}
-        initialPrompt={setuInitialPrompt}
-        onBookContractor={(c, prefill) => handleOpenBooking(c, prefill)}
-        onFilterCategory={(category) => {
-          const normCat = normalizeTradeCategory(category);
-          const matchedMain = SERVICE_CATEGORIES.find((m) =>
-            m.subcategories.some((s) => s.canonicalTradeId === normCat)
-          );
-          if (matchedMain) {
-            setSelectedMainCategory(matchedMain.id);
-            const matchedSub = matchedMain.subcategories.find((s) => s.canonicalTradeId === normCat) || null;
-            setSelectedSubCategory(matchedSub);
-          } else {
-            setSelectedMainCategory('all');
-            setSelectedSubCategory(null);
-          }
-          setSelectedCategory(category);
-          setSelectedNeed('ALL');
-          setTimeout(() => {
-            scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
-          }, 180);
-        }}
-        onOpenBudgetJobPost={(prefill) => {
-          if (prefill?.category) {
-            const normCat = normalizeTradeCategory(prefill.category);
-            setSelectedCategory(normCat);
-            for (const m of SERVICE_CATEGORIES) {
-              const s = m.subcategories.find((sub) => sub.canonicalTradeId === normCat);
-              if (s) {
-                setSelectedMainCategory(m.id);
-                setSelectedSubCategory(s);
-                break;
+      {Boolean(isSetuModalOpen && !isLocationPickerOpen) && (
+        <React.Suspense fallback={null}>
+          <SetuAIStudioModal
+            visible={Boolean(isSetuModalOpen && !isLocationPickerOpen)}
+            onClose={() => {
+              setShowSetuAI(false);
+              setSetuInitialPrompt('');
+              if (showEstimatorDirectly && onCloseEstimatorDirectly) {
+                onCloseEstimatorDirectly();
               }
-            }
-          }
-          scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
-          showAppToast(
-            tr('पसंदीदा प्रोफाइल्स तैयार हैं', 'Verified Pros Ready Below', 'Matching Profiles Taiyar Hain'),
-            tr('प्रोफ़ाइल कार्ड से सीधे बुक करें या 15m Quick सेवा चुनें।', 'Book directly from profile cards or pick Quick 15m.', 'Profile card se Book karein.'),
-            'info'
-          );
-        }}
-        onOpenLocationPicker={onOpenLocationPicker}
-        onOpen3DVideoStudio={onOpen3DVideoStudio}
-        onOpenPartnerRegistration={onOpenWorkWithUs}
-        currentUser={currentUser}
-        onRequestLogin={onRequestLogin}
-      />
+            }}
+            language={language}
+            currentLocation={currentLocation}
+            contractors={contractors}
+            materials={materials}
+            initialPrompt={setuInitialPrompt}
+            onBookContractor={(c, prefill) => handleOpenBooking(c, prefill)}
+            onFilterCategory={(category) => {
+              const normCat = normalizeTradeCategory(category);
+              const matchedMain = SERVICE_CATEGORIES.find((m) =>
+                m.subcategories.some((s) => s.canonicalTradeId === normCat)
+              );
+              if (matchedMain) {
+                setSelectedMainCategory(matchedMain.id);
+                const matchedSub = matchedMain.subcategories.find((s) => s.canonicalTradeId === normCat) || null;
+                setSelectedSubCategory(matchedSub);
+              } else {
+                setSelectedMainCategory('all');
+                setSelectedSubCategory(null);
+              }
+              setSelectedCategory(category);
+              setSelectedNeed('ALL');
+              setTimeout(() => {
+                scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
+              }, 180);
+            }}
+            onOpenBudgetJobPost={(prefill) => {
+              if (prefill?.category) {
+                const normCat = normalizeTradeCategory(prefill.category);
+                setSelectedCategory(normCat);
+                for (const m of SERVICE_CATEGORIES) {
+                  const s = m.subcategories.find((sub) => sub.canonicalTradeId === normCat);
+                  if (s) {
+                    setSelectedMainCategory(m.id);
+                    setSelectedSubCategory(s);
+                    break;
+                  }
+                }
+              }
+              scrollViewRef.current?.scrollTo({ y: Math.max(0, prosSectionY - 10), animated: true });
+              showAppToast(
+                tr('पसंदीदा प्रोफाइल्स तैयार हैं', 'Verified Pros Ready Below', 'Matching Profiles Taiyar Hain'),
+                tr('प्रोफ़ाइल कार्ड से सीधे बुक करें या 15m Quick सेवा चुनें।', 'Book directly from profile cards or pick Quick 15m.', 'Profile card se Book karein.'),
+                'info'
+              );
+            }}
+            onOpenLocationPicker={onOpenLocationPicker}
+            onOpen3DVideoStudio={onOpen3DVideoStudio}
+            onOpenPartnerRegistration={onOpenWorkWithUs}
+            currentUser={currentUser}
+            onRequestLogin={onRequestLogin}
+          />
+        </React.Suspense>
+      )}
 
       {/* 1. Contractor Detail Profile Modal */}
       {selectedContractorForDetail && (

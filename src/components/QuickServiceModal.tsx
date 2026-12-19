@@ -11,7 +11,7 @@ import { Contractor, QUICK_SERVICES, QuickServiceItem } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { findQuickAvailablePros } from '../utils/contractorMatching';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 import { PortalDialogBackdrop } from './FullPageOverlay';
 import { ApiService } from '../services/api';
@@ -91,11 +91,12 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
     [contractors, selectedService, currentLocation]
   );
 
+  const rawLoc = (currentLocation || '').split('•')[0].trim();
   const cleanLoc = pickLang(
     lang,
-    (currentLocation || 'भोपाल').split('•')[0].trim(),
-    transliterateDevanagariToHinglish((currentLocation || 'Bhopal').split('•')[0].trim()),
-    transliterateDevanagariToHinglish((currentLocation || 'Bhopal').split('•')[0].trim())
+    rawLoc || 'आपका क्षेत्र',
+    rawLoc ? rawLoc.replace(/\s*\([^)]*\)\s*/g, ' ').trim() : 'your area',
+    rawLoc ? rawLoc.replace(/\s*\([^)]*\)\s*/g, ' ').trim() : 'aapka area'
   );
   const topMatchedPro = quickMatch.matchedPros[0] || null;
   const activeSlotObj = VISIT_SLOTS.find((s) => s.id === selectedSlotId) || VISIT_SLOTS[0];

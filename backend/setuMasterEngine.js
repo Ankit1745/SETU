@@ -504,14 +504,14 @@ function extractLocalityFromText(text = '', currentLocality = 'भोपाल')
     { re: /jabalpur|जबलपुर/, label: 'जबलपुर, मध्य प्रदेश' },
     { re: /gwalior|ग्वालियर/, label: 'ग्वालियर, मध्य प्रदेश' },
     { re: /ujjain|उज्जैन/, label: 'उज्जैन, मध्य प्रदेश' },
-    { re: /bhopal|भोपाल/, label: 'एमपी नगर, भोपाल' },
+    { re: /bhopal|भोपाल/, label: 'भोपाल, मध्य प्रदेश' },
   ];
   for (const c of cityRules) {
     if (c.re.test(q)) {
       return c.label;
     }
   }
-  return cleanStr(currentLocality) || 'भोपाल';
+  return cleanStr(currentLocality) || 'India';
 }
 
 /**
