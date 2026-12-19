@@ -58,6 +58,10 @@ export const ThreeWayQuotationCard: React.FC<ThreeWayQuotationCardProps> = ({
   onChangeMaterials,
 }) => {
   const isEn = language === 'en';
+  const isDigitalService = useMemo(() => {
+    const hay = `${quotation.projectTitle || ''} ${quotation.dimensionsSummary || ''} ${(quotation.onlyMaterial?.items || []).map((i) => i.name).join(' ')}`;
+    return /website|web\s*app|react|next\.?js|seo|digital\s*marketing|software|app\s*dev|वेबसाइट|डिजिटल|सॉफ्टवेयर|वेब\s*स्टैक/i.test(hay);
+  }, [quotation]);
   const [selectedTab, setSelectedTab] = useState<QuoteModeKey>('material_and_karigar');
   const [isEditingBoq, setIsEditingBoq] = useState<boolean>(false);
   const [showBudgetTradeoffs, setShowBudgetTradeoffs] = useState<boolean>(false);
@@ -147,12 +151,17 @@ export const ThreeWayQuotationCard: React.FC<ThreeWayQuotationCardProps> = ({
   };
 
   const handleDownloadPdf = async () => {
-    const modeLabel =
-      selectedTab === 'only_karigar'
-        ? 'केवल कारीगर (Labor Only)'
+    const modeLabel = isDigitalService
+      ? selectedTab === 'only_karigar'
+        ? 'डेवलपमेंट व सेटअप (Development Only)'
         : selectedTab === 'only_material'
-        ? 'केवल कच्चा माल (Materials Only)'
-        : 'कच्चा माल + कारीगर (Combined Package)';
+        ? 'टेक स्टैक व होस्टिंग (Stack & Hosting)'
+        : 'पूरा डिजिटल पैकेज (Full Package)'
+      : selectedTab === 'only_karigar'
+      ? 'केवल कारीगर (Labor Only)'
+      : selectedTab === 'only_material'
+      ? 'केवल कच्चा माल (Materials Only)'
+      : 'कच्चा माल + कारीगर (Combined Package)';
     const itemsToPrint =
       selectedTab === 'only_karigar'
         ? []
@@ -267,9 +276,15 @@ ${itemsText}
         </View>
       ) : null}
 
-      {/* Mode Switcher Tabs (Labour Only / Combined / Materials Only) */}
+      {/* Mode Switcher Tabs (Labour/Dev Only / Combined / Materials or Tech Stack) */}
       <Text style={styles.chooseTabLabel}>
-        {isEn ? 'Choose quote mode & inspect BOQ:' : '👇 अपना तरीका चुनें (लेबर, कॉम्बो या सिर्फ माल):'}
+        {isDigitalService
+          ? isEn
+            ? 'Choose scope mode & inspect deliverables:'
+            : '👇 पैकेज तरीका चुनें (डेवलपमेंट, पूरा पैकेज या स्टैक):'
+          : isEn
+          ? 'Choose quote mode & inspect BOQ:'
+          : '👇 अपना तरीका चुनें (लेबर, कॉम्बो या सिर्फ माल):'}
       </Text>
       <View style={styles.tabsRow}>
         <TouchableOpacity
@@ -277,9 +292,11 @@ ${itemsText}
           onPress={() => setSelectedTab('only_karigar')}
           activeOpacity={0.85}
         >
-          <Text style={styles.modeTabIcon}>👷</Text>
+          <Text style={styles.modeTabIcon}>{isDigitalService ? '👨‍💻' : '👷'}</Text>
           <Text style={[styles.modeTabTitle, selectedTab === 'only_karigar' && styles.modeTabTitleActive]}>
-            {isEn ? 'Labour Only' : 'सिर्फ कारीगर'}
+            {isDigitalService
+              ? isEn ? 'Dev Only' : 'केवल डेवलपमेंट'
+              : isEn ? 'Labour Only' : 'सिर्फ कारीगर'}
           </Text>
           <Text style={styles.modeTabPrice}>
             {formatRsOrAsk(baseLaborTotal, missingQuoteRate)}
@@ -294,9 +311,11 @@ ${itemsText}
           <View style={styles.recPill}>
             <Text style={styles.recPillText}>{isEn ? 'BEST' : 'संपूर्ण'}</Text>
           </View>
-          <Text style={styles.modeTabIcon}>🛠️</Text>
+          <Text style={styles.modeTabIcon}>{isDigitalService ? '🚀' : '🛠️'}</Text>
           <Text style={[styles.modeTabTitle, selectedTab === 'material_and_karigar' && styles.modeTabTitleActive]}>
-            {isEn ? 'Combined' : 'माल + कारीगर'}
+            {isDigitalService
+              ? isEn ? 'Full Package' : 'पूरा पैकेज'
+              : isEn ? 'Combined' : 'माल + कारीगर'}
           </Text>
           <Text style={styles.modeTabPrice}>
             {formatRsOrAsk(pkgTotal, missingQuoteRate && activeMaterialTotal <= 0)}
@@ -308,9 +327,11 @@ ${itemsText}
           onPress={() => setSelectedTab('only_material')}
           activeOpacity={0.85}
         >
-          <Text style={styles.modeTabIcon}>🧱</Text>
+          <Text style={styles.modeTabIcon}>{isDigitalService ? '💻' : '🧱'}</Text>
           <Text style={[styles.modeTabTitle, selectedTab === 'only_material' && styles.modeTabTitleActive]}>
-            {isEn ? 'Materials Only' : 'केवल माल BOM'}
+            {isDigitalService
+              ? isEn ? 'Stack & Infra' : 'स्टैक व होस्टिंग'
+              : isEn ? 'Materials Only' : 'केवल माल BOM'}
           </Text>
           <Text style={styles.modeTabPrice}>
             ₹{activeMaterialTotal.toLocaleString('en-IN')}

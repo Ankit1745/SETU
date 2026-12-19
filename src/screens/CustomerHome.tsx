@@ -871,7 +871,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 },
                 !isTabletOrDesktop && { paddingVertical: 12, paddingHorizontal: 14, marginBottom: 10 },
                 isTabletOrDesktop && { marginHorizontal: 0, marginTop: 0, marginBottom: isSplitDesktop ? 0 : 12 },
-                isSplitDesktop && { flex: 1.05, justifyContent: 'space-between', gap: 12, padding: 20 },
+                isSplitDesktop && { flex: 1.05, justifyContent: 'center', gap: 14, padding: 20 },
               ]}
             >
               <View style={styles.heroSpotlightContent}>
@@ -922,8 +922,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: themeColors.verified }} />
                   <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
-                    {contractors.length}+ {tr('सत्यापित कारीगर', 'Verified Pros', 'Verified Pros')} •{' '}
-                    {tr('मंडी ₹1,650+/sqft', 'Mandi ₹1,650+/sqft', 'Mandi ₹1,650+/sqft')}
+                    {contractors.length > 0
+                      ? `${contractors.length}+ ${tr('सत्यापित कारीगर', 'Verified Pros', 'Verified Pros')}`
+                      : tr('नए कारीगर जुड़ रहे हैं', 'Verified Pros Joining', 'Pros Jud Rahe Hain')}{' '}
+                    • {tr('संदर्भ दर ₹1,650+/sqft', 'Ref. ₹1,650+/sqft', 'Ref. ₹1,650+/sqft')}
                   </Text>
                 </View>
 
@@ -999,7 +1001,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <Ionicons name="search" size={20} color={themeColors.trustBlue} />
             <TextInput
               style={[styles.mainSearchInput, { color: themeColors.text }]}
-              placeholder={language === 'hi' ? 'क्या काम करवाना है? (बढ़ई, प्लंबर, नल, पुट्टी...)' : 'What work do you need? (Carpenter, Plumber, Tiles, Pipe repair...)'}
+              placeholder={language === 'hi' ? 'काम खोजें (प्लंबर, बढ़ई, बिजली...)' : 'Search plumber, electrician, painter...'}
               placeholderTextColor={themeColors.textMuted}
               value={searchQuery}
               onFocus={() => setShowSearchSuggestions(true)}
@@ -1163,10 +1165,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
-                  {tr('⚡ 15 मिनट विज़िट', '⚡ Quick 15m Visit', '⚡ Quick 15m Visit')}
+                  {tr('15 मिनट विज़िट', 'Quick 15m Visit', 'Quick 15m Visit')}
                 </Text>
                 <Text style={{ fontSize: 10.5, color: isDark ? '#93C5FD' : '#1E40AF', fontWeight: '700' }} numberOfLines={1}>
-                  {tr('तुरंत कारीगर बुलाएं', 'Instant ₹199 visit', 'Turant karigar bulayein')}
+                  {tr('₹199 विज़िट अनुरोध', '₹199 visit request', '₹199 visit request')}
                 </Text>
               </View>
             </TouchableOpacity>
@@ -1198,7 +1200,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
-                  {tr('👷 कारीगर व विशेषज्ञ', '👷 Skilled Karigar', '👷 Skilled Karigar')}
+                  {tr('कारीगर व विशेषज्ञ', 'Skilled Pros', 'Skilled Karigar')}
                 </Text>
                 <Text style={{ fontSize: 10.5, color: isDark ? '#4ADE80' : '#065F46', fontWeight: '700' }} numberOfLines={1}>
                   {tr('सीधा बुक व कॉल करें', 'Book verified pros', 'Seedha book & call karein')}
@@ -1235,7 +1237,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
-                  {tr('🏢 टर्नकी कंपनियाँ', '🏢 Turnkey Agencies', '🏢 Turnkey Agencies')}
+                  {tr('टर्नकी कंपनियाँ', 'Turnkey Agencies', 'Turnkey Agencies')}
                 </Text>
                 <Text style={{ fontSize: 10.5, color: isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '700' }} numberOfLines={1}>
                   {tr('A-to-Z प्रोजेक्ट व ठेका', 'A-to-Z full contracts', 'A-to-Z full contracts')}
@@ -1269,7 +1271,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
-                  {tr('✨ SETU AI', '✨ SETU AI', '✨ SETU AI')}
+                  {tr('SETU AI', 'SETU AI', 'SETU AI')}
                 </Text>
                 <Text style={{ fontSize: 10.5, color: isDark ? '#FACC15' : '#9A3412', fontWeight: '700' }} numberOfLines={1}>
                   {tr('फोटो • कॉल • 3D • खर्च', 'Photo • Call • 3D • Cost', 'Photo • Call • 3D • Kharch')}
@@ -1560,9 +1562,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   setSelectedNeed('ALL');
                 },
               },
-              ...activeCatalogList.map((mc) => ({
+              ...activeCatalogList.map((mc, idx) => ({
                 id: mc.id,
-                label: `${mc.number}. ${language === 'hi' ? mc.nameHi.replace(/\s*\([^)]*\)$/, '').trim() : mc.nameEn}`,
+                label: `${idx + 1}. ${
+                  language === 'hi'
+                    ? mc.nameHi.replace(/\s*\([^)]*\)$/, '').trim()
+                    : mc.nameEn.replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+                }`,
                 color: mc.color,
                 action: () => {
                   setSelectedMainCategory(mc.id);
@@ -1801,9 +1807,9 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <SetuIcon name="trending-up" size={15} color={themeColors.amber} />
               <Text style={[styles.marketIndexTitle, { color: themeColors.text, flexShrink: 1 }]}>
                 {tr(
-                  `आज का मंडी भाव (शाम 6 बजे तक मान्य) • ${new Date().toLocaleDateString('en-IN')}`,
-                  `Today’s Mandi Rate (Valid till 6 PM) • ${new Date().toLocaleDateString('en-IN')}`,
-                  `Aaj Ka Mandi Rate (Valid till 6 PM) • ${new Date().toLocaleDateString('en-IN')}`
+                  `मानक संदर्भ दरें (भोपाल आधार) • ${new Date().toLocaleDateString('en-IN')}`,
+                  `Reference Benchmark Rates • ${new Date().toLocaleDateString('en-IN')}`,
+                  `Reference Rate Index • ${new Date().toLocaleDateString('en-IN')}`
                 )}
               </Text>
             </View>
@@ -1830,11 +1836,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   ]}
                 >
                   <View style={styles.marketIndexTop}>
-                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={1}>
+                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={2}>
                       {langSafe(item.title, item.titleEn)}
                     </Text>
                     <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
-                      <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]}>
+                      <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]} numberOfLines={1}>
                         {langSafe(item.changeText, item.changeTextEn)}
                       </Text>
                     </View>
@@ -1854,11 +1860,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               {BHOPAL_MARKET_INDEX.map((item) => (
                 <View key={item.id} {...web3DCardProps()} style={[styles.marketIndexCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
                   <View style={styles.marketIndexTop}>
-                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={1}>
+                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={2}>
                       {langSafe(item.title, item.titleEn)}
                     </Text>
                     <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
-                      <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]}>
+                      <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]} numberOfLines={1}>
                         {langSafe(item.changeText, item.changeTextEn)}
                       </Text>
                     </View>
@@ -1947,7 +1953,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }
                 >
                   <Text style={{ fontSize: 11.5, fontWeight: '700', color: selectedTierFilter === 'QUICK_LIVE' ? '#FFFFFF' : themeColors.textSecondary }}>
-                    ⚡ {tr('तुरंत खाली', 'Quick Live', 'Quick Live')}
+                    {tr('तुरंत उपलब्ध', 'Available Now', 'Turant Available')}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -2140,15 +2146,15 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <SetuIcon name={contractors.length === 0 ? 'hammer' : 'search'} size={34} color={COLORS.primary} />
               <Text style={[styles.emptyTitle, { color: themeColors.text }]}>
                 {contractors.length === 0
-                  ? tr('आपके क्षेत्र में सत्यापित कारीगर जुड़ रहे हैं', 'Verified Pros Joining Your Area', 'Verified Pros Aapke Area me Jud Rahe Hain')
+                  ? tr('इस क्षेत्र में अभी कारीगर जुड़ रहे हैं', 'No Verified Pros Live Here Yet', 'Is Area Me Abhi Pros Jud Rahe Hain')
                   : tr('कोई कारीगर नहीं मिला', 'No Pros Found', 'Koi Pro Nahi Mila')}
               </Text>
               <Text style={[styles.emptySub, { color: themeColors.textMuted }]}>
                 {contractors.length === 0
                   ? tr(
-                      'अभी अपना काम व बजट पोस्ट करें — पास के सत्यापित कारीगर व पार्टनर तुरंत संपर्क करेंगे।',
-                      'Post your work & budget now — verified nearby contractors will reach out promptly.',
-                      'Apna kaam & budget post karein — verified pros turant call karenge.'
+                      'अभी इस शहर में कोई सत्यापित प्रोफ़ाइल सक्रिय नहीं है। आप शहर बदल सकते हैं या ₹199 का शेड्यूल विज़िट अनुरोध दर्ज कर सकते हैं।',
+                      'No verified pros are active in this area yet. Switch city or place a scheduled ₹199 inspection request.',
+                      'Abhi is city me verified pros live nahi hain. Shehar badlein ya ₹199 scheduled visit request daalein.'
                     )
                   : tr(
                       'कृपया सर्च शब्द बदलें या अन्य श्रेणी चुनें।',
@@ -2157,15 +2163,27 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     )}
               </Text>
               {contractors.length === 0 ? (
-                <TouchableOpacity
-                  style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }]}
-                  onPress={() => setShowQuickModal(true)}
-                >
-                  <Text style={[styles.resetBtnText, { color: themeColors.goldCtaText, fontWeight: '900', fontSize: 12.5 }]}>
-                    {tr('⚡ 15 मिनट क्विक विज़िट बुक करें', 'Book Quick 15m Visit', 'Quick 15m Visit Book Karein')}
-                  </Text>
-                  <SetuIcon name="arrow-right" size={14} color={themeColors.goldCtaText} />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 4 }}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={[styles.resetBtn, { backgroundColor: themeColors.surfaceAlt, borderWidth: 1, borderColor: themeColors.cardBorder, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }]}
+                    onPress={onOpenLocationPicker}
+                  >
+                    <Text style={[styles.resetBtnText, { color: themeColors.text, fontWeight: '800', fontSize: 12.5 }]}>
+                      {tr('शहर बदलें', 'Change City', 'Shehar Badlein')}
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }]}
+                    onPress={() => setShowQuickModal(true)}
+                  >
+                    <Text style={[styles.resetBtnText, { color: themeColors.goldCtaText, fontWeight: '900', fontSize: 12.5 }]}>
+                      {tr('शेड्यूल विज़िट (₹199)', 'Schedule Visit (₹199)', 'Schedule Visit (₹199)')}
+                    </Text>
+                    <SetuIcon name="arrow-right" size={14} color={themeColors.goldCtaText} />
+                  </TouchableOpacity>
+                </View>
               ) : (
                 <TouchableOpacity
                   style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 }]}
@@ -2286,42 +2304,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         </View>
       </ScrollView>
 
-      {/* Floating SETU AI FAB (Desktop Website only — mobile already has sticky SETU AI tab so footer stays clear) */}
-      {isTabletOrDesktop &&
-        !isSetuModalOpen &&
-        !isQuickModalOpen &&
-        !showRateSurveyModal &&
-        !showCategoryModal &&
-        !selectedMegaContract &&
-        !selectedContractorForDetail &&
-        !selectedContractorForBooking &&
-        !selectedSupplierShop &&
-        !quoteMaterialItem && (
-          <TouchableOpacity
-            style={[
-              styles.floatingAIFab,
-              {
-                bottom: isDesktop ? 24 : 20,
-                right: 24,
-              },
-            ]}
-            onPress={() => {
-              setSetuInitialPrompt('');
-              setShowSetuAI(true);
-            }}
-            activeOpacity={0.88}
-            accessibilityLabel="SETU AI"
-          >
-            <Ionicons name="sparkles" size={16} color="#FBBF24" />
-            <Text style={styles.floatingFabLabel}>SETU</Text>
-            <View
-              style={[
-                styles.floatingFabBadgePulse,
-                Platform.OS === 'web' ? ({ animation: 'setuPulseDot 1.8s ease-in-out infinite' } as any) : null,
-              ]}
-            />
-          </TouchableOpacity>
-        )}
+      {/* Duplicate floating SETU AI FAB removed from #/home — already accessible in Header, Hero, Quick Grid, and Mobile Tab Bar */}
 
       {/* MODALS */}
       {/* 0. Unified SETU Master Artisan Chat & In-Photo Designer */}
@@ -3861,27 +3844,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
     borderColor: '#FDE68A',
-    borderRadius: 10,
-    padding: 10,
-    width: 175,
+    borderRadius: 12,
+    padding: 12,
+    width: 224,
   },
   marketIndexTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: 'column',
     alignItems: 'flex-start',
-    marginBottom: 4,
+    gap: 5,
+    marginBottom: 6,
   },
   marketIndexItemTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#78350F',
-    flex: 1,
+    lineHeight: 16,
   },
   marketTrendBadge: {
-    paddingHorizontal: 5,
-    paddingVertical: 1.5,
-    borderRadius: 4,
-    marginLeft: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
   },
   trendUp: {
     backgroundColor: '#FEE2E2',

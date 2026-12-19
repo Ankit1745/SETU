@@ -239,18 +239,67 @@ const allowedOrigins = process.env.ALLOWED_ORIGINS
   : null;
 app.use(
   cors({
-    origin: allowedOrigins && allowedOrigins.length > 0 ? allowedOrigins : true,
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true); // Native mobile / server-to-server requests
+      if (allowedOrigins && allowedOrigins.length > 0) {
+        return callback(null, allowedOrigins.includes(origin));
+      }
+      const isTrustedDefault =
+        /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin) ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+        /^https:\/\/(?:[a-z0-9-]+\.)?setu-karigar\.in$/i.test(origin);
+      return callback(null, isTrustedDefault);
+    },
   })
 );
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
   // BE-14: Transparent /api/v1/ API versioning for Android/iOS apps + Web without route duplication
   if (req.url === '/api/v1') req.url = '/api';
   else if (req.url.startsWith('/api/v1/')) req.url = '/api/' + req.url.slice(8);
   next();
 });
-app.use(express.json({ limit: '28mb' }));
-app.use(express.urlencoded({ limit: '28mb', extended: true }));
+
+// Lightweight sliding-window rate limiter for auth, admin login & AI endpoints
+const _rateBuckets = new Map();
+function makeRateLimiter(windowMs, maxHits) {
+  return (req, res, next) => {
+    const ip =
+      String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+      req.socket?.remoteAddress ||
+      'unknown';
+    const key = `${req.baseUrl || ''}:${ip}`;
+    const now = Date.now();
+    const recent = (_rateBuckets.get(key) || []).filter((t) => now - t < windowMs);
+    if (recent.length >= maxHits) {
+      return res.status(429).json({
+        success: false,
+        error: 'Too many requests. Please wait a few minutes and try again.',
+      });
+    }
+    recent.push(now);
+    _rateBuckets.set(key, recent);
+    if (_rateBuckets.size > 5000) {
+      for (const [k, list] of _rateBuckets.entries()) {
+        if (!list.length || now - list[list.length - 1] > windowMs) _rateBuckets.delete(k);
+      }
+    }
+    return next();
+  };
+}
+app.use('/api/auth', makeRateLimiter(15 * 60 * 1000, 40));
+app.use('/api/admin/login', makeRateLimiter(15 * 60 * 1000, 20));
+app.use('/api/ai', makeRateLimiter(15 * 60 * 1000, 80));
+
+// Route-scoped 28mb limit strictly for base64 media/AI photo uploads; 2mb global cap elsewhere
+const largeJsonParser = express.json({ limit: '28mb' });
+const largeUrlParser = express.urlencoded({ limit: '28mb', extended: true });
+app.use(['/api/upload', '/api/ai', '/api/partners', '/api/contractors', '/api/bookings', '/api/admin'], largeJsonParser, largeUrlParser);
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ limit: '2mb', extended: true }));
 
 // Serverless DB Connection Middleware with retry backoff (avoids 8s hang on every request when Mongo is down)
 let lastMongoRetryAt = 0;
@@ -295,7 +344,8 @@ function isDbAvailable() {
   if (status.isMongoConnected) {
     return true;
   }
-  // High-availability: If MongoDB is connecting or unavailable, seamlessly serve via persistent/tmp database.json
+  // Degraded fallback: Vercel /tmp database.json is EPHEMERAL and resets on cold starts.
+  // Configure MONGODB_URI for durable production storage.
   return true;
 }
 
@@ -1307,21 +1357,19 @@ app.post('/api/auth/local-demo', requireLocalDemo, (req, res) => {
   return res.json({ success: true, token, user });
 });
 
-// Stealth Brand Guard for all customer-facing /api/ai/* endpoints:
-// Never reveal internal third-party model/provider/fallback names in public UI responses.
+// Preserve genuine model names when users ask comparisons; only redact raw internal env/stack strings.
 function sanitizeCustomerAiText(rawText = '') {
   return String(rawText || '')
-    .replace(/\b(?:OpenAI|ChatGPT|GPT-?4o(?:-mini)?|Gemini(?:\s+\d+(?:\.\d+)?)?(?:\s+Flash|\s+Pro)?|Google\s+Gemini|Gemma(?:\s+\d+[\w-]*)?|Pollinations(?:\.ai)?|Groq|OpenRouter|Llama-?\d+(?:\.\d+)?|Mistral(?:\s+AI)?|Claude|FireRed(?:-[\w.-]+)?|AI\s+Horde)\b/gi, 'SETU Neural AI')
-    .replace(/\bSETU Neural AI\s+(?:AI|Engine|Fallback)\b/gi, 'SETU Neural AI');
+    .replace(/\b(?:GEMINI_API_KEY|GROQ_API_KEY|OPENROUTER_API_KEY|CEREBRAS_API_KEY|MONGODB_URI)\b/g, '[redacted]');
 }
 
 function sanitizeCustomerEngineLabel(rawEngine = '') {
   const s = String(rawEngine || '').toLowerCase();
-  if (s.includes('voice') || s.includes('mascot')) return 'SETU Neural Voice Engine';
-  if (s.includes('in-photo') || s.includes('vision')) return 'SETU Neural Vision Studio';
-  if (s.includes('render') || s.includes('blueprint') || s.includes('flux')) return 'SETU Spatial Render Core';
-  if (s.includes('quotation')) return 'SETU Smart Quotation Engine';
-  return 'SETU Neural Master AI';
+  if (s.includes('voice') || s.includes('mascot')) return 'SETU Voice Helper';
+  if (s.includes('in-photo') || s.includes('vision')) return 'SETU Photo Analysis';
+  if (s.includes('render') || s.includes('blueprint') || s.includes('flux')) return 'SETU Design Preview';
+  if (s.includes('quotation')) return 'SETU Quotation Estimator';
+  return 'SETU Assistant';
 }
 
 app.use('/api/ai', (_req, res, next) => {
@@ -3772,8 +3820,13 @@ app.post('/api/bookings', requireAuth, async (req, res) => {
     const escrowAdvanceToken = !isRateMissing && grandTotal > 0 ? Math.min(grandTotal, Math.max(0, Math.round(validRawAdvance))) : 0;
     const balanceOnOtpRelease = Math.max(0, grandTotal - escrowAdvanceToken);
 
-    // Platform Fee: flat ₹35 for cash, 5% for online
-    const contractorPlatformFee = safePayment === 'CASH' ? 35 : Math.round(grandTotal * 0.05);
+// Platform fee: flat ₹35 for Cash jobs; Online Escrow capped at ₹35 (1%, min ₹10 when > 0) so digital escrow is never penalized
+    const contractorPlatformFee =
+      safePayment === 'CASH'
+        ? 35
+        : grandTotal > 0
+        ? Math.min(35, Math.max(10, Math.round(grandTotal * 0.01)))
+        : 0;
     const customBookingId = `b_${Date.now()}_${crypto.randomBytes(2).toString('hex')}`;
     const generatedCompletionOtp = crypto.randomInt(1000, 10000).toString();
     const createdAtIso = new Date().toISOString();

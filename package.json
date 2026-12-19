@@ -5,7 +5,6 @@
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.0.2",
-    "@types/three": "^0.187.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "expo": "~58.0.26",
@@ -35,6 +34,7 @@
     "build": "expo export -p web",
     "build:customer:web": "node scripts/run-variant.js customer expo export -p web",
     "build:partner:web": "node scripts/run-variant.js partner expo export -p web",
+    "test": "node test_audit_hardening.js",
     "eas:customer": "eas build --platform android --profile customer-production",
     "eas:partner": "eas build --platform android --profile partner-production",
     "lint": "expo lint"
@@ -42,6 +42,7 @@
   "private": true,
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "@types/three": "^0.187.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"

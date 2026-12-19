@@ -121,9 +121,61 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   const tr = (hi: string, en: string, hg: string) =>
     language === 'en' ? en : language === 'hinglish' ? hg : hi;
 
-  // Desktop/Tablet Web only: mobile screens use the fixed BottomNavBar and Account drawer without bottom footer bloat
+  // Compact legal bar on mobile; full 3-column footer on tablet/desktop
   if (!isTabletOrDesktop) {
-    return null;
+    return (
+      <View style={styles.mobileFooterWrap}>
+        <View style={styles.mobileFooterLinksRow}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('about')}>
+            <Text style={styles.mobileLinkTxt}>{tr('हमारे बारे में', 'About', 'About')}</Text>
+          </TouchableOpacity>
+          <Text style={styles.mobileDot}>•</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('terms')}>
+            <Text style={styles.mobileLinkTxt}>{tr('शर्तें', 'Terms', 'Terms')}</Text>
+          </TouchableOpacity>
+          <Text style={styles.mobileDot}>•</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('privacy')}>
+            <Text style={styles.mobileLinkTxt}>{tr('गोपनीयता', 'Privacy', 'Privacy')}</Text>
+          </TouchableOpacity>
+          <Text style={styles.mobileDot}>•</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('grievance')}>
+            <Text style={styles.mobileLinkTxt}>{tr('शिकायत', 'Grievance', 'Grievance')}</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.mobileCopyText}>
+          © {new Date().getFullYear()} SETU India • support@setu-karigar.in
+        </Text>
+        <PortalDialogBackdrop
+          visible={Boolean(activeDoc)}
+          onClose={() => setActiveDoc(null)}
+          maxWidth={520}
+        >
+          <View style={styles.policyModalCard}>
+            <View style={styles.policyHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                <SetuIcon name="file-text" size={18} color="#2563EB" />
+                <Text style={styles.policyTitle}>
+                  {activeDoc ? POLICY_DOCS[activeDoc].title[language] : ''}
+                </Text>
+              </View>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => setActiveDoc(null)}
+                style={styles.policyCloseBtn}
+                accessibilityLabel="Close dialog"
+              >
+                <SetuIcon name="x" size={18} color="#0F172A" />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ padding: 16, maxHeight: 420 }}>
+              <Text style={styles.policyBody}>
+                {activeDoc ? POLICY_DOCS[activeDoc].body[language] : ''}
+              </Text>
+            </ScrollView>
+          </View>
+        </PortalDialogBackdrop>
+      </View>
+    );
   }
 
   return (
@@ -169,18 +221,8 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           <TouchableOpacity onPress={() => setActiveDoc('refunds')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('रद्दीकरण व रिफंड', 'Cancellation & Refunds', 'Cancellation & Refunds')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setActiveDoc('grievance')} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('grievance')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('शिकायत अधिकारी', 'Grievance Contact', 'Grievance Contact')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => {
-              if (typeof window !== 'undefined') window.location.hash = '#/admin';
-            }}
-            style={styles.linkBtn}
-          >
-            <Text style={[styles.linkTxt, { color: '#94A3B8', fontSize: 11 }]}>
-              🔒 {tr('प्रतिबंधित एडमिन साइन-इन', 'Restricted Admin Sign-In', 'Restricted Admin Sign-In')}
-            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -235,6 +277,37 @@ const styles = StyleSheet.create({
   footerWrapMobile: {
     marginBottom: 88,
     paddingBottom: 22,
+  },
+  mobileFooterWrap: {
+    marginTop: 22,
+    marginBottom: 84,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(148,163,184,0.22)',
+    alignItems: 'center',
+    gap: 6,
+  },
+  mobileFooterLinksRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  mobileLinkTxt: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  mobileDot: {
+    fontSize: 11,
+    color: '#94A3B8',
+  },
+  mobileCopyText: {
+    fontSize: 11,
+    color: '#94A3B8',
+    textAlign: 'center',
   },
   footerInner: {
     gap: 20,

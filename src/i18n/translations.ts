@@ -211,7 +211,7 @@ export function pickLang(
 export const TRANSLATIONS = {
   hi: {
     appName: 'SETU',
-    tagline: 'कारीगर • सामग्री • ठेका (भोपाल)',
+    tagline: 'कारीगर • सामग्री • ठेका (भारत)',
     workWithUs: 'पार्टनर बनें',
     quickSos: 'SETU Quick',
     searchPlaceholder: 'प्लंबर, बढ़ई, पेंटर, AC सर्विस, शादी टेंट खोजें...',
@@ -287,7 +287,7 @@ export const TRANSLATIONS = {
     offlineStatus: 'व्यस्त • नए ऑर्डर बंद',
 
     welcomeTitle: 'SETU में आपका स्वागत है',
-    welcomeSub: 'कारीगर • सामग्री • ठेका (भोपाल)',
+    welcomeSub: 'कारीगर • सामग्री • ठेका (भारत)',
     welcomeDesc: '15 मिनट में सत्यापित कारीगर, उचित दरें और लाइव AI समस्या समाधान।',
     customerLogin: 'ग्राहक लॉगिन (Customer)',
     contractorLogin: 'कारीगर लॉगिन (Karigar)',
@@ -301,7 +301,7 @@ export const TRANSLATIONS = {
 
   en: {
     appName: 'SETU',
-    tagline: 'Pros • Materials • Turnkey (Bhopal)',
+    tagline: 'Pros • Materials • Turnkey (India)',
     workWithUs: 'Become a Partner',
     quickSos: 'SETU Quick',
     searchPlaceholder: 'Search plumber, carpenter, painter, electrician, tent...',
@@ -377,7 +377,7 @@ export const TRANSLATIONS = {
     offlineStatus: 'Busy • Orders paused',
 
     welcomeTitle: 'Welcome to SETU',
-    welcomeSub: 'Pros • Materials • Turnkey (Bhopal)',
+    welcomeSub: 'Pros • Materials • Turnkey (India)',
     welcomeDesc: 'Verified artisans, transparent city rates, and free AI 3D planning.',
     customerLogin: 'Customer',
     contractorLogin: 'Karigar',
@@ -391,7 +391,7 @@ export const TRANSLATIONS = {
 
   hinglish: {
     appName: 'SETU',
-    tagline: 'Karigar • Material • Theka (Bhopal)',
+    tagline: 'Karigar • Material • Theka (India)',
     workWithUs: 'Partner Banein',
     quickSos: 'SETU Quick',
     searchPlaceholder: 'Plumber, Carpenter, Painter, AC Service, Tent dhoondho...',
@@ -467,7 +467,7 @@ export const TRANSLATIONS = {
     offlineStatus: 'Busy • Naye Orders Paused',
 
     welcomeTitle: 'SETU me Aapka Swagat Hai',
-    welcomeSub: 'Karigar • Material • Theka (Bhopal)',
+    welcomeSub: 'Karigar • Material • Theka (India)',
     welcomeDesc: 'Verified karigar, standard rates aur free AI 3D planning.',
     customerLogin: 'Customer',
     contractorLogin: 'Karigar',

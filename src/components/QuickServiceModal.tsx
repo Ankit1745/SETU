@@ -233,8 +233,8 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
             <View style={styles.servicesGrid}>
               {QUICK_SERVICES.map((s) => {
                 const isSelected = selectedService.id === s.id;
-                const sTitle = pickLang(lang, s.title, transliterateDevanagariToHinglish(s.title), transliterateDevanagariToHinglish(s.title));
-                const sTime = pickLang(lang, s.estimatedTime, transliterateDevanagariToHinglish(s.estimatedTime), transliterateDevanagariToHinglish(s.estimatedTime));
+                const sTitle = pickLang(lang, s.title, s.titleEn || s.title, s.titleHg || s.titleEn || s.title);
+                const sTime = pickLang(lang, s.estimatedTime, s.estimatedTimeEn || s.estimatedTime, s.estimatedTimeEn || s.estimatedTime);
                 return (
                   <TouchableOpacity
                     key={s.id}
@@ -262,7 +262,12 @@ export const QuickServiceModal: React.FC<QuickServiceModalProps> = ({
             <View style={styles.problemsRow}>
               {selectedService.commonProblems.map((prob, idx) => {
                 const isProbSelected = selectedProblem === prob;
-                const probTxt = pickLang(lang, prob, transliterateDevanagariToHinglish(prob), transliterateDevanagariToHinglish(prob));
+                const probTxt = pickLang(
+                  lang,
+                  prob,
+                  selectedService.commonProblemsEn?.[idx] || prob,
+                  selectedService.commonProblemsHg?.[idx] || selectedService.commonProblemsEn?.[idx] || prob
+                );
                 return (
                   <TouchableOpacity
                     key={idx}

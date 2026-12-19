@@ -314,7 +314,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
     const activeId = getActiveAiProjectId();
     const found = existingList.find((p) => p.id === activeId) || existingList[0];
     if (found) return hydrateProjectVersions(found);
-    return createEmptyProject('प्रोजेक्ट 1', cityLabel || 'भोपाल');
+    return createEmptyProject('प्रोजेक्ट 1', cityLabel || 'India');
   });
 
   const [projectsList, setProjectsList] = useState<SetuAiProject[]>(() => {
@@ -1159,14 +1159,14 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
         return;
       }
 
-      // 1. Guest demo gate: allow 2 free successful questions, restore on failure/cancel
-      if (!currentUser && guestMsgCount >= 2) {
+      // 1. Guest demo gate: allow 5 free questions before asking to sign in
+      if (!currentUser && guestMsgCount >= 5) {
         const lockMsg: ChatMessage = {
           id: 'lock_' + Date.now(),
           role: 'assistant',
           text: isEn
-            ? '🔒 You have used your 2 free guest demo questions! Please login with your mobile number to get unlimited AI access, save your 3-way quotation, and connect with verified local contractors.'
-            : '🔒 नमस्ते! आप अतिथि (Guest) के रूप में 2 डेमो सवाल पूछ चुके हैं। असीमित AI इस्तेमाल, पक्का 3-टाइप कोटेशन सुरक्षित करने और पास के कारीगर से सीधा काम कराने के लिए कृपया 1 मिनट में मोबाइल नंबर से लॉगिन करें।',
+            ? 'You have used your 5 free guest questions. Sign in with your mobile number to save quotations and continue chatting.'
+            : 'आप अतिथि (Guest) के रूप में 5 मुफ़्त सवाल पूछ चुके हैं। कोटेशन सुरक्षित रखने और आगे बातचीत के लिए कृपया मोबाइल नंबर से लॉगिन करें।',
           payload: {
             intentMode: 'rate_quote',
             tradeCategory: 'all',
@@ -2914,7 +2914,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                   />
                   <TextInput
                     style={{ backgroundColor: '#0F172A', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, color: '#FFFFFF', fontSize: 13 }}
-                    placeholder={isEn ? 'City & Area (e.g. Bhopal, MP Nagar) *' : 'शहर व इलाका (जैसे भोपाल, कोलार) *'}
+                    placeholder={isEn ? 'City & Area (e.g. Bhopal, Indore, Delhi) *' : 'शहर व इलाका (जैसे भोपाल, इंदौर, दिल्ली) *'}
                     placeholderTextColor="#64748B"
                     value={aiOnboardCity}
                     onChangeText={setAiOnboardCity}

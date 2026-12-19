@@ -45,7 +45,9 @@ export const Header: React.FC<HeaderProps> = ({
   const { isDark, toggleTheme, colors } = useTheme();
   const isTightMobile = width < 440;
   const t = TRANSLATIONS[language];
-  const rawCity = currentLocation.split('•')[0].split(',')[0].trim() || currentLocation;
+  const rawCity =
+    currentLocation.split('•')[0].split(',')[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim() ||
+    currentLocation;
   const shortCity = language === 'hi' ? rawCity : transliterateDevanagariToHinglish(rawCity);
 
   return (
@@ -64,6 +66,8 @@ export const Header: React.FC<HeaderProps> = ({
         <View style={[styles.topRow, isTightMobile && { gap: 8 }]}>
           <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1, minWidth: 0 }, isTightMobile && { gap: 6, flex: 1 }]}>
             <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel="SETU Home"
               style={[styles.brandContainer, isTightMobile && { gap: 6 }]}
               activeOpacity={0.85}
               onPress={() => onTabPress?.('home')}
@@ -78,6 +82,8 @@ export const Header: React.FC<HeaderProps> = ({
 
             {!isTightMobile && (
               <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Select city, currently ${shortCity}`}
                 style={[
                   styles.locationChip,
                   {
@@ -117,6 +123,8 @@ export const Header: React.FC<HeaderProps> = ({
                 return (
                   <TouchableOpacity
                     key={navItem.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={navItem.label}
                     style={[
                       styles.desktopNavItem,
                       isActive && {
@@ -384,7 +392,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
-    maxWidth: 155,
+    maxWidth: 185,
     flexShrink: 1,
     minWidth: 0,
   },

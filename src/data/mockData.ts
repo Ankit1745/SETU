@@ -197,11 +197,16 @@ export interface MegaContract {
 export interface QuickServiceItem {
   id: string;
   title: string;
+  titleEn?: string;
+  titleHg?: string;
   category: string;
   icon: string;
   estimatedTime: string;
+  estimatedTimeEn?: string;
   startingPrice: number;
   commonProblems: string[];
+  commonProblemsEn?: string[];
+  commonProblemsHg?: string[];
 }
 
 export interface JobRequest {
@@ -514,74 +519,114 @@ export const QUICK_SERVICES: QuickServiceItem[] = [
   {
     id: 'qs1',
     title: 'नल लीकेज / पाइप ब्लॉक',
+    titleEn: 'Tap Leak / Pipe Blockage',
+    titleHg: 'Nal Leak / Pipe Block',
     category: 'plumber',
     icon: 'water-pump',
     estimatedTime: '15-20 मिनट',
+    estimatedTimeEn: '15-20 mins',
     startingPrice: 199,
     commonProblems: ['नल टपक रहा है', 'पाइप लाइन लीक', 'बेसिन जाम है', 'टैंक ओवरफ्लो'],
+    commonProblemsEn: ['Dripping tap', 'Pipe leak', 'Blocked basin', 'Tank overflow'],
+    commonProblemsHg: ['Nal tapak raha hai', 'Pipe leak hai', 'Basin jam hai', 'Tank overflow'],
   },
   {
     id: 'qs2',
     title: 'बिजली फॉल्ट / MCB ट्रिप',
+    titleEn: 'Power Fault / MCB Trip',
+    titleHg: 'Bijli Fault / MCB Trip',
     category: 'electrician',
     icon: 'flash-alert',
     estimatedTime: '15-25 मिनट',
+    estimatedTimeEn: '15-25 mins',
     startingPrice: 199,
     commonProblems: ['बिजली चली गई/शॉर्ट सर्किट', 'MCB बार-बार गिर रही है', 'स्विच जल गया', 'इन्वर्टर बीप कर रहा है'],
+    commonProblemsEn: ['Power outage / short circuit', 'MCB tripping repeatedly', 'Burnt switch / socket', 'Inverter beeping'],
+    commonProblemsHg: ['Bijli chali gayi / short circuit', 'MCB bar-bar gir rahi hai', 'Switch jal gaya', 'Inverter beep kar raha hai'],
   },
   {
     id: 'qs3',
     title: 'AC कूलिंग बंद / गैस लीकेज',
+    titleEn: 'AC Not Cooling / Gas Leak',
+    titleHg: 'AC Cooling Issue / Gas Refill',
     category: 'ac_repair',
     icon: 'snowflake-alert',
     estimatedTime: '20-30 मिनट',
+    estimatedTimeEn: '20-30 mins',
     startingPrice: 349,
     commonProblems: ['ठंडी हवा नहीं आ रही', 'AC से पानी टपक रहा है', 'गैस चार्जिंग', 'पॉवर ऑन नहीं हो रही'],
+    commonProblemsEn: ['No cooling', 'AC water dripping', 'Gas refill needed', 'Not powering on'],
+    commonProblemsHg: ['Thandi hawa nahi aa rahi', 'AC se paani tapak raha hai', 'Gas refill', 'Power on nahi ho raha'],
   },
   {
     id: 'qs4',
     title: 'दरवाजा लॉक / कारपेंटर रिपेयर',
+    titleEn: 'Door Lock / Carpenter Repair',
+    titleHg: 'Door Lock / Carpenter Repair',
     category: 'carpenter',
     icon: 'door-closed-lock',
     estimatedTime: '15-25 मिनट',
+    estimatedTimeEn: '15-25 mins',
     startingPrice: 249,
     commonProblems: ['ताला / कुंडी जाम है', 'दरवाजा / कब्जा ढीला है', 'अलमारी हैंडल टूट गया'],
+    commonProblemsEn: ['Jammed lock / latch', 'Loose door / hinge', 'Broken cupboard handle'],
+    commonProblemsHg: ['Lock / kundi jam hai', 'Darwaza / hinge dheela hai', 'Almari handle toot gaya'],
   },
   {
     id: 'qs5',
     title: 'पेंटिंग / पुट्टी टच-अप',
+    titleEn: 'Painting / Putty Touch-Up',
+    titleHg: 'Painting / Putty Touch-Up',
     category: 'painter',
     icon: 'format-paint',
     estimatedTime: '30 मिनट विज़िट',
+    estimatedTimeEn: '30 min visit',
     startingPrice: 199,
     commonProblems: ['दीवार पेंट व पुट्टी जांच', 'कमरे का कोटेशन नाप', 'पॉलिश टच-अप'],
+    commonProblemsEn: ['Wall paint & putty check', 'Room quote measurement', 'Wood polish touch-up'],
+    commonProblemsHg: ['Deewar paint & putty check', 'Room quote naap', 'Polish touch-up'],
   },
   {
     id: 'qs6',
     title: 'राजमिस्त्री / टाइल रिपेयर',
+    titleEn: 'Mason / Tile Repair',
+    titleHg: 'Mistri / Tile Repair',
     category: 'mason',
     icon: 'wall',
     estimatedTime: '30 मिनट विज़िट',
+    estimatedTimeEn: '30 min visit',
     startingPrice: 199,
     commonProblems: ['टाइल उखड़ गई है', 'प्लास्टर झड़ रहा है', 'दीवार क्रैक / मरम्मत'],
+    commonProblemsEn: ['Loose / broken tile', 'Peeling plaster', 'Wall crack repair'],
+    commonProblemsHg: ['Tile ukhad gayi hai', 'Plaster jhad raha hai', 'Deewar crack repair'],
   },
   {
     id: 'qs7',
     title: 'सीलन / छत वॉटरप्रूफिंग',
+    titleEn: 'Dampness / Roof Waterproofing',
+    titleHg: 'Seelan / Roof Waterproofing',
     category: 'waterproofing',
     icon: 'water-check',
     estimatedTime: '30 मिनट विज़िट',
+    estimatedTimeEn: '30 min visit',
     startingPrice: 199,
     commonProblems: ['बाथरूम या छत से सीलन', 'पानी टंकी लीकेज', 'डॉ. फिक्सिट कोटिंग जांच'],
+    commonProblemsEn: ['Bathroom / roof seepage', 'Water tank leakage', 'Waterproof coating check'],
+    commonProblemsHg: ['Bathroom / chhat se seelan', 'Water tank leak', 'Coating inspection'],
   },
   {
     id: 'qs8',
     title: 'वेल्डिंग / गेट व ग्रिल रिपेयर',
+    titleEn: 'Welding / Gate & Grill Repair',
+    titleHg: 'Welding / Gate & Grill Repair',
     category: 'welder',
     icon: 'tools',
     estimatedTime: '25-30 मिनट',
+    estimatedTimeEn: '25-30 mins',
     startingPrice: 249,
     commonProblems: ['लोहे का गेट टूट गया', 'खिड़की ग्रिल वेल्डिंग', 'शटर रिपेयर'],
+    commonProblemsEn: ['Broken iron gate', 'Window grill welding', 'Shutter repair'],
+    commonProblemsHg: ['Iron gate toot gaya', 'Window grill welding', 'Shutter repair'],
   },
 ];
 

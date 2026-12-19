@@ -293,8 +293,13 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const thekaMilestone1 = Math.round(grandTotal * 0.30);
   const thekaMilestone2 = Math.round(grandTotal * 0.40);
   const thekaMilestone3 = Math.max(0, grandTotal - thekaMilestone1 - thekaMilestone2);
-  // Unified Platform Fee: flat ₹35 for Cash, 5% for Online (Contractor pays)
-  const platformFee = paymentMethod === 'CASH' ? 35 : Math.round(grandTotal * 0.05);
+  // Unified Platform Fee: flat ₹35 for Cash; Online Escrow 1% capped at ₹35 (min ₹10 when > 0) so online payments are never penalized
+  const platformFee =
+    paymentMethod === 'CASH'
+      ? 35
+      : grandTotal > 0
+      ? Math.min(35, Math.max(10, Math.round(grandTotal * 0.01)))
+      : 0;
   const setuEscrowUpiId = process.env.EXPO_PUBLIC_SETU_UPI_ID || 'setu.escrow@okaxis';
 
   const handleAddMedia = async (type: 'photo' | 'video') => {

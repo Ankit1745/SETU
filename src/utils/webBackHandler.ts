@@ -212,20 +212,32 @@ export function processBackButton(fromPopState = false): boolean {
     }
   }
 
-  // At root Home screen: guard against accidental 1-tap exit!
+  // At root Home screen: show double-back exit guard ONLY inside native app or installed standalone PWA
+  const isStandaloneWeb =
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        (window.navigator as any)?.standalone
+    );
+
+  if (Platform.OS === 'web' && !isStandaloneWeb) {
+    return false;
+  }
+
   const now = Date.now();
   if (!fromPopState && now - _lastBackTime < 2200) {
     return false;
   }
   if (fromPopState && now - _lastBackTime < 2200) {
-    // Allow genuine double-back exit on web
+    // Allow genuine double-back exit
     return false;
   }
 
   _lastBackTime = now;
   showAppToast(
-    'सेतु (SETU)',
-    'ऐप से बाहर जाने के लिए 2 सेकंड में दोबारा बैक दबाएँ।',
+    'SETU',
+    'Press back again within 2 seconds to exit.',
     'info'
   );
 
