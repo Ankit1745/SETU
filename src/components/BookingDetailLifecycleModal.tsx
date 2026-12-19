@@ -11,7 +11,7 @@ import {
   Pressable,
   Platform,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiService } from '../services/api';
 import { JobRequest } from '../data/mockData';
 import { Language } from '../i18n/translations';

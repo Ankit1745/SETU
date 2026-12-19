@@ -6,12 +6,15 @@ const dWord = (pat: string) => new RegExp(`${D_BOUNDARY_L}(?:${pat})${D_BOUNDARY
 
 const HINGLISH_PHRASE_MAP: [RegExp, string][] = [
   // Multi-word / domain phrases FIRST (longest-first to avoid partial mangling)
+  [/क्विक रिपेयर में न्यूनतम विज़िट\/इंस्पेक्शन चार्ज|क्विक रिपेयर में न्यूनतम विजिट\/इंस्पेक्शन चार्ज/g, 'Quick Repair minimum visit/inspection charge'],
+  [/पार्ट्स या काम अनुसार तय फिक्स दर लागू होती है|पार्ट्स या काम अनुसार तय फिक्स दर लागू होते हैं/g, '+ parts or fixed rate by scope applies'],
+  [/फिक्स दर लागू होती है|दर लागू होती है|दर लागू होते हैं/g, 'fixed rate applies'],
   [/नल लीकेज \/ पाइप ब्लॉक|नल लीकेज/g, 'Tap Leakage / Pipe Block'],
   [/दरवाज़ा लॉक \/ कारपेंटर रिपेयर|दरवाज़ा लॉक/g, 'Door Lock / Carpenter Repair'],
   [/टैंक ओवरफ़्लो|ओवरफ़्लो/g, 'Tank Overflow'],
   [/इनवर्टर कनेक्शन/g, 'Inverter Connection'],
-  [/संपूर्ण निर्माण/g, 'Sampoorna Nirman'],
-  [/निर्माण और इंटीरियर|निर्माण व इंटीरियर/g, 'Nirman & Interior'],
+  [/संपूर्ण निर्माण/g, 'Complete Construction'],
+  [/निर्माण और इंटीरियर|निर्माण व इंटीरियर/g, 'Construction & Interior'],
   [/मैनेजमेंट फीस/g, 'Management Fees'],
   [/शॉर्ट रील|शॉर्ट वीडियो रील/g, 'Short Reel'],
   [/उपलब्ध सामान/g, 'Available Items'],
@@ -20,9 +23,19 @@ const HINGLISH_PHRASE_MAP: [RegExp, string][] = [
   [/बिना माल/g, 'Only Labour'],
   [/कच्चा माल/g, 'Raw Material'],
   [/भाव पूछें/g, 'Ask Quote'],
-  [/प्रति वर्ग फुट/g, 'per Sq.Ft'],
-  [/प्रति बोरी/g, 'per Bag'],
-  [/प्रति नग/g, 'per Piece'],
+  [/प्रति वर्ग फुट|वर्ग फुट/g, 'sq.ft'],
+  [/प्रति रनिंग फुट|रनिंग फुट/g, 'rft'],
+  [/प्रति बोरी|बोरी/g, 'bag'],
+  [/प्रति नग|नग/g, 'pc'],
+  [/प्रति लीटर|लीटर/g, 'litre'],
+  [/प्रति क्विंटल|क्विंटल/g, 'quintal'],
+  [/प्रति टन|टन/g, 'ton'],
+  [/प्रति दिन|प्रति शिफ्ट/g, 'per day'],
+  [/न्यूनतम|न्यूनत्तम/g, 'Minimum'],
+  [/इंस्पेक्शन/g, 'Inspection'],
+  [/अनुमानित/g, 'Est.'],
+  [/मानक रेंज|मानक दर/g, 'Standard Rate'],
+  [/पक्का बिल/g, 'GST Bill'],
   [/इलाका चुनें|शहर चुनें|शहर दर्ज/g, 'Select Locality'],
   [/विज़िट|विजिट/g, 'Visit'],
   [/ज़ोन-1|ज़ोन 1|जोन-1/g, 'Zone-1'],
@@ -32,7 +45,7 @@ const HINGLISH_PHRASE_MAP: [RegExp, string][] = [
   [/हायरर/g, 'Hirer'],
   [/क्लाइंट/g, 'Client'],
   [/मैनेजमेंट/g, 'Management'],
-  [/फीस/g, 'Fees'],
+  [/फीस|चार्ज/g, 'Charge'],
   [/ओवरफ्लो/g, 'Overflow'],
   [/लीकेज/g, 'Leakage'],
   [/कनेक्शन/g, 'Connection'],
@@ -40,7 +53,10 @@ const HINGLISH_PHRASE_MAP: [RegExp, string][] = [
   [/कारपेंटर|कार्पेंटर/g, 'Carpenter'],
   [/इंटीरियर/g, 'Interior'],
   [/रिपेयर/g, 'Repair'],
-  [/दरवाज़ा|दरवाजा/g, 'Darwaza'],
+  [/क्विक/g, 'Quick'],
+  [/पार्ट्स/g, 'parts'],
+  [/फिक्स/g, 'fixed'],
+  [/दरवाज़ा|दरवाजा/g, 'Door'],
   [/पाइप ब्लॉक/g, 'Pipe Block'],
   [/ब्लॉक/g, 'Block'],
   [/टैंक/g, 'Tank'],
@@ -50,21 +66,47 @@ const HINGLISH_PHRASE_MAP: [RegExp, string][] = [
   [/मटेरियल/g, 'Material'],
   [/केवल/g, 'Only'],
   [/सहित/g, 'With'],
-  [/सामान्य/g, 'Standard'],
+  [/सामान्य|मानक/g, 'Standard'],
   [/प्रोफ़ाइल|प्रोफाइल/g, 'Profile'],
   [/बजट/g, 'Budget'],
-  [/रुपये|रुपए/g, 'Rupees'],
-  [/घंटे/g, 'Hours'],
+  [/रुपये|रुपए/g, 'INR'],
+  [/घंटे|घंटा/g, 'hr'],
+  [/मिनट/g, 'min'],
+  [/किमी|किलोमीटर/g, 'km'],
   [/दूरी/g, 'Distance'],
   [/फोटो/g, 'Photo'],
   [/वीडियो/g, 'Video'],
   [/दुकान/g, 'Shop'],
   [/भोपाल/g, 'Bhopal'],
   [/इंदौर/g, 'Indore'],
+  [/ग्वालियर/g, 'Gwalior'],
+  [/जबलपुर/g, 'Jabalpur'],
+  [/उज्जैन/g, 'Ujjain'],
   [/जयपुर/g, 'Jaipur'],
+  [/जोधपुर/g, 'Jodhpur'],
+  [/उदयपुर/g, 'Udaipur'],
+  [/कोटा/g, 'Kota'],
   [/लखनऊ/g, 'Lucknow'],
+  [/कानपुर/g, 'Kanpur'],
+  [/आगरा/g, 'Agra'],
+  [/वाराणसी/g, 'Varanasi'],
   [/दिल्ली/g, 'Delhi'],
+  [/नोएडा/g, 'Noida'],
+  [/गुरुग्राम|गुड़गांव/g, 'Gurugram'],
   [/मुंबई/g, 'Mumbai'],
+  [/पुणे/g, 'Pune'],
+  [/नागपुर/g, 'Nagpur'],
+  [/सूरत/g, 'Surat'],
+  [/अहमदाबाद/g, 'Ahmedabad'],
+  [/चंडीगढ़/g, 'Chandigarh'],
+  [/कोलकाता/g, 'Kolkata'],
+  [/चेन्नई/g, 'Chennai'],
+  [/हैदराबाद/g, 'Hyderabad'],
+  [/बेंगलुरु|बैंगलोर/g, 'Bengaluru'],
+  [/पटना/g, 'Patna'],
+  [/रांची/g, 'Ranchi'],
+  [/रायपुर/g, 'Raipur'],
+  [/देहरादून/g, 'Dehradun'],
   [/एमपी नगर/g, 'MP Nagar'],
   [/कोलार रोड/g, 'Kolar Road'],
   [/अरेरा कॉलोनी/g, 'Arera Colony'],
@@ -72,125 +114,80 @@ const HINGLISH_PHRASE_MAP: [RegExp, string][] = [
   [/होशंगाबाद रोड/g, 'Hoshangabad Road'],
   [/शाहपुरा/g, 'Shahpura'],
   [/सीमेंट/g, 'Cement'],
-  [/गिट्टी/g, 'Gitti'],
-  [/चिनाई/g, 'Chinai'],
-  [/सरिया/g, 'Sariya'],
+  [/गिट्टी/g, 'Aggregate'],
+  [/चिनाई/g, 'Masonry'],
+  [/सरिया/g, 'TMT Steel'],
   [/बढ़ई|बढई/g, 'Carpenter'],
-  [/राजमिस्त्री/g, 'Rajmistri'],
-  [/मिस्त्री/g, 'Mistri'],
+  [/राजमिस्त्री/g, 'Mason'],
+  [/मिस्त्री/g, 'Mason'],
   [/प्लंबर|प्लम्बर/g, 'Plumber'],
   [/इलेक्ट्रीशियन/g, 'Electrician'],
-  [/बिजली/g, 'Bijli'],
+  [/बिजली/g, 'Electrical'],
   [/पेंटर/g, 'Painter'],
-  [/टाइल|टाइल्स/g, 'Tile'],
+  [/टाइल|टाइल्स/g, 'Tiles'],
   [/मार्बल/g, 'Marble'],
-  [/कारीगर/g, 'Karigar'],
-  [/ठेकेदार/g, 'Thekedar'],
+  [/कारीगर/g, 'Pro'],
+  [/ठेकेदार/g, 'Contractor'],
   [/सप्लायर/g, 'Supplier'],
   [/सामग्री/g, 'Material'],
-  [/दिहाड़ी/g, 'Daily Rate'],
+  [/दिहाड़ी/g, 'Daily Wage'],
+  [/शिफ्ट/g, 'shift'],
   [/ठेका/g, 'Contract'],
   [/सत्यापित/g, 'Verified'],
   [/उपलब्ध/g, 'Available'],
   [/आइटम|आइटम्स/g, 'Items'],
-  // Word-bounded short Devanagari words ONLY (never match letters inside another word!)
-  [dWord('कम'), 'Kam'],
-  [dWord('काम'), 'Kaam'],
-  [dWord('दिन'), 'Din'],
-  [dWord('रेट'), 'Rate'],
-  [dWord('रेत'), 'Ret'],
+  [/ऑफर/g, 'Offer'],
+  [/डिस्काउंट|छूट/g, 'Discount'],
+  [/थोक/g, 'Bulk'],
+  [/वारंटी/g, 'Warranty'],
+  [/सहायक|हेल्पर/g, 'Helper'],
+  [/तुरंत/g, 'Instant'],
+  [/पिनकोड/g, 'Pincode'],
+  [/अनुसार/g, 'per'],
+  // Word-bounded short Devanagari words ONLY
+  [dWord('कम'), 'min'],
+  [dWord('काम'), 'work'],
+  [dWord('दिन'), 'day'],
+  [dWord('रेट|दर'), 'Rate'],
+  [dWord('रेत'), 'Sand'],
   [dWord('ईंट'), 'Brick'],
   [dWord('दूर'), 'away'],
   [dWord('प्रति'), 'per'],
+  [dWord('तय'), 'fixed'],
+  [dWord('या'), 'or'],
   [dWord('और|एवं|व'), '&'],
-  [dWord('का'), 'ka'],
-  [dWord('की'), 'ki'],
-  [dWord('के'), 'ke'],
-  [dWord('में'), 'me'],
-  [dWord('से'), 'se'],
-  [dWord('तक'), 'tak'],
+  [dWord('का|की|के'), ''],
+  [dWord('में'), 'in'],
+  [dWord('से'), 'from'],
+  [dWord('तक'), 'to'],
+  [dWord('पर'), 'on'],
 ];
-
-const DEVANAGARI_CONSONANTS: Record<string, string> = {
-  क: 'k', ख: 'kh', ग: 'g', घ: 'gh', ङ: 'n',
-  च: 'ch', छ: 'chh', ज: 'j', झ: 'jh', ञ: 'n',
-  ट: 't', ठ: 'th', ड: 'd', ढ: 'dh', ण: 'n',
-  त: 't', थ: 'th', द: 'd', ध: 'dh', न: 'n',
-  प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm',
-  य: 'y', र: 'r', ल: 'l', व: 'v', श: 'sh', ष: 'sh', स: 's', ह: 'h',
-  क़: 'q', ख़: 'kh', ग़: 'g', ज़: 'z', ड़: 'd', ढ़: 'dh', फ़: 'f',
-};
-
-const DEVANAGARI_VOWELS_INDEP: Record<string, string> = {
-  अ: 'a', आ: 'aa', इ: 'i', ई: 'ee', उ: 'u', ऊ: 'oo', ऋ: 'ri', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au',
-};
-
-const DEVANAGARI_MATRAS: Record<string, string> = {
-  'ा': 'a', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri',
-  'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e',
-};
-
-const NUQTA_COMBO: Record<string, string> = {
-  ज: 'z', फ: 'f', क: 'q', ख: 'kh', ग: 'gh', ड: 'd', ढ: 'dh',
-};
 
 export function hasDevanagari(text = ''): boolean {
   return /[\u0900-\u097F]/.test(String(text));
 }
 
-export function transliterateDevanagariToHinglish(input = ''): string {
-  let out = String(input || '');
+/**
+ * Curated phrase-only readable display converter (ZERO naive character-by-character mangling).
+ * Never emits broken phonetic gibberish like "nyoonatm inspekshan phiks charj".
+ */
+export function toCleanDisplayText(input = '', fallback = ''): string {
+  let out = String(input || '').trim();
+  if (!out) return fallback;
   if (!hasDevanagari(out)) return out;
   for (const [rx, rep] of HINGLISH_PHRASE_MAP) {
     out = out.replace(rx, rep);
   }
-  if (!hasDevanagari(out)) return out.replace(/\s+/g, ' ').trim();
-  let res = '';
-  for (let i = 0; i < out.length; i++) {
-    const ch = out[i];
-    const next = out[i + 1] || '';
-    if (DEVANAGARI_VOWELS_INDEP[ch]) {
-      res += DEVANAGARI_VOWELS_INDEP[ch];
-      continue;
-    }
-    if (DEVANAGARI_CONSONANTS[ch]) {
-      let base = DEVANAGARI_CONSONANTS[ch];
-      let lookIdx = i + 1;
-      if (out[lookIdx] === '़') {
-        base = NUQTA_COMBO[ch] || base;
-        lookIdx += 1;
-      }
-      const after = out[lookIdx] || '';
-      const after2 = out[lookIdx + 1] || '';
-      if (after === '्') {
-        res += base;
-        i = lookIdx;
-      } else if (DEVANAGARI_MATRAS[after]) {
-        res += base + DEVANAGARI_MATRAS[after];
-        i = lookIdx;
-      } else {
-        // Append inherent 'a' if followed by another Devanagari char (and not end-of-word schwa unless single-letter conj)
-        const hasNextDevanagari = /[\u0900-\u097F]/.test(after) && after !== '।' && !(after === 'ं' || after === 'ँ');
-        res += hasNextDevanagari ? `${base}a` : base;
-        i = lookIdx - 1;
-      }
-      void next;
-      void after2;
-      continue;
-    }
-    if (ch === 'ं' || ch === 'ँ') {
-      res += 'n';
-    } else if (ch === 'ः') {
-      res += 'h';
-    } else if (ch === '।') {
-      res += '.';
-    } else if (/[\u0900-\u097F]/.test(ch)) {
-      res += '';
-    } else {
-      res += ch;
-    }
+  out = out.replace(/\s{2,}/g, ' ').replace(/\s+([,.;:)])/g, '$1').trim();
+  if (!hasDevanagari(out)) return out;
+  if (fallback) return fallback;
+  // Preserve numeric/price/unit tokens cleanly without emitting broken phonetic transliteration
+  const rateMatch = String(input).match(/₹[\d,]+(?:\s*[–-]\s*₹?[\d,]+)?(?:\s*\/\s*[a-zA-Z0-9.%]+)?/g);
+  if (rateMatch && rateMatch.length > 0) {
+    return rateMatch.join(' – ');
   }
-  return res.replace(/\s+/g, ' ').trim();
+  const stripped = out.replace(/[\u0900-\u097F]+/g, ' ').replace(/\s{2,}/g, ' ').replace(/^[,•\-/\s]+|[,•\-/\s]+$/g, '').trim();
+  return stripped || '';
 }
 
 export function pickLang(
@@ -201,11 +198,11 @@ export function pickLang(
 ): string {
   if (language === 'hi') return hi;
   if (language === 'en') {
-    return hasDevanagari(en) ? transliterateDevanagariToHinglish(en) : en;
+    return hasDevanagari(en) ? toCleanDisplayText(en, en.replace(/[\u0900-\u097F]+/g, '').trim()) : en;
   }
   if (hinglish && !hasDevanagari(hinglish)) return hinglish;
-  if (hinglish) return transliterateDevanagariToHinglish(hinglish);
-  return hasDevanagari(en) ? transliterateDevanagariToHinglish(en) : en;
+  if (hinglish) return toCleanDisplayText(hinglish, hasDevanagari(en) ? toCleanDisplayText(en, '') : en);
+  return hasDevanagari(en) ? toCleanDisplayText(en, '') : en;
 }
 
 export const TRANSLATIONS = {
@@ -238,7 +235,7 @@ export const TRANSLATIONS = {
     aiHeroLive: 'LIVE AI उस्ताद वीडियो कॉल',
     aiHeroFree: '100% फ्री परामर्श',
     aiHeroTitle: 'कैमरे पर समस्या दिखाएं, AI उस्ताद लाइव रेट व सामान बताएगा!',
-    aiHeroSub: 'नल टपकना, सीलन, या AI 3D स्टूडियो • तुरंत समाधान व भोपाल मानक रेट',
+    aiHeroSub: 'नल टपकना, सीलन, या AI 3D स्टूडियो • तुरंत समाधान व मानक शहर रेट',
     aiScanBtn: '3D वीडियो स्टूडियो खोलें',
     ai3dStudioBtn: 'AI 3D वीडियो स्टूडियो',
     aiDoctorTitle: 'AI उस्ताद',
@@ -380,7 +377,7 @@ export const TRANSLATIONS = {
     welcomeSub: 'Pros • Materials • Turnkey (India)',
     welcomeDesc: 'Verified artisans, transparent city rates, and free AI 3D planning.',
     customerLogin: 'Customer',
-    contractorLogin: 'Karigar',
+    contractorLogin: 'Skilled Pro',
     vendorLogin: 'Store',
     adminLogin: 'Admin Login',
     enterMobile: 'Enter your 10-digit mobile number',
@@ -470,7 +467,7 @@ export const TRANSLATIONS = {
     welcomeSub: 'Karigar • Material • Theka (India)',
     welcomeDesc: 'Verified karigar, standard rates aur free AI 3D planning.',
     customerLogin: 'Customer',
-    contractorLogin: 'Karigar',
+    contractorLogin: 'Skilled Pro',
     vendorLogin: 'Store',
     adminLogin: 'Admin Login',
     enterMobile: 'Apna 10-digit mobile number enter karein',

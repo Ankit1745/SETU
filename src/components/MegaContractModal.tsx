@@ -7,7 +7,8 @@ import {
   TouchableOpacity,
   ScrollView,
 } from 'react-native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { MegaContract } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';

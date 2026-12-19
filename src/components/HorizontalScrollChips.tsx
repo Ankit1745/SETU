@@ -7,7 +7,7 @@ import {
   Platform,
   ViewStyle,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme, webSnapScrollProps } from '../theme/ThemeContext';
 import { useResponsive } from '../hooks/useResponsive';
 

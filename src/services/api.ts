@@ -368,7 +368,7 @@ export const ApiService = {
       const data = await ApiService.requestJson(`/contractors${qs ? `?${qs}` : ''}`);
       return data && data.success && Array.isArray(data.data) ? data.data : null;
     } catch (err) {
-      console.log('[API] getContractors error:', err);
+      if (__DEV__) console.warn('[API] getContractors error:', err);
       return null;
     }
   },
@@ -616,7 +616,7 @@ export const ApiService = {
           return { success: false, error: data.error };
         }
       } catch (err: any) {
-        console.log(`[API] ${targetBase}/ai/diagnose-vision unreachable:`, err?.message);
+        if (__DEV__) console.warn(`[API] ${targetBase}/ai/diagnose-vision unreachable:`, err?.message);
       }
     }
 
@@ -724,7 +724,7 @@ export const ApiService = {
         if (signal?.aborted) {
           return { success: false, aborted: true, error: 'अनुरोध रद्द कर दिया गया।' };
         }
-        console.log(`[API] ${targetBase}/ai/setu-chat unreachable:`, err?.message);
+        if (__DEV__) console.warn(`[API] ${targetBase}/ai/setu-chat unreachable:`, err?.message);
       }
     }
 
@@ -1282,7 +1282,7 @@ export const ApiService = {
       if (directRes.success) return directRes;
       frQuota = Boolean((directRes as any).quotaExceeded);
     } catch (directErr: any) {
-      console.log('[API] Direct FireRed call failed:', directErr?.message);
+      if (__DEV__) console.warn('[API] Direct FireRed call failed:', directErr?.message);
     }
 
     const isQuotaErr = Boolean((kontextFirst as any).quotaExceeded || srvQuota || frQuota);
@@ -2189,11 +2189,17 @@ export const ApiService = {
     }, 40000);
   },
 
-  synthesizeTtsAudio: async (text: string, language = 'hi', voiceGender: 'male' | 'female' = 'male') => {
+  synthesizeTtsAudio: async (
+    text: string,
+    language = 'hi',
+    voiceGender: 'male' | 'female' = 'male',
+    signal?: AbortSignal
+  ) => {
     return ApiService.requestJson('/ai/tts', {
       method: 'POST',
       headers: ApiService.getHeaders(),
       body: JSON.stringify({ text, language, voiceGender }),
+      signal,
     }, 12000);
   },
 

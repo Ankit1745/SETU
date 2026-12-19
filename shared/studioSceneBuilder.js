@@ -698,21 +698,21 @@ function applyUserPromptDirectives(items, rawPrompt, widthFt, lengthFt, maxStep 
   if (!q || !Array.isArray(items)) return items || [];
 
   const colorMap = [
-    { rx: /\b(navy|dark blue|royal blue|neela|nila)\b|नीला|नेवी/, hex: '#1E3A8A' },
-    { rx: /\b(blue|sky blue)\b/, hex: '#2563EB' },
-    { rx: /\b(sage|olive|mint)\b/, hex: '#486A60' },
-    { rx: /\b(green|emerald|hara)\b|हरा/, hex: '#15803D' },
-    { rx: /\b(red|maroon|crimson|laal|lal)\b|लाल/, hex: '#991B1B' },
-    { rx: /\b(yellow|mustard|gold|peela|pila)\b|पीला/, hex: '#D97706' },
-    { rx: /\b(orange|terracotta|saffron|narangi)\b|नारंगी/, hex: '#C2410C' },
-    { rx: /\b(teal|aqua|turquoise|firozi)\b/, hex: '#0F766E' },
-    { rx: /\b(pink|blush|rose|gulabi)\b|गुलाबी/, hex: '#BE185D' },
-    { rx: /\b(purple|violet|lavender|baingani)\b/, hex: '#6D28D9' },
-    { rx: /\b(black|charcoal|dark grey|dark gray|kala|kaala)\b|काला/, hex: '#1E293B' },
-    { rx: /\b(grey|gray|slate|ash)\b|ग्रे/, hex: '#64748B' },
-    { rx: /\b(brown|walnut|wood|teak|oak|bhura|chocolate)\b|भूरा|लकड़ी/, hex: '#92400E' },
-    { rx: /\b(beige|cream|oat|ivory|taupe)\b|क्रीम/, hex: '#D6CCB8' },
-    { rx: /\b(white|safed)\b|सफेद/, hex: '#F1F5F9' },
+    { rx: /\b(navy|dark blue|royal blue|neela|nila)\b|नीला|नेवी/, hex: '#1E3A8A', name: 'Navy Blue' },
+    { rx: /\b(blue|sky blue)\b/, hex: '#2563EB', name: 'Blue' },
+    { rx: /\b(sage|olive|mint)\b/, hex: '#486A60', name: 'Sage' },
+    { rx: /\b(green|emerald|hara)\b|हरा/, hex: '#15803D', name: 'Emerald Green' },
+    { rx: /\b(red|maroon|crimson|laal|lal)\b|लाल/, hex: '#991B1B', name: 'Crimson Red' },
+    { rx: /\b(yellow|mustard|gold|peela|pila)\b|पीला/, hex: '#D97706', name: 'Mustard Gold' },
+    { rx: /\b(orange|terracotta|saffron|narangi)\b|नारंगी/, hex: '#C2410C', name: 'Terracotta' },
+    { rx: /\b(teal|aqua|turquoise|firozi)\b/, hex: '#0F766E', name: 'Teal' },
+    { rx: /\b(pink|blush|rose|gulabi)\b|गुलाबी/, hex: '#BE185D', name: 'Rose Pink' },
+    { rx: /\b(purple|violet|lavender|baingani)\b/, hex: '#6D28D9', name: 'Purple' },
+    { rx: /\b(black|charcoal|dark grey|dark gray|kala|kaala)\b|काला/, hex: '#1E293B', name: 'Charcoal' },
+    { rx: /\b(grey|gray|slate|ash)\b|ग्रे/, hex: '#64748B', name: 'Slate Grey' },
+    { rx: /\b(brown|walnut|wood|teak|oak|bhura|chocolate)\b|भूरा|लकड़ी/, hex: '#92400E', name: 'Walnut Brown' },
+    { rx: /\b(beige|cream|oat|ivory|taupe)\b|क्रीम/, hex: '#D6CCB8', name: 'Warm Beige' },
+    { rx: /\b(white|safed)\b|सफेद/, hex: '#F1F5F9', name: 'Crisp White' },
   ];
 
   const extractColorFor = (targetRegex) => {
@@ -720,11 +720,21 @@ function applyUserPromptDirectives(items, rawPrompt, widthFt, lengthFt, maxStep 
     for (const cl of clauses) {
       if (targetRegex.test(cl)) {
         for (const cm of colorMap) {
-          if (cm.rx.test(cl)) return cm.hex;
+          if (cm.rx.test(cl)) return { hex: cm.hex, name: cm.name };
         }
       }
     }
     return null;
+  };
+
+  const applyColorLabel = (label, colorName) => {
+    const raw = String(label || '').trim();
+    if (!colorName || !raw) return raw;
+    const stripped = raw.replace(
+      /^(?:Navy Blue|Sky Blue|Blue|Sage|Olive|Mint|Emerald Green|Green|Crimson Red|Maroon|Red|Mustard Gold|Yellow|Terracotta|Orange|Teal|Rose Pink|Pink|Purple|Charcoal|Slate Grey|Black|Grey|Gray|Walnut Brown|Walnut|Brown|Warm Beige|Beige|Cream|Crisp White|White|Carved Teak|Fluted Oak|Low Oak|Teak|Oak|Requested)\s+/i,
+      ''
+    );
+    return `${colorName} ${stripped || raw}`;
   };
 
   const isRemoved = (rx) => {
@@ -787,12 +797,12 @@ function applyUserPromptDirectives(items, rawPrompt, widthFt, lengthFt, maxStep 
   const bedCol = extractColorFor(/\bbed|पलंग|बेड/);
 
   next = next.map((it) => {
-    if (sofaCol && it.type === 'sofa') return { ...it, colorHex: sofaCol };
-    if (wallCol && !it.locked && (it.type === 'wall_back' || it.type === 'wall_left' || it.type === 'wall_right')) return { ...it, colorHex: wallCol };
-    if (rugCol && it.type === 'rug') return { ...it, colorHex: rugCol };
-    if (curtainCol && it.type === 'curtain') return { ...it, colorHex: curtainCol };
-    if (cabCol && ['cabinet_base', 'cabinet_upper', 'wardrobe'].includes(it.type)) return { ...it, colorHex: cabCol };
-    if (bedCol && it.type === 'bed') return { ...it, colorHex: bedCol };
+    if (sofaCol && it.type === 'sofa') return { ...it, colorHex: sofaCol.hex, label: applyColorLabel(it.label, sofaCol.name) };
+    if (wallCol && !it.locked && (it.type === 'wall_back' || it.type === 'wall_left' || it.type === 'wall_right')) return { ...it, colorHex: wallCol.hex, label: applyColorLabel(it.label, wallCol.name) };
+    if (rugCol && it.type === 'rug') return { ...it, colorHex: rugCol.hex, label: applyColorLabel(it.label, rugCol.name) };
+    if (curtainCol && it.type === 'curtain') return { ...it, colorHex: curtainCol.hex, label: applyColorLabel(it.label, curtainCol.name) };
+    if (cabCol && ['cabinet_base', 'cabinet_upper', 'wardrobe'].includes(it.type)) return { ...it, colorHex: cabCol.hex, label: applyColorLabel(it.label, cabCol.name) };
+    if (bedCol && it.type === 'bed') return { ...it, colorHex: bedCol.hex, label: applyColorLabel(it.label, bedCol.name) };
     return it;
   });
 

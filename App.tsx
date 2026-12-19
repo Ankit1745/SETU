@@ -12,7 +12,7 @@ import { showAppAlert, showAppToast } from './src/utils/appAlert';
 import { AppAlertHost } from './src/components/AppAlertHost';
 import { NotificationCenterModal, SetuNotificationItem } from './src/components/NotificationCenterModal';
 import { MyBookingsModal } from './src/components/MyBookingsModal';
-import { MaterialIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { Header } from './src/components/Header';
 import { CustomerHome } from './src/screens/CustomerHome';
 const ContractorDashboard = React.lazy(() =>

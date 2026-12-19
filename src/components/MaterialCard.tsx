@@ -1,8 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { MaterialItem } from '../data/mockData';
-import { Language, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, toCleanDisplayText } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
 import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
 
@@ -39,7 +40,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
       : 0;
 
   return (
-    <TouchableOpacity
+    <TouchableOpacity accessibilityRole="button"
       {...web3DCardProps()}
       activeOpacity={onPressCard ? 0.88 : 1}
       disabled={!onPressCard}
@@ -88,7 +89,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
               </View>
             ) : null}
             {onToggleFavourite && (
-              <TouchableOpacity onPress={() => onToggleFavourite(item)} accessibilityLabel="Favourite item">
+              <TouchableOpacity accessibilityRole="button" onPress={() => onToggleFavourite(item)} accessibilityLabel="Favourite item">
                 <Ionicons name={isFavourite ? 'heart' : 'heart-outline'} size={16} color={isFavourite ? '#F43F5E' : '#94A3B8'} />
               </TouchableOpacity>
             )}
@@ -112,7 +113,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
             </>
           )}
           <Text style={[styles.unitText, { color: colors.textMuted }]}>
-            {language === 'hi' ? item.unit : transliterateDevanagariToHinglish(item.unit || '')}
+            {language === 'hi' ? item.unit : toCleanDisplayText(item.unit || '')}
           </Text>
         </View>
 
@@ -120,7 +121,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
           <View style={styles.bulkOfferPill}>
             <MaterialCommunityIcons name="tag-outline" size={12} color="#C2410C" />
             <Text style={styles.bulkOfferText} numberOfLines={1}>
-              {language === 'hi' ? item.bulkOffer : transliterateDevanagariToHinglish(item.bulkOffer)}
+              {language === 'hi' ? item.bulkOffer : toCleanDisplayText(item.bulkOffer)}
             </Text>
           </View>
         ) : null}
@@ -128,13 +129,13 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
         <View style={styles.storeInfoRow}>
           <MaterialCommunityIcons name="storefront" size={13} color={colors.textMuted} />
           <Text style={[styles.storeName, { color: colors.textSecondary }]} numberOfLines={1}>
-            {item.storeName} • {language === 'hi' ? item.storeDistance : transliterateDevanagariToHinglish(item.storeDistance)}
+            {item.storeName} • {language === 'hi' ? item.storeDistance : toCleanDisplayText(item.storeDistance)}
             {item.minOrderQty && item.minOrderQty > 1 ? ` • MOQ ${item.minOrderQty}` : ''}
             {item.stockQty !== undefined ? ` • Stock: ${Math.max(0, item.stockQty - (item.reservedQty || 0))}` : ''}
           </Text>
         </View>
 
-        <TouchableOpacity
+        <TouchableOpacity accessibilityRole="button"
           {...web3DCtaProps()}
           style={[
             styles.orderButton,

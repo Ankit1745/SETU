@@ -10,7 +10,8 @@ import {
   Image,
   Switch,
 } from 'react-native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { COLORS } from '../theme/colors';
 import { ApiService } from '../services/api';
 import { Language, pickLang } from '../i18n/translations';
@@ -264,7 +265,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
         setAdminJobs(jobsRes.data);
       }
     } catch (err) {
-      console.log('Error loading admin metrics:', err);
+      if (__DEV__) console.warn('Error loading admin metrics:', err);
     }
   }, [applyAdminPayload]);
 

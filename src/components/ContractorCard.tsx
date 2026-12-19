@@ -1,9 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Platform, ViewStyle } from 'react-native';
-import { MaterialIcons, Ionicons, FontAwesome } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
-import { Language, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, toCleanDisplayText } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme, web3DCardProps, web3DCtaProps } from '../theme/ThemeContext';
@@ -47,7 +49,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
 
   return (
     <View style={[styles.cardContainer, containerStyle]}>
-      <TouchableOpacity
+      <TouchableOpacity accessibilityRole="button"
         {...web3DCardProps()}
         style={[
           styles.card,
@@ -111,7 +113,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
               {onToggleCompare && (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={(e) => {
                     e?.stopPropagation?.();
                     onToggleCompare(contractor);
@@ -129,7 +131,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 </TouchableOpacity>
               )}
               {onToggleFavourite && (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={(e) => {
                     e?.stopPropagation?.();
                     onToggleFavourite(contractor);
@@ -147,12 +149,12 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                     ? `~${contractor.etaMinutes}m ${language === 'hi' ? 'आगमन' : 'ETA'} • ${
                         language === 'hi'
                           ? contractor.distance
-                          : transliterateDevanagariToHinglish(contractor.distance)
+                          : toCleanDisplayText(contractor.distance)
                       }`
                     : contractor.locality
-                    ? `${language === 'hi' ? contractor.locality : transliterateDevanagariToHinglish(contractor.locality)}${
+                    ? `${language === 'hi' ? contractor.locality : toCleanDisplayText(contractor.locality)}${
                         contractor.city
-                          ? `, ${language === 'hi' ? contractor.city : transliterateDevanagariToHinglish(contractor.city)}`
+                          ? `, ${language === 'hi' ? contractor.city : toCleanDisplayText(contractor.city)}`
                           : ''
                       }`
                     : language === 'en' ? 'Available Nearby' : language === 'hinglish' ? 'Paas Me Uplabdh' : 'नजदीक में उपलब्ध'}
@@ -286,7 +288,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 <View style={[styles.primaryRateBadge, { backgroundColor: isDark ? 'rgba(96,165,250,0.14)' : '#EFF6FF', borderColor: isDark ? 'rgba(96,165,250,0.3)' : '#BFDBFE' }]}>
                   <Text style={[styles.primaryRateLabel, { color: isDark ? '#93C5FD' : '#1E40AF' }]}>{tr('ठेका:', 'Contract:', 'Theka:')}</Text>
                   <Text style={[styles.primaryRateValue, { color: isDark ? '#F1F5F9' : '#1E3A8A' }]}>
-                    ₹{contractor.contractUnitRate} {language === 'en' ? transliterateDevanagariToHinglish(contractor.unitLabel || '') : contractor.unitLabel}
+                    ₹{contractor.contractUnitRate} {language === 'en' ? toCleanDisplayText(contractor.unitLabel || '') : contractor.unitLabel}
                   </Text>
                 </View>
               ) : null}
@@ -301,7 +303,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                   </View>
                   {Boolean(contractor.rateRangeHi) && (
                     <Text style={{ fontSize: 10.5, color: '#0369A1', fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
-                      📊 {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : transliterateDevanagariToHinglish(contractor.rateRangeHi)}
+                      📊 {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : toCleanDisplayText(contractor.rateRangeHi)}
                     </Text>
                   )}
                 </View>
@@ -342,7 +344,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
 
           {/* 4. ACTION BUTTONS: PROFILES & BOOK */}
           <View style={[styles.actionButtonsRow, isCompactPhone && { flexWrap: 'wrap', gap: 6 }]}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[
                 styles.viewProfileBtn,
                 { backgroundColor: isDark ? 'rgba(96,165,250,0.14)' : '#EFF6FF', borderColor: isDark ? 'rgba(96,165,250,0.3)' : '#BFDBFE' },
@@ -357,7 +359,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[
                 styles.callActionButton,
                 { backgroundColor: isDark ? colors.surfaceAlt : '#EFF6FF', borderColor: isDark ? colors.cardBorder : '#BFDBFE' },
@@ -368,7 +370,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               <Ionicons name="call" size={15} color={colors.trustBlue} />
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={styles.whatsappActionButton}
               onPress={() => {
                 const targetPhone = contractor.phone || (contractor.phoneMasked && !contractor.phoneMasked.includes('XXX') ? contractor.phoneMasked : null);
@@ -389,7 +391,9 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                 if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.open === 'function') {
                   window.open(url, '_blank');
                 } else {
-                  Linking.openURL(url).catch((err) => console.log('Cannot open WhatsApp', err));
+                  Linking.openURL(url).catch((err) => {
+        if (__DEV__) console.warn('Cannot open WhatsApp', err);
+      });
                 }
               }}
               activeOpacity={0.8}
@@ -397,7 +401,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               <FontAwesome name="whatsapp" size={15} color="#FFFFFF" />
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               {...web3DCtaProps()}
               style={[
                 styles.bookActionButton,

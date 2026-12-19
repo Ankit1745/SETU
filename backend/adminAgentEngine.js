@@ -1011,7 +1011,10 @@ async function loadKillSwitchState({ getDbStatus, models, readLocalDb }) {
     if (localData?.platformConfig?.adminAgentKillSwitch) {
       return { ...fallback, ...localData.platformConfig.adminAgentKillSwitch };
     }
-  } catch {}
+  } catch (err) {
+    console.error('[SETU AdminAgent] Failed to load kill switch state:', err?.message || err);
+    return { ...fallback, loadError: true };
+  }
   return fallback;
 }
 

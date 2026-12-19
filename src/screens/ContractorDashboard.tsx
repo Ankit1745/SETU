@@ -12,7 +12,9 @@ import {
   RefreshControl,
   Linking,
 } from 'react-native';
-import { MaterialIcons, Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { Contractor, JobPostItem, JobRequest, PortfolioPhoto } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { ApiService } from '../services/api';

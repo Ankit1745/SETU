@@ -12,9 +12,11 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { showAppAlert } from '../utils/appAlert';
-import { Ionicons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { COLORS } from '../theme/colors';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { FullPageOverlay } from './FullPageOverlay';
 import { SetuIcon } from './SetuIcon';
 import { getSetuLogo } from '../constants/logos';
@@ -284,7 +286,7 @@ export const SetuAIStudioModal: React.FC<SetuAIStudioModalProps> = ({
 }) => {
   const isEn = language === 'en' || language === 'hinglish';
   const rawCityLabel = (currentLocation || 'भोपाल').split('•')[0].trim();
-  const cityLabel = language === 'hi' ? rawCityLabel : transliterateDevanagariToHinglish(rawCityLabel);
+  const cityLabel = language === 'hi' ? rawCityLabel : toCleanDisplayText(rawCityLabel, 'Bhopal');
 
   // Universal Back Handler registration for Setu AI Studio
   const onCloseRef = useRef(onClose);

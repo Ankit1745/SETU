@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { getSupplyCategory, supplyGroups } from '../data/supplyCatalog';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { PortalDialogBackdrop } from './FullPageOverlay';
 import { SetuIcon } from './SetuIcon';
 import { useTheme } from '../theme/ThemeContext';
@@ -25,12 +25,12 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language, 
   const category = getSupplyCategory(value);
 
   const renderGroupLabel = (entry: any) => {
-    const enTitle = entry.nameEn || transliterateDevanagariToHinglish(entry.nameHi);
+    const enTitle = entry.nameEn || toCleanDisplayText(entry.nameHi);
     return pickLang(effectiveLang, entry.nameHi, enTitle, enTitle);
   };
 
   const renderItemLabel = (item: any) => {
-    const enTitle = item.nameEn || transliterateDevanagariToHinglish(item.nameHi);
+    const enTitle = item.nameEn || toCleanDisplayText(item.nameHi);
     return pickLang(effectiveLang, item.nameHi, enTitle, enTitle);
   };
 
@@ -81,7 +81,7 @@ export function SupplyCategoryPicker({ value, onChange, isEn = false, language, 
             effectiveLang,
             category.examplesHi,
             category.examplesEn,
-            transliterateDevanagariToHinglish(category.examplesEn || category.examplesHi)
+            toCleanDisplayText(category.examplesEn || category.examplesHi)
           )}
         </Text>
       )}

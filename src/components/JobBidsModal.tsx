@@ -13,7 +13,7 @@ import {
   Platform,
   Switch,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiService } from '../services/api';
 import { Contractor, JobCustomFormField, JobPostItem } from '../data/mockData';
 import { Language, pickLang } from '../i18n/translations';

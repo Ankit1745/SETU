@@ -8,7 +8,7 @@
   "financials": {
     "grossPlatformVolume": 0,
     "escrowFundsHeld": 0,
-    "platformFeePercent": 5,
+    "platformFeePercent": 1,
     "platformCommissionEarned": 0
   }
 }

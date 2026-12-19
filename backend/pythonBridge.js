@@ -75,22 +75,24 @@ function jsParityCodeAudit() {
   }
 
   walk(path.join(ROOT_DIR, 'src'));
-  const serverPath = path.join(__dirname, 'server.js');
-  if (fs.existsSync(serverPath)) {
-    const lines = fs.readFileSync(serverPath, 'utf8').split(/\r?\n/);
-    lines.forEach((ln, i) => {
-      if (/app\.(get|post|put|patch|delete)\(\s*['"]\/api\/admin\//.test(ln)) {
-        if (!ln.includes('/api/admin/login') && !ln.includes('/api/admin/verify-passcode')) {
-          if (!ln.includes('requireAuth') || !ln.includes('requireRole')) {
-            unprotectedAdminRoutes += 1;
-            issues.push(`Admin route missing RBAC guard at backend/server.js:${i + 1}`);
+  for (const routeFile of ['server.js', 'p3Routes.js']) {
+    const rfPath = path.join(__dirname, routeFile);
+    if (fs.existsSync(rfPath)) {
+      const lines = fs.readFileSync(rfPath, 'utf8').split(/\r?\n/);
+      lines.forEach((ln, i) => {
+        if (/(?:app|router)\.(get|post|put|patch|delete)\(\s*['"]\/(?:api\/)?admin\//.test(ln)) {
+          if (!ln.includes('/admin/login') && !ln.includes('/admin/verify-passcode')) {
+            if (!ln.includes('requireAuth') || !ln.includes('requireRole')) {
+              unprotectedAdminRoutes += 1;
+              issues.push(`Admin route missing inline RBAC guard at backend/${routeFile}:${i + 1}`);
+            }
           }
         }
-      }
-    });
+      });
+    }
   }
 
-  const score = Math.max(40, 100 - windowAlertsFound * 10 - nativeAlertCallsFound * 5 - unprotectedAdminRoutes * 25);
+  const score = Math.max(0, 100 - windowAlertsFound * 10 - nativeAlertCallsFound * 5 - unprotectedAdminRoutes * 25);
   return {
     ok: true,
     securityScore: score,

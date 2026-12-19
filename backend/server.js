@@ -2365,7 +2365,9 @@ app.post('/api/upload', optionalAuth, aiRateLimiter('upload', 20), async (req, r
         });
         localData.privateFiles = localData.privateFiles.slice(0, 400);
         writeLocalDb(localData);
-      } catch {}
+      } catch (err) {
+        console.warn('[SETU Upload] Private file metadata write failed:', err?.message || err);
+      }
     };
 
     // Cloud storage first (permanent across serverless deployments when Cloudinary env vars exist)

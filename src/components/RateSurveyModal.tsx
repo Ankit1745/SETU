@@ -9,7 +9,7 @@ import {
 import { INDIAN_RATES_SURVEY } from '../data/indianRatesSurvey';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 import { FullPageOverlay } from './FullPageOverlay';
 import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
@@ -100,7 +100,7 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
                 <View key={i} style={styles.unitChip}>
                   <SetuIcon name="sliders" size={12} color="#C2410C" />
                   <Text style={styles.unitChipText}>
-                    {pickLang(language, u, transliterateDevanagariToHinglish(u), transliterateDevanagariToHinglish(u))}
+                    {pickLang(language, u, toCleanDisplayText(u), toCleanDisplayText(u))}
                   </Text>
                 </View>
               ))}
@@ -115,7 +115,7 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
               <View style={styles.regionHeader}>
                 <SetuIcon name="map-pin" size={14} color="#EA580C" />
                 <Text style={styles.regionTitle}>
-                  {pickLang(language, region.region, transliterateDevanagariToHinglish(region.region), transliterateDevanagariToHinglish(region.region))}
+                  {pickLang(language, region.region, toCleanDisplayText(region.region), toCleanDisplayText(region.region))}
                 </Text>
               </View>
 
@@ -125,7 +125,7 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
                     {pickLang(language, 'मास्टर कारीगर दिहाड़ी (8 घंटे):', 'Master Artisan Shift (8 hr):', 'Master Karigar Shift (8 hr):')}
                   </Text>
                   <Text style={styles.shiftVal}>
-                    {pickLang(language, region.dailyWageMaster, transliterateDevanagariToHinglish(region.dailyWageMaster), transliterateDevanagariToHinglish(region.dailyWageMaster))}
+                    {pickLang(language, region.dailyWageMaster, toCleanDisplayText(region.dailyWageMaster), toCleanDisplayText(region.dailyWageMaster))}
                   </Text>
                 </View>
                 <View style={styles.shiftDivider} />
@@ -134,7 +134,7 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
                     {pickLang(language, 'सहायक / हेल्पर दिहाड़ी:', 'Helper Daily Shift:', 'Helper Dihadi:')}
                   </Text>
                   <Text style={styles.shiftVal}>
-                    {pickLang(language, region.dailyWageHelper, transliterateDevanagariToHinglish(region.dailyWageHelper), transliterateDevanagariToHinglish(region.dailyWageHelper))}
+                    {pickLang(language, region.dailyWageHelper, toCleanDisplayText(region.dailyWageHelper), toCleanDisplayText(region.dailyWageHelper))}
                   </Text>
                 </View>
               </View>
@@ -147,15 +147,15 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
                   <View key={cIdx} style={styles.tableRow}>
                     <View style={{ flex: 1.2 }}>
                       <Text style={styles.tableUnitName}>
-                        {pickLang(language, c.unit, transliterateDevanagariToHinglish(c.unit), transliterateDevanagariToHinglish(c.unit))}
+                        {pickLang(language, c.unit, toCleanDisplayText(c.unit), toCleanDisplayText(c.unit))}
                       </Text>
                       <Text style={styles.tableUnitNote}>
-                        {pickLang(language, c.note, transliterateDevanagariToHinglish(c.note), transliterateDevanagariToHinglish(c.note))}
+                        {pickLang(language, c.note, toCleanDisplayText(c.note), toCleanDisplayText(c.note))}
                       </Text>
                     </View>
                     <View style={styles.tableRatePill}>
                       <Text style={styles.tableRateText}>
-                        {pickLang(language, c.range, transliterateDevanagariToHinglish(c.range), transliterateDevanagariToHinglish(c.range))}
+                        {pickLang(language, c.range, toCleanDisplayText(c.range), toCleanDisplayText(c.range))}
                       </Text>
                     </View>
                   </View>
@@ -173,7 +173,7 @@ export const RateSurveyModal: React.FC<RateSurveyModalProps> = ({
             </View>
             {tradeData.fairPricingTips.map((tip, idx) => (
               <Text key={idx} style={styles.tipItem}>
-                • {pickLang(language, tip, transliterateDevanagariToHinglish(tip), transliterateDevanagariToHinglish(tip))}
+                • {pickLang(language, tip, toCleanDisplayText(tip), toCleanDisplayText(tip))}
               </Text>
             ))}
           </View>

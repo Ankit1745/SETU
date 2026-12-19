@@ -12,7 +12,8 @@ import {
   Image,
   RefreshControl,
 } from 'react-native';
-import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { MaterialItem } from '../data/mockData';
 import { SUPPLIER_STORE_CATEGORIES } from '../data/serviceCatalog';
 import { useCategoryVisibility } from '../utils/categoryConfigStore';

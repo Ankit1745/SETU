@@ -5,7 +5,8 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from 'react-native';
-import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { ThreeWayQuotationData, ThreeWayQuoteItem } from '../data/supplierShowroom';
 import { Contractor } from '../data/mockData';
 import { openWhatsAppChat } from '../utils/whatsapp';

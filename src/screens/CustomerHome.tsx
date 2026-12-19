@@ -11,7 +11,8 @@ import {
   Image,
   RefreshControl,
 } from 'react-native';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   BHOPAL_MARKET_INDEX,
   INITIAL_MATERIALS,
@@ -37,7 +38,7 @@ import { PartnerChatModal } from '../components/PartnerChatModal';
 import { scoreSearchMatch } from '../../shared/searchNormalizer';
 import { ApiService } from '../services/api';
 import { COLORS } from '../theme/colors';
-import { Language, TRANSLATIONS, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, TRANSLATIONS, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { FullPageOverlay, PortalDialogBackdrop } from '../components/FullPageOverlay';
 import { SetuIcon } from '../components/SetuIcon';
 import { matchesTurnkeyCategory } from '../utils/skillMatching';
@@ -160,7 +161,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
   const langSafe = (hiText?: string, enText?: string) => {
     if (language === 'hi') return hiText || enText || '';
     if (enText) return enText;
-    return hiText ? transliterateDevanagariToHinglish(hiText) : '';
+    return hiText ? toCleanDisplayText(hiText) : '';
   };
   const cleanRateSummary = (hiText?: string, fallbackType: 'rate' | 'basis' = 'rate') => {
     if (!hiText) return '';
@@ -933,7 +934,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </Text>
                 </View>
 
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   {...web3DCtaProps()}
                   onPress={() => {
                     setSetuInitialPrompt('');
@@ -1019,11 +1020,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => { setSearchQuery(''); setShowSearchSuggestions(false); }} style={{ padding: 4 }}>
+              <TouchableOpacity accessibilityRole="button" onPress={() => { setSearchQuery(''); setShowSearchSuggestions(false); }} style={{ padding: 4 }}>
                 <Ionicons name="close-circle" size={18} color="#94A3B8" />
               </TouchableOpacity>
             )}
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[
                 styles.mainMicBtn,
                 { backgroundColor: isListening ? (isDark ? 'rgba(239,68,68,0.22)' : '#FEE2E2') : themeColors.surfaceAlt },
@@ -1038,7 +1039,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             <View style={{ marginBottom: 8 }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 2 }}>
                 {recentSearches.map((rs, idx) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={`rec_${idx}`}
                     style={{
                       backgroundColor: isDark ? 'rgba(59,130,246,0.16)' : '#EFF6FF',
@@ -1057,7 +1058,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </TouchableOpacity>
                 ))}
                 {['प्लंबर', 'नल मरम्मत', 'बढ़ई', 'इलेक्ट्रीशियन', 'टाइल्स', 'A-to-Z निर्माण', 'सीमेंट'].map((sug) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={`sug_${sug}`}
                     style={{
                       backgroundColor: themeColors.surfaceAlt,
@@ -1082,7 +1083,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
           {/* Location Selector & Search Action */}
           <View style={styles.locAndActionRow}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               style={[
                 styles.localityPickerBtn,
                 {
@@ -1102,7 +1103,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <Ionicons name="chevron-down" size={14} color={themeColors.textMuted} />
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               {...web3DCtaProps()}
               style={[
                 styles.findProsBtn,
@@ -1132,7 +1133,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
 
           {/* Clean 4-Card Quick Action Grid: Strictly Customer Normal Hire (Quick 15m + Profile Hire) & Part 2 SETU Jobs */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               {...web3DCardProps()}
               style={{
                 flexGrow: 1,
@@ -1177,7 +1178,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               {...web3DCardProps()}
               style={{
                 flexGrow: 1,
@@ -1212,7 +1213,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               {...web3DCardProps()}
               style={{
                 flexGrow: 1,
@@ -1249,7 +1250,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               {...web3DCardProps()}
               style={{
                 flexGrow: 1,
@@ -1287,7 +1288,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           {/* Tools Row: Always visible on Desktop Website, Clean Compact Toggle on Mobile App */}
           <View style={{ marginTop: 8 }}>
             {!isTabletOrDesktop && (
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -1322,7 +1323,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             {(isTabletOrDesktop || showToolsRow) && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: isTabletOrDesktop ? 0 : 6 }}>
                 {supplyCart.length > 0 && (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={{
                       backgroundColor: isDark ? 'rgba(34,197,94,0.14)' : '#ECFDF5',
                       borderWidth: 1,
@@ -1339,7 +1340,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </TouchableOpacity>
                 )}
 
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={{
                     backgroundColor: showSavedOnly ? (isDark ? 'rgba(239,68,68,0.22)' : '#FFE4E6') : themeColors.surfaceAlt,
                     borderWidth: 1,
@@ -1370,7 +1371,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         >
           {/* Turnkey Projects Spotlight Banner shown cleanly on Desktop Website */}
           {isTabletOrDesktop && (
-          <TouchableOpacity
+          <TouchableOpacity accessibilityRole="button"
             onPress={() => {
               setMarketFlow('TURNKEY');
               setSelectedTierFilter('TURNKEY_CONTRACTOR');
@@ -1456,7 +1457,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             ].map((tab) => {
               const active = marketFlow === tab.id;
               return (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   key={tab.id}
                   onPress={() => {
                     setMarketFlow(tab.id);
@@ -1523,7 +1524,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </Text>
               </View>
               {onOpenWorkWithUs && (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() => onOpenWorkWithUs()}
                   style={{
                     minHeight: 38,
@@ -1589,7 +1590,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               <View>
                 {isTabletOrDesktop ? (
                   <View style={[styles.categoryPillsScroll, styles.categoryPillsDesktopWrap]}>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       style={[
                         styles.categoryPill,
                         { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder, flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -1610,7 +1611,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           selectedNeed === 'ALL') ||
                         cat.id === selectedMainCategory;
                       return (
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           key={cat.id}
                           style={[
                             styles.categoryPill,
@@ -1642,7 +1643,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </View>
                 ) : (
                   <HorizontalScrollChips contentContainerStyle={styles.categoryPillsScroll}>
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       style={[
                         styles.categoryPill,
                         { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder, flexDirection: 'row', alignItems: 'center', gap: 5 },
@@ -1663,7 +1664,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                           selectedNeed === 'ALL') ||
                         cat.id === selectedMainCategory;
                       return (
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           key={cat.id}
                           style={[
                             styles.categoryPill,
@@ -1700,7 +1701,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     containerStyle={{ marginTop: 6 }}
                     contentContainerStyle={styles.subCategoryBar}
                   >
-                    <TouchableOpacity
+                    <TouchableOpacity accessibilityRole="button"
                       style={[
                         styles.subCategoryPill,
                         { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
@@ -1727,7 +1728,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     {activeMainObj.subcategories.map((sub) => {
                       const isSubActive = selectedSubCategory?.id === sub.id;
                       return (
-                        <TouchableOpacity
+                        <TouchableOpacity accessibilityRole="button"
                           key={sub.id}
                           style={[
                             styles.subCategoryPill,
@@ -1817,7 +1818,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 )}
               </Text>
             </View>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               onPress={() => setShowRateSurveyModal(true)}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}
             >
@@ -1898,7 +1899,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 {langSafe(currentLocation.split('•')[0].trim())}
               </Text>
             </View>
-            <TouchableOpacity
+            <TouchableOpacity accessibilityRole="button"
               onPress={onOpenLocationPicker}
               style={[
                 styles.changeLocBtn,
@@ -1922,7 +1923,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           {/* Compact Filter, Quick Live & Sort Controls (Zero duplicate tier strip) */}
           <View style={{ marginBottom: 8, gap: 6, marginTop: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -1941,7 +1942,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     {tr('फ़िल्टर व क्रम', 'Filters & Sort', 'Filters & Sort')}
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={{
                     paddingHorizontal: 11,
                     paddingVertical: 7,
@@ -1960,7 +1961,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     {tr('तुरंत उपलब्ध', 'Available Now', 'Turant Available')}
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={{
                     paddingHorizontal: 11,
                     paddingVertical: 7,
@@ -1981,7 +1982,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
                 {(['ALL', 'दिहाड़ी', 'ठेका', 'भाव_पूछें'] as const).map((rt) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={rt}
                     style={{
                       paddingHorizontal: 10,
@@ -2004,7 +2005,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     </Text>
                   </TouchableOpacity>
                 ))}
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={{
                     paddingHorizontal: 10,
                     paddingVertical: 5,
@@ -2019,7 +2020,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     {tr('आज उपलब्ध', 'Available Today', 'Aaj Available')}
                   </Text>
                 </TouchableOpacity>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={{
                     paddingHorizontal: 10,
                     paddingVertical: 5,
@@ -2061,7 +2062,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   { id: 'ETA', label: tr('⚡ सबसे तेज', 'Nearest / ETA', 'Fastest') },
                   { id: 'JOBS', label: tr('🏆 अधिक अनुभव', 'Most Completed', 'Most Jobs') },
                 ] as const).map((sOpt) => (
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     key={sOpt.id}
                     style={{
                       paddingHorizontal: 9,
@@ -2085,7 +2086,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800', flex: 1 }}>
                     ⚖️ {compareIds.length}/3 {tr('प्रोफाइल तुलना के लिए चुनी गईं', 'selected for side-by-side comparison', 'selected for compare')}
                   </Text>
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={{ backgroundColor: '#3B82F6', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 }}
                     onPress={() => setShowCompareModal(true)}
                   >
@@ -2189,7 +2190,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   </TouchableOpacity>
                 </View>
               ) : (
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10 }]}
                   onPress={() => {
                     setSearchQuery('');
@@ -2237,7 +2238,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </View>
               {filteredContractors.length > visibleProsLimit && (
                 <View style={{ alignItems: 'center', marginTop: 12, marginBottom: 6 }}>
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={{
                       backgroundColor: '#0F172A',
                       paddingHorizontal: 18,
@@ -2493,7 +2494,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     📍 {selectedSupplierShop?.locality}, {selectedSupplierShop?.city} • {selectedSupplierShop?.supplyCategoryNameHi || selectedSupplierShop?.categoryLabel}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setSelectedSupplierShop(null)}>
+                <TouchableOpacity accessibilityRole="button" onPress={() => setSelectedSupplierShop(null)}>
                   <Ionicons name="close" size={22} color="#64748B" />
                 </TouchableOpacity>
               </View>
@@ -2558,7 +2559,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       {mat.quoteOnly || Number(mat.sellingPrice) <= 0 ? tr('दर: भाव पूछें', 'Ask Quote', 'Bhav Poochen') : `₹${mat.sellingPrice}`} • {mat.unit}
                     </Text>
                   </View>
-                  <TouchableOpacity
+                  <TouchableOpacity accessibilityRole="button"
                     style={{ backgroundColor: '#0F766E', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
                     onPress={() => {
                       const shopName = selectedSupplierShop?.name;
@@ -2594,7 +2595,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     {quoteMaterialItem?.name} • 🏪 {quoteMaterialItem?.storeName}
                   </Text>
                 </View>
-                <TouchableOpacity onPress={() => setQuoteMaterialItem(null)}>
+                <TouchableOpacity accessibilityRole="button" onPress={() => setQuoteMaterialItem(null)}>
                   <Ionicons name="close" size={22} color="#64748B" />
                 </TouchableOpacity>
               </View>
@@ -2624,7 +2625,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 multiline
               />
 
-              <TouchableOpacity
+              <TouchableOpacity accessibilityRole="button"
                 style={[styles.submitPostJobBtn, { backgroundColor: '#0F766E' }]}
                 onPress={async () => {
                   if (!quoteMaterialItem) return;
@@ -2693,7 +2694,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 <Text style={[styles.postModalTitle, { color: themeColors.text }]}>
                   {tr('सभी कार्य श्रेणियाँ चुनें', 'Browse All Categories', 'Sabhi Categories Chuno')}
                 </Text>
-                <TouchableOpacity
+                <TouchableOpacity accessibilityRole="button"
                   onPress={() => setShowCategoryModal(false)}
                   accessibilityLabel="Close category picker"
                   style={{ padding: 8, borderRadius: 10, backgroundColor: themeColors.surfaceAlt }}

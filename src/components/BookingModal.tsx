@@ -10,7 +10,10 @@ import {
   Platform,
   Linking,
 } from 'react-native';
-import { MaterialIcons, Ionicons, FontAwesome5, Feather } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import Feather from '@expo/vector-icons/Feather';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';

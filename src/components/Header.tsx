@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform, Image } from 'react-native';
-import { Language, TRANSLATIONS, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, TRANSLATIONS, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { getSetuLogo } from '../constants/logos';
 import { useResponsive } from '../hooks/useResponsive';
 import { useTheme } from '../theme/ThemeContext';
@@ -48,7 +48,7 @@ export const Header: React.FC<HeaderProps> = ({
   const rawCity =
     currentLocation.split('•')[0].split(',')[0].replace(/\s*\([^)]*\)\s*/g, ' ').trim() ||
     currentLocation;
-  const shortCity = language === 'hi' ? rawCity : transliterateDevanagariToHinglish(rawCity);
+  const shortCity = language === 'hi' ? rawCity : toCleanDisplayText(rawCity, rawCity);
 
   return (
     <View
@@ -186,6 +186,7 @@ export const Header: React.FC<HeaderProps> = ({
                   return (
                     <TouchableOpacity
                       key={opt.id}
+                      accessibilityRole="button"
                       onPress={() => onSelectLanguage(opt.id)}
                       activeOpacity={0.85}
                       style={{
@@ -210,6 +211,7 @@ export const Header: React.FC<HeaderProps> = ({
               </View>
             )}
             <TouchableOpacity
+              accessibilityRole="button"
               style={[
                 styles.iconActionBtn,
                 isTightMobile && { width: 29, height: 29, borderRadius: 9 },
@@ -238,6 +240,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {onOpenNotifications && (
               <TouchableOpacity
+                accessibilityRole="button"
                 style={[
                   styles.iconActionBtn,
                   isTightMobile && { width: 29, height: 29, borderRadius: 9 },
@@ -267,6 +270,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {isTabletOrDesktop && showPartnerButton && (
               <TouchableOpacity
+                accessibilityRole="button"
                 style={[
                   styles.partnerSoftBtn,
                   {
@@ -285,6 +289,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {user ? (
               <TouchableOpacity
+                accessibilityRole="button"
                 style={[
                   styles.userProfilePill,
                   {
@@ -309,6 +314,7 @@ export const Header: React.FC<HeaderProps> = ({
             ) : (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <TouchableOpacity
+                  accessibilityRole="button"
                   style={[styles.loginPillBtn, isTightMobile && { paddingHorizontal: 9, paddingVertical: 6, gap: 4 }]}
                   onPress={onOpenProfile}
                   activeOpacity={0.85}

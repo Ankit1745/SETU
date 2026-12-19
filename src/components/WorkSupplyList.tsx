@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getSupplyCategory } from '../data/supplyCatalog';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 
 export function WorkSupplyList({
@@ -49,7 +49,7 @@ export function WorkSupplyList({
                 effectiveLang,
                 category.examplesHi,
                 category.examplesEn,
-                transliterateDevanagariToHinglish(category.examplesEn || category.examplesHi)
+                toCleanDisplayText(category.examplesEn || category.examplesHi)
               )}
             </Text>
           </TouchableOpacity>,

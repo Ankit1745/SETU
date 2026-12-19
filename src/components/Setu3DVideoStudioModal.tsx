@@ -118,6 +118,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const canvasMountRef = useRef<any>(null);
   const fallbackCanvasRef = useRef<any>(null);
   const photoImgRef = useRef<any>(null);
+  const manualSizeEditedRef = useRef(false);
+  const ttsAbortRef = useRef<AbortController | null>(null);
   const threeStateRef = useRef<any>(null);
   const timelineRef = useRef<number>(26);
   const isPlayingRef = useRef<boolean>(true);
@@ -178,25 +180,39 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       if (mediaStreamRef.current && typeof mediaStreamRef.current.getTracks === 'function') {
         mediaStreamRef.current.getTracks().forEach((tr: any) => tr.stop());
       }
-    } catch {}
+    } catch (err) {
+      if (__DEV__) console.warn('[SETU 3D] Camera track cleanup failed:', err);
+    }
     mediaStreamRef.current = null;
     if (videoElRef.current) {
       try {
         videoElRef.current.srcObject = null;
-      } catch {}
+      } catch (err) {
+        if (__DEV__) console.warn('[SETU 3D] Video element reset failed:', err);
+      }
     }
     setIsVideoCallLive(false);
   }, []);
 
   const stopNarrationAudio = useCallback(() => {
     narrationSeqRef.current += 1;
+    if (ttsAbortRef.current) {
+      try {
+        ttsAbortRef.current.abort();
+      } catch (err) {
+        if (__DEV__) console.warn('[SETU 3D] TTS abort ignored:', err);
+      }
+      ttsAbortRef.current = null;
+    }
     try {
       if (activeAudioElRef.current) {
         activeAudioElRef.current.pause();
         activeAudioElRef.current = null;
       }
       stopSetuVoicePlayback();
-    } catch {}
+    } catch (err) {
+      if (__DEV__) console.warn('[SETU 3D] Audio stop failed:', err);
+    }
   }, []);
 
   const genSeqRef = useRef(0);
@@ -248,15 +264,22 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     if (!voiceActive || !scriptText || Platform.OS !== 'web') return;
     stopNarrationAudio();
     const mySeq = narrationSeqRef.current;
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    ttsAbortRef.current = ctrl;
     try {
-      const res = await ApiService.synthesizeTtsAudio(scriptText, language, 'male');
-      if (mySeq !== narrationSeqRef.current) return;
+      const res = await ApiService.synthesizeTtsAudio(scriptText, language, 'male', ctrl?.signal);
+      if (mySeq !== narrationSeqRef.current || ctrl?.signal?.aborted) return;
       if (res?.audioDataUri) {
         setTtsAudioUri(res.audioDataUri);
         const ok = await playExclusiveAudioUri(res.audioDataUri);
         if (ok) return;
       }
-    } catch {}
+    } catch (err) {
+      if (ctrl?.signal?.aborted) return;
+      if (__DEV__) console.warn('[SETU 3D] Server TTS unavailable, falling back to browser voice:', err);
+    } finally {
+      if (ttsAbortRef.current === ctrl) ttsAbortRef.current = null;
+    }
     if (mySeq !== narrationSeqRef.current) return;
     await speakSetuVoice({ text: scriptText, language });
   }, [voiceActive, language, stopNarrationAudio]);
@@ -277,8 +300,31 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
     const parsedW = opts?.widthOverride !== undefined ? parseFloat(opts.widthOverride) : NaN;
     const parsedL = opts?.lengthOverride !== undefined ? parseFloat(opts.lengthOverride) : NaN;
-    const effectiveWidthFt = Number.isFinite(parsedW) && parsedW >= 6 ? Math.min(80, parsedW) : widthFt;
-    const effectiveLengthFt = Number.isFinite(parsedL) && parsedL >= 6 ? Math.min(120, parsedL) : lengthFt;
+    const hasExplicitOverrideDims = opts?.widthOverride !== undefined || opts?.lengthOverride !== undefined;
+    const promptDimsMatch = !hasExplicitOverrideDims
+      ? promptToSend.match(/(\d{1,2}(?:\.\d+)?)\s*(?:x|×|\*|by)\s*(\d{1,3}(?:\.\d+)?)/i)
+      : null;
+    const promptW = promptDimsMatch ? Number(promptDimsMatch[1]) : NaN;
+    const promptL = promptDimsMatch ? Number(promptDimsMatch[2]) : NaN;
+    const hasValidPromptDims =
+      Number.isFinite(promptW) && promptW >= 6 && promptW <= 80 &&
+      Number.isFinite(promptL) && promptL >= 6 && promptL <= 120;
+    if (hasValidPromptDims) {
+      manualSizeEditedRef.current = false;
+      setWidthInput(String(Math.round(promptW)));
+      setLengthInput(String(Math.round(promptL)));
+    }
+    const effectiveWidthFt = Number.isFinite(parsedW) && parsedW >= 6
+      ? Math.min(80, parsedW)
+      : hasValidPromptDims
+      ? Math.round(promptW)
+      : widthFt;
+    const effectiveLengthFt = Number.isFinite(parsedL) && parsedL >= 6
+      ? Math.min(120, parsedL)
+      : hasValidPromptDims
+      ? Math.round(promptL)
+      : lengthFt;
+    const shouldLockDims = hasExplicitOverrideDims || (manualSizeEditedRef.current && !hasValidPromptDims);
     const effectiveRoomType = opts?.roomTypeOverride ?? roomType;
 
     const baseMode = opts?.modeOverride ?? (imgToSend ? 'room_interior' : mode);
@@ -309,7 +355,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       mode: effectiveMode,
       widthFt: effectiveWidthFt,
       lengthFt: effectiveLengthFt,
-      lockDimensions: sourceMode === 'size' || opts?.widthOverride !== undefined || opts?.lengthOverride !== undefined,
+      lockDimensions: shouldLockDims,
       facing,
       floors,
       frontShops,
@@ -347,7 +393,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         setBlueprint(res.blueprint);
         setPhotoMatchedFlag(Boolean(res.photoMatched));
         setEngineBadge(res.engine || 'SETU Vision 3D');
-        if (sourceMode !== 'size' && opts?.widthOverride === undefined && opts?.lengthOverride === undefined) {
+        if (!shouldLockDims) {
           if (res.blueprint?.dimensions?.widthFt) setWidthInput(String(res.blueprint.dimensions.widthFt));
           if (res.blueprint?.dimensions?.lengthFt) setLengthInput(String(res.blueprint.dimensions.lengthFt));
         }
@@ -390,7 +436,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       }
     }
   }, [
-    sitePhotoUri, userGoalText, mode, sourceMode, widthFt, lengthFt, facing, floors, frontShops,
+    sitePhotoUri, userGoalText, mode, widthFt, lengthFt, facing, floors, frontShops,
     hasGarden, hasParking, roomType, style, language, currentLocation, playNarrationForScript,
   ]);
 
@@ -1214,7 +1260,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           srcNode.connect(audioCtx.destination);
           dest.stream.getAudioTracks().forEach((tr: MediaStreamTrack) => stream.addTrack(tr));
           void audioEl.play().catch(() => {});
-        } catch {}
+        } catch (err) {
+          if (__DEV__) console.warn('[SETU 3D] Export audio mux skipped:', err);
+        }
       }
 
       const chunks: BlobPart[] = [];
@@ -1465,6 +1513,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         <TouchableOpacity
                           onPress={() => {
                             const nextW = String(Math.max(6, Math.round((Number(widthInput) || 12) - 1)));
+                            manualSizeEditedRef.current = true;
                             setWidthInput(nextW);
                             void generateForCurrentInputs({ widthOverride: nextW, autoPlay: false });
                           }}
@@ -1476,12 +1525,16 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                           style={[styles.input, { flex: 1, minWidth: 42, paddingVertical: 5, paddingHorizontal: 6, textAlign: 'center', backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
                           keyboardType="numeric"
                           value={widthInput}
-                          onChangeText={(v) => setWidthInput(v.replace(/[^0-9.]/g, ''))}
+                          onChangeText={(v) => {
+                            manualSizeEditedRef.current = true;
+                            setWidthInput(v.replace(/[^0-9.]/g, ''));
+                          }}
                           onBlur={() => void generateForCurrentInputs({ widthOverride: widthInput, autoPlay: false })}
                         />
                         <TouchableOpacity
                           onPress={() => {
                             const nextW = String(Math.min(80, Math.round((Number(widthInput) || 12) + 1)));
+                            manualSizeEditedRef.current = true;
                             setWidthInput(nextW);
                             void generateForCurrentInputs({ widthOverride: nextW, autoPlay: false });
                           }}
@@ -1496,6 +1549,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         <TouchableOpacity
                           onPress={() => {
                             const nextL = String(Math.max(6, Math.round((Number(lengthInput) || 14) - 1)));
+                            manualSizeEditedRef.current = true;
                             setLengthInput(nextL);
                             void generateForCurrentInputs({ lengthOverride: nextL, autoPlay: false });
                           }}
@@ -1507,12 +1561,16 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                           style={[styles.input, { flex: 1, minWidth: 42, paddingVertical: 5, paddingHorizontal: 6, textAlign: 'center', backgroundColor: colors.inputBg, borderColor: colors.inputBorder, color: colors.text }]}
                           keyboardType="numeric"
                           value={lengthInput}
-                          onChangeText={(v) => setLengthInput(v.replace(/[^0-9.]/g, ''))}
+                          onChangeText={(v) => {
+                            manualSizeEditedRef.current = true;
+                            setLengthInput(v.replace(/[^0-9.]/g, ''));
+                          }}
                           onBlur={() => void generateForCurrentInputs({ lengthOverride: lengthInput, autoPlay: false })}
                         />
                         <TouchableOpacity
                           onPress={() => {
                             const nextL = String(Math.min(120, Math.round((Number(lengthInput) || 14) + 1)));
+                            manualSizeEditedRef.current = true;
                             setLengthInput(nextL);
                             void generateForCurrentInputs({ lengthOverride: nextL, autoPlay: false });
                           }}
@@ -1590,6 +1648,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         key={i}
                         style={[styles.presetBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]}
                         onPress={() => {
+                          manualSizeEditedRef.current = true;
                           setMode(pr.m);
                           setRoomType(pr.r);
                           setWidthInput(pr.w);
@@ -1618,7 +1677,10 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         placeholderTextColor={colors.textMuted}
                         keyboardType="numeric"
                         value={widthInput}
-                        onChangeText={(v) => setWidthInput(v.replace(/[^0-9.]/g, ''))}
+                        onChangeText={(v) => {
+                          manualSizeEditedRef.current = true;
+                          setWidthInput(v.replace(/[^0-9.]/g, ''));
+                        }}
                       />
                     </View>
                     <View style={{ flex: 1 }}>
@@ -1628,7 +1690,10 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         placeholderTextColor={colors.textMuted}
                         keyboardType="numeric"
                         value={lengthInput}
-                        onChangeText={(v) => setLengthInput(v.replace(/[^0-9.]/g, ''))}
+                        onChangeText={(v) => {
+                          manualSizeEditedRef.current = true;
+                          setLengthInput(v.replace(/[^0-9.]/g, ''));
+                        }}
                       />
                     </View>
                     <TouchableOpacity

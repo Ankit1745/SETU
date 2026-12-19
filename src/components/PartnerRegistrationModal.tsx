@@ -11,7 +11,10 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
-import { MaterialIcons, Ionicons, FontAwesome5, MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';

@@ -31,7 +31,7 @@ async function buildAdminSecurityAndAuditReport({
   adminQuery = '',
 }) {
   const [pythonAudit, codeInspection] = await Promise.all([
-    runPython ? invokePythonEngine('code_audit', {}) : Promise.resolve({ ok: true, securityScore: 98, stats: {}, issues: [] }),
+    runPython ? invokePythonEngine('code_audit', {}) : Promise.resolve({ ok: false, skipped: true, securityScore: null, stats: {}, issues: [], summary: 'Skipped' }),
     Promise.resolve(inspectWebsiteCodebaseForAdmin(adminQuery)),
   ]);
 
@@ -143,7 +143,11 @@ async function buildAdminSecurityAndAuditReport({
     });
   }
 
-  const overallScore = Math.max(40, Math.min(100, Math.round(((pythonAudit.securityScore || 100) + (100 - deduction)) / 2)));
+  const envAdjusted = Math.max(0, 100 - deduction);
+  const overallScore =
+    typeof pythonAudit.securityScore === 'number'
+      ? Math.max(0, Math.min(100, Math.round((pythonAudit.securityScore + envAdjusted) / 2)))
+      : Math.max(0, Math.min(100, Math.round(envAdjusted)));
 
   // Supply-demand gap analysis across 3 Tiers & Top Demands
   const demands = Array.isArray(aiLearning.topDemands) ? aiLearning.topDemands : [];
@@ -291,10 +295,10 @@ async function handleAdminHeroCommand(commandText = '', snapshot) {
       `• **भारत-स्तरीय डेटा:** ${audit.codeInspection.catalogStats?.totalSkillGroups || 22} सेवा समूह (${audit.codeInspection.catalogStats?.totalSkillSubs || 156} उप-श्रेणियाँ, ${audit.codeInspection.catalogStats?.rateCoveragePct || 100}% दरें) • ${audit.codeInspection.catalogStats?.totalProjectItems || 52} टर्नकी प्रोजेक्ट • ${audit.codeInspection.catalogStats?.totalSupplyCategories || 40} सप्लाई`,
       `• **SETU Sovereign RAG:** ✅ सक्रिय (${audit.ragStats?.totalDocs || 0} इंडेक्स्ड डॉक्स • ${audit.ragStats?.uniqueTerms || 0} कीवर्ड्स)`,
       `• **डेटाबेस:** ${snapshot.dbStatus.activeEngine} ${snapshot.dbStatus.isMongoConnected ? '✅' : '⚠️'}`,
-      `• **Python सुरक्षा ऑडिट:** ${audit.pythonAudit.securityScore ?? 100}/100 (${audit.pythonAudit.summary || 'Clean'})`,
+      `• **Python सुरक्षा ऑडिट:** ${typeof audit.pythonAudit.securityScore === 'number' ? `${audit.pythonAudit.securityScore}/100` : 'N/A (Skipped)'} (${audit.pythonAudit.summary || 'No summary'})`,
       matchedFilesStr,
       audit.findings.length === 0
-        ? `✅ कोई गंभीर बग या सुरक्षा कमी नहीं मिली! आपकी वेबसाइट पूरी तरह सुरक्षित है।`
+        ? `ℹ️ ऑटोमेटेड स्टैटिक जांच में कोई ज्ञात गंभीर कमी नहीं मिली — मैनुअल पेन-टेस्ट और लाइव मॉनिटरिंग जारी रखें।`
         : `⚠️ **मिले हुए सुधार बिंदु (${audit.findings.length}):**\n${audit.findings.slice(0, 5).map((f) => `  • [${f.severity}] ${f.titleHi} → *समाधान:* ${f.fixHi}`).join('\n')}`,
     ].filter(Boolean);
     actionsAvailable.push(
@@ -309,7 +313,7 @@ async function handleAdminHeroCommand(commandText = '', snapshot) {
       `🚀 **जी मालिक! आगे का तकनीकी व बिज़नेस डेवलपमेंट प्लान:**`,
       `1. **संपूर्ण भारत बहु-श्रेणी विस्तार:** अब हर क्षेत्र (निर्माण, टर्नकी प्रोजेक्ट, कृषि, IT, ऑटो, सिलाई, असेसर/ऑडिटर, घरेलू सेवा व 40 सामग्री/रेंटल श्रेणियाँ) लाइव हैं — अब शहर-वार थोक मंडी पार्टनर जोड़ें।`,
       `2. **Live Sovereign RAG सीखने की क्षमता:** हर नई ग्राहक चैट व आपके द्वारा सिखाए गए नियम सीधे RAG इंडेक्स में जुड़ते हैं।`,
-      `3. **Razorpay एस्क्रो ऑटो-पेआउट:** मर्चेंट कीज़ जोड़कर ऑटोमैटिक 5% एस्क्रो व कारीगर बैंक पेआउट चालू किया जा सकता है।`,
+      `3. **Razorpay एस्क्रो ऑटो-पेआउट:** मर्चेंट कीज़ जोड़कर ऑटोमैटिक 1% एस्क्रो (अधिकतम ₹35 कैप) व कारीगर बैंक पेआउट चालू किया जा सकता है।`,
       `4. **मोबाइल ऐप (Play Store):** app.json के साथ EAS Cloud Build चलाकर Android .apk/.aab सीधे पब्लिश करें।`,
     ];
     actionsAvailable.push(

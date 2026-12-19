@@ -18,7 +18,7 @@ import { detectLiveGpsLocation } from '../utils/liveLocation';
 import { showAppAlert } from '../utils/appAlert';
 import { SavedAddress } from '../data/mockData';
 import { ApiService } from '../services/api';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 
@@ -300,8 +300,8 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                     {pickLang(
                       language,
                       c.name.split('(')[0].trim(),
-                      transliterateDevanagariToHinglish(c.name.split('(')[0].trim()),
-                      transliterateDevanagariToHinglish(c.name.split('(')[0].trim())
+                      toCleanDisplayText(c.name.split('(')[0].trim()),
+                      toCleanDisplayText(c.name.split('(')[0].trim())
                     )}
                   </Text>
                 </TouchableOpacity>
@@ -350,7 +350,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                       }}
                     >
                       <Text style={[styles.cityChipText, { color: '#15803D' }]}>
-                        {addr.label}: {pickLang(language, addr.locality, transliterateDevanagariToHinglish(addr.locality), transliterateDevanagariToHinglish(addr.locality))}
+                        {addr.label}: {pickLang(language, addr.locality, toCleanDisplayText(addr.locality), toCleanDisplayText(addr.locality))}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -381,14 +381,14 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                   </View>
                   <View style={{ flex: 1, marginLeft: 10 }}>
                     <Text style={[styles.locName, isSelected && styles.locNameActive]}>
-                      {pickLang(language, loc.name, transliterateDevanagariToHinglish(loc.name), transliterateDevanagariToHinglish(loc.name))}
+                      {pickLang(language, loc.name, toCleanDisplayText(loc.name), toCleanDisplayText(loc.name))}
                     </Text>
                     <Text style={styles.locSub}>{pickLang(language, 'पिनकोड', 'Pincode', 'Pincode')}: {loc.pincode}</Text>
                   </View>
                   <View style={styles.etaBadge}>
                     <SetuIcon name="zap" size={11} color="#EA580C" />
                     <Text style={styles.etaText}>
-                      {pickLang(language, loc.eta, transliterateDevanagariToHinglish(loc.eta), transliterateDevanagariToHinglish(loc.eta))}
+                      {pickLang(language, loc.eta, toCleanDisplayText(loc.eta), toCleanDisplayText(loc.eta))}
                     </Text>
                   </View>
                 </TouchableOpacity>

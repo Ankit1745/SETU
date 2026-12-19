@@ -9,7 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import { useTheme } from '../theme/ThemeContext';
-import { Language, pickLang, transliterateDevanagariToHinglish } from '../i18n/translations';
+import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
 import { SetuIcon } from './SetuIcon';
 import { PortalDialogBackdrop } from './FullPageOverlay';
 import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
@@ -135,9 +135,9 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
           <Text style={[styles.dropdownValueSecondary, { color: themeColors.textMuted }]} numberOfLines={1}>
             {pickLang(
               lang,
-              activeSub.nameEn,
-              transliterateDevanagariToHinglish(activeSub.rateRangeHi || ''),
-              transliterateDevanagariToHinglish(activeSub.rateRangeHi || '')
+              activeSub.rateRangeHi || activeSub.nameEn,
+              toCleanDisplayText(activeSub.rateRangeHi || '', activeSub.nameEn),
+              toCleanDisplayText(activeSub.rateRangeHi || '', activeSub.nameEn)
             )}
           </Text>
         </View>
@@ -279,7 +279,7 @@ export const CascadingCategoryDropdowns: React.FC<CascadingCategoryDropdownsProp
                           </Text>
                           {Boolean(sub.rateRangeHi) && (
                             <Text style={[styles.optionSub, { color: themeColors.trustBlue, fontWeight: '700', marginTop: 2 }]} numberOfLines={1}>
-                              {pickLang(lang, sub.rateRangeHi || '', transliterateDevanagariToHinglish(sub.rateRangeHi || ''), transliterateDevanagariToHinglish(sub.rateRangeHi || ''))}
+                              {pickLang(lang, sub.rateRangeHi || '', toCleanDisplayText(sub.rateRangeHi || ''), toCleanDisplayText(sub.rateRangeHi || ''))}
                             </Text>
                           )}
                         </View>
