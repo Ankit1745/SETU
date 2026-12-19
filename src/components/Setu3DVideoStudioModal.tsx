@@ -38,6 +38,11 @@ import {
   getStudioStepStartSec,
   getStudioTotalDurationSec,
 } from './studio3DMeshFactory';
+import {
+  createStudioEnvironmentMap,
+  createStudioPbrPack,
+  disposeStudioPbrPack,
+} from './studio3DTextures';
 
 interface Setu3DVideoStudioModalProps {
   visible: boolean;
@@ -57,69 +62,6 @@ function formatInrCompact(amount: number): string {
   const val = Math.max(0, Math.round(Number(amount) || 0));
   if (val >= 100000) return `₹${(val / 100000).toFixed(2)} Lakh`;
   return `₹${val.toLocaleString('en-IN')}`;
-}
-
-function makeCanvasTexture(THREE: any, kind: 'tile' | 'wood' | 'plaster' | 'fabric', baseHex: string) {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
-
-  if (kind === 'tile') {
-    ctx.strokeStyle = 'rgba(100,116,139,0.28)';
-    ctx.lineWidth = 3;
-    for (let i = 0; i <= 256; i += 64) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, 256);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(0, i);
-      ctx.lineTo(256, i);
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    for (let i = 0; i < 40; i++) {
-      ctx.fillRect((i * 53) % 250, (i * 97) % 250, 12, 2);
-    }
-  } else if (kind === 'wood') {
-    ctx.fillStyle = 'rgba(40,18,5,0.18)';
-    for (let y = 0; y < 256; y += 8) {
-      ctx.fillRect(0, y, 256, (y % 24 === 0 ? 2 : 1));
-    }
-    ctx.strokeStyle = 'rgba(255,220,180,0.12)';
-    ctx.lineWidth = 1.5;
-    for (let y = 4; y < 256; y += 16) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(256, y + 3);
-      ctx.stroke();
-    }
-  } else if (kind === 'fabric') {
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    for (let y = 0; y < 256; y += 6) {
-      ctx.fillRect(0, y, 256, 1);
-    }
-    for (let x = 0; x < 256; x += 6) {
-      ctx.fillRect(x, 0, 1, 256);
-    }
-  } else {
-    for (let i = 0; i < 180; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.03)';
-      ctx.fillRect((i * 37) % 252, (i * 71) % 252, 4, 4);
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
 }
 
 export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
@@ -181,7 +123,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const totalStepsRef = useRef<number>(10);
   const isNightRef = useRef<boolean>(false);
   const orbitYawRef = useRef<number>(0.72);
-  const orbitPitchRef = useRef<number>(0.54);
+  const orbitPitchRef = useRef<number>(0.50);
+  const orbitZoomRef = useRef<number>(1.0);
   const voiceActiveRef = useRef<boolean>(true);
   const activeAudioElRef = useRef<any>(null);
   const { colors, isDark } = useTheme();
@@ -609,6 +552,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
     let resizeObs: any = null;
     let cleanupListeners: (() => void) | null = null;
     let initTimer: any = null;
+    let pbrPack: any = null;
+    let envMapDay: any = null;
+    let envMapNight: any = null;
 
     initTimer = setTimeout(async () => {
       const hostEl = canvasMountRef.current;
@@ -623,77 +569,101 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         const heightPx = Math.max(300, hostEl.clientHeight || 400);
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(isNightRef.current ? '#0B1120' : '#F8FAFC');
 
-        const camera = new THREE.PerspectiveCamera(37, widthPx / heightPx, 0.1, 450);
-        renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        const camera = new THREE.PerspectiveCamera(35, widthPx / heightPx, 0.2, 450);
+        renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
         setWebGlFailed(false);
-      renderer.setSize(widthPx, heightPx);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      if (THREE.ACESFilmicToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
-      if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
-      renderer.domElement.style.display = 'block';
-      renderer.domElement.style.borderRadius = '14px';
-      renderer.domElement.style.touchAction = 'none';
-      hostEl.appendChild(renderer.domElement);
+        renderer.setSize(widthPx, heightPx);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        if (THREE.ACESFilmicToneMapping) renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = isNightRef.current ? 1.06 : 1.1;
+        if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.borderRadius = '14px';
+        renderer.domElement.style.touchAction = 'none';
+        hostEl.appendChild(renderer.domElement);
 
-      // Clean Bright Architectural Studio 3-Point Lighting + Dynamic Shadow Frustum for any plot/BHK size
-      const liveW = Number(fallbackStudioParamsRef.current?.widthFt) || 12;
-      const liveL = Number(fallbackStudioParamsRef.current?.lengthFt) || 14;
-      const dimW = Number(blueprint?.dimensions?.widthFt) || liveW;
-      const dimL = Number(blueprint?.dimensions?.lengthFt) || liveL;
-      const maxSpan = Math.max(dimW, dimL);
-      const shadowBound = Math.max(32, maxSpan * 0.78);
+        // Rich procedural PBR textures + studio IBL environment reflections (zero external fetches)
+        pbrPack = createStudioPbrPack(THREE, isNightRef.current);
+        envMapDay = createStudioEnvironmentMap(THREE, renderer, false);
+        envMapNight = createStudioEnvironmentMap(THREE, renderer, true);
 
-      const hemi = new THREE.HemisphereLight(0xffffff, 0x64748b, isNightRef.current ? 0.5 : 1.25);
-      scene.add(hemi);
-      const sun = new THREE.DirectionalLight(0xfffdf7, isNightRef.current ? 0.45 : 1.85);
-      sun.position.set(22, 34, 24);
-      sun.castShadow = true;
-      sun.shadow.mapSize.width = 2048;
-      sun.shadow.mapSize.height = 2048;
-      sun.shadow.camera.left = -shadowBound;
-      sun.shadow.camera.right = shadowBound;
-      sun.shadow.camera.top = shadowBound;
-      sun.shadow.camera.bottom = -shadowBound;
-      sun.shadow.camera.near = 1;
-      sun.shadow.camera.far = Math.max(110, maxSpan * 2.6);
-      sun.shadow.bias = -0.0004;
-      scene.add(sun);
+        scene.background = (isNightRef.current ? pbrPack.texBackdropNight : pbrPack.texBackdropDay) || new THREE.Color(isNightRef.current ? '#0B1120' : '#EEF2F7');
+        if (envMapDay || envMapNight) {
+          scene.environment = isNightRef.current ? envMapNight : envMapDay;
+        }
 
-      const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.72);
-      fillLight.position.set(-20, 16, 18);
-      scene.add(fillLight);
+        // Dynamic studio 3-point + warm accent lighting scaled to plot/BHK size
+        const liveW = Number(fallbackStudioParamsRef.current?.widthFt) || 12;
+        const liveL = Number(fallbackStudioParamsRef.current?.lengthFt) || 14;
+        const dimW = Number(blueprint?.dimensions?.widthFt) || liveW;
+        const dimL = Number(blueprint?.dimensions?.lengthFt) || liveL;
+        const maxSpan = Math.max(dimW, dimL);
+        const shadowBound = Math.max(26, maxSpan * 0.85);
+        scene.fog = new THREE.Fog(isNightRef.current ? 0x0b1120 : 0xeef2f7, maxSpan * 2.1, maxSpan * 5.8);
 
-      const warmLight1 = new THREE.PointLight(0xffb74d, isNightRef.current ? 3.5 : 0.45, 42);
-      warmLight1.position.set(0, 8.5, 0);
-      scene.add(warmLight1);
+        const hemi = new THREE.HemisphereLight(
+          isNightRef.current ? 0x8ea9d9 : 0xfffdf8,
+          isNightRef.current ? 0x1e1b18 : 0x9aa5b1,
+          isNightRef.current ? 0.55 : 1.05
+        );
+        scene.add(hemi);
 
-      const tileTex = makeCanvasTexture(THREE, 'tile', '#FFFFFF');
-      const woodTex = makeCanvasTexture(THREE, 'wood', '#FFFFFF');
-      const plasterTex = makeCanvasTexture(THREE, 'plaster', '#FFFFFF');
-      const fabricTex = makeCanvasTexture(THREE, 'fabric', '#FFFFFF');
+        const sun = new THREE.DirectionalLight(isNightRef.current ? 0xbdd7ff : 0xfff4e0, isNightRef.current ? 0.55 : 2.15);
+        sun.position.set(maxSpan * 1.15, maxSpan * 1.55, maxSpan * 1.2);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 2048;
+        sun.shadow.mapSize.height = 2048;
+        sun.shadow.camera.left = -shadowBound;
+        sun.shadow.camera.right = shadowBound;
+        sun.shadow.camera.top = shadowBound;
+        sun.shadow.camera.bottom = -shadowBound;
+        sun.shadow.camera.near = 1;
+        sun.shadow.camera.far = Math.max(120, maxSpan * 3.8);
+        sun.shadow.bias = -0.0003;
+        sun.shadow.normalBias = 0.045;
+        sun.shadow.radius = 2.4;
+        scene.add(sun);
 
-      const matPlatform = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.95 });
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), matPlatform);
-      ground.rotation.x = -Math.PI / 2;
-      ground.position.y = -0.04;
-      ground.receiveShadow = true;
-      scene.add(ground);
+        // Cool architectural rim light to separate silhouettes cleanly
+        const rimLight = new THREE.DirectionalLight(0xdbeafe, isNightRef.current ? 0.45 : 0.78);
+        rimLight.position.set(-maxSpan * 1.2, maxSpan * 0.9, -maxSpan * 0.8);
+        scene.add(rimLight);
 
-      const gridSpan = Math.max(24, dimW + 10);
-      const grid = new THREE.GridHelper(gridSpan, 14, 0xcbd5e1, 0xe2e8f0);
-      grid.position.y = -0.01;
-      if (grid.material) {
-        grid.material.transparent = true;
-        grid.material.opacity = 0.28;
-      }
-      scene.add(grid);
+        // Subtle warm interior key bounce (dramatic golden glow in Evening mode)
+        const warmLight1 = new THREE.PointLight(0xffcb74, isNightRef.current ? 4.4 : 0.65, maxSpan * 2.2, 1.4);
+        warmLight1.position.set(0, 7.6, 0);
+        scene.add(warmLight1);
+
+        // Seamless gallery cyclorama floor receiving soft PCF shadows (no harsh raw wireframe grid)
+        const matPlatform = new THREE.MeshStandardMaterial({
+          color: isNightRef.current ? 0x0f172a : 0xedf2f7,
+          roughness: 0.92,
+          metalness: 0.02,
+          envMapIntensity: 0.25,
+        });
+        const ground = new THREE.Mesh(new THREE.CircleGeometry(Math.max(95, maxSpan * 4.5), 64), matPlatform);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.24;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Subtle architectural scale ring around plinth
+        const ringGeo = new THREE.RingGeometry(maxSpan * 0.78, maxSpan * 0.8, 64);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: isNightRef.current ? 0x334155 : 0xcbd5e1,
+          transparent: true,
+          opacity: isNightRef.current ? 0.35 : 0.45,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.22;
+        scene.add(ring);
 
       const maxStepsInData = Math.max(
         totalStepsRef.current || 10,
@@ -707,15 +677,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         ? blueprint.sceneItems3D
         : (buildDeterministicBlueprintShared(fallbackStudioParamsRef.current)?.sceneItems3D || []);
 
-      // Build realistic multi-mesh architectural Group per scene item via studio3DMeshFactory
+      // Build sculpted multi-mesh architectural Group per scene item via studio3DMeshFactory
       sceneList.forEach((it: any) => {
         const sStep = Math.max(1, Math.min(maxStepsInData, Math.round(Number(it.step) || 2)));
         if (!stepGroups[sStep]) stepGroups[sStep] = [];
         const grp = buildRealisticStudioItemMesh(THREE, it, {
-          texTile: tileTex,
-          texWood: woodTex,
-          texFabric: fabricTex,
-          texPlaster: plasterTex,
+          ...pbrPack,
           isNight: isNightRef.current,
         });
 
@@ -732,10 +699,13 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         stepGroups[sStep].push(grp);
       });
 
-      // Pointer drag 360 orbit controls
+      // Smooth damped pointer drag 360° orbit + wheel zoom
       let dragging = false;
       let lastX = 0;
       let lastY = 0;
+      let smoothYaw = orbitYawRef.current;
+      let smoothPitch = orbitPitchRef.current;
+      let smoothZoom = orbitZoomRef.current;
       const dom = renderer.domElement;
       const onDown = (e: PointerEvent) => {
         dragging = true;
@@ -748,13 +718,18 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         const dy = e.clientY - lastY;
         lastX = e.clientX;
         lastY = e.clientY;
-        orbitYawRef.current -= dx * 0.01;
-        orbitPitchRef.current = Math.max(0.14, Math.min(1.18, orbitPitchRef.current + dy * 0.008));
+        orbitYawRef.current -= dx * 0.0085;
+        orbitPitchRef.current = Math.max(0.16, Math.min(1.12, orbitPitchRef.current + dy * 0.0075));
       };
       const onUp = () => {
         dragging = false;
       };
+      const onWheel = (e: WheelEvent) => {
+        e.preventDefault();
+        orbitZoomRef.current = Math.max(0.62, Math.min(1.65, orbitZoomRef.current + e.deltaY * 0.0008));
+      };
       dom.addEventListener('pointerdown', onDown);
+      dom.addEventListener('wheel', onWheel, { passive: false });
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
 
@@ -773,6 +748,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       threeStateRef.current = { renderer, scene, camera };
       let lastTick = performance.now();
       let lastUiSyncMs = 0;
+      let prevNight = isNightRef.current;
       const renderLoop = (now: number) => {
         if (disposed) return;
         const dt = Math.min(0.08, (now - lastTick) / 1000);
@@ -800,26 +776,43 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
           : activeStepRef.current;
 
         const night = isNightRef.current;
-        scene.background = new THREE.Color(night ? '#0B1120' : '#F8FAFC');
-        hemi.intensity = night ? 0.5 : 1.32;
-        sun.intensity = night ? 0.44 : 1.9;
-        warmLight1.intensity = night ? 3.6 : 0.45;
+        if (night !== prevNight) {
+          prevNight = night;
+          scene.background = (night ? pbrPack.texBackdropNight : pbrPack.texBackdropDay) || new THREE.Color(night ? '#0B1120' : '#EEF2F7');
+          if (envMapDay || envMapNight) scene.environment = night ? envMapNight : envMapDay;
+          if (scene.fog) scene.fog.color.setHex(night ? 0x0b1120 : 0xeef2f7);
+          matPlatform.color.setHex(night ? 0x0f172a : 0xedf2f7);
+          ringMat.color.setHex(night ? 0x334155 : 0xcbd5e1);
+          hemi.color.setHex(night ? 0x8ea9d9 : 0xfffdf8);
+          hemi.groundColor.setHex(night ? 0x1e1b18 : 0x9aa5b1);
+          hemi.intensity = night ? 0.55 : 1.05;
+          sun.color.setHex(night ? 0xbdd7ff : 0xfff4e0);
+          sun.intensity = night ? 0.55 : 2.15;
+          rimLight.intensity = night ? 0.45 : 0.78;
+          warmLight1.intensity = night ? 4.4 : 0.65;
+          renderer.toneMappingExposure = night ? 1.06 : 1.1;
+        }
 
         if (isPlayingRef.current && !dragging) {
           if (blueprint?.mode === 'plot_to_home') {
-            orbitYawRef.current += dt * 0.22;
+            orbitYawRef.current += dt * 0.18;
           } else {
-            // Smooth cutaway front-right sweep (0.36..1.18 rad) so walls frame room without blocking view
-            const sway = 0.77 + Math.sin(timelineRef.current * 0.2) * 0.41;
-            orbitYawRef.current += (sway - orbitYawRef.current) * Math.min(1, dt * 3.0);
+            // Smooth gallery cutaway sweep (0.42..1.12 rad)
+            const sway = 0.77 + Math.sin(timelineRef.current * 0.18) * 0.35;
+            orbitYawRef.current += (sway - orbitYawRef.current) * Math.min(1, dt * 2.5);
           }
         }
-        const radius = Math.max(15.5, maxSpan * 1.24);
-        const camX = Math.cos(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
-        const camY = Math.max(5.5, radius * Math.sin(orbitPitchRef.current));
-        const camZ = Math.sin(orbitYawRef.current) * radius * Math.cos(orbitPitchRef.current * 0.42);
+        const damp = Math.min(1, dt * 8.0);
+        smoothYaw += (orbitYawRef.current - smoothYaw) * damp;
+        smoothPitch += (orbitPitchRef.current - smoothPitch) * damp;
+        smoothZoom += (orbitZoomRef.current - smoothZoom) * damp;
+
+        const radius = Math.max(15.0, maxSpan * 1.28) * smoothZoom;
+        const camX = Math.cos(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
+        const camY = Math.max(4.8, radius * Math.sin(smoothPitch));
+        const camZ = Math.sin(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
         camera.position.set(camX, camY, camZ);
-        camera.lookAt(0, 3.6, 0);
+        camera.lookAt(0, 3.2, 0);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
         const isMultiRoomInterior = /^apartment_/.test(String(blueprint?.detectedSpace || ''));
@@ -864,6 +857,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
 
       cleanupListeners = () => {
         dom.removeEventListener('pointerdown', onDown);
+        dom.removeEventListener('wheel', onWheel);
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
       };
@@ -878,6 +872,9 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
       if (cleanupListeners) cleanupListeners();
       cancelAnimationFrame(animId);
       if (resizeObs) resizeObs.disconnect();
+      disposeStudioPbrPack(pbrPack);
+      if (envMapDay && typeof envMapDay.dispose === 'function') envMapDay.dispose();
+      if (envMapNight && typeof envMapNight.dispose === 'function') envMapNight.dispose();
       if (renderer) renderer.dispose();
     };
   }, [visible, blueprint]);
