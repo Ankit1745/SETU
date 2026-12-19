@@ -681,6 +681,32 @@ export function buildRealisticStudioItemMesh(
     }
   }
 
+  // ---------------- DEDICATED LOW COFFEE TABLE (NO DINING CHAIRS!) ----------------
+  else if (type === 'coffee_table') {
+    animKind = 'furniture_settle';
+    const topMat = makeMat('#C99A69', { rx: 2, ry: 2 });
+    const legMat = matBlackSteel();
+    const brass = matBrass();
+    const trayMat = matCeramic();
+    addRoundBox(0, h - 0.18, 0, w, 0.18, d, 0.22, topMat, true, 0.14, 0.42);
+    // Lower slatted oak magazine shelf
+    addRoundBox(0, h * 0.34, 0, w * 0.78, 0.08, d * 0.68, 0.1, topMat, true, 0.35, 0.35);
+    const legCoords: [number, number][] = [
+      [-w * 0.38, -d * 0.34],
+      [w * 0.38, -d * 0.34],
+      [-w * 0.38, d * 0.34],
+      [w * 0.38, d * 0.34],
+    ];
+    legCoords.forEach(([lx, lz], i) => {
+      addCyl(lx, 0, lz, 0.065, 0.048, h - 0.18, legMat, 12, true, i * 0.05, 0.32);
+      addCyl(lx, 0, lz, 0.056, 0.046, 0.08, brass, 12, false, i * 0.05, 0.32);
+    });
+    // Minimalist styling: ceramic tray + hardcover coffee book + warm votive candle
+    addCyl(-w * 0.14, h, 0, 0.38, 0.42, 0.06, trayMat, 18, true, 0.6, 0.3);
+    addRoundBox(w * 0.18, h, 0.08, Math.min(0.95, w * 0.26), 0.1, Math.min(0.72, d * 0.34), 0.03, new THREE.MeshStandardMaterial({ color: '#3E5C52', roughness: 0.78 }), true, 0.68, 0.28);
+    addCyl(-w * 0.14, h + 0.06, 0, 0.1, 0.1, 0.2, makeMat('#FFF7ED', { noMap: true, emissive: '#FBBF24', emissiveIntensity: isNight ? 1.8 : 0.35 }), 12, false, 0.74, 0.26);
+  }
+
   // ---------------- DINING TABLE + 4 SCULPTED CHAIRS + CENTERPIECE VASE ----------------
   else if (type === 'dining_table') {
     animKind = 'stepped_wave';
@@ -884,35 +910,56 @@ export function buildRealisticStudioItemMesh(
       addCyl(0, crownBase - 0.08, 0, rPot * 1.06, rPot * 1.06, 0.08, soilMat, 18, false, 0.16, 0.32);
     }
 
-    // Multi-stem woody trunks + layered botanical leaf canopy
-    const leafCols = ['#2D6A4F', '#40916C', '#52B788', '#3B7A57', '#4D7C5F'];
-    const clusterCount = type === 'planter_box' ? 7 : 6;
-    const stemH = Math.max(0.9, (h - crownBase) * 0.78);
-    for (let i = 0; i < clusterCount; i += 1) {
-      const ang = (i / clusterCount) * Math.PI * 2;
-      const spread = (Math.min(w, d) * 0.18) * (i % 2 === 0 ? 1 : 0.6);
-      const sx = Math.cos(ang) * spread;
-      const sz = Math.sin(ang) * spread;
-      const trunk = addCyl(sx * 0.5, crownBase, sz * 0.5, 0.035, 0.06, stemH * (0.65 + (i % 3) * 0.15), stemMat, 8, true, 0.25 + i * 0.04, 0.4);
+    // Arching radial tropical Areca palm fronds (flat tapered leaf blades — zero broccoli spheres!)
+    const leafCols = ['#245C42', '#2D6A4F', '#3A815E', '#40916C', '#4E9A6E'];
+    const stemCount = type === 'planter_box' ? 4 : 3;
+    const frondsPerStem = type === 'planter_box' ? 5 : 6;
+    const baseStemH = Math.max(1.1, (h - crownBase) * 0.56);
+    for (let st = 0; st < stemCount; st += 1) {
+      const sAng = (st / stemCount) * Math.PI * 2 + 0.3;
+      const sx = Math.cos(sAng) * (type === 'planter_box' ? w * 0.22 : 0.18);
+      const sz = Math.sin(sAng) * (type === 'planter_box' ? d * 0.22 : 0.18);
+      const sh = baseStemH * (0.78 + (st % 2) * 0.26);
+      const trunk = addCyl(sx * 0.45, crownBase, sz * 0.45, 0.032, 0.055, sh, stemMat, 8, true, 0.2 + st * 0.05, 0.34);
       trunk.rotation.z = -sx * 0.22;
       trunk.rotation.x = sz * 0.22;
 
-      const lMat = new THREE.MeshStandardMaterial({ color: leafCols[i % leafCols.length], roughness: 0.55, metalness: 0.04 });
-      const leafR = Math.max(0.32, Math.min(w, d) * (0.24 + (i % 2) * 0.06));
-      const leaf = addSphere(
-        sx * 1.35,
-        crownBase + stemH * (0.62 + (i % 3) * 0.16),
-        sz * 1.35,
-        leafR,
-        lMat,
-        1.25,
-        0.52,
-        0.95,
-        true,
-        0.38 + i * 0.06,
-        0.44
-      );
-      leaf.rotation.set(Math.sin(ang) * 0.3, ang, Math.cos(ang) * 0.28);
+      for (let f = 0; f < frondsPerStem; f += 1) {
+        const fAng = (f / frondsPerStem) * Math.PI * 2 + st * 0.55;
+        const frondLen = Math.max(1.2, Math.min(w, d) * (0.68 + (f % 2) * 0.18));
+        const frondGrp = new THREE.Group();
+        const lMat = new THREE.MeshStandardMaterial({
+          color: leafCols[(st + f) % leafCols.length],
+          roughness: 0.48,
+          metalness: 0.04,
+          side: THREE.DoubleSide,
+        });
+        // Petiole stalk
+        const petiole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.025, frondLen, 6), lMat);
+        petiole.position.set(0, frondLen * 0.5, 0);
+        petiole.castShadow = true;
+        frondGrp.add(petiole);
+        // Paired slender palm leaflets along the frond spine
+        const pairs = 5;
+        for (let p = 0; p < pairs; p += 1) {
+          const t = (p + 1) / (pairs + 1);
+          const bladeW = 0.16 * (1 - t * 0.35);
+          const bladeL = frondLen * (0.48 - t * 0.18);
+          for (const side of [-1, 1]) {
+            const blade = new THREE.Mesh(new THREE.ConeGeometry(bladeW, bladeL, 4), lMat);
+            blade.scale.set(0.32, 1, 1);
+            blade.position.set(side * bladeL * 0.34, t * frondLen, 0);
+            blade.rotation.z = side * -1.08;
+            blade.rotation.x = 0.18;
+            blade.castShadow = true;
+            frondGrp.add(blade);
+          }
+        }
+        frondGrp.rotation.order = 'YXZ';
+        frondGrp.rotation.y = fAng;
+        frondGrp.rotation.x = 0.52 + (f % 3) * 0.24;
+        registerChild(frondGrp, sx * 0.72, crownBase + sh * 0.96, sz * 0.72, true, 0.34 + f * 0.05, 0.45);
+      }
     }
   }
 

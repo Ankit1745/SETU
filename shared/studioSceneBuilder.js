@@ -22,6 +22,7 @@ const VALID_ITEM_TYPES = new Set([
   'tv_unit',
   'dining_table',
   'dining_chair',
+  'coffee_table',
   'shop_shutter',
   'staircase',
   'cove_light',
@@ -195,13 +196,17 @@ function lockItemsInsideBounds(items, widthFt, lengthFt) {
     if (isShell) {
       return { ...item, type, locked: Boolean(item.locked || item.step === 1) };
     }
-    const maxW = Math.max(0.5, widthFt - 0.8);
-    const maxD = Math.max(0.5, lengthFt - 0.8);
+    const rotY = Number(item.rotY) || 0;
+    const isTurned90 = Math.abs(Math.sin(rotY)) > 0.7;
+    const maxW = Math.max(0.5, (isTurned90 ? lengthFt : widthFt) - 0.8);
+    const maxD = Math.max(0.5, (isTurned90 ? widthFt : lengthFt) - 0.8);
     const w = clamp(round1(item.w || 2), 0.2, maxW);
     const d = clamp(round1(item.d || 2), 0.2, maxD);
     const h = clamp(round1(item.h || 2), 0.12, 36);
-    const xBound = Math.max(0.1, halfW - w / 2 - 0.35);
-    const zBound = Math.max(0.1, halfD - d / 2 - 0.35);
+    const effW = isTurned90 ? d : w;
+    const effD = isTurned90 ? w : d;
+    const xBound = Math.max(0.1, halfW - effW / 2 - 0.35);
+    const zBound = Math.max(0.1, halfD - effD / 2 - 0.35);
     const x = clamp(round1(item.x || 0), -xBound, xBound);
     const z = clamp(round1(item.z || 0), -zBound, zBound);
     return {
@@ -213,6 +218,7 @@ function lockItemsInsideBounds(items, widthFt, lengthFt) {
       w,
       h,
       d,
+      rotY,
       colorHex: normalizeHexColor(item.colorHex, '#CBD5E1'),
     };
   });
@@ -651,18 +657,21 @@ function buildAdaptiveSceneAndSteps(mode, detectedSpace, dims, lang = 'hi', user
         { type: 'plant', label: 'Indoor Tulsi Planter', x: widthFt * 0.3, y: 0.62, z: lengthFt * 0.22, w: 1.5, h: 3.0, d: 1.5, colorHex: '#16A34A', step: s10 }
       );
     } else {
-      // Modern Living Room (warm oat/stone lounge, coffee table, fluted TV unit, rug, AC & greens)
+      // Modern Living Room — architectural cutaway staging:
+      // Back wall (-z): sage-emerald sofa facing forward + sunlit window drapes + side credenza
+      // Left wall (-x): single cohesive fluted-oak TV unit facing +x (never blocks camera lens!)
+      // Center: dedicated low oak coffee_table (zero dining chairs!) on textured woven area rug
       items.push(
-        { type: 'curtain', label: 'Window Floor-Length Drapes', x: round1(widthFt * 0.24), y: 1.2, z: -lengthFt / 2 + 0.62, w: Math.min(4.2, clearW * 0.32), h: 7.4, d: 0.28, colorHex: '#E2E8F0', step: s4 },
-        { type: 'cabinet_base', label: 'Floating TV Base Console', x: 0, y: 0.62, z: lengthFt / 2 - 1.0, w: Math.min(6.8, clearW * 0.62), h: 1.6, d: 1.3, colorHex: '#C4915C', step: s5 },
-        { type: 'sofa', label: 'Oat Linen Lounge Sofa', zone: 'Living Lounge', x: -widthFt * 0.08, y: 0.62, z: -lengthFt * 0.14, w: Math.min(7.5, clearW * 0.66), h: 2.8, d: 3.1, colorHex: '#D6D3D1', step: s6 },
-        { type: 'tv_unit', label: 'Floating Entertainment TV Unit', x: 0, y: 2.3, z: lengthFt / 2 - 0.9, w: Math.min(6.4, clearW * 0.56), h: 3.8, d: 0.85, colorHex: '#334155', step: s7 },
-        { type: 'dining_table', label: 'Oak Center Coffee Table', x: 0, y: 0.62, z: lengthFt * 0.08, w: Math.min(3.8, clearW * 0.34), h: 1.5, d: 2.2, colorHex: '#D2A373', step: s8 },
-        { type: 'pendant_light', label: 'Center Pendant Chandelier', x: 0, y: wallH - 2.3, z: lengthFt * 0.08, w: 1.6, h: 2.2, d: 1.6, colorHex: '#FDE047', step: s9 },
-        { type: 'ac_unit', label: 'Split AC Unit', x: widthFt * 0.22, y: wallH - 1.3, z: -lengthFt / 2 + 0.65, w: 3.0, h: 0.9, d: 0.75, colorHex: '#FFFFFF', step: s8 },
+        { type: 'curtain', label: 'Window Floor-Length Drapes', x: round1(widthFt * 0.24), y: 1.2, z: -lengthFt / 2 + 0.62, w: Math.min(4.2, clearW * 0.32), h: 7.4, d: 0.28, colorHex: '#EFE9DE', step: s4 },
+        { type: 'cabinet_base', label: 'Window Side Oak Credenza', x: round1(widthFt * 0.24), y: 0.62, z: -lengthFt / 2 + 1.05, w: Math.min(3.8, clearW * 0.34), h: 1.9, d: 1.25, colorHex: '#C4915C', step: s5 },
+        { type: 'sofa', label: 'Sage Linen Lounge Sofa', zone: 'Living Lounge', x: round1(-widthFt * 0.08), y: 0.62, z: round1(-lengthFt / 2 + 2.25), w: Math.min(6.8, clearW * 0.6), h: 2.75, d: 2.85, colorHex: '#486A60', step: s6 },
+        { type: 'tv_unit', label: 'Fluted Oak TV Feature Wall', x: round1(-widthFt / 2 + 1.05), y: 0.62, z: round1(lengthFt * 0.14), w: Math.min(6.2, clearD * 0.5), h: 4.8, d: 1.15, rotY: Math.PI / 2, colorHex: '#334155', step: s7 },
+        { type: 'coffee_table', label: 'Low Oak Center Coffee Table', x: round1(-widthFt * 0.04), y: 0.62, z: round1(-lengthFt * 0.05), w: Math.min(3.6, clearW * 0.34), h: 1.35, d: 2.1, colorHex: '#C99A69', step: s8 },
+        { type: 'pendant_light', label: 'Center Pendant Chandelier', x: round1(-widthFt * 0.04), y: wallH - 2.3, z: round1(-lengthFt * 0.05), w: 1.5, h: 2.0, d: 1.5, colorHex: '#FDE047', step: s9 },
+        { type: 'ac_unit', label: 'Split AC Unit', x: round1(-widthFt * 0.08), y: wallH - 1.35, z: -lengthFt / 2 + 0.65, w: 3.0, h: 0.9, d: 0.75, colorHex: '#FFFFFF', step: s8 },
         { type: 'cove_light', label: 'Concealed Ceiling Cove LEDs', x: 0, y: wallH - 0.35, z: 0, w: clearW * 0.82, h: 0.25, d: 0.25, colorHex: '#FDE047', step: s9 },
-        { type: 'rug', label: 'Woven Living Area Rug', x: -widthFt * 0.04, y: 0.63, z: lengthFt * 0.04, w: clearW * 0.6, h: 0.08, d: clearD * 0.42, colorHex: '#E2E8F0', step: s10 },
-        { type: 'plant', label: 'Indoor Palm Planter', x: widthFt * 0.34, y: 0.62, z: -lengthFt * 0.28, w: 2.0, h: 4.5, d: 2.0, colorHex: '#16A34A', step: s10 }
+        { type: 'rug', label: 'Woven Living Area Rug', x: round1(-widthFt * 0.04), y: 0.63, z: round1(-lengthFt * 0.04), w: clearW * 0.62, h: 0.08, d: clearD * 0.44, colorHex: '#E5DCCD', step: s10 },
+        { type: 'plant', label: 'Indoor Areca Fan Palm', x: round1(widthFt * 0.34), y: 0.62, z: round1(lengthFt * 0.22), w: 2.2, h: 5.0, d: 2.2, colorHex: '#2D6A4F', step: s10 }
       );
     }
   }

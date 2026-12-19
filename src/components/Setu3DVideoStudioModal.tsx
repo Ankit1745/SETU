@@ -122,8 +122,8 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
   const activeStepRef = useRef<number>(10);
   const totalStepsRef = useRef<number>(10);
   const isNightRef = useRef<boolean>(false);
-  const orbitYawRef = useRef<number>(0.72);
-  const orbitPitchRef = useRef<number>(0.50);
+  const orbitYawRef = useRef<number>(0.84);
+  const orbitPitchRef = useRef<number>(0.56);
   const orbitZoomRef = useRef<number>(1.0);
   const voiceActiveRef = useRef<boolean>(true);
   const activeAudioElRef = useRef<any>(null);
@@ -687,6 +687,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         });
 
         grp.position.set(Number(it.x) || 0, Number(it.y) || 0, Number(it.z) || 0);
+        grp.rotation.y = Number(it.rotY) || 0;
         const withinStepIdx = stepGroups[sStep].length;
         grp.userData = {
           targetY: Number(it.y) || 0,
@@ -807,12 +808,12 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
         smoothPitch += (orbitPitchRef.current - smoothPitch) * damp;
         smoothZoom += (orbitZoomRef.current - smoothZoom) * damp;
 
-        const radius = Math.max(15.0, maxSpan * 1.28) * smoothZoom;
+        const radius = Math.max(21.5, maxSpan * 1.62) * smoothZoom;
         const camX = Math.cos(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
-        const camY = Math.max(4.8, radius * Math.sin(smoothPitch));
+        const camY = Math.max(6.2, radius * Math.sin(smoothPitch));
         const camZ = Math.sin(smoothYaw) * radius * Math.cos(smoothPitch * 0.42);
         camera.position.set(camX, camY, camZ);
-        camera.lookAt(0, 3.2, 0);
+        camera.lookAt(0, 2.7, 0);
 
         const isPlotView = blueprint?.mode === 'plot_to_home';
         const isMultiRoomInterior = /^apartment_/.test(String(blueprint?.detectedSpace || ''));
@@ -1821,7 +1822,10 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                         <Text style={styles.speakStepText}>{pickLang(language, 'सुनें', 'Listen', 'Sunein')}</Text>
                       </TouchableOpacity>
                     </View>
-                    <Text style={[styles.stepDetailDesc, isDark && { color: colors.textSecondary }]}>{activeStepObj.instruction}</Text>
+                    {activeStepObj.instruction &&
+                    activeStepObj.instruction.trim().toLowerCase() !== String(activeStepObj.title || '').trim().toLowerCase() ? (
+                      <Text style={[styles.stepDetailDesc, isDark && { color: colors.textSecondary }]}>{activeStepObj.instruction}</Text>
+                    ) : null}
                     {activeStepObj.materials ? (
                       <Text style={styles.stepMaterials}>
                         {pickLang(language, 'सामान:', 'Materials:', 'Saaman:')} {activeStepObj.materials}
