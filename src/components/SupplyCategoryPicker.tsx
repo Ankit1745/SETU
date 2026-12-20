@@ -166,9 +166,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     gap: 8,
   },
-  selectorGroupText: { fontSize: 10.5, fontWeight: '700', color: '#0F766E' },
-  selectorValText: { fontSize: 13.5, fontWeight: '800', color: '#0F172A', marginTop: 1 },
-  hint: { fontSize: 11, color: '#475569', lineHeight: 16 },
+  selectorGroupText: { fontSize: 12, fontWeight: '700', color: '#0F766E' },
+  selectorValText: { fontSize: 14, fontWeight: '800', color: '#0F172A', marginTop: 1 },
+  hint: { fontSize: 12, color: '#475569', lineHeight: 16 },
   modalCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 16, width: '100%', gap: 10 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   modalTitle: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, height: 38, fontSize: 13, color: '#0F172A' },
   groupBlock: { marginBottom: 10, gap: 4 },
-  groupHeading: { fontSize: 11, fontWeight: '800', color: '#0F766E', paddingHorizontal: 4, marginTop: 4 },
+  groupHeading: { fontSize: 12, fontWeight: '800', color: '#0F766E', paddingHorizontal: 4, marginTop: 4 },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -199,5 +199,5 @@ const styles = StyleSheet.create({
   optionRowActive: { backgroundColor: '#CCFBF1', borderColor: '#0F766E' },
   optionTitle: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
   optionTitleActive: { color: '#115E59', fontWeight: '900' },
-  optionSub: { fontSize: 11, color: '#64748B', marginTop: 2 },
+  optionSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
 });

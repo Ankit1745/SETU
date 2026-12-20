@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#C2410C',
   },
   tabLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     lineHeight: 13,
     color: '#94A3B8',
     fontWeight: '700',

@@ -734,7 +734,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
       {!isImgLoading && onFeedback ? (
         <View style={{ paddingHorizontal: 10, paddingVertical: 8, backgroundColor: '#020617', borderTopWidth: 1, borderTopColor: '#1E293B' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-            <Text style={{ color: '#94A3B8', fontSize: 10.5, fontWeight: '700' }}>
+            <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '700' }}>
               {isEn ? 'How does this look?' : 'क्या यह डिज़ाइन सही है?'}
             </Text>
             <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -755,7 +755,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
                   borderRadius: 12,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' }}>👍 {isEn ? 'Like' : 'पसंद आया'}</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>👍 {isEn ? 'Like' : 'पसंद आया'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => {
@@ -774,7 +774,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
                   borderRadius: 12,
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' }}>🎨 {isEn ? 'Adjust' : 'बदलाव'}</Text>
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>🎨 {isEn ? 'Adjust' : 'बदलाव'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -810,7 +810,7 @@ export const SpaceDesignCanvas: React.FC<SpaceDesignCanvasProps> = ({
                     borderRadius: 8,
                   }}
                 >
-                  <Text style={{ color: '#FDE68A', fontSize: 10, fontWeight: '700' }}>{opt.label}</Text>
+                  <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '700' }}>{opt.label}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -852,7 +852,7 @@ const styles = StyleSheet.create({
   },
   kindBadgeText: {
     color: '#FDE68A',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
   },
   engineChip: {
@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
   },
   engineChipText: {
     color: '#6EE7B7',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   topToggleBar: {
@@ -889,7 +889,7 @@ const styles = StyleSheet.create({
   },
   toggleText: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   toggleTextActive: {
@@ -914,7 +914,7 @@ const styles = StyleSheet.create({
   },
   emptyStageText: {
     color: '#94A3B8',
-    fontSize: 11.5,
+    fontSize: 12,
     textAlign: 'center',
   },
   schematicBox: {
@@ -926,7 +926,7 @@ const styles = StyleSheet.create({
   },
   schematicTag: {
     color: '#93C5FD',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   schematicRoom: {
@@ -953,13 +953,13 @@ const styles = StyleSheet.create({
   },
   schematicZoneText: {
     color: '#E2E8F0',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     textAlign: 'center',
   },
   schematicDim: {
     color: '#FDE68A',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
   },
@@ -976,7 +976,7 @@ const styles = StyleSheet.create({
   },
   sliderHandleText: {
     color: '#0F172A',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
   },
   sliderControlsBar: {
@@ -999,12 +999,12 @@ const styles = StyleSheet.create({
   },
   sliderStepText: {
     color: '#FDE68A',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   sliderCompareInfo: {
     color: '#E2E8F0',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   loadingOverlay: {
@@ -1039,7 +1039,7 @@ const styles = StyleSheet.create({
   },
   errorBannerText: {
     color: '#FDE68A',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     lineHeight: 15,
   },
@@ -1054,7 +1054,7 @@ const styles = StyleSheet.create({
   },
   retryEditText: {
     color: '#0F172A',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   captionFooterOutside: {
@@ -1066,18 +1066,18 @@ const styles = StyleSheet.create({
   },
   captionTitle: {
     color: '#F8FAFC',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   captionSub: {
     color: '#94A3B8',
-    fontSize: 10.5,
+    fontSize: 12,
     marginTop: 2,
     lineHeight: 15,
   },
   zoneMetaText: {
     color: '#6EE7B7',
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 4,
     fontWeight: '700',
   },
@@ -1114,7 +1114,7 @@ const styles = StyleSheet.create({
   },
   verActionText: {
     color: '#F8FAFC',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   versionPillsRow: {
@@ -1136,7 +1136,7 @@ const styles = StyleSheet.create({
   },
   versionChipText: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   versionChipTextActive: {
@@ -1166,7 +1166,7 @@ const styles = StyleSheet.create({
   },
   downloadPrimaryText: {
     color: '#0F172A',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   zoomSecondaryBtn: {
@@ -1184,7 +1184,7 @@ const styles = StyleSheet.create({
   },
   zoomSecondaryText: {
     color: '#FDE68A',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   lightboxBackdrop: {

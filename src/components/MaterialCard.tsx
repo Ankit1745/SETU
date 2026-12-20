@@ -1,6 +1,5 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { MaterialItem } from '../data/mockData';
 import { Language, toCleanDisplayText } from '../i18n/translations';
@@ -58,7 +57,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
           <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" onError={() => setImgFailed(true)} />
         ) : (
           <View style={[styles.image, { alignItems: 'center', justifyContent: 'center', backgroundColor: isDark ? '#1E293B' : '#EFF6FF' }]}>
-            <MaterialCommunityIcons name="package-variant-closed" size={32} color={colors.trustBlue} />
+            <Ionicons name="cube-outline" size={32} color={colors.trustBlue} />
           </View>
         )}
         {discountPercent > 0 && (
@@ -76,14 +75,14 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
             <Text style={[styles.brandText, { color: colors.amber }]} numberOfLines={1}>{item.brand}</Text>
             {item.listingMode && item.listingMode !== 'RETAIL' && (
               <View style={{ backgroundColor: isDark ? 'rgba(96,165,250,0.16)' : '#EFF6FF', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
-                <Text style={{ fontSize: 8.5, fontWeight: '800', color: colors.trustBlue }}>{item.listingMode}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.trustBlue }}>{item.listingMode}</Text>
               </View>
             )}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {isDemo ? (
               <View style={{ backgroundColor: colors.surfaceAlt, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, borderWidth: 1, borderColor: colors.cardBorder }}>
-                <Text style={{ fontSize: 9, fontWeight: '800', color: colors.textMuted }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: colors.textMuted }}>
                   {tr('उदाहरण', 'Sample Demo', 'Sample')}
                 </Text>
               </View>
@@ -119,7 +118,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
 
         {item.bulkOffer ? (
           <View style={styles.bulkOfferPill}>
-            <MaterialCommunityIcons name="tag-outline" size={12} color="#C2410C" />
+            <Ionicons name="pricetag-outline" size={12} color="#C2410C" />
             <Text style={styles.bulkOfferText} numberOfLines={1}>
               {language === 'hi' ? item.bulkOffer : toCleanDisplayText(item.bulkOffer)}
             </Text>
@@ -127,7 +126,7 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
         ) : null}
 
         <View style={styles.storeInfoRow}>
-          <MaterialCommunityIcons name="storefront" size={13} color={colors.textMuted} />
+          <Ionicons name="storefront-outline" size={13} color={colors.textMuted} />
           <Text style={[styles.storeName, { color: colors.textSecondary }]} numberOfLines={1}>
             {item.storeName} • {language === 'hi' ? item.storeDistance : toCleanDisplayText(item.storeDistance)}
             {item.minOrderQty && item.minOrderQty > 1 ? ` • MOQ ${item.minOrderQty}` : ''}
@@ -152,8 +151,8 @@ export const MaterialCard: React.FC<MaterialCardProps> = ({
           onPress={() => onAddToCart(item)}
           activeOpacity={0.8}
         >
-          <MaterialCommunityIcons
-            name={isQuoteOnly ? 'message-text-outline' : 'cart-plus'}
+          <Ionicons
+            name={isQuoteOnly ? 'chatbubble-ellipses-outline' : 'cart-outline'}
             size={15}
             color={isQuoteOnly || cartQty > 0 ? '#FFFFFF' : colors.goldCtaText}
           />
@@ -204,7 +203,7 @@ const styles = StyleSheet.create({
   },
   discountText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
   },
   content: {
@@ -212,7 +211,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   brandText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
     textTransform: 'uppercase',
@@ -235,12 +234,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   mrpText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     textDecorationLine: 'line-through',
   },
   unitText: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '500',
   },
@@ -255,7 +254,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   bulkOfferText: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#C2410C',
     fontWeight: '700',
   },
@@ -266,7 +265,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   storeName: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   orderButton: {
@@ -281,7 +280,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   orderButtonText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },

@@ -1446,7 +1446,7 @@ function AppContent() {
                 );
               })()}
               {currentUser?.name && !isCompactPhone && (
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
                   {currentUser.name}
                 </Text>
               )}
@@ -1479,11 +1479,11 @@ function AppContent() {
                       style={{
                         paddingHorizontal: 6,
                         paddingVertical: 4,
-                        borderRadius: 7,
+                        borderRadius: 8,
                         backgroundColor: active ? '#EA580C' : 'transparent',
                       }}
                     >
-                      <Text style={{ fontSize: 10.5, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.textSecondary }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.textSecondary }}>
                         {opt.label}
                       </Text>
                     </TouchableOpacity>
@@ -1529,7 +1529,7 @@ function AppContent() {
                 <SetuIcon name="bell" size={15} color={unreadNotifications > 0 ? '#EA580C' : themeColors.textSecondary} />
                 {unreadNotifications > 0 && (
                   <View style={{ position: 'absolute', top: -4, right: -4, backgroundColor: '#EF4444', minWidth: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '900' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                       {unreadNotifications > 9 ? '9+' : unreadNotifications}
                     </Text>
                   </View>
@@ -1541,7 +1541,7 @@ function AppContent() {
                   backgroundColor: '#EF4444',
                   paddingHorizontal: 10,
                   paddingVertical: 7,
-                  borderRadius: 9,
+                  borderRadius: 8,
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 4,
@@ -1549,7 +1549,7 @@ function AppContent() {
                 onPress={handleLogout}
               >
                 <MaterialIcons name="logout" size={13} color="#FFFFFF" />
-                <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
                   {pickLang(language, 'लॉगआउट', 'Logout', 'Logout')}
                 </Text>
               </TouchableOpacity>
@@ -1605,7 +1605,7 @@ function AppContent() {
             }}
             style={{ backgroundColor: '#EA580C', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
               {pickLang(language, 'जाँचें', 'Retry', 'Retry')}
             </Text>
           </TouchableOpacity>
@@ -1641,7 +1641,7 @@ function AppContent() {
                   setShowPartnerRegistrationModal(true);
                 }}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13.5 }}>
+                <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 14 }}>
                   {pickLang(language, '2 मिनट में पार्टनर ID बनाएँ →', 'Complete 2-Min Partner Onboarding →', '2-Min Partner Onboarding Karein →')}
                 </Text>
               </TouchableOpacity>
@@ -1650,7 +1650,7 @@ function AppContent() {
                   style={{ width: '100%', minHeight: 42, borderRadius: 12, backgroundColor: themeColors.surfaceAlt, borderWidth: 1, borderColor: themeColors.cardBorder, alignItems: 'center', justifyContent: 'center' }}
                   onPress={() => handleSwitchAppVariant('customer')}
                 >
-                  <Text style={{ color: themeColors.text, fontWeight: '800', fontSize: 12.5 }}>
+                  <Text style={{ color: themeColors.text, fontWeight: '800', fontSize: 12 }}>
                     {pickLang(language, 'ग्राहक वेबसाइट (SETU Home) खोलें', 'Open SETU Customer Home', 'Customer Website Kholein')}
                   </Text>
                 </TouchableOpacity>
@@ -1720,7 +1720,7 @@ function AppContent() {
                     setShowPartnerRegistrationModal(true);
                   }}
                 >
-                  <Text style={{ color: themeColors.goldCtaText, fontWeight: '900', fontSize: 13.5 }}>
+                  <Text style={{ color: themeColors.goldCtaText, fontWeight: '900', fontSize: 14 }}>
                     👷 अपनी कारीगर ID बनाएं ➔
                   </Text>
                 </TouchableOpacity>
@@ -2004,7 +2004,7 @@ const styles = StyleSheet.create({
   },
   partnerRoleTagText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
 });

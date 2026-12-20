@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   },
   voiceBtnText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   typeToggleBtn: {
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   hintText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#9A3412',
     lineHeight: 16,
   },
@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     paddingVertical: 9,
     paddingHorizontal: 14,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   applyBtnText: {
     color: '#FFFFFF',
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   statusNote: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#059669',
   },

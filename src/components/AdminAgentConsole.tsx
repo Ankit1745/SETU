@@ -67,7 +67,7 @@ const renderMarkdownText = (rawText: string, baseStyle: any, boldColor = '#FFFFF
         key={lineIdx}
         style={[
           baseStyle,
-          isHeading && { fontWeight: '900', fontSize: 13.5, color: '#FDE68A', marginTop: 4, marginBottom: 2 },
+          isHeading && { fontWeight: '900', fontSize: 14, color: '#FDE68A', marginTop: 4, marginBottom: 2 },
           lineIdx < lines.length - 1 && { marginBottom: 3 },
         ]}
       >
@@ -589,7 +589,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
               </Text>
               <View style={[styles.statusBadge, { backgroundColor: systemControlError ? '#450A0A' : '#064E3B' }]}>
                 <View style={[styles.dot, { backgroundColor: systemControlError ? '#EF4444' : '#10B981' }]} />
-                <Text style={{ fontSize: 10, fontWeight: '800', color: systemControlError ? '#FCA5A5' : '#6EE7B7' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: systemControlError ? '#FCA5A5' : '#6EE7B7' }}>
                   {systemControlError ? 'Offline' : 'Online'}
                 </Text>
               </View>
@@ -615,7 +615,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                 },
               ]}
             >
-              <Text style={{ color: '#FDE68A', fontSize: 10.5, fontWeight: '900' }}>
+              <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>
                 {systemControl?.integrations?.ai?.sovereignOnly ? '🔒 Self-RAG' : '🌐 Smart AI'}
               </Text>
             </TouchableOpacity>
@@ -631,7 +631,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
               },
             ]}
           >
-            <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '900' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
               {killSwitch.active ? '▶ AI चालू करें (Stopped)' : '🔴 Kill Switch'}
             </Text>
           </TouchableOpacity>
@@ -699,11 +699,11 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                 {msg.role === 'bot' && (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
                     {Boolean(msg.provider) && (
-                      <Text style={{ fontSize: 10, fontWeight: '900', color: '#FACC15' }}>⚡ {msg.provider}</Text>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: '#FACC15' }}>⚡ {msg.provider}</Text>
                     )}
                     {typeof msg.score === 'number' && (
                       <View style={styles.scoreBadge}>
-                        <Text style={{ color: '#86EFAC', fontSize: 10, fontWeight: '900' }}>SCORE {msg.score}/100</Text>
+                        <Text style={{ color: '#86EFAC', fontSize: 12, fontWeight: '900' }}>SCORE {msg.score}/100</Text>
                       </View>
                     )}
                   </View>
@@ -723,7 +723,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                         style={styles.inlineActionBtn}
                         onPress={() => void handleSendUnified(act.label, act.id)}
                       >
-                        <Text style={{ color: '#0F172A', fontSize: 11, fontWeight: '900' }}>{act.label}</Text>
+                        <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '900' }}>{act.label}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -732,14 +732,14 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                 {Array.isArray(msg.filesToEdit) && msg.filesToEdit.length > 0 && (
                   <View style={styles.patchWrap}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                      <Text style={{ color: '#93C5FD', fontSize: 11.5, fontWeight: '900', flex: 1 }}>
+                      <Text style={{ color: '#93C5FD', fontSize: 12, fontWeight: '900', flex: 1 }}>
                         🛠️ {msg.filesToEdit.length} फ़ाइल सुधार तैयार ({msg.filesToEdit.map((f) => f.path).join(', ')})
                       </Text>
                       <TouchableOpacity
                         onPress={() => setExpandedDiffMsgId((p) => (p === msg.id ? null : msg.id))}
                         style={{ paddingHorizontal: 8, paddingVertical: 4, backgroundColor: '#1E293B', borderRadius: 6 }}
                       >
-                        <Text style={{ color: '#FDE68A', fontSize: 10.5, fontWeight: '800' }}>
+                        <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '800' }}>
                           {expandedDiffMsgId === msg.id ? '▲ कोड छुपाएं' : '▼ कोड देखें'}
                         </Text>
                       </TouchableOpacity>
@@ -748,7 +748,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                       <View style={{ gap: 6, marginTop: 6 }}>
                         {msg.filesToEdit.map((ed, i) => (
                           <View key={i} style={styles.codePreviewBox}>
-                            <Text style={{ color: '#FACC15', fontSize: 11, fontWeight: '800' }}>
+                            <Text style={{ color: '#FACC15', fontSize: 12, fontWeight: '800' }}>
                               [{ed.action}] {ed.path}
                             </Text>
                             <ScrollView style={{ maxHeight: 130 }} nestedScrollEnabled>
@@ -787,7 +787,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>📂 फ़ाइल चुनें (वैकल्पिक):</Text>
                 <TouchableOpacity onPress={() => setShowFilePicker(false)}>
-                  <Text style={{ color: '#FCA5A5', fontSize: 11, fontWeight: '800' }}>✕ बंद करें</Text>
+                  <Text style={{ color: '#FCA5A5', fontSize: 12, fontWeight: '800' }}>✕ बंद करें</Text>
                 </TouchableOpacity>
               </View>
               <TextInput
@@ -811,7 +811,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                           )
                         }
                       >
-                        <Text style={{ color: sel ? '#0F172A' : '#E2E8F0', fontSize: 10.5, fontWeight: '700' }}>
+                        <Text style={{ color: sel ? '#0F172A' : '#E2E8F0', fontSize: 12, fontWeight: '700' }}>
                           {sel ? '✓ ' : ''}{f}
                         </Text>
                       </TouchableOpacity>
@@ -827,7 +827,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>🎓 AI को नया रेट या नियम सिखाएँ:</Text>
                 <TouchableOpacity onPress={() => setShowTeachDrawer(false)}>
-                  <Text style={{ color: '#FCA5A5', fontSize: 11, fontWeight: '800' }}>✕ बंद करें</Text>
+                  <Text style={{ color: '#FCA5A5', fontSize: 12, fontWeight: '800' }}>✕ बंद करें</Text>
                 </TouchableOpacity>
               </View>
               <TextInput
@@ -952,7 +952,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                     setShowModePicker((v) => !v);
                   }}
                 >
-                  <Text style={{ color: '#FDE68A', fontSize: 11.5, fontWeight: '800' }}>
+                  <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '800' }}>
                     {askMode === 'CODE'
                       ? '🧑‍💻 कोड मोड'
                       : askMode === 'SECURITY'
@@ -964,7 +964,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                   <Ionicons name="chevron-down" size={13} color="#94A3B8" />
                 </TouchableOpacity>
                 {selectedPaths.length > 0 && (
-                  <Text style={{ color: '#93C5FD', fontSize: 10.5, fontWeight: '700' }}>
+                  <Text style={{ color: '#93C5FD', fontSize: 12, fontWeight: '700' }}>
                     📎 {selectedPaths.length} फाइल
                   </Text>
                 )}
@@ -982,15 +982,15 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
         <View style={{ gap: 10 }}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
                 ✅ किसे वेबसाइट पर Allow करें (पार्टनर जाँच)
               </Text>
-              <Text style={{ color: '#94A3B8', fontSize: 11 }}>
+              <Text style={{ color: '#94A3B8', fontSize: 12 }}>
                 सब सही: {dailyReport?.kycTriage?.safeCount ?? 0} • अधूरा: {dailyReport?.kycTriage?.correctionCount ?? 0} • संदिग्ध: {dailyReport?.kycTriage?.holdCount ?? 0}
               </Text>
             </View>
             <TouchableOpacity style={styles.goldBtnSmall} onPress={() => void loadDailyReport(true)} disabled={auditBusy}>
-              <Text style={{ color: '#0F172A', fontSize: 11.5, fontWeight: '900' }}>
+              <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '900' }}>
                 {auditBusy ? '...' : '🔄 फिर जाँचें'}
               </Text>
             </TouchableOpacity>
@@ -998,7 +998,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
 
           {(dailyReport?.kycTriage?.items || []).length === 0 ? (
             <View style={styles.cardDark}>
-              <Text style={{ color: '#86EFAC', fontSize: 12.5, fontWeight: '800' }}>
+              <Text style={{ color: '#86EFAC', fontSize: 12, fontWeight: '800' }}>
                 ✅ अभी कोई भी पेंडिंग कारीगर / कंपनी / सप्लायर प्रतीक्षा में नहीं है।
               </Text>
             </View>
@@ -1022,15 +1022,15 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>{item.name}</Text>
                       <View style={{ backgroundColor: badgeColor, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                        <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                           {badgeLabel} • {item.score}/100
                         </Text>
                       </View>
                     </View>
-                    <Text style={{ color: '#94A3B8', fontSize: 11.5, marginTop: 2 }}>
+                    <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 2 }}>
                       {item.tradeOrShop} • 📞 {item.phone}
                     </Text>
-                    <Text style={{ color: '#FDE68A', fontSize: 11, marginTop: 2 }}>
+                    <Text style={{ color: '#FDE68A', fontSize: 12, marginTop: 2 }}>
                       {(item.reasonsHi || []).join(' • ')}
                     </Text>
                   </View>
@@ -1040,14 +1040,14 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                       disabled={kycBusyId[item.id]}
                       onPress={() => void handleTriageKyc(item, 'APPROVED')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' }}>✅ Allow</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>✅ Allow</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{ backgroundColor: '#DC2626', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
                       disabled={kycBusyId[item.id]}
                       onPress={() => void handleTriageKyc(item, 'REJECTED')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' }}>✕ रोकें</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>✕ रोकें</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1057,14 +1057,14 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
 
           {/* Feature Ideas discovered from Live DB */}
           <View style={styles.cardDark}>
-            <Text style={{ color: '#FDE68A', fontSize: 12.5, fontWeight: '900' }}>
+            <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '900' }}>
               💡 AI के खोजे नए सुधार व बिज़नेस आइडिया
             </Text>
             {(dailyReport?.featureProposals || []).map((prop: any) => (
               <View key={prop.id} style={styles.itemRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>{prop.titleHi}</Text>
-                  <Text style={{ color: '#CBD5E1', fontSize: 11, marginTop: 2 }}>{prop.whyHi}</Text>
+                  <Text style={{ color: '#CBD5E1', fontSize: 12, marginTop: 2 }}>{prop.whyHi}</Text>
                 </View>
                 <TouchableOpacity
                   style={{ backgroundColor: '#2563EB', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 }}
@@ -1074,7 +1074,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                     void handleSendUnified(prop.agentInstruction, undefined, 'CODE');
                   }}
                 >
-                  <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>⚡ बनवाएँ</Text>
+                  <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>⚡ बनवाएँ</Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -1086,7 +1086,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
       {activeTab === 'UPDATES' && (
         <View style={{ gap: 10 }}>
           <View style={styles.rowBetween}>
-            <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>
               🛠️ वेबसाइट बदलाव मंज़ूर करें (सिर्फ़ आपके क्लिक से Live)
             </Text>
             <TouchableOpacity style={styles.quickChip} onPress={() => void loadPullRequests()}>
@@ -1108,7 +1108,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
               <View key={pr.number} style={styles.itemRow}>
                 <View style={{ flex: 1, gap: 3 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                       #{pr.number} • {pr.title}
                     </Text>
                     <View
@@ -1116,16 +1116,16 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                         backgroundColor: pr.state === 'open' ? '#2563EB' : pr.state === 'merged' ? '#16A34A' : '#475569',
                         paddingHorizontal: 7,
                         paddingVertical: 2,
-                        borderRadius: 5,
+                        borderRadius: 4,
                       }}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                         {pr.state === 'open' ? 'इंतज़ार में' : pr.state === 'merged' ? 'लाइव हो गया' : 'बंद'}
                       </Text>
                     </View>
                   </View>
                   <TouchableOpacity onPress={() => void Linking.openURL(pr.url)}>
-                    <Text style={{ color: '#93C5FD', fontSize: 11, fontWeight: '800' }}>🔗 पूरा बदलाव देखें (GitHub) →</Text>
+                    <Text style={{ color: '#93C5FD', fontSize: 12, fontWeight: '800' }}>🔗 पूरा बदलाव देखें (GitHub) →</Text>
                   </TouchableOpacity>
                 </View>
                 {pr.state === 'open' && (
@@ -1135,14 +1135,14 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
                       disabled={prActionBusy[pr.number]}
                       onPress={() => handlePrDecision(pr.number, 'MERGE')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✅ लाइव करें</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>✅ लाइव करें</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{ backgroundColor: '#DC2626', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 }}
                       disabled={prActionBusy[pr.number]}
                       onPress={() => handlePrDecision(pr.number, 'CLOSE')}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✕ रद्द</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>✕ रद्द</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -1160,11 +1160,11 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
             <Text style={{ color: '#86EFAC', fontSize: 13, fontWeight: '900' }}>
               📥 1-क्लिक डेटाबेस सुरक्षित बैकअप (₹0 Survival Backup)
             </Text>
-            <Text style={{ color: '#CBD5E1', fontSize: 11.5 }}>
+            <Text style={{ color: '#CBD5E1', fontSize: 12 }}>
               लैपटॉप खराब होने या डेटा रिस्टोर करने के लिए सभी यूज़र, कारीगर, सप्लायर, सामग्री व KYC का सुरक्षित JSON बैकअप डाउनलोड करें।
             </Text>
             <TouchableOpacity style={styles.greenBtn} onPress={handleDownloadBackup} disabled={backupDownloading}>
-              <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                 {backupDownloading ? 'बैकअप बन रहा है...' : '📥 पूरा सिस्टम बैकअप डाउनलोड करें (.json)'}
               </Text>
             </TouchableOpacity>
@@ -1180,7 +1180,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
             <Text style={{ color: '#FDE68A', fontSize: 13, fontWeight: '900' }}>
               💻 आपके लैपटॉप (Core i3-1220P • 8 GB RAM) के लिए ऑफ़लाइन AI
             </Text>
-            <Text style={{ color: '#CBD5E1', fontSize: 11.5, lineHeight: 17 }}>
+            <Text style={{ color: '#CBD5E1', fontSize: 12, lineHeight: 17 }}>
               • स्थिति: {hw?.environmentLabelHi || 'सर्वर जाँच उपलब्ध'}
               {'\n'}• इस लैपटॉप के लिए सुरक्षित मॉडल: <Text style={{ fontWeight: '900', color: '#86EFAC' }}>{hw?.recommendedLaptopModel || 'qwen2.5-coder:1.5b'}</Text> (~1.3 GB RAM — 8 GB सिस्टम कभी हैंग नहीं होगा)।
               {'\n'}• लैपटॉप पर लोकल सेटअप करने के लिए प्रोजेक्ट में <Text style={{ fontWeight: '900', color: '#93C5FD' }}>scripts/setup-local-ai-laptop.ps1</Text> चलाएं।
@@ -1192,7 +1192,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
             <Text style={{ color: '#FDE68A', fontSize: 13, fontWeight: '900' }}>
               🔑 GitHub, Free Cloud AI व Local Ollama सेटिंग्स
             </Text>
-            <Text style={{ color: '#94A3B8', fontSize: 11 }}>
+            <Text style={{ color: '#94A3B8', fontSize: 12 }}>
               सक्रिय: Gemini {agentCfg?.providers?.geminiConfigured ? '✅' : '⚪'} • GitHub Models {agentCfg?.providers?.githubModelsActive ? '✅' : '⚪'} • Groq {agentCfg?.providers?.groqConfigured ? '✅' : '⚪'} • OpenRouter {agentCfg?.providers?.openRouterConfigured ? '✅' : '⚪'} • Local Ollama {agentCfg?.providers?.localOllamaConfigured ? '✅' : '⚪'}
             </Text>
             <Text style={styles.labelLight}>GitHub Repo (owner/repo) व Branch:</Text>
@@ -1210,7 +1210,7 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
               <TextInput style={[styles.inputDark, { flex: 1 }]} value={localOllamaModelInput} onChangeText={setLocalOllamaModelInput} placeholder="qwen2.5-coder:1.5b" placeholderTextColor="#64748B" />
             </View>
             <TouchableOpacity style={styles.goldBtnSmall} onPress={handleSaveConfig} disabled={savingCfg}>
-              <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12.5 }}>
+              <Text style={{ color: '#0F172A', fontWeight: '900', fontSize: 12 }}>
                 {savingCfg ? 'सेव हो रहा...' : '🔐 सुरक्षित सेव करें'}
               </Text>
             </TouchableOpacity>
@@ -1218,14 +1218,14 @@ export const AdminAgentConsole: React.FC<AdminAgentConsoleProps> = ({
 
           {/* Master Security & Activity Log */}
           <View style={styles.cardDark}>
-            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
               📜 मास्टर ऑडिट व सुरक्षा लॉग ({auditLogs.length})
             </Text>
             {auditLogs.length === 0 ? (
-              <Text style={{ color: '#94A3B8', fontSize: 11 }}>अभी कोई हालिया एडमिन एक्शन लॉग नहीं है।</Text>
+              <Text style={{ color: '#94A3B8', fontSize: 12 }}>अभी कोई हालिया एडमिन एक्शन लॉग नहीं है।</Text>
             ) : (
               auditLogs.slice(0, 8).map((lg, idx) => (
-                <Text key={idx} style={{ color: '#CBD5E1', fontSize: 11 }}>
+                <Text key={idx} style={{ color: '#CBD5E1', fontSize: 12 }}>
                   • [{lg.action}] {lg.targetType || 'SYSTEM'} — {lg.createdAt ? new Date(lg.createdAt).toLocaleString('en-IN') : ''}
                 </Text>
               ))
@@ -1258,7 +1258,7 @@ const styles = StyleSheet.create({
   avatar: {
     width: 38,
     height: 38,
-    borderRadius: 11,
+    borderRadius: 12,
     backgroundColor: 'rgba(245, 158, 11, 0.16)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.4)',
@@ -1272,7 +1272,7 @@ const styles = StyleSheet.create({
   },
   subText: {
     color: '#94A3B8',
-    fontSize: 10.5,
+    fontSize: 12,
     marginTop: 2,
   },
   statusBadge: {
@@ -1281,7 +1281,7 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   dot: {
     width: 7,
@@ -1292,7 +1292,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   killAlertBanner: {
     backgroundColor: '#7F1D1D',
@@ -1331,11 +1331,11 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   quickChipText: {
     color: '#FDE68A',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   userBubble: {
@@ -1356,7 +1356,7 @@ const styles = StyleSheet.create({
   },
   botText: {
     color: '#F1F5F9',
-    fontSize: 12.5,
+    fontSize: 12,
     lineHeight: 19,
   },
   scoreBadge: {
@@ -1391,7 +1391,7 @@ const styles = StyleSheet.create({
   },
   monoText: {
     color: '#E2E8F0',
-    fontSize: 10.5,
+    fontSize: 12,
     fontFamily: 'monospace',
     lineHeight: 15,
   },
@@ -1460,7 +1460,7 @@ const styles = StyleSheet.create({
     borderColor: '#475569',
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   sendBtn: {
     width: 38,
@@ -1489,7 +1489,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 11,
+    borderRadius: 12,
     padding: 10,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1511,14 +1511,14 @@ const styles = StyleSheet.create({
   },
   labelLight: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   inputDark: {
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     color: '#FFFFFF',
@@ -1526,7 +1526,7 @@ const styles = StyleSheet.create({
   },
   goldBtnSmall: {
     backgroundColor: '#F59E0B',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     alignItems: 'center',
@@ -1534,7 +1534,7 @@ const styles = StyleSheet.create({
   },
   greenBtn: {
     backgroundColor: '#16A34A',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     alignItems: 'center',

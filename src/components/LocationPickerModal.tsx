@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   subtext: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginBottom: 12,
   },
@@ -454,7 +454,7 @@ const styles = StyleSheet.create({
   },
   gpsSub: {
     color: '#374151',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   popularHeader: {
@@ -497,7 +497,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   locSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   etaBadge: {
@@ -509,7 +509,7 @@ const styles = StyleSheet.create({
     borderColor: '#BBF7D0',
   },
   etaText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#15803D',
   },
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    fontSize: 12.5,
+    fontSize: 12,
     color: COLORS.textPrimary,
     backgroundColor: '#F8FAFC',
   },
@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
   },
   cityChipText: {
     color: COLORS.primary,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
 });

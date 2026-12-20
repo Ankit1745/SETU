@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { Language, pickLang } from '../i18n/translations';
 import { pickImageFromGallery } from '../utils/mediaPicker';
 import { ApiService } from '../services/api';
@@ -289,20 +288,20 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
               <ScrollView style={{ paddingVertical: 14 }} showsVerticalScrollIndicator={false}>
                 {legalModalType === 'PRIVACY' && (
                   <View style={{ gap: 10 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: themeColors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: themeColors.text }}>
                       {tr('1. सूचना संग्रहण व सुरक्षा', '1. Data Collection & Protection', '1. Data Safety')}
                     </Text>
-                    <Text style={{ fontSize: 12.5, color: themeColors.textMuted, lineHeight: 19 }}>
+                    <Text style={{ fontSize: 12, color: themeColors.textMuted, lineHeight: 19 }}>
                       {tr(
                         'SETU केवल आवश्यक जानकारी (जैसे मोबाइल नंबर, स्थान और मरम्मत समस्या की फोटो) एकत्रित करता है ताकि आपको निकटतम कारीगर व हार्डवेयर स्टोर से जोड़ा जा सके। आपका डेटा किसी भी तृतीय पक्ष को विज्ञापनों हेतु नहीं बेचा जाता।',
                         'SETU collects only essential service data (mobile number, site locality, and issue photos) to match verified local tradespeople and stores. We never sell personal data to third-party advertisers.',
                         'SETU sirf zaroori service info leta hai (phone, location, kaam ki photo). Data kabhi ads ke liye becha nahi jata.'
                       )}
                     </Text>
-                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: themeColors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: themeColors.text }}>
                       {tr('2. खाता विलोपन अधिकार (Right to Erasure)', '2. Account Deletion & Portability', '2. Account Delete Rights')}
                     </Text>
-                    <Text style={{ fontSize: 12.5, color: themeColors.textMuted, lineHeight: 19 }}>
+                    <Text style={{ fontSize: 12, color: themeColors.textMuted, lineHeight: 19 }}>
                       {tr(
                         'ग्राहक किसी भी समय अकाउंट सेक्शन में "खाता स्थायी रूप से हटाएं" दबाकर अपना पूरा डेटा मिटा सकते हैं या JSON एक्सपोर्ट डाउनलोड कर सकते हैं।',
                         'You can export a full JSON copy or permanently delete your account and personal records anytime from this menu.',
@@ -314,10 +313,10 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
                 {legalModalType === 'TERMS' && (
                   <View style={{ gap: 10 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: themeColors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: themeColors.text }}>
                       {tr('1. मध्यस्थता व एस्क्रो गारंटी', '1. Platform Escrow Guarantee', '1. Escrow Security')}
                     </Text>
-                    <Text style={{ fontSize: 12.5, color: themeColors.textMuted, lineHeight: 19 }}>
+                    <Text style={{ fontSize: 12, color: themeColors.textMuted, lineHeight: 19 }}>
                       {tr(
                         'SETU ग्राहकों और सत्यापित कारीगरों/ठेकेदारों/दुकानदारों के बीच एक पारदर्शी सेतु है। एस्क्रो बुकिंग में काम पूरा होने और OTP सत्यापन तक भुगतान सुरक्षित रहता है।',
                         'SETU connects customers with KYC-verified pros and material stores. Escrow bookings protect funds until satisfactory completion with customer OTP verification.',
@@ -329,10 +328,10 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
 
                 {legalModalType === 'REFUND' && (
                   <View style={{ gap: 10 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: themeColors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: themeColors.text }}>
                       {tr('1. 100% रिफंड व शून्य रद्दीकरण शुल्क', '1. 100% Refund & Zero Cancellation Fee', '1. 100% Escrow Money-Back')}
                     </Text>
-                    <Text style={{ fontSize: 12.5, color: themeColors.textMuted, lineHeight: 19 }}>
+                    <Text style={{ fontSize: 12, color: themeColors.textMuted, lineHeight: 19 }}>
                       {tr(
                         'यदि तय समय पर कारीगर नहीं पहुंचता या काम शुरू होने से पहले बुकिंग रद्द की जाती है, तो आपका अग्रिम एस्क्रो भुगतान शून्य पेनल्टी के साथ 100% वापस होता है।',
                         'If a pro misses the scheduled window or you cancel before work starts, advance escrow funds are refunded 100% with ₹0 cancellation fee.',
@@ -404,7 +403,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                           setIsEditingAccount(!isEditingAccount);
                         }}
                       >
-                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
                           {isEditingAccount ? tr('बंद करें', 'Close', 'Band') : tr('एडिट ✎', 'Edit ✎', 'Edit ✎')}
                         </Text>
                       </TouchableOpacity>
@@ -417,7 +416,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                           { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder, marginBottom: 12 },
                         ]}
                       >
-                        <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.trustBlue, marginBottom: 8 }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue, marginBottom: 8 }}>
                           ✏️ {tr('अपनी प्रोफाइल जानकारी, फोटो व लोकेशन अपडेट करें', 'Update Profile, Photo & Location', 'Profile aur Location Update Karein')}
                         </Text>
 
@@ -447,7 +446,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
                           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('पता / शहर लोकेशन:', 'City & Locality:', 'Location:')}</Text>
                           <TouchableOpacity onPress={handleDetectEditAccountGps} disabled={isDetectingGps}>
-                            <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
                               {isDetectingGps ? tr('GPS जांच...', 'Detecting...', 'GPS check...') : tr('📍 लाइव GPS से भरें', '📍 Use Live GPS', '📍 GPS Se Bharein')}
                             </Text>
                           </TouchableOpacity>
@@ -488,7 +487,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     >
                       <View style={styles.pointsTopRow}>
                         <View style={styles.coinBadge}>
-                          <FontAwesome5 name="coins" size={18} color="#D97706" />
+                          <Ionicons name="cash-outline" size={18} color="#D97706" />
                           <Text style={[styles.coinCount, { color: isDark ? '#FACC15' : '#B45309' }]}>
                             {user.rewardPoints ?? 250} {tr('कॉइन्स', 'Coins', 'Coins')}
                           </Text>
@@ -792,7 +791,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                   style={{ backgroundColor: themeColors.goldCta, borderRadius: 10, paddingVertical: 12, minHeight: 46, justifyContent: 'center', alignItems: 'center', marginBottom: 10 }}
                   onPress={handleCreateSupportTicket}
                 >
-                  <Text style={{ color: themeColors.goldCtaText, fontWeight: '900', fontSize: 13.5 }}>
+                  <Text style={{ color: themeColors.goldCtaText, fontWeight: '900', fontSize: 14 }}>
                     {tr('नया टिकट भेजें', 'Submit Ticket', 'Ticket Bhejein')}
                   </Text>
                 </TouchableOpacity>
@@ -807,11 +806,11 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     supportTickets.map((t) => (
                       <View key={t.id || t.customId} style={{ backgroundColor: themeColors.surfaceAlt, borderWidth: 1, borderColor: themeColors.cardBorder, borderRadius: 8, padding: 10, marginBottom: 6 }}>
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                          <Text style={{ fontWeight: '800', fontSize: 12.5, color: themeColors.text }}>{t.subject}</Text>
-                          <Text style={{ fontSize: 10.5, fontWeight: '800', color: themeColors.trustBlue }}>{t.status}</Text>
+                          <Text style={{ fontWeight: '800', fontSize: 12, color: themeColors.text }}>{t.subject}</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>{t.status}</Text>
                         </View>
                         <Text style={{ fontSize: 12, color: themeColors.textMuted, marginTop: 3 }}>{t.description}</Text>
-                        {!!t.adminNotes && <Text style={{ fontSize: 11.5, color: themeColors.verified, marginTop: 4 }}>Admin: {t.adminNotes}</Text>}
+                        {!!t.adminNotes && <Text style={{ fontSize: 12, color: themeColors.verified, marginTop: 4 }}>Admin: {t.adminNotes}</Text>}
                       </View>
                     ))
                   )}
@@ -903,11 +902,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   userSetuId: {
-    fontSize: 10.5,
+    fontSize: 12,
     marginTop: 1,
   },
   userLocationBadge: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 3,
   },
@@ -953,15 +952,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   menuItemText: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '600',
   },
   menuItemTextBold: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
   },
   menuItemSub: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
   },
   logoutBtn: {
@@ -977,7 +976,7 @@ const styles = StyleSheet.create({
   logoutBtnText: {
     color: '#DC2626',
     fontWeight: '800',
-    fontSize: 13.5,
+    fontSize: 14,
   },
   inputBox: {
     borderRadius: 12,
@@ -994,7 +993,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 13.5,
+    fontSize: 14,
     marginBottom: 10,
   },
   uploadRow: {

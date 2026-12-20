@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { ThreeWayQuotationData, ThreeWayQuoteItem } from '../data/supplierShowroom';
 import { Contractor } from '../data/mockData';
 import { openWhatsAppChat } from '../utils/whatsapp';
@@ -458,7 +457,7 @@ ${itemsText}
               }}
               style={{ alignSelf: 'flex-end', marginBottom: 6 }}
             >
-              <Text style={{ color: '#93C5FD', fontSize: 10, fontWeight: '700' }}>
+              <Text style={{ color: '#93C5FD', fontSize: 12, fontWeight: '700' }}>
                 ↺ {isEn ? 'Reset to Original BOQ' : 'मूल BOQ रीसेट करें'}
               </Text>
             </TouchableOpacity>
@@ -543,7 +542,7 @@ ${itemsText}
             onPress={selectedTab === 'only_material' ? handleOrderRawMaterialWhatsApp : handleShareAllWhatsApp}
             activeOpacity={0.85}
           >
-            <FontAwesome5 name="whatsapp" size={13} color="#FFFFFF" />
+            <Ionicons name="logo-whatsapp" size={14} color="#FFFFFF" />
             <Text style={styles.waBtnText}>{isEn ? 'Share' : 'WhatsApp'}</Text>
           </TouchableOpacity>
         </View>
@@ -605,7 +604,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: '#FBBF24',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
   },
   provisionalBadge: {
@@ -618,12 +617,12 @@ const styles = StyleSheet.create({
   },
   provisionalBadgeText: {
     color: '#BFDBFE',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   metaText: {
     color: '#CBD5E1',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -641,7 +640,7 @@ const styles = StyleSheet.create({
   },
   budgetBadgeText: {
     color: '#6EE7B7',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   budgetBadgeWarnText: {
@@ -651,7 +650,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(245, 158, 11, 0.12)',
     borderWidth: 1,
     borderColor: 'rgba(245, 158, 11, 0.35)',
-    borderRadius: 9,
+    borderRadius: 8,
     padding: 8,
     marginBottom: 10,
   },
@@ -661,7 +660,7 @@ const styles = StyleSheet.create({
   },
   fitBannerText: {
     color: '#FDE68A',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     lineHeight: 16,
   },
@@ -670,7 +669,7 @@ const styles = StyleSheet.create({
   },
   chooseTabLabel: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     marginBottom: 6,
   },
@@ -684,7 +683,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     borderWidth: 1.5,
     borderColor: '#334155',
-    borderRadius: 11,
+    borderRadius: 12,
     paddingVertical: 8,
     paddingHorizontal: 5,
     alignItems: 'center',
@@ -701,11 +700,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#16A34A',
     paddingHorizontal: 5,
     paddingVertical: 1,
-    borderRadius: 5,
+    borderRadius: 4,
   },
   recPillText: {
     color: '#FFFFFF',
-    fontSize: 8,
+    fontSize: 12,
     fontWeight: '900',
   },
   modeTabIcon: {
@@ -714,7 +713,7 @@ const styles = StyleSheet.create({
   },
   modeTabTitle: {
     color: '#FFFFFF',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '900',
     textAlign: 'center',
   },
@@ -723,13 +722,13 @@ const styles = StyleSheet.create({
   },
   modeTabPrice: {
     color: '#34D399',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
     marginTop: 4,
   },
   detailPanel: {
     backgroundColor: '#0F172A',
-    borderRadius: 11,
+    borderRadius: 12,
     padding: 10,
     borderWidth: 1,
     borderColor: '#334155',
@@ -754,17 +753,17 @@ const styles = StyleSheet.create({
   },
   editBoqToggleText: {
     color: '#FDE68A',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   panelTitle: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   panelSub: {
     color: '#94A3B8',
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
     marginBottom: 8,
   },
@@ -774,7 +773,7 @@ const styles = StyleSheet.create({
   },
   bulletLine: {
     color: '#E2E8F0',
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
   },
   bomRow: {
@@ -800,13 +799,13 @@ const styles = StyleSheet.create({
   },
   bomName: {
     color: '#F1F5F9',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     flex: 1,
   },
   bomSub: {
     color: '#94A3B8',
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
   },
   qtyControlRow: {
@@ -830,7 +829,7 @@ const styles = StyleSheet.create({
   },
   qtyValText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   bomPrice: {
@@ -851,12 +850,12 @@ const styles = StyleSheet.create({
   },
   subLabel: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   subVal: {
     color: '#F8FAFC',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   totalRow: {
@@ -872,7 +871,7 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     color: '#A7F3D0',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   totalAmount: {
@@ -891,12 +890,12 @@ const styles = StyleSheet.create({
   },
   tradeoffTitle: {
     color: '#FDE68A',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   tradeoffLine: {
     color: '#E2E8F0',
-    fontSize: 10.5,
+    fontSize: 12,
     lineHeight: 15,
   },
   tradeoffActions: {
@@ -913,7 +912,7 @@ const styles = StyleSheet.create({
   },
   tradeoffApplyText: {
     color: '#022C22',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   tradeoffCancelBtn: {
@@ -927,7 +926,7 @@ const styles = StyleSheet.create({
   },
   tradeoffCancelText: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   actionStack: {
@@ -960,11 +959,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#93C5FD',
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   pdfBtnText: {
     color: '#0F172A',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
   },
   saveQuoteBtn: {
@@ -978,11 +977,11 @@ const styles = StyleSheet.create({
     borderColor: '#F59E0B',
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   saveQuoteText: {
     color: '#FDE68A',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   waBtnCompact: {
@@ -994,11 +993,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#15803D',
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   waBtnText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   openPostEstimateBtn: {
@@ -1009,12 +1008,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     borderWidth: 1,
     borderColor: '#3B82F6',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingVertical: 8,
   },
   openPostEstimateText: {
     color: '#93C5FD',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   utilityRow: {
@@ -1032,11 +1031,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155',
     paddingVertical: 7,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   utilityText: {
     color: '#FDE68A',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
 });

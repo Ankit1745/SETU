@@ -219,7 +219,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
                     return (
                       <View key={st.key} style={styles.stepCol}>
                         <View style={[styles.stepDot, done && styles.stepDotActive]}>
-                          <Text style={{ fontSize: 10, fontWeight: '900', color: done ? '#FFFFFF' : '#64748B' }}>{idx + 1}</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '900', color: done ? '#FFFFFF' : '#64748B' }}>{idx + 1}</Text>
                         </View>
                         <Text style={[styles.stepLabel, done && { color: COLORS.primary, fontWeight: '800' }]}>
                           {language === 'en' ? st.en : st.hi}
@@ -310,7 +310,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
                 {active.milestones.map((ms: any) => (
                   <View key={ms.id} style={styles.msRow}>
                     <Text style={{ fontWeight: '700', fontSize: 12, color: '#0F172A' }}>{ms.title}</Text>
-                    <Text style={{ fontSize: 11, color: '#475569' }}>
+                    <Text style={{ fontSize: 12, color: '#475569' }}>
                       Planned: ₹{ms.plannedAmount || 0} | Actual: ₹{ms.actualAmount || 0} • {ms.status}
                     </Text>
                   </View>
@@ -325,7 +325,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
                   {active.progressPhotos.map((ph: any) => (
                     <View key={ph.id} style={{ marginRight: 8 }}>
                       <Image source={{ uri: ph.url }} style={{ width: 96, height: 72, borderRadius: 8 }} />
-                      {!!ph.caption && <Text style={{ fontSize: 10, color: '#475569', marginTop: 2 }}>{ph.caption}</Text>}
+                      {!!ph.caption && <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>{ph.caption}</Text>}
                     </View>
                   ))}
                 </ScrollView>
@@ -415,7 +415,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
                       style={[styles.msRow, { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}
                       onPress={() => toggleInspection(active.id, chk.id)}
                     >
-                      <Text style={{ fontSize: 11.5, color: '#0F172A', fontWeight: '700', flex: 1 }}>
+                      <Text style={{ fontSize: 12, color: '#0F172A', fontWeight: '700', flex: 1 }}>
                         {language === 'en' ? chk.en : chk.hi}
                       </Text>
                       <View
@@ -426,7 +426,7 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
                           backgroundColor: st === 'PASS' ? '#DCFCE7' : st === 'ISSUE' ? '#FEE2E2' : '#F1F5F9',
                         }}
                       >
-                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: st === 'PASS' ? '#047857' : st === 'ISSUE' ? '#B91C1C' : '#475569' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: st === 'PASS' ? '#047857' : st === 'ISSUE' ? '#B91C1C' : '#475569' }}>
                           {st === 'PASS' ? '✓ पास' : st === 'ISSUE' ? '⚠️ सुधार बाकी' : 'जांचें'}
                         </Text>
                       </View>
@@ -435,10 +435,10 @@ export const BookingDetailLifecycleModal: React.FC<BookingDetailLifecycleModalPr
                 })}
                 {canReviewWork ? (
                   <View style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 8, padding: 8, marginTop: 4 }}>
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#065F46' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#065F46' }}>
                       📜 {tr('सक्रिय कार्य वारंटी प्रमाणपत्र: #WR-', 'Active Workmanship Warranty: #WR-', 'Warranty: #WR-')}{String(active.id).slice(-6)}
                     </Text>
-                    <Text style={{ fontSize: 10.5, color: '#047857', marginTop: 2 }}>
+                    <Text style={{ fontSize: 12, color: '#047857', marginTop: 2 }}>
                       {tr(
                         '📅 रखरखाव रिमाइंडर: 6 माह पर पाइप/इलेक्ट्रिक जांच व 12 माह पर वार्षिक सीलिंग/पेंट जांच निर्धारित।',
                         '📅 Maintenance Schedule: 6-month plumbing/electrical checkup & 12-month sealant review.',
@@ -566,21 +566,21 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#FFFFFF', borderRadius: 16, maxHeight: '90%', width: '95%', overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: '#E2E8F0', backgroundColor: '#F8FAFC', gap: 8 },
   title: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 11, color: '#64748B', marginTop: 2 },
+  subtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
   invBtn: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  invBtnText: { fontSize: 11, fontWeight: '800', color: COLORS.primary },
+  invBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.primary },
   section: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 12, padding: 12, gap: 6 },
   secTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
   timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 6 },
   stepCol: { alignItems: 'center', width: 64 },
   stepDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
   stepDotActive: { backgroundColor: COLORS.primary },
-  stepLabel: { fontSize: 10, color: '#64748B', textAlign: 'center', marginTop: 4 },
-  termsText: { fontSize: 11, color: '#475569' },
+  stepLabel: { fontSize: 12, color: '#64748B', textAlign: 'center', marginTop: 4 },
+  termsText: { fontSize: 12, color: '#475569' },
   otpBox: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981', borderRadius: 12, padding: 12, alignItems: 'center' },
   otpTitle: { fontSize: 12, fontWeight: '800', color: '#065F46' },
   otpCode: { fontSize: 26, fontWeight: '900', letterSpacing: 6, color: '#047857', marginVertical: 4 },
-  otpHint: { fontSize: 11, color: '#065F46', textAlign: 'center' },
+  otpHint: { fontSize: 12, color: '#065F46', textAlign: 'center' },
   actionCard: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#93C5FD', borderRadius: 12, padding: 12, gap: 6 },
   bodyText: { fontSize: 13, color: '#1E293B', fontWeight: '700' },
   approveBtn: { backgroundColor: '#047857', borderRadius: 8, paddingVertical: 10, alignItems: 'center' },

@@ -214,7 +214,7 @@ export const PartnerChatModal: React.FC<PartnerChatModalProps> = ({
             <View style={styles.attPreviewRow}>
               <Text style={styles.attPreviewText}>📎 {pendingAttachments.length} {tr('फोटो जुड़ा', 'photo attached', 'photo attached')}</Text>
               <TouchableOpacity onPress={() => setPendingAttachments([])}>
-                <Text style={{ color: '#DC2626', fontSize: 11, fontWeight: '700' }}>{tr('हटाएं', 'Clear', 'Clear')}</Text>
+                <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>{tr('हटाएं', 'Clear', 'Clear')}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -262,20 +262,20 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
   },
   title: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
-  subtitle: { fontSize: 11, color: '#64748B', marginTop: 1 },
+  subtitle: { fontSize: 12, color: '#64748B', marginTop: 1 },
   privacyBanner: { backgroundColor: '#EFF6FF', paddingHorizontal: 12, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: '#DBEAFE' },
-  privacyText: { fontSize: 11, color: '#1E40AF' },
+  privacyText: { fontSize: 12, color: '#1E40AF' },
   msgList: { flex: 1, backgroundColor: '#F8FAFC' },
   emptyBox: { paddingVertical: 40, alignItems: 'center' },
   emptyText: { fontSize: 12, color: '#64748B', textAlign: 'center' },
   bubble: { maxWidth: '84%', padding: 10, borderRadius: 12 },
   bubbleMine: { alignSelf: 'flex-end', backgroundColor: '#EAB308', borderBottomRightRadius: 3 },
   bubblePeer: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderBottomLeftRadius: 3 },
-  senderMeta: { fontSize: 10, fontWeight: '700', marginBottom: 3 },
+  senderMeta: { fontSize: 12, fontWeight: '700', marginBottom: 3 },
   msgText: { fontSize: 13, lineHeight: 18 },
   attImg: { width: 160, height: 110, borderRadius: 8, marginTop: 6, backgroundColor: '#CBD5E1' },
   attPreviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#FEF3C7' },
-  attPreviewText: { fontSize: 11, fontWeight: '700', color: '#92400E' },
+  attPreviewText: { fontSize: 12, fontWeight: '700', color: '#92400E' },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', padding: 10, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 8, backgroundColor: '#FFFFFF' },
   attachBtn: { padding: 8, borderRadius: 10, backgroundColor: '#F1F5F9' },
   input: { flex: 1, minHeight: 38, maxHeight: 90, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13, color: '#0F172A' },

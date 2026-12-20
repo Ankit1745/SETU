@@ -60,7 +60,7 @@ export function WorkSupplyList({
 }
 const styles = StyleSheet.create({
   box: { gap: 7, padding: 12, backgroundColor: '#F0FDFA', borderRadius: 10, marginVertical: 8, borderWidth: 1, borderColor: '#CCFBF1' },
-  title: { fontSize: 13.5, fontWeight: '800', color: '#115E59' },
+  title: { fontSize: 14, fontWeight: '800', color: '#115E59' },
   itemCardInteractive: { backgroundColor: '#FFFFFF', padding: 9, borderRadius: 8, borderWidth: 1, borderColor: '#99F6E4', gap: 3 },
   label: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
   examples: { fontSize: 12, color: '#475569', lineHeight: 18 },

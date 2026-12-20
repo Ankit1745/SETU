@@ -12,8 +12,6 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Contractor, MaterialItem, SupplierProfile, WorkVideo } from '../data/mockData';
 import { Language, pickLang } from '../i18n/translations';
 import { COLORS } from '../theme/colors';
@@ -240,7 +238,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                   marginRight: 6,
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: isCompared ? '#FFFFFF' : '#1D4ED8' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: isCompared ? '#FFFFFF' : '#1D4ED8' }}>
                   {isCompared ? '✓ तुलना में' : '⚖️ तुलना'}
                 </Text>
               </TouchableOpacity>
@@ -259,8 +257,8 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
               onPress={() => scrollToSection('photos')}
               activeOpacity={0.8}
             >
-              <MaterialCommunityIcons
-                name="image-multiple"
+              <Ionicons
+                name="images-outline"
                 size={13}
                 color={activeTab === 'photos' ? COLORS.primary : COLORS.textSecondary}
               />
@@ -289,7 +287,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
               onPress={() => scrollToSection('materials')}
               activeOpacity={0.8}
             >
-              <MaterialCommunityIcons
+              <Ionicons
                 name="storefront-outline"
                 size={13}
                 color={activeTab === 'materials' ? COLORS.secondary : COLORS.textSecondary}
@@ -304,9 +302,9 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
               onPress={() => scrollToSection('rates')}
               activeOpacity={0.8}
             >
-              <FontAwesome
-                name="id-card"
-                size={12}
+              <Ionicons
+                name="card-outline"
+                size={13}
                 color={activeTab === 'rates' ? COLORS.primary : COLORS.textSecondary}
               />
               <Text style={[styles.tabButtonText, activeTab === 'rates' && styles.tabButtonTextActive]}>
@@ -367,7 +365,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                           ? 'नई एजेंसी'
                           : 'नया कारीगर'}
                       </Text>
-                      <FontAwesome name="star" size={10} color="#FFFFFF" style={{ marginLeft: 2 }} />
+                      <Ionicons name="star" size={11} color="#FFFFFF" style={{ marginLeft: 2 }} />
                     </View>
                     <Text style={styles.statSub}>
                       ({contractor.reviewsCount || 0} कार्य समीक्षा) • {contractor.jobsCompleted || 0} काम पूरे • {contractor.verified ? '✓ पहचान सत्यापित' : 'KYC लंबित'}
@@ -389,30 +387,30 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                     📋 पेशेवर प्रोफाइल व कोटेशन संरचना
                   </Text>
                   {Boolean(contractor.tradeRateSpec?.entityType) && (
-                    <Text style={{ fontSize: 11.5, color: '#334155' }}>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>
                       <Text style={{ fontWeight: '700' }}>कार्य प्रकार: </Text>
                       {String(contractor.tradeRateSpec?.entityType)}
                     </Text>
                   )}
                   {Boolean(contractor.tradeRateSpec?.quotationMethod) && (
-                    <Text style={{ fontSize: 11.5, color: '#334155' }}>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>
                       <Text style={{ fontWeight: '700' }}>कोटेशन प्रणाली: </Text>
                       {String(contractor.tradeRateSpec?.quotationMethod)}
                     </Text>
                   )}
                   {Boolean(contractor.workScope) && (
-                    <Text style={{ fontSize: 11.5, color: '#334155' }}>
+                    <Text style={{ fontSize: 12, color: '#334155' }}>
                       <Text style={{ fontWeight: '700' }}>कार्य दायरा: </Text>
                       {contractor.workScope}
                     </Text>
                   )}
                   {Boolean(contractor.rateRangeHi) && (
-                    <Text style={{ fontSize: 11.5, color: '#0369A1', fontWeight: '700' }}>
+                    <Text style={{ fontSize: 12, color: '#0369A1', fontWeight: '700' }}>
                       मानक दर सीमा: {contractor.rateRangeHi}
                     </Text>
                   )}
                   {Boolean(contractor.daNoteHi || contractor.tradeRateSpec?.taDaTerms) && (
-                    <Text style={{ fontSize: 11, color: '#475569' }}>
+                    <Text style={{ fontSize: 12, color: '#475569' }}>
                       <Text style={{ fontWeight: '700' }}>शर्तें / TA-DA: </Text>
                       {contractor.daNoteHi || String(contractor.tradeRateSpec?.taDaTerms)}
                     </Text>
@@ -463,11 +461,11 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             >
               <View style={styles.sectionHeaderRow}>
                 <View style={[styles.sectionIconBadge, { backgroundColor: '#EFF6FF' }]}>
-                  <MaterialCommunityIcons name="image-multiple" size={18} color={COLORS.primary} />
+                  <Ionicons name="images-outline" size={18} color={COLORS.primary} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.sectionTitle}>
-                    📸 काम की फोटो गैलरी ({contractor.portfolioPhotos?.length || 0})
+                    काम की फोटो गैलरी ({contractor.portfolioPhotos?.length || 0})
                   </Text>
                   <Text style={styles.sectionSub}>
                     कारीगर द्वारा अपनी साइट्स से सीधे अपलोड की गई तस्वीरें
@@ -592,7 +590,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
 
               <View style={styles.sectionHeaderRow}>
                 <View style={[styles.sectionIconBadge, { backgroundColor: '#FFF7ED' }]}>
-                  <MaterialCommunityIcons name="storefront-outline" size={18} color={COLORS.secondary} />
+                  <Ionicons name="storefront-outline" size={18} color={COLORS.secondary} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.sectionTitle}>
@@ -622,7 +620,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
 
               {tradeLinkedSuppliers.length > 0 && (
                 <View style={{ marginBottom: 12, gap: 8 }}>
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
                     {pickLang(
                       language,
                       `इस काम के सत्यापित स्थानीय स्टोर (${tradeLinkedSuppliers.length}):`,
@@ -650,12 +648,12 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                     >
                       <View style={{ flex: 1 }}>
                         <Text style={{ fontSize: 13, fontWeight: '800', color: '#115E59' }}>{shop.name}</Text>
-                        <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                        <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
                           {shop.locality}, {shop.city} • {shop.supplyCategoryNameHi || shop.categoryLabel}
                         </Text>
                       </View>
                       {onOpenSupplierShop && (
-                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#0F766E' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F766E' }}>
                           {pickLang(language, 'भाव पूछें →', 'Ask Quote →', 'Rate →')}
                         </Text>
                       )}
@@ -735,11 +733,11 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
             >
               <View style={styles.sectionHeaderRow}>
                 <View style={[styles.sectionIconBadge, { backgroundColor: '#F0FDF4' }]}>
-                  <FontAwesome name="id-card" size={16} color="#15803D" />
+                  <Ionicons name="card-outline" size={16} color="#15803D" />
                 </View>
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={styles.sectionTitle}>
-                    📋 डिजिटल रेट-कार्ड ({contractor.specialtyHindi})
+                    डिजिटल रेट-कार्ड ({contractor.specialtyHindi})
                   </Text>
                   <Text style={styles.sectionSub}>
                     कारीगर द्वारा स्वयं निर्धारित पारदर्शी दरें
@@ -839,7 +837,7 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                       </View>
                       <View style={styles.starsRow}>
                         {[...Array(5)].map((_, i) => (
-                          <FontAwesome
+                          <Ionicons
                             key={i}
                             name="star"
                             size={12}
@@ -956,8 +954,8 @@ export const ContractorDetailModal: React.FC<ContractorDetailModalProps> = ({
                       onPress={() => setNewRating(s)}
                       style={styles.starPickerBtn}
                     >
-                      <FontAwesome
-                        name="star"
+                      <Ionicons
+                        name={s <= newRating ? 'star' : 'star-outline'}
                         size={28}
                         color={s <= newRating ? COLORS.star : '#CBD5E1'}
                       />
@@ -1062,7 +1060,7 @@ const styles = StyleSheet.create({
   },
   etaText: {
     color: '#15803D',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   stickyTabBar: {
@@ -1093,7 +1091,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   tabButtonText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
@@ -1135,7 +1133,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   specialtyText: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -1155,15 +1153,15 @@ const styles = StyleSheet.create({
   },
   ratingText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   statSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   bioText: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: COLORS.textSecondary,
     lineHeight: 18,
     marginTop: 10,
@@ -1181,7 +1179,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   skillTagText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -1194,7 +1192,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   availBannerText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     flex: 1,
   },
@@ -1227,7 +1225,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   sectionSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -1260,11 +1258,11 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   photoDate: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   photoDesc: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.textSecondary,
     lineHeight: 16,
   },
@@ -1316,7 +1314,7 @@ const styles = StyleSheet.create({
   },
   videoDurationText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   videoCardBody: {
@@ -1334,11 +1332,11 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   videoTypeTagText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   videoDateText: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   videoCardTitle: {
@@ -1348,7 +1346,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   videoCardAuthor: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -1368,7 +1366,7 @@ const styles = StyleSheet.create({
     color: '#C2410C',
   },
   bundleSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#9A3412',
     marginTop: 1,
   },
@@ -1388,7 +1386,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#E2E8F0',
   },
   matBrand: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
     textTransform: 'uppercase',
@@ -1411,21 +1409,21 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   matMrp: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: COLORS.textMuted,
     textDecorationLine: 'line-through',
   },
   matUnit: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   matStore: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
   matOffer: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#15803D',
     fontWeight: '700',
     marginTop: 2,
@@ -1440,7 +1438,7 @@ const styles = StyleSheet.create({
   },
   addMatBtnText: {
     color: '#C2410C',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   benchmarkBtn: {
@@ -1455,7 +1453,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   benchmarkBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.primary,
     flex: 1,
@@ -1479,7 +1477,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   rateHighlightSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -1515,11 +1513,11 @@ const styles = StyleSheet.create({
     borderBottomColor: '#EEF2F6',
   },
   thekaItemTitle: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   thekaItemVal: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
@@ -1548,15 +1546,15 @@ const styles = StyleSheet.create({
   },
   scoreSub: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 12,
   },
   reviewSummaryTitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.textPrimary,
   },
   reviewSummarySub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
   },
@@ -1575,12 +1573,12 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   reviewerName: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   reviewerLocation: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   starsRow: {
@@ -1594,7 +1592,7 @@ const styles = StyleSheet.create({
   workDoneBadge: {
     backgroundColor: '#EFF6FF',
     color: COLORS.primary,
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -1603,20 +1601,20 @@ const styles = StyleSheet.create({
   verifiedJobBadge: {
     backgroundColor: '#DCFCE7',
     color: '#15803D',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   reviewComment: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontStyle: 'italic',
     lineHeight: 16,
   },
   reviewDateText: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 6,
   },
@@ -1627,7 +1625,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   emptyText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   bottomBar: {
@@ -1667,7 +1665,7 @@ const styles = StyleSheet.create({
   },
   bookButtonText: {
     color: '#111827',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
   },
   addReviewActionBtn: {
@@ -1712,7 +1710,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   addReviewSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.primary,
     fontWeight: '600',
     marginTop: 1,
@@ -1750,7 +1748,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: 10,
-    fontSize: 12.5,
+    fontSize: 12,
     color: COLORS.textPrimary,
     minHeight: 70,
     textAlignVertical: 'top',
@@ -1776,7 +1774,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   attachVideoSub: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -1788,7 +1786,7 @@ const styles = StyleSheet.create({
   },
   submitReviewBtnText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
   },
 });

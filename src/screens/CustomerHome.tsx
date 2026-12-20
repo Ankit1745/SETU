@@ -926,7 +926,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: themeColors.verified }} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
                     {contractors.length > 0
                       ? `${contractors.length}+ ${tr('सत्यापित कारीगर', 'Verified Pros', 'Verified Pros')}`
                       : tr('नए कारीगर जुड़ रहे हैं', 'Verified Pros Joining', 'Pros Jud Rahe Hain')}{' '}
@@ -948,13 +948,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     backgroundColor: themeColors.goldCta,
                     paddingHorizontal: 11,
                     paddingVertical: 6,
-                    borderRadius: 9,
+                    borderRadius: 8,
                     borderBottomWidth: 2,
                     borderBottomColor: '#CA8A04',
                   }}
                 >
                   <SetuIcon name="sparkles" size={13} color={themeColors.goldCtaText} animated="sparkle" />
-                  <Text style={{ fontSize: 11, fontWeight: '900', color: themeColors.goldCtaText }}>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.goldCtaText }}>
                     {tr('SETU AI खोलें', 'Open SETU AI', 'SETU AI Kholein')}
                   </Text>
                 </TouchableOpacity>
@@ -1054,7 +1054,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       setShowSearchSuggestions(false);
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.trustBlue }}>🕘 {rs}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.trustBlue }}>🕘 {rs}</Text>
                   </TouchableOpacity>
                 ))}
                 {['प्लंबर', 'नल मरम्मत', 'बढ़ई', 'इलेक्ट्रीशियन', 'टाइल्स', 'A-to-Z निर्माण', 'सीमेंट'].map((sug) => (
@@ -1074,7 +1074,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       setShowSearchSuggestions(false);
                     }}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '600', color: themeColors.textSecondary }}>🔍 {sug}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: themeColors.textSecondary }}>🔍 {sug}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -1151,7 +1151,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               onPress={() => setShowQuickModal(true)}
               activeOpacity={0.88}
             >
-              <View style={{ position: 'relative', width: 38, height: 38, borderRadius: 11, backgroundColor: themeColors.trustBlue, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ position: 'relative', width: 38, height: 38, borderRadius: 12, backgroundColor: themeColors.trustBlue, alignItems: 'center', justifyContent: 'center' }}>
                 <SetuIcon name="zap" size={18} color="#FFFFFF" animated="bolt" />
                 <View
                   style={{
@@ -1160,7 +1160,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     right: -2,
                     width: 9,
                     height: 9,
-                    borderRadius: 5,
+                    borderRadius: 4,
                     backgroundColor: themeColors.danger,
                     borderWidth: 1.5,
                     borderColor: '#FFFFFF',
@@ -1169,10 +1169,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>
                   {tr('15 मिनट विज़िट', 'Quick 15m Visit', 'Quick 15m Visit')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: isDark ? '#93C5FD' : '#1E40AF', fontWeight: '700' }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: isDark ? '#93C5FD' : '#1E40AF', fontWeight: '700' }} numberOfLines={1}>
                   {tr('₹199 विज़िट अनुरोध', '₹199 visit request', '₹199 visit request')}
                 </Text>
               </View>
@@ -1200,14 +1200,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
               activeOpacity={0.88}
             >
-              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: themeColors.verified, alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: themeColors.verified, alignItems: 'center', justifyContent: 'center' }}>
                 <SetuIcon name="shield-check" size={18} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>
                   {tr('कारीगर व विशेषज्ञ', 'Skilled Pros', 'Skilled Karigar')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: isDark ? '#4ADE80' : '#065F46', fontWeight: '700' }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: isDark ? '#4ADE80' : '#065F46', fontWeight: '700' }} numberOfLines={1}>
                   {tr('सीधा बुक व कॉल करें', 'Book verified pros', 'Seedha book & call karein')}
                 </Text>
               </View>
@@ -1237,14 +1237,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
               activeOpacity={0.88}
             >
-              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#7C3AED', alignItems: 'center', justifyContent: 'center' }}>
                 <Ionicons name="business-outline" size={18} color="#FFFFFF" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>
                   {tr('टर्नकी कंपनियाँ', 'Turnkey Agencies', 'Turnkey Agencies')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '700' }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: isDark ? '#C4B5FD' : '#5B21B6', fontWeight: '700' }} numberOfLines={1}>
                   {tr('A-to-Z प्रोजेक्ट व ठेका', 'A-to-Z full contracts', 'A-to-Z full contracts')}
                 </Text>
               </View>
@@ -1271,14 +1271,14 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
               activeOpacity={0.88}
             >
-              <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
                 <SetuIcon name="sparkles" size={18} color="#FFFFFF" animated="sparkle" />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '900', color: themeColors.text }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>
                   {tr('SETU AI', 'SETU AI', 'SETU AI')}
                 </Text>
-                <Text style={{ fontSize: 10.5, color: isDark ? '#FACC15' : '#9A3412', fontWeight: '700' }} numberOfLines={1}>
+                <Text style={{ fontSize: 12, color: isDark ? '#FACC15' : '#9A3412', fontWeight: '700' }} numberOfLines={1}>
                   {tr('फोटो • कॉल • 3D • खर्च', 'Photo • Call • 3D • Cost', 'Photo • Call • 3D • Kharch')}
                 </Text>
               </View>
@@ -1303,7 +1303,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 onPress={() => setShowToolsRow((v) => !v)}
                 activeOpacity={0.85}
               >
-                <Text style={{ fontSize: 11.5, fontWeight: '700', color: themeColors.text }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
                   {supplyCart.length > 0
                     ? tr(
                         `अन्य सुविधाएं (कार्ट ${supplyCart.reduce((s, i) => s + i.qty, 0)} • सहेजे गए ${favouriteIds.length})`,
@@ -1334,7 +1334,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     }}
                     onPress={() => setShowSupplyCartModal(true)}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.verified }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.verified }}>
                       🛒 {tr(`सामग्री कार्ट (${supplyCart.reduce((s, i) => s + i.qty, 0)})`, `Supply Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`, `Cart (${supplyCart.reduce((s, i) => s + i.qty, 0)})`)}
                     </Text>
                   </TouchableOpacity>
@@ -1351,7 +1351,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                   onPress={() => setShowSavedOnly((v) => !v)}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: showSavedOnly ? themeColors.danger : themeColors.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: showSavedOnly ? themeColors.danger : themeColors.text }}>
                     ❤️ {tr(`सहेजे गए (${favouriteIds.length})`, `Saved (${favouriteIds.length})`, `Saved (${favouriteIds.length})`)}
                   </Text>
                 </TouchableOpacity>
@@ -1395,16 +1395,16 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
           >
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                <Text style={{ color: isDark ? '#FBBF24' : '#92400E', fontSize: 13.5, fontWeight: '900' }}>
+                <Text style={{ color: isDark ? '#FBBF24' : '#92400E', fontSize: 14, fontWeight: '900' }}>
                   {tr('संपूर्ण टर्नकी प्रोजेक्ट (A-to-Z कॉन्ट्रैक्ट)', 'End-to-End Turnkey Projects (A-to-Z)', 'Turnkey Projects (A-to-Z Contract)')}
                 </Text>
                 <View style={{ backgroundColor: isDark ? '#1E293B' : '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: isDark ? '#38BDF8' : '#0369A1', fontSize: 10, fontWeight: '800' }}>
+                  <Text style={{ color: isDark ? '#38BDF8' : '#0369A1', fontSize: 12, fontWeight: '800' }}>
                     {PROJECT_SERVICE_CATEGORIES.length} {tr('समूह', 'Groups', 'Groups')} • {PROJECT_SERVICE_CATEGORIES.reduce((a, g) => a + g.subcategories.length, 0)} {tr('प्रोजेक्ट', 'Projects', 'Projects')}
                   </Text>
                 </View>
               </View>
-              <Text style={{ color: isDark ? '#CBD5E1' : themeColors.textSecondary, fontSize: 11.5, lineHeight: 16 }}>
+              <Text style={{ color: isDark ? '#CBD5E1' : themeColors.textSecondary, fontSize: 12, lineHeight: 16 }}>
                 {tr(
                   'घर, दुकान, इंटीरियर, सोलर, इवेंट व ऑडिट — पूरा ठेका और पारदर्शी रेट।',
                   'Homes, interiors, solar, events & quality audits — end-to-end contracts.',
@@ -1413,7 +1413,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </Text>
             </View>
             <View style={{ backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '900' }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                 {tr('खोलें', 'Explore', 'Explore')}
               </Text>
               <SetuIcon name="arrow-right" size={13} color="#FFFFFF" />
@@ -1439,18 +1439,18 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               {
                 id: 'SERVICES' as const,
                 label: tr(
-                  `👷 कारीगर (${visibleCustomerSkillCategories.length})`,
-                  `👷 Karigar (${visibleCustomerSkillCategories.length})`,
-                  `👷 Karigar (${visibleCustomerSkillCategories.length})`
+                  `कारीगर (${visibleCustomerSkillCategories.length})`,
+                  `Skilled Pros (${visibleCustomerSkillCategories.length})`,
+                  `Karigar (${visibleCustomerSkillCategories.length})`
                 ),
                 color: '#2563EB',
               },
               {
                 id: 'TURNKEY' as const,
                 label: tr(
-                  `🏢 टर्नकी (${visibleCustomerTurnkeyCategories.length})`,
-                  `🏢 Turnkey (${visibleCustomerTurnkeyCategories.length})`,
-                  `🏢 Turnkey (${visibleCustomerTurnkeyCategories.length})`
+                  `टर्नकी (${visibleCustomerTurnkeyCategories.length})`,
+                  `Turnkey (${visibleCustomerTurnkeyCategories.length})`,
+                  `Turnkey (${visibleCustomerTurnkeyCategories.length})`
                 ),
                 color: '#7C3AED',
               },
@@ -1516,10 +1516,10 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               }}
             >
               <View style={{ flex: 1, minWidth: 220 }}>
-                <Text style={{ fontSize: 12.5, fontWeight: '900', color: isDark ? '#E9D5FF' : '#4C1D95' }}>
+                <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#E9D5FF' : '#4C1D95' }}>
                   🏢 {tr('सत्यापित टर्नकी कंपनियाँ — प्रोफ़ाइल से सीधे प्रोजेक्ट बुक करें', 'Verified Turnkey Agencies — Book Full Projects Directly', 'Verified Turnkey Agencies — Seedhe Book Karein')}
                 </Text>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: isDark ? '#C4B5FD' : '#6D28D9', marginTop: 2 }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#C4B5FD' : '#6D28D9', marginTop: 2 }}>
                   {tr('ऊपर 9 श्रेणियों में से अपनी ज़रूरत चुनें और कंपनी प्रोफ़ाइल से सीधा कोटेशन लें।', 'Select any of the 9 project domains above to compare verified turnkey contractors.', 'Upar 9 categories me se apna project area chunein.')}
                 </Text>
               </View>
@@ -1541,7 +1541,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                 >
                   <Ionicons name="business-outline" size={14} color={isDark ? '#C4B5FD' : '#6D28D9'} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '900', color: isDark ? '#C4B5FD' : '#6D28D9' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: isDark ? '#C4B5FD' : '#6D28D9' }}>
                     {tr('🏢 पार्टनर पोर्टल खोलें →', 'Open Partner Portal →', 'Partner Portal →')}
                   </Text>
                 </TouchableOpacity>
@@ -1770,7 +1770,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                       padding: 12,
                     }}
                   >
-                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: themeColors.text }}>
+                    <Text style={{ fontSize: 14, fontWeight: '900', color: themeColors.text }}>
                       {selectedSubCategory
                         ? language === 'hi'
                           ? selectedSubCategory.nameHi
@@ -1780,13 +1780,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                         : activeMainObj?.nameEn}
                     </Text>
                     {Boolean(selectedSubCategory?.rateRangeHi || activeMainObj?.rateModelSummaryHi) && (
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: themeColors.trustBlue, marginTop: 4 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue, marginTop: 4 }}>
                         {tr('अनुमानित दर:', 'Est. Rate:', 'Approx Rate:')}{' '}
                         {cleanRateSummary(selectedSubCategory?.rateRangeHi || activeMainObj?.rateModelSummaryHi, 'rate')}
                       </Text>
                     )}
                     {Boolean(selectedSubCategory?.billingBasisHi) && (
-                      <Text style={{ fontSize: 11.5, color: themeColors.textSecondary, marginTop: 3 }} numberOfLines={2}>
+                      <Text style={{ fontSize: 12, color: themeColors.textSecondary, marginTop: 3 }} numberOfLines={2}>
                         {cleanRateSummary(selectedSubCategory?.billingBasisHi, 'basis')}
                       </Text>
                     )}
@@ -1798,94 +1798,6 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
         </View>
 
         {/* Duplicate AI/Post strips omitted — already in Top Grid & Bottom Bar for an uncluttered experience */}
-
-        {/* 5. DAILY CITY MARKET RATE INDEX */}
-        <View
-          style={[
-            styles.marketIndexSection,
-            { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder },
-            isTabletOrDesktop && styles.marketIndexSectionDesktop,
-          ]}
-        >
-          <View style={styles.marketIndexHeader}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-              <SetuIcon name="trending-up" size={15} color={themeColors.amber} />
-              <Text style={[styles.marketIndexTitle, { color: themeColors.text, flexShrink: 1 }]}>
-                {tr(
-                  `मानक संदर्भ दरें (भोपाल आधार) • ${new Date().toLocaleDateString('en-IN')}`,
-                  `Reference Benchmark Rates • ${new Date().toLocaleDateString('en-IN')}`,
-                  `Reference Rate Index • ${new Date().toLocaleDateString('en-IN')}`
-                )}
-              </Text>
-            </View>
-            <TouchableOpacity accessibilityRole="button"
-              onPress={() => setShowRateSurveyModal(true)}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}
-            >
-              <Text style={[styles.marketIndexSub, { color: themeColors.amber, fontWeight: '800' }]}>
-                {tr('सभी राज्यों के भाव देखें', 'Rate Index', 'All State Rates')}
-              </Text>
-              <SetuIcon name="arrow-right" size={13} color={themeColors.amber} />
-            </TouchableOpacity>
-          </View>
-
-          {isTabletOrDesktop ? (
-            <View style={styles.marketIndexGridDesktop}>
-              {BHOPAL_MARKET_INDEX.map((item) => (
-                <View
-                  key={item.id}
-                  {...web3DCardProps()}
-                  style={[
-                    styles.marketIndexCard,
-                    { width: isDesktop ? '23.8%' : '48.8%', backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
-                  ]}
-                >
-                  <View style={styles.marketIndexTop}>
-                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={2}>
-                      {langSafe(item.title, item.titleEn)}
-                    </Text>
-                    <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
-                      <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]} numberOfLines={1}>
-                        {langSafe(item.changeText, item.changeTextEn)}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.marketPriceRow}>
-                    <Text style={[styles.marketPriceVal, { color: themeColors.text }]}>{item.price}</Text>
-                    <Text style={[styles.marketPriceUnit, { color: themeColors.textMuted }]}>/ {langSafe(item.unit, item.unitEn)}</Text>
-                  </View>
-                  <Text style={[styles.marketSourceText, { color: themeColors.textMuted }]}>
-                    {langSafe(item.verifiedWholesaleMarket, item.verifiedWholesaleMarketEn)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.marketIndexScroll}>
-              {BHOPAL_MARKET_INDEX.map((item) => (
-                <View key={item.id} {...web3DCardProps()} style={[styles.marketIndexCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
-                  <View style={styles.marketIndexTop}>
-                    <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={2}>
-                      {langSafe(item.title, item.titleEn)}
-                    </Text>
-                    <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
-                      <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]} numberOfLines={1}>
-                        {langSafe(item.changeText, item.changeTextEn)}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.marketPriceRow}>
-                    <Text style={[styles.marketPriceVal, { color: themeColors.text }]}>{item.price}</Text>
-                    <Text style={[styles.marketPriceUnit, { color: themeColors.textMuted }]}>/ {langSafe(item.unit, item.unitEn)}</Text>
-                  </View>
-                  <Text style={[styles.marketSourceText, { color: themeColors.textMuted }]}>
-                    {langSafe(item.verifiedWholesaleMarket, item.verifiedWholesaleMarketEn)}
-                  </Text>
-                </View>
-              ))}
-            </ScrollView>
-          )}
-        </View>
 
         {/* 5. NEARBY PROS LIST */}
         <View
@@ -1938,7 +1850,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   onPress={() => setShowAdvancedFilters((v) => !v)}
                 >
                   <Ionicons name="options-outline" size={14} color={showAdvancedFilters ? '#FFFFFF' : themeColors.textSecondary} />
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: showAdvancedFilters ? '#FFFFFF' : themeColors.textSecondary }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: showAdvancedFilters ? '#FFFFFF' : themeColors.textSecondary }}>
                     {tr('फ़िल्टर व क्रम', 'Filters & Sort', 'Filters & Sort')}
                   </Text>
                 </TouchableOpacity>
@@ -1957,7 +1869,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     )
                   }
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: selectedTierFilter === 'QUICK_LIVE' ? '#FFFFFF' : themeColors.textSecondary }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: selectedTierFilter === 'QUICK_LIVE' ? '#FFFFFF' : themeColors.textSecondary }}>
                     {tr('तुरंत उपलब्ध', 'Available Now', 'Turant Available')}
                   </Text>
                 </TouchableOpacity>
@@ -1972,7 +1884,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                   onPress={() => setVerifiedOnly((v) => !v)}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: verifiedOnly ? '#FFFFFF' : themeColors.textSecondary }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: verifiedOnly ? '#FFFFFF' : themeColors.textSecondary }}>
                     ✓ {tr('KYC सत्यापित', 'KYC Verified', 'KYC Verified')}
                   </Text>
                 </TouchableOpacity>
@@ -1994,7 +1906,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     }}
                     onPress={() => setSelectedRateType(rt)}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: selectedRateType === rt ? '#FFFFFF' : themeColors.textSecondary }}>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: selectedRateType === rt ? '#FFFFFF' : themeColors.textSecondary }}>
                       {rt === 'ALL'
                         ? tr('सभी दरें', 'All Rates', 'All Rates')
                         : rt === 'दिहाड़ी'
@@ -2016,7 +1928,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                   onPress={() => setAvailableTodayOnly((v) => !v)}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: availableTodayOnly ? '#FFFFFF' : themeColors.textSecondary }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: availableTodayOnly ? '#FFFFFF' : themeColors.textSecondary }}>
                     {tr('आज उपलब्ध', 'Available Today', 'Aaj Available')}
                   </Text>
                 </TouchableOpacity>
@@ -2031,7 +1943,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                   onPress={() => setMinRatingFilter((r) => (r >= 4.5 ? 0 : 4.5))}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: minRatingFilter >= 4.5 ? '#111827' : themeColors.textSecondary }}>⭐ 4.5+</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: minRatingFilter >= 4.5 ? '#111827' : themeColors.textSecondary }}>⭐ 4.5+</Text>
                 </TouchableOpacity>
                 <TextInput
                   style={{
@@ -2041,7 +1953,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     borderRadius: 14,
                     paddingHorizontal: 9,
                     paddingVertical: 3,
-                    fontSize: 11,
+                    fontSize: 12,
                     width: 96,
                     color: themeColors.text,
                   }}
@@ -2054,7 +1966,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               </ScrollView>
 
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: themeColors.textMuted }}>{tr('क्रम:', 'Sort:', 'Sort:')}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.textMuted }}>{tr('क्रम:', 'Sort:', 'Sort:')}</Text>
                 {([
                   { id: 'RELEVANCE', label: tr('प्रासंगिक', 'Relevance', 'Relevance') },
                   { id: 'RATING', label: tr('★ उच्च रेटिंग', 'Highest Rated', 'Top Rated') },
@@ -2074,7 +1986,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     }}
                     onPress={() => setSortBy(sOpt.id)}
                   >
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: sortBy === sOpt.id ? themeColors.trustBlue : themeColors.textSecondary }}>{sOpt.label}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: sortBy === sOpt.id ? themeColors.trustBlue : themeColors.textSecondary }}>{sOpt.label}</Text>
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -2174,7 +2086,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     style={[styles.resetBtn, { backgroundColor: themeColors.surfaceAlt, borderWidth: 1, borderColor: themeColors.cardBorder, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }]}
                     onPress={onOpenLocationPicker}
                   >
-                    <Text style={[styles.resetBtnText, { color: themeColors.text, fontWeight: '800', fontSize: 12.5 }]}>
+                    <Text style={[styles.resetBtnText, { color: themeColors.text, fontWeight: '800', fontSize: 12 }]}>
                       {tr('शहर बदलें', 'Change City', 'Shehar Badlein')}
                     </Text>
                   </TouchableOpacity>
@@ -2183,7 +2095,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     style={[styles.resetBtn, { backgroundColor: themeColors.goldCta, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }]}
                     onPress={() => setShowQuickModal(true)}
                   >
-                    <Text style={[styles.resetBtnText, { color: themeColors.goldCtaText, fontWeight: '900', fontSize: 12.5 }]}>
+                    <Text style={[styles.resetBtnText, { color: themeColors.goldCtaText, fontWeight: '900', fontSize: 12 }]}>
                       {tr('शेड्यूल विज़िट (₹199)', 'Schedule Visit (₹199)', 'Schedule Visit (₹199)')}
                     </Text>
                     <SetuIcon name="arrow-right" size={14} color={themeColors.goldCtaText} />
@@ -2248,7 +2160,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     onPress={() => setVisibleProsLimit((prev) => prev + 24)}
                     activeOpacity={0.85}
                   >
-                    <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
                       {tr(
                         `और कारीगर दिखाएं (${filteredContractors.length - visibleProsLimit} शेष)`,
                         `Show More Pros (${filteredContractors.length - visibleProsLimit} remaining)`,
@@ -2261,38 +2173,132 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
             </View>
           )}
 
+
+          {/* 5. DAILY CITY MARKET RATE INDEX */}
+          <View
+            style={[
+              styles.marketIndexSection,
+              { backgroundColor: themeColors.surface, borderBottomColor: themeColors.cardBorder },
+              isTabletOrDesktop && styles.marketIndexSectionDesktop,
+            ]}
+          >
+            <View style={styles.marketIndexHeader}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                <SetuIcon name="trending-up" size={15} color={themeColors.amber} />
+                <Text style={[styles.marketIndexTitle, { color: themeColors.text, flexShrink: 1 }]}>
+                  {tr(
+                    `मानक संदर्भ दरें (भोपाल आधार) • ${new Date().toLocaleDateString('en-IN')}`,
+                    `Reference Benchmark Rates • ${new Date().toLocaleDateString('en-IN')}`,
+                    `Reference Rate Index • ${new Date().toLocaleDateString('en-IN')}`
+                  )}
+                </Text>
+              </View>
+              <TouchableOpacity accessibilityRole="button"
+                onPress={() => setShowRateSurveyModal(true)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }}
+              >
+                <Text style={[styles.marketIndexSub, { color: themeColors.amber, fontWeight: '800' }]}>
+                  {tr('सभी राज्यों के भाव देखें', 'Rate Index', 'All State Rates')}
+                </Text>
+                <SetuIcon name="arrow-right" size={13} color={themeColors.amber} />
+              </TouchableOpacity>
+            </View>
+
+            {isTabletOrDesktop ? (
+              <View style={styles.marketIndexGridDesktop}>
+                {BHOPAL_MARKET_INDEX.map((item) => (
+                  <View
+                    key={item.id}
+                    {...web3DCardProps()}
+                    style={[
+                      styles.marketIndexCard,
+                      { width: isDesktop ? '23.8%' : '48.8%', backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder },
+                    ]}
+                  >
+                    <View style={styles.marketIndexTop}>
+                      <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={2}>
+                        {langSafe(item.title, item.titleEn)}
+                      </Text>
+                      <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
+                        <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]} numberOfLines={1}>
+                          {langSafe(item.changeText, item.changeTextEn)}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.marketPriceRow}>
+                      <Text style={[styles.marketPriceVal, { color: themeColors.text }]}>{item.price}</Text>
+                      <Text style={[styles.marketPriceUnit, { color: themeColors.textMuted }]}>/ {langSafe(item.unit, item.unitEn)}</Text>
+                    </View>
+                    <Text style={[styles.marketSourceText, { color: themeColors.textMuted }]}>
+                      {langSafe(item.verifiedWholesaleMarket, item.verifiedWholesaleMarketEn)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.marketIndexScroll}>
+                {BHOPAL_MARKET_INDEX.map((item) => (
+                  <View key={item.id} {...web3DCardProps()} style={[styles.marketIndexCard, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                    <View style={styles.marketIndexTop}>
+                      <Text style={[styles.marketIndexItemTitle, { color: themeColors.text }]} numberOfLines={2}>
+                        {langSafe(item.title, item.titleEn)}
+                      </Text>
+                      <View style={[styles.marketTrendBadge, item.trend === 'up' ? styles.trendUp : item.trend === 'down' ? styles.trendDown : styles.trendStable]}>
+                        <Text style={[styles.marketTrendText, item.trend === 'up' ? styles.trendUpText : item.trend === 'down' ? styles.trendDownText : styles.trendStableText]} numberOfLines={1}>
+                          {langSafe(item.changeText, item.changeTextEn)}
+                        </Text>
+                      </View>
+                    </View>
+                    <View style={styles.marketPriceRow}>
+                      <Text style={[styles.marketPriceVal, { color: themeColors.text }]}>{item.price}</Text>
+                      <Text style={[styles.marketPriceUnit, { color: themeColors.textMuted }]}>/ {langSafe(item.unit, item.unitEn)}</Text>
+                    </View>
+                    <Text style={[styles.marketSourceText, { color: themeColors.textMuted }]}>
+                      {langSafe(item.verifiedWholesaleMarket, item.verifiedWholesaleMarketEn)}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+
+
           {/* Saved Non-Confirmed Quotation & Rate Inquiry Requests */}
           {savedRequests.length > 0 && (
             <View
               style={{
                 marginTop: 18,
-                backgroundColor: '#FFFBEB',
+                backgroundColor: isDark ? 'rgba(217,119,6,0.14)' : '#FFFBEB',
                 borderWidth: 1,
-                borderColor: '#FDE68A',
+                borderColor: isDark ? 'rgba(251,191,36,0.35)' : '#FDE68A',
                 borderRadius: 12,
                 padding: 12,
                 gap: 6,
               }}
             >
-              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#92400E' }}>
-                📋 आपके भेजे गए कोटेशन और भाव पूछताछ अनुरोध ({savedRequests.length}) — पुष्ट बुकिंग नहीं
+              <Text style={{ fontSize: 14, fontWeight: '900', color: isDark ? '#FDE68A' : '#92400E' }}>
+                {tr(
+                  `आपके भेजे गए कोटेशन अनुरोध (${savedRequests.length}) — पुष्ट बुकिंग नहीं`,
+                  `Sent Quotation Requests (${savedRequests.length}) — Not Confirmed Bookings`,
+                  `Bheje gaye quote requests (${savedRequests.length}) — Pending`
+                )}
               </Text>
               {savedRequests.slice(0, 6).map((req) => (
                 <View
                   key={req.id}
                   style={{
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: themeColors.surface,
                     borderRadius: 8,
                     padding: 8,
                     borderWidth: 1,
-                    borderColor: '#FEF3C7',
+                    borderColor: themeColors.cardBorder,
                   }}
                 >
-                  <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
                     • {req.workType}
                   </Text>
-                  <Text style={{ fontSize: 11, color: '#475569', marginTop: 2 }}>
-                    स्थिति: {req.status === 'REQUESTED' ? 'अनुरोध भेजा गया (पुष्टि लंबित)' : req.status} • 📍 {req.location}
+                  <Text style={{ fontSize: 12, color: themeColors.textSecondary, marginTop: 2 }}>
+                    {req.status === 'REQUESTED' ? tr('स्थिति: अनुरोध भेजा गया', 'Status: Requested', 'Status: Requested') : req.status} • {req.location}
                   </Text>
                 </View>
               ))}
@@ -2499,7 +2505,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <Text style={{ fontSize: 12.5, color: '#334155', marginBottom: 10 }}>
+              <Text style={{ fontSize: 12, color: '#334155', marginBottom: 10 }}>
                 {tr('उपलब्ध श्रेणी सामग्री:', 'Available Supply Items:', 'Available Items:')} {selectedSupplierShop?.description}
               </Text>
 
@@ -2509,24 +2515,24 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                     📋 {tr('सप्लायर प्रोफाइल एवं कोटेशन विवरण', 'Supplier Profile & Quote Details', 'Supplier Profile & Quote Details')}
                   </Text>
                   {Boolean((selectedSupplierShop as any).tradeRateSpec.entityType) && (
-                    <Text style={{ fontSize: 11.5, color: '#0F172A' }}>
+                    <Text style={{ fontSize: 12, color: '#0F172A' }}>
                       {tr('प्रतिष्ठान प्रकार:', 'Store Type:', 'Store Type:')} {(selectedSupplierShop as any).tradeRateSpec.entityType}
                     </Text>
                   )}
                   {Boolean((selectedSupplierShop as any).tradeRateSpec.quotationMethod) && (
-                    <Text style={{ fontSize: 11.5, color: '#0F172A' }}>
+                    <Text style={{ fontSize: 12, color: '#0F172A' }}>
                       {tr('बिलिंग / कोटेशन:', 'Billing / Quote:', 'Billing / Quote:')} {(selectedSupplierShop as any).tradeRateSpec.quotationMethod}
                     </Text>
                   )}
                   {Boolean((selectedSupplierShop as any).tradeRateSpec.deliveryRadiusKm) && (
-                    <Text style={{ fontSize: 11.5, color: '#0F172A' }}>
+                    <Text style={{ fontSize: 12, color: '#0F172A' }}>
                       {tr('डिलीवरी दायरा:', 'Delivery Radius:', 'Delivery Radius:')} {(selectedSupplierShop as any).tradeRateSpec.deliveryRadiusKm}
                     </Text>
                   )}
                 </View>
               )}
 
-              <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#0F172A', marginBottom: 8 }}>
+              <Text style={{ fontSize: 14, fontWeight: '900', color: '#0F172A', marginBottom: 8 }}>
                 {tr('दुकान के उपलब्ध सामान व दर स्थिति:', 'Store Inventory & Rates:', 'Dukaan Ka Samaan & Rates:')}
               </Text>
               {(selectedSupplierShop
@@ -2554,8 +2560,8 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '800', color: '#0F172A' }}>{mat.name}</Text>
-                    <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '800', color: '#0F172A' }}>{mat.name}</Text>
+                    <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
                       {mat.quoteOnly || Number(mat.sellingPrice) <= 0 ? tr('दर: भाव पूछें', 'Ask Quote', 'Bhav Poochen') : `₹${mat.sellingPrice}`} • {mat.unit}
                     </Text>
                   </View>
@@ -2912,7 +2918,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
   heroSpotlightSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#94A3B8',
     fontWeight: '600',
     marginTop: 2,
@@ -2937,7 +2943,7 @@ const styles = StyleSheet.create({
   },
   heroLiveText: {
     color: '#22C55E',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
@@ -2959,7 +2965,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   heroMetricText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#E2E8F0',
   },
@@ -3022,7 +3028,7 @@ const styles = StyleSheet.create({
   },
   localityPickerText: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
@@ -3100,7 +3106,7 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
   },
   subCategoryPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
@@ -3137,12 +3143,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   aiAssistBtnTitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#3730A3',
   },
   aiAssistBtnSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#6366F1',
     fontWeight: '600',
     marginTop: 1,
@@ -3207,7 +3213,7 @@ const styles = StyleSheet.create({
   },
   liveCallPillText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
@@ -3221,7 +3227,7 @@ const styles = StyleSheet.create({
   },
   aiFreeTagText: {
     color: '#10B981',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   aiHeroBody: {
@@ -3235,13 +3241,13 @@ const styles = StyleSheet.create({
   },
   aiHeroTitle: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
     lineHeight: 18,
   },
   aiHeroSubtitle: {
     color: '#94A3B8',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 4,
     lineHeight: 14,
@@ -3276,7 +3282,7 @@ const styles = StyleSheet.create({
   },
   aiStartCallBtnText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   ai3dStudioPill: {
@@ -3292,7 +3298,7 @@ const styles = StyleSheet.create({
   },
   ai3dStudioPillText: {
     color: '#C4B5FD',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   // 🤖 AI TRENDING SECTION & CLEAN MODE TABS
@@ -3334,7 +3340,7 @@ const styles = StyleSheet.create({
     borderColor: '#C7D2FE',
   },
   askAiPillText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#4F46E5',
   },
@@ -3358,7 +3364,7 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   aiTrendingCardText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1E293B',
   },
@@ -3369,7 +3375,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   aiCardArrowText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#4F46E5',
   },
@@ -3396,11 +3402,11 @@ const styles = StyleSheet.create({
     borderColor: '#EAB308',
   },
   cleanModeTabActiveRed: {
-    backgroundColor: '#DC2626',
-    borderColor: '#DC2626',
+    backgroundColor: '#0F172A',
+    borderColor: '#0F172A',
   },
   cleanModeTabText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#475569',
   },
@@ -3428,7 +3434,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   prosSectionSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -3448,7 +3454,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   emptySub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     textAlign: 'center',
     marginTop: 3,
@@ -3462,7 +3468,7 @@ const styles = StyleSheet.create({
   },
   resetBtnText: {
     color: '#111827',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   rateSurveyBanner: {
@@ -3498,11 +3504,11 @@ const styles = StyleSheet.create({
   },
   surveyTagText: {
     color: COLORS.primary,
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   rateSurveySub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -3525,7 +3531,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   areaLiveText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
     flex: 1,
@@ -3537,7 +3543,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   changeLocBtnText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primaryDark,
   },
@@ -3567,7 +3573,7 @@ const styles = StyleSheet.create({
   },
   voiceAiText: {
     color: '#FFFFFF',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   quickVoiceSuggestions: {
@@ -3587,7 +3593,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   quickVoiceChipText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
@@ -3628,7 +3634,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   storyText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginTop: 4,
@@ -3697,7 +3703,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   voiceModalSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     textAlign: 'center',
     marginBottom: 14,
@@ -3799,7 +3805,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   postJobTitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#065F46',
   },
@@ -3810,12 +3816,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   postJobFreeTagText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#15803D',
   },
   postJobSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#047857',
     marginTop: 1,
   },
@@ -3841,7 +3847,7 @@ const styles = StyleSheet.create({
     color: '#92400E',
   },
   marketIndexSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '600',
   },
@@ -3872,7 +3878,7 @@ const styles = StyleSheet.create({
   marketTrendBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: 5,
+    borderRadius: 4,
   },
   trendUp: {
     backgroundColor: '#FEE2E2',
@@ -3884,7 +3890,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
   },
   marketTrendText: {
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   trendUpText: {
@@ -3908,12 +3914,12 @@ const styles = StyleSheet.create({
     color: '#92400E',
   },
   marketPriceUnit: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: '#B45309',
     fontWeight: '600',
   },
   marketSourceText: {
-    fontSize: 8.5,
+    fontSize: 12,
     color: '#A16207',
     marginTop: 4,
   },
@@ -3942,13 +3948,13 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   postModalSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
     marginBottom: 12,
     lineHeight: 15,
   },
   inputFieldLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
     marginBottom: 6,
@@ -3982,7 +3988,7 @@ const styles = StyleSheet.create({
     borderColor: '#059669',
   },
   catSelectText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#475569',
   },
@@ -4012,7 +4018,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   budgetUnit: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '600',
   },
@@ -4028,7 +4034,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   postNoticeText: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#15803D',
     fontWeight: '600',
     flex: 1,

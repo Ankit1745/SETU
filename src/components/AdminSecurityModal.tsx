@@ -302,7 +302,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   subtitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#475569',
     lineHeight: 18,
     marginBottom: 18,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 9,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     paddingHorizontal: 10,
@@ -355,7 +355,7 @@ const styles = StyleSheet.create({
   },
   credentialsHintText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: 12,
     color: '#065F46',
     fontWeight: '600',
   },
@@ -366,7 +366,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   errorText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#DC2626',
     fontWeight: '700',
     flex: 1,
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   },
   verifyBtnText: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
   },
 });

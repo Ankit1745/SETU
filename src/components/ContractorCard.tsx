@@ -2,7 +2,6 @@ import React from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, Linking, Platform, ViewStyle } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { Language, toCleanDisplayText } from '../i18n/translations';
@@ -82,7 +81,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               ]}
             >
               <Ionicons name="construct-outline" size={28} color="#94A3B8" />
-              <Text style={{ color: '#CBD5E1', fontSize: 10.5, fontWeight: '700' }}>
+              <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '700' }}>
                 {tr('कार्य फोटो अभी अपलोड नहीं', 'Work photo not uploaded yet', 'Kaam ki photo abhi nahi hai')}
               </Text>
             </View>
@@ -93,7 +92,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
           <View style={styles.heroTopRow}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
               <View style={styles.floatingRatingPill}>
-                <FontAwesome name="star" size={11} color="#FBBF24" />
+                <Ionicons name="star" size={11} color="#FBBF24" />
                 <Text style={styles.floatingRatingText}>
                   {(contractor.reviewsCount || 0) > 0
                     ? `${Number(contractor.rating || 0).toFixed(1)} (${contractor.reviewsCount}+)`
@@ -104,7 +103,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               </View>
               {isDemo ? (
                 <View style={{ backgroundColor: 'rgba(245, 158, 11, 0.92)', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 }}>
-                  <Text style={{ color: '#0F172A', fontSize: 9.5, fontWeight: '900' }}>
+                  <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '900' }}>
                     {tr('उदाहरण', 'Sample Demo', 'Sample')}
                   </Text>
                 </View>
@@ -187,7 +186,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                         left: -3,
                         right: -3,
                         bottom: -3,
-                        borderRadius: 99,
+                        borderRadius: 999,
                         borderWidth: 2,
                         borderColor: '#22C55E',
                         animation: 'setuRadarPing 1.8s cubic-bezier(0,0,0.2,1) infinite',
@@ -302,8 +301,8 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                     </Text>
                   </View>
                   {Boolean(contractor.rateRangeHi) && (
-                    <Text style={{ fontSize: 10.5, color: '#0369A1', fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
-                      📊 {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : toCleanDisplayText(contractor.rateRangeHi)}
+                    <Text style={{ fontSize: 12, color: '#0369A1', fontWeight: '700', marginTop: 4 }} numberOfLines={2}>
+                      {tr('मानक रेंज:', 'Standard Range:', 'Standard Range:')} {language === 'hi' ? contractor.rateRangeHi : toCleanDisplayText(contractor.rateRangeHi)}
                     </Text>
                   )}
                 </View>
@@ -333,7 +332,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
                       paddingVertical: 2,
                     }}
                   >
-                    <Text style={{ fontSize: 9.5, color: colors.textSecondary, fontWeight: '700' }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, fontWeight: '700' }} numberOfLines={1}>
                       {rc.title}: {rc.rate}
                     </Text>
                   </View>
@@ -398,7 +397,7 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               }}
               activeOpacity={0.8}
             >
-              <FontAwesome name="whatsapp" size={15} color="#FFFFFF" />
+              <Ionicons name="logo-whatsapp" size={15} color="#FFFFFF" />
             </TouchableOpacity>
 
             <TouchableOpacity accessibilityRole="button"
@@ -488,7 +487,7 @@ const styles = StyleSheet.create({
   },
   floatingRatingText: {
     color: '#FFFFFF',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   floatingEtaPill: {
@@ -504,7 +503,7 @@ const styles = StyleSheet.create({
   },
   floatingEtaText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   heroBottomRow: {
@@ -551,7 +550,7 @@ const styles = StyleSheet.create({
   },
   heroName: {
     color: '#FFFFFF',
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '900',
     textShadowColor: 'rgba(0, 0, 0, 0.6)',
     textShadowOffset: { width: 0, height: 1 },
@@ -559,7 +558,7 @@ const styles = StyleSheet.create({
   },
   heroSpecialty: {
     color: '#E2E8F0',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -585,7 +584,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   statTagText: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '700',
   },
@@ -599,12 +598,12 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   photoHeaderTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.textPrimary,
   },
   photoHeaderCount: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   photoScrollStrip: {
@@ -635,7 +634,7 @@ const styles = StyleSheet.create({
   },
   photoThumbTagText: {
     color: '#FFFFFF',
-    fontSize: 7.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   techniqueBox: {
@@ -664,7 +663,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   techniqueBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1D4ED8',
   },
@@ -677,7 +676,7 @@ const styles = StyleSheet.create({
     borderColor: '#BBF7D0',
   },
   fairRateTagText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#16A34A',
   },
@@ -690,13 +689,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   techniqueMethodLabel: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#64748B',
     marginBottom: 2,
   },
   techniqueMethodText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#1E293B',
     fontWeight: '600',
     lineHeight: 15,
@@ -715,7 +714,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   rateCardTitle: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#92400E',
   },
@@ -734,12 +733,12 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
   rateDailyBaseline: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#78350F',
   },
   warrantyPillText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#047857',
   },
@@ -756,7 +755,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   materialComboNoticeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#065F46',
     flex: 1,
@@ -780,7 +779,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   callActionText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
   },
@@ -796,7 +795,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   whatsappActionText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
   },
@@ -817,7 +816,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   bookActionText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#111827',
   },
@@ -836,7 +835,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   ownRateTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#B45309',
   },
@@ -858,7 +857,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   primaryRateLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1E40AF',
   },
@@ -876,7 +875,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   quoteRateText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#92400E',
   },
@@ -887,7 +886,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   helperRateText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#475569',
   },
@@ -903,7 +902,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   viewProfileBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1D4ED8',
   },

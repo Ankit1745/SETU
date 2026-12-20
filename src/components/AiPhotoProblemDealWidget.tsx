@@ -355,7 +355,7 @@ export const AiPhotoProblemDealWidget: React.FC<AiPhotoProblemDealWidgetProps> =
                   ✅ {tr('सत्यापित समस्या + विशेषज्ञ कोटेशन तैयार', 'Verified Issue + Specialist Quotes Ready', 'Problem Verified + Quotes Ready')}
                 </Text>
                 <TouchableOpacity onPress={() => setVerifyState('EDITING')}>
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.trustBlue }}>{tr('बदलें', 'Edit', 'Edit')}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>{tr('बदलें', 'Edit', 'Edit')}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -444,12 +444,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#111827',
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
     marginTop: 1,
   },
@@ -504,12 +504,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   confirmLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#2563EB',
   },
   detectedText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#111827',
     lineHeight: 18,
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 10,
     minHeight: 68,
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#111827',
     textAlignVertical: 'top',
   },
@@ -585,7 +585,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   dealTier: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#2563EB',
   },
@@ -600,7 +600,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   dealScope: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
   },
   acceptDealBtn: {
@@ -612,7 +612,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   acceptDealBtnText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#111827',
   },
@@ -621,7 +621,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   switchQuotesText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#2563EB',
   },

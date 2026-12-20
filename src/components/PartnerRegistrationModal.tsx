@@ -13,8 +13,6 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
 import { pickImageFromGallery, capturePhotoFromCamera } from '../utils/mediaPicker';
@@ -1274,9 +1272,9 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               ]}
               onPress={() => switchPartnerTier('SKILLED_WORKER', true)}
             >
-              <FontAwesome5
-                name="hammer"
-                size={12}
+              <Ionicons
+                name="hammer-outline"
+                size={14}
                 color={partnerTier === 'SKILLED_WORKER' ? '#111827' : themeColors.textMuted}
               />
               <Text
@@ -1302,8 +1300,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               ]}
               onPress={() => switchPartnerTier('TURNKEY_CONTRACTOR', true)}
             >
-              <MaterialCommunityIcons
-                name="office-building-cog"
+              <Ionicons
+                name="business-outline"
                 size={14}
                 color={partnerTier === 'TURNKEY_CONTRACTOR' ? '#FFFFFF' : '#7C3AED'}
               />
@@ -1427,7 +1425,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 <Text style={{ fontSize: 20, fontWeight: '900', color: themeColors.text, textAlign: 'center' }}>
                   🎉 {pickLang(language, 'आवेदन सफलतापूर्वक सबमिट हुआ!', 'Application Submitted!', 'Application Submit Ho Gayi!')}
                 </Text>
-                <Text style={{ fontSize: 13.5, color: themeColors.textMuted, textAlign: 'center', lineHeight: 20 }}>
+                <Text style={{ fontSize: 14, color: themeColors.textMuted, textAlign: 'center', lineHeight: 20 }}>
                   {submittedSuccessInfo.name} ({submittedSuccessInfo.tierLabel}) — {pickLang(
                     language,
                     'आपका आवेदन SETU एडमिन सत्यापन के लिए प्राप्त हो गया है।',
@@ -1436,7 +1434,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   )}
                 </Text>
                 <View style={{ backgroundColor: themeColors.surfaceAlt, borderWidth: 1.5, borderColor: '#EA580C', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 14, width: '100%', alignItems: 'center', gap: 4 }}>
-                  <Text style={{ fontSize: 11, fontWeight: '800', color: '#EA580C' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#EA580C' }}>
                     {pickLang(language, 'आवेदन संदर्भ संख्या (Application Reference ID)', 'Application Reference ID', 'Application Reference ID')}
                   </Text>
                   <Text style={{ fontSize: 18, fontWeight: '900', color: '#EA580C', letterSpacing: 0.6 }}>
@@ -1545,7 +1543,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 alignItems: 'center',
                               }}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
                                 {shortLbl}
                               </Text>
                             </TouchableOpacity>
@@ -1572,7 +1570,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 backgroundColor: active ? '#6D28D9' : themeColors.surface,
                               }}
                             >
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
                                 {pickLang(language, ent.labelHi, ent.id.replace(/_/g, ' '), ent.id.replace(/_/g, ' '))}
                               </Text>
                             </TouchableOpacity>
@@ -1589,7 +1587,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           previewRule.bank === 'MANDATORY' ? pickLang(language, 'बैंक खाता', 'Bank', 'Bank') : '',
                         ].filter(Boolean);
                         return (
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.verified, marginTop: 6 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.verified, marginTop: 6 }}>
                             ✓ {pickLang(language, 'Step 3 KYC में आवश्यक:', 'Step 3 KYC Required:', 'Step 3 KYC Zaroori:')} {reqs.join(' + ') || 'Aadhaar'}
                           </Text>
                         );
@@ -1618,7 +1616,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 backgroundColor: active ? '#EA580C' : themeColors.surface,
                               }}
                             >
-                              <Text style={{ fontSize: 11, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
                                 {pickLang(language, sc.labelHi, sc.id.replace(/_/g, ' '), sc.id.replace(/_/g, ' '))}
                               </Text>
                             </TouchableOpacity>
@@ -1737,7 +1735,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                             backgroundColor: checked ? '#6D28D9' : themeColors.surface,
                                           }}
                                         >
-                                          <Text style={{ fontSize: 11, fontWeight: '800', color: checked ? '#FFFFFF' : themeColors.text }}>
+                                          <Text style={{ fontSize: 12, fontWeight: '800', color: checked ? '#FFFFFF' : themeColors.text }}>
                                             {checked ? '✓ ' : '+ '}{chipLabel}
                                           </Text>
                                         </TouchableOpacity>
@@ -1846,7 +1844,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                         backgroundColor: checked ? '#EAB308' : themeColors.surface,
                                       }}
                                     >
-                                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: checked ? '#111827' : themeColors.text }}>
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: checked ? '#111827' : themeColors.text }}>
                                         {checked ? '✓ ' : '+ '}{chipLabel}
                                       </Text>
                                     </TouchableOpacity>
@@ -1909,7 +1907,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                         backgroundColor: picked ? '#0F766E' : themeColors.surface,
                                       }}
                                     >
-                                      <Text style={{ fontSize: 11, fontWeight: '800', color: picked ? '#FFFFFF' : themeColors.text }}>
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: picked ? '#FFFFFF' : themeColors.text }}>
                                         {picked ? '✓ ' : '+ '}{supLbl}
                                       </Text>
                                     </TouchableOpacity>
@@ -1950,7 +1948,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       ) : (
                         <MaterialIcons name="my-location" size={14} color={themeColors.trustBlue} />
                       )}
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: themeColors.trustBlue }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
                         {isDetectingGps
                           ? pickLang(language, 'खोज रहे...', 'Locating...', 'Locating...')
                           : pickLang(language, 'GPS से भरें', 'Use GPS', 'Live GPS')}
@@ -2133,7 +2131,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 justifyContent: 'center',
                               }}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: !isTeamThekedar ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: !isTeamThekedar ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
                                 {pickLang(language, '👤 अकेले', '👤 Solo', '👤 Akela')}
                               </Text>
                             </TouchableOpacity>
@@ -2150,7 +2148,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 justifyContent: 'center',
                               }}
                             >
-                              <Text style={{ fontSize: 11.5, fontWeight: '800', color: isTeamThekedar ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: isTeamThekedar ? '#FFFFFF' : themeColors.text }} numberOfLines={1}>
                                 {pickLang(language, '👥 टीम सहित', '👥 With Team', '👥 Team Hai')}
                               </Text>
                             </TouchableOpacity>
@@ -2209,7 +2207,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         const selMode =
                           activeTradeProfile.rateModes.find((m) => m.id === selectedPrimaryModeId) || activeTradeProfile.rateModes[0];
                         return (
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.trustBlue, marginBottom: 6 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.trustBlue, marginBottom: 6 }}>
                             📊 {pickLang(language, 'बाजार मानक:', 'Market Benchmark:', 'Market Rate:')} {selMode.fairRangeHi}
                           </Text>
                         );
@@ -2486,7 +2484,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             }}
                             onPress={() => setSupplierBusinessType(bt.id)}
                           >
-                            <Text style={{ fontSize: 11.5, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
                               {bt.label}
                             </Text>
                           </TouchableOpacity>
@@ -2631,7 +2629,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   {isUploading && (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                       <ActivityIndicator size="small" color={themeColors.trustBlue} />
-                      <Text style={{ fontSize: 11, color: themeColors.textMuted }}>
+                      <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
                         {pickLang(language, 'फोटो अपलोड हो रही है...', 'Uploading photo...', 'Uploading...')}
                       </Text>
                     </View>
@@ -2718,7 +2716,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             </Text>
                           </TouchableOpacity>
                           {aadhaarPhotoUrl ? (
-                            <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.verified }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.verified }}>
                               🔒 {pickLang(language, 'सुरक्षित अपलोड', 'Uploaded', 'Uploaded')}
                             </Text>
                           ) : null}
@@ -3130,7 +3128,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF2F2',
   },
   inlineErrorText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#DC2626',
     fontWeight: '700',
     marginTop: 4,
@@ -3157,7 +3155,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.primary,
     fontWeight: '700',
     marginTop: 2,
@@ -3192,7 +3190,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   typeBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -3219,13 +3217,13 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   stepHint: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
     marginBottom: 14,
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginTop: 8,
@@ -3281,7 +3279,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   tradePillText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -3305,7 +3303,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   declarationText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     flex: 1,
     lineHeight: 16,
@@ -3322,7 +3320,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   kycSecurityText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#15803D',
     flex: 1,
     lineHeight: 15,
@@ -3343,7 +3341,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   toggleSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -3365,7 +3363,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   rateFieldLabel: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
     marginBottom: 4,
@@ -3400,7 +3398,7 @@ const styles = StyleSheet.create({
     color: '#4338CA',
   },
   photoTipSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#4338CA',
     marginTop: 2,
   },
@@ -3416,7 +3414,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   escrowPayoutText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#065F46',
     flex: 1,
     fontWeight: '600',
@@ -3455,7 +3453,7 @@ const styles = StyleSheet.create({
   },
   nextBtnText: {
     color: '#111827',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
   },
   reqStar: {
@@ -3475,7 +3473,7 @@ const styles = StyleSheet.create({
   },
   researchTipText: {
     flex: 1,
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#78350F',
     lineHeight: 15,
     fontWeight: '600',
@@ -3499,7 +3497,7 @@ const styles = StyleSheet.create({
     borderColor: '#1E40AF',
   },
   modeChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
@@ -3515,12 +3513,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   modeFairRangeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0369A1',
   },
   modeResearchSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#475569',
     marginTop: 2,
   },
@@ -3528,7 +3526,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   rateUnitPill: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#1E40AF',
     backgroundColor: '#DBEAFE',
@@ -3537,7 +3535,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   rateFieldSub: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: '#64748B',
     marginBottom: 4,
   },
@@ -3558,7 +3556,7 @@ const styles = StyleSheet.create({
   },
   turnkeyInfoText: {
     flex: 1,
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#4C1D95',
     lineHeight: 16,
@@ -3572,18 +3570,18 @@ const styles = StyleSheet.create({
   },
   turnkeyCatTitle: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.textPrimary,
   },
   turnkeyCatScope: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
     marginTop: 4,
     lineHeight: 15,
   },
   turnkeyCatRate: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0369A1',
     marginTop: 4,
@@ -3597,12 +3595,12 @@ const styles = StyleSheet.create({
     padding: 9,
   },
   supplierPreviewTitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#9A3412',
   },
   supplierPreviewSub: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#7C2D12',
     marginTop: 2,
   },
@@ -3615,19 +3613,19 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   archetypeBadgeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0369A1',
     textTransform: 'uppercase',
   },
   archetypeTitleText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0F172A',
     marginTop: 2,
   },
   archetypeHintText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
     marginTop: 4,
     lineHeight: 16,
@@ -3641,7 +3639,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   sampleToggleBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0369A1',
   },
@@ -3655,13 +3653,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   sampleCardHeader: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0C4A6E',
     marginBottom: 4,
   },
   sampleRowText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#334155',
     lineHeight: 16,
   },
@@ -3684,7 +3682,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   archetypeSubLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1E293B',
     marginTop: 8,
@@ -3708,7 +3706,7 @@ const styles = StyleSheet.create({
     borderColor: '#0F766E',
   },
   archetypeChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
@@ -3733,7 +3731,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepperBadge: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   sectionCard: {

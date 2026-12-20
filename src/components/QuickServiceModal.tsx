@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   subtitle: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   closeBtn: {
@@ -547,12 +547,12 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   etaText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#059669',
   },
   priceText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.secondary,
   },
@@ -575,7 +575,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   problemChipText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -607,7 +607,7 @@ const styles = StyleSheet.create({
     color: '#166534',
   },
   proNearbySub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#15803D',
     marginTop: 2,
   },
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   guaranteeText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#065F46',
     fontWeight: '600',
   },
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   errorText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#DC2626',
     fontWeight: '700',
     marginTop: 4,

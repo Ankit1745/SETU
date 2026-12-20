@@ -420,7 +420,7 @@ ${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${es
                               else showAppAlert('त्रुटि', r?.error || 'स्वीकृति विफल');
                             }}
                           >
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#047857' }}>✅ {tr('ऑफर स्वीकार करें', 'Confirm Offer', 'Accept Offer')}</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>✅ {tr('ऑफर स्वीकार करें', 'Confirm Offer', 'Accept Offer')}</Text>
                           </TouchableOpacity>
                         )}
                         {st.dispatchStatus === 'DELIVERED' && (
@@ -442,7 +442,7 @@ ${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${es
                               }
                             }}
                           >
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#92400E' }}>↩️ {tr('रिटर्न अनुरोध', 'Request Return', 'Return')}</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>↩️ {tr('रिटर्न अनुरोध', 'Request Return', 'Return')}</Text>
                           </TouchableOpacity>
                         )}
                         {onOpenChat && (
@@ -450,7 +450,7 @@ ${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${es
                             style={[styles.smallAct, { backgroundColor: '#EFF6FF' }]}
                             onPress={() => onOpenChat(ord.id, st.storeName)}
                           >
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: '#1D4ED8' }}>💬 {tr('स्टोर चैट', 'Chat Store', 'Chat')}</Text>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: '#1D4ED8' }}>💬 {tr('स्टोर चैट', 'Chat Store', 'Chat')}</Text>
                           </TouchableOpacity>
                         )}
                       </View>
@@ -466,7 +466,7 @@ ${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${es
                         else showAppAlert('त्रुटि', r?.error || 'रद्द नहीं हो सका');
                       }}
                     >
-                      <Text style={{ color: '#DC2626', fontSize: 11, fontWeight: '700' }}>✕ {tr('ऑर्डर रद्द करें', 'Cancel Order', 'Cancel')}</Text>
+                      <Text style={{ color: '#DC2626', fontSize: 12, fontWeight: '700' }}>✕ {tr('ऑर्डर रद्द करें', 'Cancel Order', 'Cancel')}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -503,8 +503,8 @@ const styles = StyleSheet.create({
   storeTitle: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
   itemRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', gap: 8 },
   itemName: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
-  itemMeta: { fontSize: 11, color: '#64748B', marginTop: 2 },
-  stockTag: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  itemMeta: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  stockTag: { fontSize: 12, fontWeight: '700', marginTop: 2 },
   qtyCtrl: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   qtyBtn: { width: 26, height: 26, borderRadius: 6, backgroundColor: '#E2E8F0', alignItems: 'center', justifyContent: 'center' },
   qtyBtnText: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
@@ -517,13 +517,13 @@ const styles = StyleSheet.create({
   orderCard: { backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 12, gap: 8 },
   orderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderId: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
-  orderMeta: { fontSize: 11, color: '#64748B' },
+  orderMeta: { fontSize: 12, color: '#64748B' },
   invBtn: { backgroundColor: '#EFF6FF', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  invBtnText: { fontSize: 11, fontWeight: '800', color: COLORS.primary },
+  invBtnText: { fontSize: 12, fontWeight: '800', color: COLORS.primary },
   storeSlice: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', gap: 4 },
   storeSliceName: { fontSize: 13, fontWeight: '800', color: '#0F172A' },
   storeSliceTot: { fontSize: 13, fontWeight: '900', color: '#047857' },
-  storeSliceMeta: { fontSize: 11, color: '#64748B' },
+  storeSliceMeta: { fontSize: 12, color: '#64748B' },
   sliceItemLine: { fontSize: 12, color: '#334155' },
   orderBtnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   smallAct: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },

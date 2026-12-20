@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import { Contractor, JobPostItem, JobRequest, PortfolioPhoto } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { ApiService } from '../services/api';
@@ -651,7 +650,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             gap: 4,
           }}
         >
-          <Text style={{ fontSize: 13.5, fontWeight: '900', color: modStatus === 'SUSPENDED' ? '#991B1B' : '#92400E' }}>
+          <Text style={{ fontSize: 14, fontWeight: '900', color: modStatus === 'SUSPENDED' ? '#991B1B' : '#92400E' }}>
             {modStatus === 'SUSPENDED'
               ? tr('⚠️ आपकी प्रोफाइल एडमिन समीक्षा में रोकी गई है', '⚠️ Profile Suspended / Needs Correction', '⚠️ Profile Review Me Roki Gayi Hai')
               : tr('⏳ एडमिन अनुमोदन प्रतीक्षित (Pending Admin Approval)', '⏳ Pending Admin Approval', '⏳ Admin Approval Pending Hai')}
@@ -703,7 +702,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               <Text style={{ fontSize: 13, fontWeight: '900', color: '#0F172A' }}>
                 {rmLabel}
               </Text>
-              <Text style={{ fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+              <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
                 {isTurnkeyPartner
                   ? tr(
                       `श्रेणी: ${contractor.subCategory || contractor.specialtyHindi || ind || 'टर्नकी प्रोजेक्ट'} • अपनी श्रेणी में जॉब निकालें व कस्टम आवेदन फॉर्म बनाएं।`,
@@ -722,37 +721,37 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               {isTurnkeyPartner && (
                 <>
                   <TouchableOpacity
-                    style={{ backgroundColor: '#4338CA', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 9 }}
+                    style={{ backgroundColor: '#4338CA', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8 }}
                     onPress={() => {
                       setJobBidsPortalTab('CREATE');
                       setShowJobBidsPortal(true);
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#FFFFFF' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>
                       📝 + {tr('नई जॉब / वैकेंसी + फॉर्म बनाएं', 'Post Job / Vacancy + Form', 'Post Job + Custom Form')}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#4338CA', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 }}
+                    style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#4338CA', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
                     onPress={() => {
                       setJobBidsPortalTab('MY_POSTS');
                       setShowJobBidsPortal(true);
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#4338CA' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#4338CA' }}>
                       📋 {tr('मेरे पोस्ट व आवेदन', 'My Posts & Applicants', 'My Posts & Applicants')}
                     </Text>
                   </TouchableOpacity>
                 </>
               )}
               <TouchableOpacity
-                style={{ backgroundColor: '#0F172A', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 }}
+                style={{ backgroundColor: '#0F172A', paddingHorizontal: 11, paddingVertical: 8, borderRadius: 8 }}
                 onPress={() => {
                   setJobBidsPortalTab('OPEN_JOBS');
                   setShowJobBidsPortal(true);
                 }}
               >
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#FACC15' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#FACC15' }}>
                   💼 {isTurnkeyPartner ? tr('ओपन कॉन्ट्रैक्ट देखें', 'Browse Contracts / Bids', 'Open Jobs / Bids') : tr('कंपनी जॉब्स में आवेदन करें', 'Apply to Company Jobs', 'Company Jobs Me Apply Karein')}
                 </Text>
               </TouchableOpacity>
@@ -775,7 +774,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           }}
         >
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-            <Text style={{ fontSize: 13.5, fontWeight: '900', color: themeColors.text }}>
+            <Text style={{ fontSize: 14, fontWeight: '900', color: themeColors.text }}>
               🎯 {tr(
                 `आपके प्रोजेक्ट क्षेत्र के मैचिंग विशेषज्ञ / कारीगर (${matchedSpecialists.length})`,
                 `Matched Specialists & Karigars for Your Domain (${matchedSpecialists.length})`,
@@ -783,12 +782,12 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               )}
             </Text>
             <View style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 }}>
-              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#4338CA' }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: '#4338CA' }}>
                 {tr('स्किल व टैग से ऑटो-मैच', 'Auto Skill & Tag Match', 'Skill & Tag Match')}
               </Text>
             </View>
           </View>
-          <Text style={{ fontSize: 11.5, color: themeColors.textMuted }}>
+          <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
             {tr(
               'आपकी कंपनी की श्रेणी (जैसे ऑडिट, निर्माण, सोलर या डिजिटल) से मेल खाने वाले सत्यापित विशेषज्ञ यहाँ तुरंत दिखते हैं।',
               'Verified specialists whose skills & tags match your Turnkey company domain appear here automatically.',
@@ -796,7 +795,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             )}
           </Text>
           {matchedSpecialists.length === 0 ? (
-            <Text style={{ fontSize: 11.5, fontWeight: '700', color: '#4338CA' }}>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338CA' }}>
               {tr(
                 'अभी इस क्षेत्र में कोई अतिरिक्त कारीगर सूचीबद्ध नहीं है — आप ऊपर "+ नई जॉब / वैकेंसी" निकालकर विशेषज्ञों को आमंत्रित कर सकते हैं।',
                 'No standalone specialists matched yet — use "+ Post Job / Vacancy + Form" above to hire specialists in your domain.',
@@ -821,10 +820,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                   <Text style={{ fontSize: 13, fontWeight: '900', color: themeColors.text }} numberOfLines={1}>
                     {sp.name}
                   </Text>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#4338CA' }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#4338CA' }} numberOfLines={1}>
                     {sp.specialtyHindi || sp.subCategory || sp.category}
                   </Text>
-                  <Text style={{ fontSize: 11, color: themeColors.textMuted }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, color: themeColors.textMuted }} numberOfLines={1}>
                     📍 {sp.locality || sp.city} • {sp.experienceYears || 2}+ {tr('साल', 'yrs', 'yrs')}
                   </Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
@@ -840,7 +839,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                         style={{ backgroundColor: '#16A34A', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 }}
                         onPress={() => void Linking.openURL(`tel:${sp.phone}`)}
                       >
-                        <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                        <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
                           📞 {tr('संपर्क', 'Call', 'Call')}
                         </Text>
                       </TouchableOpacity>
@@ -872,7 +871,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               )}
             </Text>
             <View style={{ backgroundColor: matchedJobs.length > 0 ? '#DCFCE7' : '#F3E8FF', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 }}>
-              <Text style={{ fontSize: 11, fontWeight: '900', color: matchedJobs.length > 0 ? '#15803D' : '#6D28D9' }}>
+              <Text style={{ fontSize: 12, fontWeight: '900', color: matchedJobs.length > 0 ? '#15803D' : '#6D28D9' }}>
                 🎯 {matchedJobs.length} {tr('मैचिंग जॉब्स लाइव', 'Matched Jobs', 'Matched Jobs')}
               </Text>
             </View>
@@ -949,10 +948,10 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               return (
                 <View key={lid} style={{ backgroundColor: '#FEF2F2', borderRadius: 12, padding: 11, borderWidth: 1.5, borderColor: '#FCA5A5', gap: 4 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#111827' }}>{lead.workType || lead.category}</Text>
+                    <Text style={{ fontSize: 14, fontWeight: '900', color: '#111827' }}>{lead.workType || lead.category}</Text>
                     <Text style={{ fontSize: 13, fontWeight: '900', color: '#DC2626' }}>₹{lead.grandTotal || 199}</Text>
                   </View>
-                  <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#B91C1C' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#B91C1C' }}>
                     ⏱️ {tr(`उत्तर समय शेष: ${ttlSec}s (180s में स्वतः अगले कारीगर को जाएगा)`, `Auto-reassigns in ${ttlSec}s if unaccepted`, `Auto-reassign in ${ttlSec}s`)}
                   </Text>
                   <Text style={{ fontSize: 12, color: '#334155' }}>📍 {lead.workAddress} • 👤 {lead.customerName || 'ग्राहक'}</Text>
@@ -976,7 +975,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                       }
                     }}
                   >
-                    <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                       ✓ {tr('तुरंत स्वीकार करें (Accept Visit)', 'Accept Quick Visit Now', 'Turant Accept Karein')}
                     </Text>
                   </TouchableOpacity>
@@ -1079,7 +1078,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
               <Text style={styles.inputLabel}>शहर & इलाका:</Text>
               <TouchableOpacity onPress={handleDetectProGps} disabled={isDetectingProGps}>
-                <Text style={{ fontSize: 11, fontWeight: '800', color: COLORS.primary }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: COLORS.primary }}>
                   {isDetectingProGps ? 'GPS खोज रहा है...' : '📍 लाइव GPS भरें'}
                 </Text>
               </TouchableOpacity>
@@ -1144,20 +1143,20 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       <View style={[styles.sectionContainer, { marginBottom: 14 }]}>
         <Text style={styles.sectionTitle}>📅 सेवा कैलेंडर, क्विक ETA व ब्लॉक तिथियाँ</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#0F172A' }}>⚡ 15-30 मिनट SETU Quick उपलब्ध:</Text>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>⚡ 15-30 मिनट SETU Quick उपलब्ध:</Text>
           <Switch value={isQuickAvail} onValueChange={setIsQuickAvail} />
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>ETA (मिनट):</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>ETA (मिनट):</Text>
             <TextInput style={[styles.rateInput, { textAlign: 'left', marginTop: 4 }]} keyboardType="numeric" value={etaMins} onChangeText={setEtaMins} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>दायरा (km):</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>दायरा (km):</Text>
             <TextInput style={[styles.rateInput, { textAlign: 'left', marginTop: 4 }]} keyboardType="numeric" value={serviceRadius} onChangeText={setServiceRadius} />
           </View>
           <View style={{ flex: 1.5 }}>
-            <Text style={{ fontSize: 11, fontWeight: '700', color: '#475569' }}>कार्य समय:</Text>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>कार्य समय:</Text>
             <TextInput style={[styles.rateInput, { textAlign: 'left', marginTop: 4 }]} value={workingHoursStr} onChangeText={setWorkingHoursStr} />
           </View>
         </View>
@@ -1187,7 +1186,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                 onPress={() => setBlockedDates((p) => p.filter((x) => x !== d))}
                 style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 12 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '700', color: '#B91C1C' }}>🚫 {d} ✕</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: '#B91C1C' }}>🚫 {d} ✕</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -1341,7 +1340,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                 </Text>
               </TouchableOpacity>
               {Boolean(newVideoUrl) && (
-                <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#047857', marginBottom: 8 }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857', marginBottom: 8 }}>
                   ✓ {tr('वीडियो तैयार है — पब्लिश बटन दबाएं', 'Video uploaded — click Publish below', 'Video ready!')}
                 </Text>
               )}
@@ -1370,16 +1369,16 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
                       🎬 {v.title || `Work Video ${vi + 1}`}
                     </Text>
-                    <Text style={{ fontSize: 10.5, color: '#64748B' }}>{v.date || ''}</Text>
+                    <Text style={{ fontSize: 12, color: '#64748B' }}>{v.date || ''}</Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => void handleDeleteWorkVideo(v.id || v.url)}
                     style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: '#FEE2E2' }}
                   >
-                    <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#B91C1C' }}>🗑️</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#B91C1C' }}>🗑️</Text>
                   </TouchableOpacity>
                 </View>
               ))}
@@ -1392,7 +1391,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
       <View style={styles.sectionContainer}>
         <View style={styles.sectionHeaderRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <FontAwesome5 name="id-card" size={16} color={COLORS.primary} />
+            <Ionicons name="card-outline" size={16} color={COLORS.primary} />
             <Text style={styles.sectionTitle}>मेरा ट्रेड-विशिष्ट रेट-कार्ड</Text>
           </View>
           <TouchableOpacity
@@ -1477,7 +1476,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                   <TextInput
                     style={[
                       styles.rateInput,
-                      !field.isNumeric && { minWidth: 130, textAlign: 'left', fontSize: 11.5 },
+                      !field.isNumeric && { minWidth: 130, textAlign: 'left', fontSize: 12 },
                       !isEditingRate && styles.rateInputDisabled,
                     ]}
                     value={val}
@@ -1511,7 +1510,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                     backgroundColor: newMatrixUnitId === u.id ? '#0F172A' : '#F1F5F9',
                   }}
                 >
-                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: newMatrixUnitId === u.id ? '#FFFFFF' : '#334155' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: newMatrixUnitId === u.id ? '#FFFFFF' : '#334155' }}>
                     {u.labelHi}
                   </Text>
                 </TouchableOpacity>
@@ -1523,7 +1522,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               <TextInput style={[styles.rateInput, { flex: 0.7 }]} keyboardType="numeric" value={newMatrixMinCharge} onChangeText={setNewMatrixMinCharge} placeholder="Min ₹" />
             </View>
             {Number(newMatrixRate) > 0 && (
-              <Text style={{ fontSize: 11, color: '#0369A1', fontWeight: '700', marginTop: 4 }}>
+              <Text style={{ fontSize: 12, color: '#0369A1', fontWeight: '700', marginTop: 4 }}>
                 कन्वर्ज़न: {computeLocalUnitConversions(Number(newMatrixRate), newMatrixUnitId).map((c) => `${c.label}: ₹${c.value}`).join(' • ') || 'सीधा फिक्स्ड यूनिट रेट'}
               </Text>
             )}
@@ -1575,7 +1574,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                       backgroundColor: leadTab === tb.id ? '#0F172A' : '#F1F5F9',
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '800', color: leadTab === tb.id ? '#FFFFFF' : '#334155' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: leadTab === tb.id ? '#FFFFFF' : '#334155' }}>
                       {tb.label}
                     </Text>
                   </TouchableOpacity>
@@ -1615,7 +1614,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 3 }}>
                           {isSkillMatch && (
                             <View style={{ backgroundColor: '#DCFCE7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                              <Text style={{ fontSize: 10, fontWeight: '900', color: '#15803D' }}>
+                              <Text style={{ fontSize: 12, fontWeight: '900', color: '#15803D' }}>
                                 🎯 {tr('आपके कौशल से मैच', 'Skill Matched', 'Skill Match')}
                               </Text>
                             </View>
@@ -1628,14 +1627,14 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                               borderRadius: 6,
                             }}
                           >
-                            <Text style={{ fontSize: 10, fontWeight: '800', color: isTurnkeyHiring ? '#5B21B6' : '#1D4ED8' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '800', color: isTurnkeyHiring ? '#5B21B6' : '#1D4ED8' }}>
                               {isTurnkeyHiring
                                 ? tr('👷 टर्नकी हायरिंग', '👷 Turnkey Hiring', '👷 Turnkey Hiring')
                                 : tr('🏠 ग्राहक ठेका', '🏠 Client Contract', '🏠 Client Contract')}
                             </Text>
                           </View>
                           {!!oj.posterCompany && (
-                            <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#475569' }}>
+                            <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>
                               🏢 {oj.posterCompany}
                             </Text>
                           )}
@@ -1648,17 +1647,17 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 4 }}>
                             {!!oj.workVolume && (
                               <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
-                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#0F172A' }}>📐 {oj.workVolume}</Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>📐 {oj.workVolume}</Text>
                               </View>
                             )}
                             {!!oj.durationDays && (
                               <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
-                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#0F172A' }}>⏳ {oj.durationDays} {tr('दिन', 'Days', 'Days')}</Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>⏳ {oj.durationDays} {tr('दिन', 'Days', 'Days')}</Text>
                               </View>
                             )}
                             {!!oj.workersNeeded && (
                               <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 }}>
-                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#0F172A' }}>👥 {oj.workersNeeded} {tr('कर्मी', 'Workers', 'Team')}</Text>
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>👥 {oj.workersNeeded} {tr('कर्मी', 'Workers', 'Team')}</Text>
                               </View>
                             )}
                           </View>
@@ -1696,14 +1695,14 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                             />
                             {Array.isArray(oj.customFormFields) && oj.customFormFields.length > 0 && (
                               <View style={{ backgroundColor: '#F8FAFC', borderRadius: 8, padding: 8, borderWidth: 1, borderColor: '#CBD5E1', gap: 6 }}>
-                                <Text style={{ fontSize: 11, fontWeight: '800', color: '#4338CA' }}>
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: '#4338CA' }}>
                                   📋 {tr('हायरिंग आवश्यकता फॉर्म (सवाल भरें)', 'Requirement Form Questions', 'Requirement Form Sawal')}
                                 </Text>
                                 {oj.customFormFields.map((fld) => {
                                   const fVal = jobAnswers[fld.id] || '';
                                   return (
                                     <View key={fld.id} style={{ gap: 4 }}>
-                                      <Text style={{ fontSize: 11, fontWeight: '700', color: '#0F172A' }}>
+                                      <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>
                                         {fld.label} {fld.required ? '*' : ''}
                                       </Text>
                                       {fld.fieldType === 'SELECT' && Array.isArray(fld.options) && fld.options.length > 0 ? (
@@ -1728,7 +1727,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                                   borderColor: picked ? '#4338CA' : '#CBD5E1',
                                                 }}
                                               >
-                                                <Text style={{ fontSize: 10.5, fontWeight: '700', color: picked ? '#FFFFFF' : '#0F172A' }}>{opt}</Text>
+                                                <Text style={{ fontSize: 12, fontWeight: '700', color: picked ? '#FFFFFF' : '#0F172A' }}>{opt}</Text>
                                               </TouchableOpacity>
                                             );
                                           })}
@@ -1901,7 +1900,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                               style={{ backgroundColor: '#1D4ED8', paddingHorizontal: 10, borderRadius: 8, justifyContent: 'center' }}
                               onPress={() => onUpdateJobRequestStatus(job.id, 'SCHEDULED', { date: slotInputs[job.id] || 'कल सुबह', window: '10:00 AM - 01:00 PM' })}
                             >
-                              <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>📅 तय करें</Text>
+                              <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>📅 तय करें</Text>
                             </TouchableOpacity>
                           </View>
 
@@ -1910,13 +1909,13 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                               style={{ backgroundColor: '#FEF9C3', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
                               onPress={() => onUpdateJobRequestStatus(job.id, 'ON_THE_WAY')}
                             >
-                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#854D0E' }}>🛵 रास्ते में</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#854D0E' }}>🛵 रास्ते में</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               style={{ backgroundColor: '#E0F2FE', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
                               onPress={() => onUpdateJobRequestStatus(job.id, 'IN_PROGRESS')}
                             >
-                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#0369A1' }}>🛠️ कार्य चालू</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#0369A1' }}>🛠️ कार्य चालू</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
@@ -1931,13 +1930,13 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                 }
                               }}
                             >
-                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#047857' }}>📸 प्रगति फोटो</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>📸 प्रगति फोटो</Text>
                             </TouchableOpacity>
                             <TouchableOpacity
                               style={{ backgroundColor: '#EFF6FF', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8 }}
                               onPress={() => setChatJob({ scopeType: 'BOOKING', id: job.id, name: job.customerName })}
                             >
-                              <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#1D4ED8' }}>💬 चैट</Text>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: '#1D4ED8' }}>💬 चैट</Text>
                             </TouchableOpacity>
                           </View>
 
@@ -1978,7 +1977,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                 showAppToast('📊 माइलस्टोन सेव', 'Planned vs Actual प्रगति जुड़ गई।', 'success');
                               }}
                             >
-                              <Text style={{ color: '#FFF', fontSize: 10.5, fontWeight: '800' }}>+</Text>
+                              <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>+</Text>
                             </TouchableOpacity>
                           </View>
 
@@ -2009,7 +2008,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                 }
                               }}
                             >
-                              <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>🔐 पूर्ण करें</Text>
+                              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>🔐 पूर्ण करें</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -2134,11 +2133,11 @@ const styles = StyleSheet.create({
   },
   proBadgeText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
   },
   ratingText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -2157,7 +2156,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   availabilitySub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -2175,7 +2174,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
   },
   walletLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -2186,7 +2185,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   walletHint: {
-    fontSize: 9,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
   },
@@ -2209,7 +2208,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   sectionSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
     marginBottom: 10,
@@ -2223,7 +2222,7 @@ const styles = StyleSheet.create({
     borderColor: '#C7D2FE',
   },
   addPhotoBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#4338CA',
   },
@@ -2242,7 +2241,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   inputLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginTop: 6,
@@ -2291,12 +2290,12 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   photoThumbTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   photoThumbDate: {
-    fontSize: 9,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
   },
@@ -2307,7 +2306,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   editBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primaryDark,
   },
@@ -2336,7 +2335,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   rateTypeChipText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
@@ -2355,7 +2354,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   fieldSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   fieldInputWrapper: {
@@ -2385,7 +2384,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   inputUnit: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginLeft: 2,
   },
@@ -2416,7 +2415,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   jobLocation: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
   },
@@ -2427,7 +2426,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   jobTypeBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#C2410C',
   },
@@ -2438,7 +2437,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   jobDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
     lineHeight: 16,
@@ -2453,7 +2452,7 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   jobBudgetLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   jobBudgetValue: {
@@ -2475,7 +2474,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rejectBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.danger,
   },
@@ -2498,7 +2497,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statusPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   directBookingBadge: {
@@ -2510,7 +2509,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   directBookingBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#4F46E5',
   },
@@ -2530,7 +2529,7 @@ const styles = StyleSheet.create({
   },
   tradeResearchText: {
     flex: 1,
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#0C4A6E',
     lineHeight: 15,
     fontWeight: '600',

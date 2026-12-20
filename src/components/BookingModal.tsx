@@ -12,8 +12,6 @@ import {
 } from 'react-native';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
-import Feather from '@expo/vector-icons/Feather';
 import { Contractor } from '../data/mockData';
 import { COLORS } from '../theme/colors';
 import { useTheme } from '../theme/ThemeContext';
@@ -1157,12 +1155,12 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         }}
                         activeOpacity={0.85}
                       >
-                        <FontAwesome5 name="mobile-alt" size={14} color="#FFFFFF" />
+                        <Ionicons name="phone-portrait-outline" size={14} color="#FFFFFF" />
                         <Text style={styles.upiDirectPayText}>
                           {isHindi ? `PhonePe / GPay से ₹${escrowAdvanceToken} दें ➔` : `Pay ₹${escrowAdvanceToken} via UPI App ➔`}
                         </Text>
                       </TouchableOpacity>
-                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#312E81', marginTop: 10 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#312E81', marginTop: 10 }}>
                         {isHindi ? 'UTR / ट्रांजैक्शन रेफरेंस नंबर (भुगतान के बाद दर्ज करें):' : 'UPI UTR / Reference Number (if paid):'}
                       </Text>
                       <TextInput
@@ -1206,7 +1204,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       }}
                       onPress={() => setScheduledDate(dOpt)}
                     >
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: scheduledDate === dOpt ? COLORS.primary : '#334155' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: scheduledDate === dOpt ? COLORS.primary : '#334155' }}>
                         {dOpt}
                       </Text>
                     </TouchableOpacity>
@@ -1226,7 +1224,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       }}
                       onPress={() => setScheduledWindow(wOpt)}
                     >
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: scheduledWindow === wOpt ? '#047857' : '#334155' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: scheduledWindow === wOpt ? '#047857' : '#334155' }}>
                         {wOpt}
                       </Text>
                     </TouchableOpacity>
@@ -1260,7 +1258,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               {/* Contractor & Platform Win-Win-Win Transparency */}
               <View style={styles.transparencyBox}>
                 <View style={styles.transparencyBadge}>
-                  <Feather name="check-circle" size={14} color="#065F46" />
+                  <Ionicons name="checkmark-circle-outline" size={14} color="#065F46" />
                   <Text style={styles.transparencyTitle}>
                     {isHindi ? 'नो-लूट फेयर मॉडल (Contractor Friendly):' : 'Fair Partner Model (Zero Exploitation):'}
                   </Text>
@@ -1441,7 +1439,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
   },
   modeTabText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
@@ -1482,7 +1480,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.primary,
   },
   counterText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textPrimary,
   },
@@ -1504,7 +1502,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   toggleSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   inputRow: {
@@ -1524,12 +1522,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   unitText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textSecondary,
   },
   helpText: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
   },
@@ -1539,7 +1537,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     padding: 8,
-    fontSize: 12.5,
+    fontSize: 12,
     color: COLORS.textPrimary,
     minHeight: 45,
   },
@@ -1579,7 +1577,7 @@ const styles = StyleSheet.create({
   },
   mediaTypeBadgeText: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   mediaRemoveBtn: {
@@ -1606,7 +1604,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   uploadActionText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
   },
@@ -1623,7 +1621,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   comboTitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#065F46',
   },
@@ -1635,11 +1633,11 @@ const styles = StyleSheet.create({
   },
   blinkitBadgeText: {
     color: '#FFFFFF',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   comboSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#047857',
     marginTop: 2,
   },
@@ -1661,16 +1659,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   comboDetailName: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   comboDetailShop: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   comboDetailItemPrice: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#059669',
   },
@@ -1713,17 +1711,17 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   summaryLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
   summaryValue: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   grandTotalLabel: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.textPrimary,
   },
@@ -1746,12 +1744,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   splitLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   splitSub: {
-    fontSize: 9,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -1766,7 +1764,7 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   insuranceValue: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#059669',
   },
@@ -1786,7 +1784,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   upiQrTitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#3730A3',
   },
@@ -1802,7 +1800,7 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   upiIdText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: '#64748B',
     marginTop: 4,
@@ -1821,7 +1819,7 @@ const styles = StyleSheet.create({
   },
   upiDirectPayText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   transparencyBox: {
@@ -1839,12 +1837,12 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   transparencyTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#065F46',
   },
   transparencyDesc: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#047857',
     lineHeight: 15,
   },
@@ -1889,7 +1887,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   paymentOptionHeading: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0F172A',
     flex: 1,
@@ -1901,7 +1899,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   popularBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#15803D',
   },
@@ -1912,12 +1910,12 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   warrantyBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#3730A3',
   },
   paymentOptionDesc: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#64748B',
     lineHeight: 15,
     marginLeft: 26,
@@ -1938,12 +1936,12 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   cashNoticeTitle: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#166534',
   },
   cashNoticeSub: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#15803D',
     lineHeight: 15,
     fontWeight: '600',
@@ -1958,12 +1956,12 @@ const styles = StyleSheet.create({
     borderColor: '#A7F3D0',
   },
   refundPolicyTitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#065F46',
   },
   refundPolicyText: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#047857',
     lineHeight: 14.5,
     fontWeight: '600',
@@ -1998,13 +1996,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   preConfirmLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '600',
     flex: 1,
   },
   preConfirmVal: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1E293B',
     flex: 1.6,
@@ -2037,7 +2035,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   demoSimNoticeText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#92400E',
     flex: 1,
@@ -2068,12 +2066,12 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   urbanBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#15803D',
   },
   visitPassSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#64748B',
     marginTop: 2,
     lineHeight: 14,
@@ -2099,7 +2097,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   milestoneTitle: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#166534',
   },
@@ -2119,18 +2117,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   milestonePillStep: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#15803D',
   },
   milestonePillVal: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
     color: '#0F172A',
     marginVertical: 1,
   },
   milestonePillSub: {
-    fontSize: 8.5,
+    fontSize: 12,
     color: '#64748B',
     textAlign: 'center',
   },
@@ -2160,7 +2158,7 @@ const styles = StyleSheet.create({
     borderColor: '#D97706',
   },
   tradeModeChipText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
@@ -2179,12 +2177,12 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   benchmarkHintTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0369A1',
   },
   benchmarkHintSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#0C4A6E',
     marginTop: 1,
   },
@@ -2192,7 +2190,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   subFieldLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1E293B',
     marginBottom: 5,
@@ -2215,7 +2213,7 @@ const styles = StyleSheet.create({
     borderColor: '#2563EB',
   },
   selectOptText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#475569',
   },
@@ -2231,7 +2229,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   calcAppliedText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#166534',
   },

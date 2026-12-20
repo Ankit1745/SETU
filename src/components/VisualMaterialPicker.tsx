@@ -427,12 +427,12 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     color: '#FBBF24',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   headerSub: {
     color: '#94A3B8',
-    fontSize: 10.5,
+    fontSize: 12,
     marginTop: 1,
     lineHeight: 14,
   },
@@ -456,7 +456,7 @@ const styles = StyleSheet.create({
   },
   tierFilterText: {
     color: '#CBD5E1',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   tierFilterTextActive: {
@@ -468,7 +468,7 @@ const styles = StyleSheet.create({
   },
   groupTitle: {
     color: '#E2E8F0',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     marginBottom: 6,
   },
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
   productCard: {
     width: 194,
     backgroundColor: '#0F172A',
-    borderRadius: 11,
+    borderRadius: 12,
     overflow: 'hidden',
     borderWidth: 1.5,
     borderColor: '#1E293B',
@@ -514,7 +514,7 @@ const styles = StyleSheet.create({
   },
   swatchOverlayText: {
     color: '#F8FAFC',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   tierBadge: {
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   tierText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '900',
   },
   selectedCheck: {
@@ -551,48 +551,48 @@ const styles = StyleSheet.create({
   },
   popularBadgeText: {
     color: '#FDE68A',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   skuText: {
     color: '#64748B',
-    fontSize: 8.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   itemName: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     lineHeight: 14.5,
   },
   itemSpec: {
     color: '#93C5FD',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   itemPrice: {
     color: '#34D399',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
     marginTop: 2,
   },
   itemUnit: {
     color: '#94A3B8',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '600',
   },
   deltaText: {
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   itemMetaLine: {
     color: '#CBD5E1',
-    fontSize: 9,
+    fontSize: 12,
     marginTop: 1,
   },
   warrantyLine: {
     color: '#A7F3D0',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 1,
   },
@@ -609,7 +609,7 @@ const styles = StyleSheet.create({
   },
   estimateLabel: {
     color: '#CBD5E1',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   estimateAmount: {
@@ -619,12 +619,12 @@ const styles = StyleSheet.create({
   },
   confirmApplyHint: {
     color: '#FDE68A',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     backgroundColor: 'rgba(245, 158, 11, 0.14)',
     paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 7,
+    borderRadius: 8,
   },
   generateRealBtn: {
     flexDirection: 'row',
@@ -638,7 +638,7 @@ const styles = StyleSheet.create({
   },
   generateRealText: {
     color: '#0F172A',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
     textAlign: 'center',
   },
@@ -656,7 +656,7 @@ const styles = StyleSheet.create({
   },
   quoteReadyText: {
     color: '#A7F3D0',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '900',
     textAlign: 'center',
   },

@@ -192,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({
                       style={{
                         paddingHorizontal: isTightMobile ? 5 : 7,
                         paddingVertical: isTightMobile ? 3 : 4,
-                        borderRadius: 7,
+                        borderRadius: 8,
                         backgroundColor: active ? '#EA580C' : 'transparent',
                       }}
                     >
@@ -214,7 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
               accessibilityRole="button"
               style={[
                 styles.iconActionBtn,
-                isTightMobile && { width: 29, height: 29, borderRadius: 9 },
+                isTightMobile && { width: 29, height: 29, borderRadius: 8 },
                 {
                   backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#EDF1F7',
                   borderColor: colors.cardBorder,
@@ -243,7 +243,7 @@ export const Header: React.FC<HeaderProps> = ({
                 accessibilityRole="button"
                 style={[
                   styles.iconActionBtn,
-                  isTightMobile && { width: 29, height: 29, borderRadius: 9 },
+                  isTightMobile && { width: 29, height: 29, borderRadius: 8 },
                   {
                     backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F1F5F9',
                     borderColor: colors.cardBorder,
@@ -379,7 +379,7 @@ const styles = StyleSheet.create({
   logoBadgeCompact: {
     width: 26,
     height: 26,
-    borderRadius: 7,
+    borderRadius: 8,
   },
   logoImage: {
     width: '100%',
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   locationChipText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     flexShrink: 1,
   },
@@ -421,10 +421,10 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   desktopNavText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   desktopNavTextActive: {
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
   },
   notifBadgeCountText: {
     color: '#FFFFFF',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '900',
   },
   userProfilePill: {
@@ -482,7 +482,7 @@ const styles = StyleSheet.create({
   },
   avatarMiniText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   userMiniName: {

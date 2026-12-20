@@ -11,6 +11,7 @@ import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
 import { PortalDialogBackdrop } from './FullPageOverlay';
 import { SetuIcon } from './SetuIcon';
+import { useTheme } from '../theme/ThemeContext';
 
 type PolicyTopicKey = 'about' | 'support' | 'terms' | 'privacy' | 'refunds' | 'grievance';
 
@@ -107,6 +108,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
   onOpenRates,
 }) => {
   const { isTabletOrDesktop, isMobile } = useResponsive();
+  const { colors, isDark } = useTheme();
   const [activeDoc, setActiveDoc] = useState<PolicyTopicKey | null>(null);
 
   useEffect(() => {
@@ -127,19 +129,19 @@ export const AppFooter: React.FC<AppFooterProps> = ({
       <View style={styles.mobileFooterWrap}>
         <View style={styles.mobileFooterLinksRow}>
           <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('about')}>
-            <Text style={styles.mobileLinkTxt}>{tr('हमारे बारे में', 'About', 'About')}</Text>
+            <Text style={[styles.mobileLinkTxt, { color: isDark ? '#94A3B8' : '#475569' }]}>{tr('हमारे बारे में', 'About', 'About')}</Text>
           </TouchableOpacity>
           <Text style={styles.mobileDot}>•</Text>
           <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('terms')}>
-            <Text style={styles.mobileLinkTxt}>{tr('शर्तें', 'Terms', 'Terms')}</Text>
+            <Text style={[styles.mobileLinkTxt, { color: isDark ? '#94A3B8' : '#475569' }]}>{tr('शर्तें', 'Terms', 'Terms')}</Text>
           </TouchableOpacity>
           <Text style={styles.mobileDot}>•</Text>
           <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('privacy')}>
-            <Text style={styles.mobileLinkTxt}>{tr('गोपनीयता', 'Privacy', 'Privacy')}</Text>
+            <Text style={[styles.mobileLinkTxt, { color: isDark ? '#94A3B8' : '#475569' }]}>{tr('गोपनीयता', 'Privacy', 'Privacy')}</Text>
           </TouchableOpacity>
           <Text style={styles.mobileDot}>•</Text>
           <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('grievance')}>
-            <Text style={styles.mobileLinkTxt}>{tr('शिकायत', 'Grievance', 'Grievance')}</Text>
+            <Text style={[styles.mobileLinkTxt, { color: isDark ? '#94A3B8' : '#475569' }]}>{tr('शिकायत', 'Grievance', 'Grievance')}</Text>
           </TouchableOpacity>
         </View>
         <Text style={styles.mobileCopyText}>
@@ -150,25 +152,25 @@ export const AppFooter: React.FC<AppFooterProps> = ({
           onClose={() => setActiveDoc(null)}
           maxWidth={520}
         >
-          <View style={styles.policyModalCard}>
-            <View style={styles.policyHeader}>
+          <View style={[styles.policyModalCard, { backgroundColor: colors.surface }]}>
+            <View style={[styles.policyHeader, { borderBottomColor: colors.cardBorder }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                <SetuIcon name="file-text" size={18} color="#2563EB" />
-                <Text style={styles.policyTitle}>
+                <SetuIcon name="file-text" size={18} color={colors.trustBlue} />
+                <Text style={[styles.policyTitle, { color: colors.text }]}>
                   {activeDoc ? POLICY_DOCS[activeDoc].title[language] : ''}
                 </Text>
               </View>
               <TouchableOpacity
                 accessibilityRole="button"
                 onPress={() => setActiveDoc(null)}
-                style={styles.policyCloseBtn}
+                style={[styles.policyCloseBtn, { backgroundColor: colors.surfaceAlt }]}
                 accessibilityLabel="Close dialog"
               >
-                <SetuIcon name="x" size={18} color="#0F172A" />
+                <SetuIcon name="x" size={18} color={colors.text} />
               </TouchableOpacity>
             </View>
             <ScrollView style={{ padding: 16, maxHeight: 420 }}>
-              <Text style={styles.policyBody}>
+              <Text style={[styles.policyBody, { color: colors.textSecondary }]}>
                 {activeDoc ? POLICY_DOCS[activeDoc].body[language] : ''}
               </Text>
             </ScrollView>
@@ -194,31 +196,31 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
         <View style={[styles.col, isTabletOrDesktop && { flex: 1 }]}>
           <Text style={styles.colHead}>{tr('प्लेटफॉर्म', 'Platform', 'Platform')}</Text>
-          <TouchableOpacity onPress={() => setActiveDoc('about')} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('about')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('हमारे बारे में', 'About SETU', 'About SETU')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={onOpenWorkWithUs} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={onOpenWorkWithUs} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('पार्टनर बनें (Work With Us)', 'Become a Partner', 'Partner Banein')}</Text>
           </TouchableOpacity>
           {onOpenRates && (
-            <TouchableOpacity onPress={onOpenRates} style={styles.linkBtn}>
+            <TouchableOpacity accessibilityRole="button" onPress={onOpenRates} style={styles.linkBtn}>
               <Text style={styles.linkTxt}>{tr('मानक रेट सर्वेक्षण', 'Market Rate Index', 'Market Rate Index')}</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={() => setActiveDoc('support')} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('support')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('सहायता केंद्र (Support)', 'Support & Help', 'Support & Help')}</Text>
           </TouchableOpacity>
         </View>
 
         <View style={[styles.col, isTabletOrDesktop && { flex: 1 }]}>
           <Text style={styles.colHead}>{tr('नीतियाँ व शिकायत', 'Policies & Legal', 'Policies & Legal')}</Text>
-          <TouchableOpacity onPress={() => setActiveDoc('terms')} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('terms')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('नियम व शर्तें', 'Terms of Use', 'Terms of Use')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setActiveDoc('privacy')} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('privacy')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('गोपनीयता नीति', 'Privacy Policy', 'Privacy Policy')}</Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={() => setActiveDoc('refunds')} style={styles.linkBtn}>
+          <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('refunds')} style={styles.linkBtn}>
             <Text style={styles.linkTxt}>{tr('रद्दीकरण व रिफंड', 'Cancellation & Refunds', 'Cancellation & Refunds')}</Text>
           </TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" onPress={() => setActiveDoc('grievance')} style={styles.linkBtn}>
@@ -238,24 +240,25 @@ export const AppFooter: React.FC<AppFooterProps> = ({
         onClose={() => setActiveDoc(null)}
         maxWidth={520}
       >
-        <View style={styles.policyModalCard}>
-          <View style={styles.policyHeader}>
+        <View style={[styles.policyModalCard, { backgroundColor: colors.surface }]}>
+          <View style={[styles.policyHeader, { borderBottomColor: colors.cardBorder }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-              <SetuIcon name="file-text" size={18} color="#2563EB" />
-              <Text style={styles.policyTitle}>
+              <SetuIcon name="file-text" size={18} color={colors.trustBlue} />
+              <Text style={[styles.policyTitle, { color: colors.text }]}>
                 {activeDoc ? POLICY_DOCS[activeDoc].title[language] : ''}
               </Text>
             </View>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() => setActiveDoc(null)}
-              style={styles.policyCloseBtn}
+              style={[styles.policyCloseBtn, { backgroundColor: colors.surfaceAlt }]}
               accessibilityLabel="Close dialog"
             >
-              <SetuIcon name="x" size={18} color="#0F172A" />
+              <SetuIcon name="x" size={18} color={colors.text} />
             </TouchableOpacity>
           </View>
           <ScrollView style={{ padding: 16, maxHeight: 420 }}>
-            <Text style={styles.policyBody}>
+            <Text style={[styles.policyBody, { color: colors.textSecondary }]}>
               {activeDoc ? POLICY_DOCS[activeDoc].body[language] : ''}
             </Text>
           </ScrollView>
@@ -301,11 +304,11 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   mobileDot: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#94A3B8',
   },
   mobileCopyText: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#94A3B8',
     textAlign: 'center',
   },
@@ -335,7 +338,7 @@ const styles = StyleSheet.create({
   },
   colHead: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     marginBottom: 2,
   },
@@ -358,7 +361,7 @@ const styles = StyleSheet.create({
   },
   copyText: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
   },
   policyModalCard: {
@@ -374,7 +377,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E2E8F0',
   },
   policyTitle: {
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
     flex: 1,
@@ -388,7 +391,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   policyBody: {
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 22,
     color: '#334155',
   },

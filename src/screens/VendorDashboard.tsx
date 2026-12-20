@@ -12,7 +12,6 @@ import {
   Image,
   RefreshControl,
 } from 'react-native';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { MaterialItem } from '../data/mockData';
 import { SUPPLIER_STORE_CATEGORIES } from '../data/serviceCatalog';
@@ -509,7 +508,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             marginBottom: 12,
           }}
         >
-          <Text style={{ fontSize: 13.5, fontWeight: '900', color: '#92400E' }}>
+          <Text style={{ fontSize: 14, fontWeight: '900', color: '#92400E' }}>
             ⏳ {tr('दुकान एडमिन सत्यापन प्रतीक्षित (Pending Admin Approval)', 'Store Pending Admin Approval', 'Dukaan Admin Approval Pending Hai')}
           </Text>
           <Text style={{ fontSize: 12, color: '#78350F', marginTop: 3 }}>
@@ -528,14 +527,14 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             <Image source={{ uri: profAvatarUrl }} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E2E8F0' }} />
           ) : (
             <View style={styles.shopIcon}>
-              <MaterialCommunityIcons name="storefront" size={26} color={COLORS.secondary} />
+              <Ionicons name="storefront-outline" size={26} color={COLORS.secondary} />
             </View>
           )}
           <View style={styles.shopInfo}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Text style={[styles.shopName, { color: themeColors.text }]}>{shopDisplayTitle}</Text>
               <View style={{ backgroundColor: isStoreVerified ? '#DCFCE7' : '#FEF3C7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                <Text style={{ fontSize: 10, fontWeight: '800', color: isStoreVerified ? '#166534' : '#92400E' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: isStoreVerified ? '#166534' : '#92400E' }}>
                   {isStoreVerified ? tr('✓ सत्यापित', '✓ Verified', '✓ Verified') : tr('⏳ समीक्षा में', '⏳ Pending', '⏳ Pending')}
                 </Text>
               </View>
@@ -589,7 +588,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             }}
             onPress={() => setVendorTab(t.id)}
           >
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: vendorTab === t.id ? '#FFFFFF' : themeColors.text, textAlign: 'center' }}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: vendorTab === t.id ? '#FFFFFF' : themeColors.text, textAlign: 'center' }}>
               {t.label}
             </Text>
           </TouchableOpacity>
@@ -607,7 +606,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           {loadingOrders ? (
             <ActivityIndicator color={COLORS.primary} />
           ) : orders.length === 0 ? (
-            <Text style={{ fontSize: 12.5, color: '#64748B', textAlign: 'center', paddingVertical: 18 }}>
+            <Text style={{ fontSize: 12, color: '#64748B', textAlign: 'center', paddingVertical: 18 }}>
               अभी कोई ग्राहक ऑर्डर या कोटेशन अनुरोध नहीं आया है।
             </Text>
           ) : (
@@ -629,7 +628,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                     <Text style={[styles.itemName, { color: themeColors.text }]}>#{ord.id.slice(-8)} • {ord.customerName} ({ord.orderType})</Text>
                     <Text style={{ fontSize: 12, fontWeight: '900', color: '#047857' }}>₹{Number(slice.grandTotal || 0).toLocaleString('en-IN')}</Text>
                   </View>
-                  <Text style={{ fontSize: 11.5, color: themeColors.textSecondary }}>
+                  <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>
                     📍 {ord.deliveryAddress} • Offer: {slice.offerStatus} • Dispatch: {slice.dispatchStatus}
                   </Text>
                   {(slice.items || []).map((it: any, idx: number) => (
@@ -753,7 +752,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
 
                   {pendingReturns.map((ret: any) => (
                     <View key={ret.id} style={{ backgroundColor: '#FEF3C7', padding: 8, borderRadius: 8, marginTop: 6 }}>
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#92400E' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>
                         ↩️ वापसी अनुरोध ({ret.qty} नग): {ret.reason}
                       </Text>
                       <TouchableOpacity
@@ -790,7 +789,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             <ActivityIndicator color={COLORS.primary} />
           ) : nearbyLeads.length === 0 ? (
             <View style={{ backgroundColor: themeColors.surface, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: themeColors.cardBorder }}>
-              <Text style={{ fontSize: 12.5, color: themeColors.textMuted, textAlign: 'center' }}>
+              <Text style={{ fontSize: 12, color: themeColors.textMuted, textAlign: 'center' }}>
                 {tr(
                   'आपके क्षेत्र में अभी कोई नई कस्टमर रिक्वेस्ट नहीं है। स्टॉक व दरें अपडेट रखें ताकि ऑर्डर सीधे आपके पास आएं।',
                   'No open local leads right now. Keep your store inventory and prices updated to capture incoming customer orders.',
@@ -803,13 +802,13 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
               <View key={lead.customId || lead.id || idx} style={[styles.itemCard, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder, marginBottom: 10 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                   <Text style={[styles.itemName, { color: themeColors.text }]}>{lead.workType || lead.category || 'Material Requirement'}</Text>
-                  <Text style={{ fontSize: 12.5, fontWeight: '900', color: '#EA580C' }}>₹{lead.grandTotal || lead.budgetOffer || 199}</Text>
+                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#EA580C' }}>₹{lead.grandTotal || lead.budgetOffer || 199}</Text>
                 </View>
-                <Text style={{ fontSize: 11.5, color: themeColors.textSecondary, marginTop: 3 }}>
+                <Text style={{ fontSize: 12, color: themeColors.textSecondary, marginTop: 3 }}>
                   📍 {lead.address || lead.city || 'भोपाल'} • {lead.customerName || 'ग्राहक'}
                 </Text>
                 {Boolean(lead.workDescription) && (
-                  <Text style={{ fontSize: 11.5, color: themeColors.textMuted, marginTop: 3 }}>{lead.workDescription}</Text>
+                  <Text style={{ fontSize: 12, color: themeColors.textMuted, marginTop: 3 }}>{lead.workDescription}</Text>
                 )}
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                   <TouchableOpacity
@@ -823,7 +822,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                       }
                     }}
                   >
-                    <Text style={{ fontSize: 11.5, fontWeight: '900', color: '#111827' }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#111827' }}>
                       💬 {tr('कोटेशन / चैट भेजें', 'Send Quote / Chat', 'Quote / Chat Bhejein')}
                     </Text>
                   </TouchableOpacity>
@@ -842,7 +841,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           {loadingProfile && <ActivityIndicator color={COLORS.primary} style={{ marginVertical: 8 }} />}
 
           <View style={{ backgroundColor: '#F0FDF4', borderWidth: 1, borderColor: '#BBF7D0', borderRadius: 10, padding: 10, marginVertical: 8 }}>
-            <Text style={{ fontSize: 11.5, fontWeight: '800', color: '#166534' }}>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: '#166534' }}>
               📞 {tr('पंजीकृत मोबाइल:', 'Registered Phone:', 'Registered Phone:')} {profPhone || tr('प्रोफाइल से सिंक होगा', 'Synced on save', 'Syncing...')} {profPhone ? '✅' : ''}
             </Text>
           </View>
@@ -891,7 +890,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                     backgroundColor: active ? '#FFF7ED' : themeColors.surfaceAlt,
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: active ? '#C2410C' : themeColors.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#C2410C' : themeColors.text }}>
                     {pickLang(language, sCat.nameHi, sCat.nameEn, sCat.nameEn)}
                   </Text>
                 </TouchableOpacity>
@@ -964,7 +963,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
               {Boolean(profBannerUrl) && (
                 <Image source={{ uri: profBannerUrl }} style={{ width: '100%', height: 110, borderRadius: 10, backgroundColor: '#E2E8F0' }} resizeMode="cover" />
               )}
-              <Text style={{ fontSize: 11.5, color: themeColors.textSecondary, fontWeight: '700' }}>
+              <Text style={{ fontSize: 12, color: themeColors.textSecondary, fontWeight: '700' }}>
                 📷 {profPortfolioPhotos.length} {tr('फोटो', 'Photos', 'Photos')} • 🎬 {profVideos.length} {tr('वीडियो सहेजे गए', 'Videos saved', 'Videos')}
               </Text>
             </View>
@@ -990,7 +989,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             placeholder={tr('GSTIN (वैकल्पिक, उदा. 23AAB...)', 'GSTIN (optional, e.g. 23AAB...)', 'GSTIN (optional)')}
           />
 
-          <Text style={[styles.inventoryTitle, { marginTop: 14, fontSize: 13.5, color: themeColors.text }]}>
+          <Text style={[styles.inventoryTitle, { marginTop: 14, fontSize: 14, color: themeColors.text }]}>
             🏦 {tr('बैंक खाता / UPI (पेमेंट प्राप्त करने हेतु)', 'Bank Account / UPI Payout Details', 'Bank / UPI Payout Details')}
           </Text>
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('खाताधारक का नाम:', 'Account Holder Name:', 'Account Holder:')}</Text>
@@ -1091,7 +1090,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                   backgroundColor: newListingMode === lm ? '#0F172A' : '#E2E8F0',
                 }}
               >
-                <Text style={{ fontSize: 11, fontWeight: '800', color: newListingMode === lm ? '#FFFFFF' : '#334155' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: newListingMode === lm ? '#FFFFFF' : '#334155' }}>
                   {lm}
                 </Text>
               </TouchableOpacity>
@@ -1113,7 +1112,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                     backgroundColor: isSelected ? sCat.color || COLORS.secondary : '#E2E8F0',
                   }}
                 >
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: isSelected ? '#FFF' : '#334155' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: isSelected ? '#FFF' : '#334155' }}>
                     {pickLang(language, sCat.nameHi, sCat.nameEn, sCat.nameEn)}
                   </Text>
                 </TouchableOpacity>
@@ -1126,7 +1125,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
               activeSupplyCats[0] ||
               SUPPLIER_STORE_CATEGORIES[0];
             return (
-              <Text style={{ fontSize: 10.5, color: '#64748B', marginBottom: 8 }}>
+              <Text style={{ fontSize: 12, color: '#64748B', marginBottom: 8 }}>
                 उदाहरण सामान: {activeSup.itemsExampleHi}
               </Text>
             );
@@ -1275,14 +1274,14 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                 <View style={{ flex: 1 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Text style={styles.itemBrand}>{item.brand}</Text>
-                    {item.sku ? <Text style={{ fontSize: 9.5, color: '#64748B', fontWeight: '700' }}>#{item.sku}</Text> : null}
-                    {item.listingMode ? <Text style={{ fontSize: 9.5, color: '#1D4ED8', fontWeight: '800' }}>{item.listingMode}</Text> : null}
+                    {item.sku ? <Text style={{ fontSize: 12, color: '#64748B', fontWeight: '700' }}>#{item.sku}</Text> : null}
+                    {item.listingMode ? <Text style={{ fontSize: 12, color: '#1D4ED8', fontWeight: '800' }}>{item.listingMode}</Text> : null}
                     {item.stockQty !== undefined && Math.max(0, item.stockQty - (item.reservedQty || 0)) <= 5 && (
-                      <Text style={{ fontSize: 9.5, color: '#DC2626', fontWeight: '900' }}>⚠️ Low Stock</Text>
+                      <Text style={{ fontSize: 12, color: '#DC2626', fontWeight: '900' }}>⚠️ Low Stock</Text>
                     )}
                   </View>
                   <Text style={styles.itemName}>{item.name}</Text>
-                  <Text style={{ fontSize: 10.5, color: '#475569' }}>
+                  <Text style={{ fontSize: 12, color: '#475569' }}>
                     Stock: {Math.max(0, (item.stockQty ?? 50) - (item.reservedQty || 0))} (Reserved: {item.reservedQty || 0}) • MOQ: {item.minOrderQty || 1} • GST: {item.gstPercent ?? 18}%
                   </Text>
                 </View>
@@ -1336,15 +1335,15 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                     <Text style={styles.editPriceLabel}>स्टॉक, MOQ व GST %:</Text>
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-end' }}>
                       <View>
-                        <Text style={{ fontSize: 9.5, color: '#475569', fontWeight: '700', marginBottom: 2 }}>स्टॉक Qty</Text>
+                        <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700', marginBottom: 2 }}>स्टॉक Qty</Text>
                         <TextInput style={[styles.editPriceInput, { width: 68 }]} value={editStockQty} onChangeText={setEditStockQty} keyboardType="numeric" placeholder="Qty" />
                       </View>
                       <View>
-                        <Text style={{ fontSize: 9.5, color: '#475569', fontWeight: '700', marginBottom: 2 }}>MOQ</Text>
+                        <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700', marginBottom: 2 }}>MOQ</Text>
                         <TextInput style={[styles.editPriceInput, { width: 58 }]} value={editMoq} onChangeText={setEditMoq} keyboardType="numeric" placeholder="MOQ" />
                       </View>
                       <View>
-                        <Text style={{ fontSize: 9.5, color: '#475569', fontWeight: '700', marginBottom: 2 }}>GST %</Text>
+                        <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700', marginBottom: 2 }}>GST %</Text>
                         <TextInput style={[styles.editPriceInput, { width: 62 }]} value={editGstPercent} onChangeText={setEditGstPercent} keyboardType="numeric" placeholder="GST%" />
                       </View>
                     </View>
@@ -1358,7 +1357,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                           onPress={() => setEditListingMode(mOpt)}
                           style={{ paddingHorizontal: 6, paddingVertical: 3, borderRadius: 6, backgroundColor: editListingMode === mOpt ? '#0F172A' : '#E2E8F0' }}
                         >
-                          <Text style={{ fontSize: 9.5, fontWeight: '700', color: editListingMode === mOpt ? '#FFF' : '#334155' }}>{mOpt}</Text>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: editListingMode === mOpt ? '#FFF' : '#334155' }}>{mOpt}</Text>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -1475,7 +1474,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   shopLocation: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
   },
@@ -1485,7 +1484,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   statPill: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
     backgroundColor: '#F1F5F9',
@@ -1504,7 +1503,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   revLabel: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '600',
   },
@@ -1549,7 +1548,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   inputLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginTop: 6,
@@ -1593,7 +1592,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   inventorySub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 2,
     marginBottom: 12,
@@ -1612,7 +1611,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   itemBrand: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
     textTransform: 'uppercase',
@@ -1627,7 +1626,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   stockStatusText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
   },
   itemFooter: {
@@ -1650,16 +1649,16 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   itemMrp: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
     textDecorationLine: 'line-through',
   },
   itemUnit: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
   },
   itemOfferBadge: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#C2410C',
     fontWeight: '700',
     marginTop: 2,
@@ -1671,7 +1670,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   editPriceBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.primaryDark,
   },
@@ -1690,7 +1689,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   editPriceLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: COLORS.textPrimary,
   },
@@ -1713,7 +1712,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 4,
     paddingHorizontal: 8,
-    fontSize: 11,
+    fontSize: 12,
     marginLeft: 8,
   },
   editActions: {
@@ -1727,7 +1726,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   cancelEditText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   saveEditBtn: {
@@ -1737,7 +1736,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   saveEditText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },

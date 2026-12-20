@@ -1498,18 +1498,18 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   {/* Compact Live Room Size Adjuster (Adjust real photo dimensions anytime) */}
                   <View style={{ marginTop: 8, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: colors.surfaceAlt, gap: 6 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={{ fontSize: 11.5, fontWeight: '800', color: colors.text }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
                         {pickLang(language, 'असली जगह का साइज (बदलें):', 'Exact Space Size (Adjust):', 'Asli Size (Adjust Karein):')}
                       </Text>
                       <TouchableOpacity onPress={() => setUnitMode((u) => (u === 'ft' ? 'm' : 'ft'))}>
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: '#2563EB' }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: '#2563EB' }}>
                           {unitMode === 'ft' ? 'ft ⇄ m' : 'm ⇄ ft'}
                         </Text>
                       </TouchableOpacity>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: '700' }}>W</Text>
+                        <Text style={{ fontSize: 12, color: colors.textMuted, fontWeight: '700' }}>W</Text>
                         <TouchableOpacity
                           onPress={() => {
                             const nextW = String(Math.max(6, Math.round((Number(widthInput) || 12) - 1)));
@@ -1517,7 +1517,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             setWidthInput(nextW);
                             void generateForCurrentInputs({ widthOverride: nextW, autoPlay: false });
                           }}
-                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
                         >
                           <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>-</Text>
                         </TouchableOpacity>
@@ -1538,14 +1538,14 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             setWidthInput(nextW);
                             void generateForCurrentInputs({ widthOverride: nextW, autoPlay: false });
                           }}
-                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
                         >
                           <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>+</Text>
                         </TouchableOpacity>
                       </View>
                       <Text style={{ color: colors.textMuted, fontWeight: '800' }}>×</Text>
                       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                        <Text style={{ fontSize: 11, color: colors.textMuted, fontWeight: '700' }}>L</Text>
+                        <Text style={{ fontSize: 12, color: colors.textMuted, fontWeight: '700' }}>L</Text>
                         <TouchableOpacity
                           onPress={() => {
                             const nextL = String(Math.max(6, Math.round((Number(lengthInput) || 14) - 1)));
@@ -1553,7 +1553,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             setLengthInput(nextL);
                             void generateForCurrentInputs({ lengthOverride: nextL, autoPlay: false });
                           }}
-                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
                         >
                           <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>-</Text>
                         </TouchableOpacity>
@@ -1574,7 +1574,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             setLengthInput(nextL);
                             void generateForCurrentInputs({ lengthOverride: nextL, autoPlay: false });
                           }}
-                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 7, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
+                          style={{ paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.cardBorder }}
                         >
                           <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>+</Text>
                         </TouchableOpacity>
@@ -1825,7 +1825,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                     <Text style={[styles.hudBarTitle, { color: colors.text }]}>SETU 3D • {widthFt}×{lengthFt} ft</Text>
                     <View style={{ backgroundColor: '#16A34A', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                      <Text style={{ fontSize: 10, fontWeight: '900', color: '#FFFFFF' }}>
+                      <Text style={{ fontSize: 12, fontWeight: '900', color: '#FFFFFF' }}>
                         {totalStepsCount} {pickLang(language, 'चरण', 'STEPS', 'STEPS')}
                       </Text>
                     </View>
@@ -1907,7 +1907,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                   <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '48%', borderRightWidth: 2, borderRightColor: '#EAB308', borderTopLeftRadius: 14, borderBottomLeftRadius: 14, overflow: 'hidden', backgroundColor: '#0F172A' }}>
                     <Image source={{ uri: sitePhotoUri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
                     <View style={{ position: 'absolute', top: 10, left: 10, backgroundColor: 'rgba(15,23,42,0.82)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
-                      <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                         {pickLang(language, 'आपकी असली फोटो', 'REAL PHOTO', 'REAL PHOTO')}
                       </Text>
                     </View>
@@ -2026,7 +2026,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             borderColor: focusedItemIdx === null ? '#0F172A' : colors.cardBorder,
                           }}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '800', color: focusedItemIdx === null ? '#FFFFFF' : colors.text }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: focusedItemIdx === null ? '#FFFFFF' : colors.text }}>
                             {pickLang(language, 'पूरा कमरा', 'Full Room', 'Full Room')}
                           </Text>
                         </TouchableOpacity>
@@ -2058,7 +2058,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                                 borderColor: isSel ? '#EA580C' : colors.cardBorder,
                               }}
                             >
-                              <Text style={{ fontSize: 11, fontWeight: '800', color: isSel ? '#FFFFFF' : colors.text }}>
+                              <Text style={{ fontSize: 12, fontWeight: '800', color: isSel ? '#FFFFFF' : colors.text }}>
                                 {it.label}
                               </Text>
                             </TouchableOpacity>
@@ -2071,7 +2071,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             <Text style={{ fontSize: 12, fontWeight: '900', color: colors.text }}>
                               {activeInspect.it.label}
                             </Text>
-                            <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+                            <Text style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>
                               {pickLang(language, 'साइज:', 'Size:', 'Size:')} {Number(activeInspect.it.w || 0).toFixed(1)} × {Number(activeInspect.it.d || 0).toFixed(1)} × {Number(activeInspect.it.h || 0).toFixed(1)} ft • Step {activeInspect.it.step}
                             </Text>
                           </View>
@@ -2082,7 +2082,7 @@ export const Setu3DVideoStudioModal: React.FC<Setu3DVideoStudioModalProps> = ({
                             }}
                             style={{ backgroundColor: '#0F172A', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 }}
                           >
-                            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
                               {pickLang(language, 'रीसेट', 'Reset', 'Reset')}
                             </Text>
                           </TouchableOpacity>
@@ -2225,7 +2225,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '600',
   },
@@ -2278,7 +2278,7 @@ const styles = StyleSheet.create({
   sourceTabsRow: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 11,
+    borderRadius: 12,
     padding: 4,
     gap: 4,
     marginBottom: 12,
@@ -2346,7 +2346,7 @@ const styles = StyleSheet.create({
     top: 8,
     right: 8,
     backgroundColor: 'rgba(15,23,42,0.8)',
-    borderRadius: 99,
+    borderRadius: 999,
     padding: 6,
   },
   videoCallCard: {
@@ -2371,7 +2371,7 @@ const styles = StyleSheet.create({
   },
   captureFrameText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   presetsGrid: {
@@ -2385,13 +2385,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#CBD5E1',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingVertical: 9,
     paddingHorizontal: 10,
     alignItems: 'center',
   },
   presetBtnText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0F172A',
   },
@@ -2400,7 +2400,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   fieldLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#475569',
     marginBottom: 4,
@@ -2453,19 +2453,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#F1F5F9',
     borderWidth: 1,
     borderColor: '#CBD5E1',
-    borderRadius: 99,
+    borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
   goalChipText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#0F172A',
   },
   generateBtn: {
     backgroundColor: '#EA580C',
     paddingVertical: 13,
-    borderRadius: 11,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2491,7 +2491,7 @@ const styles = StyleSheet.create({
   },
   aiInsightText: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 12,
     lineHeight: 18,
     fontWeight: '700',
     color: '#9A3412',
@@ -2525,12 +2525,12 @@ const styles = StyleSheet.create({
   },
   hudBarTitle: {
     color: '#0F172A',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
   },
   hudBarSub: {
     color: '#475569',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   hudBarCostBox: {
@@ -2549,11 +2549,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15, 23, 42, 0.84)',
     paddingHorizontal: 11,
     paddingVertical: 7,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   activeBuildFloatText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   timelineProgressTrack: {
@@ -2598,7 +2598,7 @@ const styles = StyleSheet.create({
   },
   hudSub: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   overlayCostCard: {
@@ -2613,7 +2613,7 @@ const styles = StyleSheet.create({
   },
   costLabel: {
     color: '#FDBA74',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
   },
   costValue: {
@@ -2631,11 +2631,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(15,23,42,0.84)',
     paddingHorizontal: 10,
     paddingVertical: 7,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   overlayBtnText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   stepperCard: {
@@ -2659,7 +2659,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   playPauseText: {
     color: '#FFFFFF',
@@ -2676,7 +2676,7 @@ const styles = StyleSheet.create({
     minWidth: 58,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    borderRadius: 9,
+    borderRadius: 8,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
   },
@@ -2687,7 +2687,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#059669',
   },
   stepPillText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#334155',
   },
@@ -2701,7 +2701,7 @@ const styles = StyleSheet.create({
   },
   stepDetailTitle: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
     color: '#0F172A',
   },
@@ -2714,20 +2714,20 @@ const styles = StyleSheet.create({
     borderColor: '#FED7AA',
     paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   speakStepText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#EA580C',
   },
   stepDetailDesc: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#334155',
     lineHeight: 18,
   },
   stepMaterials: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#059669',
     fontWeight: '700',
     marginTop: 2,
@@ -2746,7 +2746,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#2563EB',
     paddingVertical: 12,
-    borderRadius: 11,
+    borderRadius: 12,
   },
   postJobCta: {
     flex: 1,
@@ -2757,11 +2757,11 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#059669',
     paddingVertical: 12,
-    borderRadius: 11,
+    borderRadius: 12,
   },
   actionBtnText: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   tiersWrap: {
@@ -2782,7 +2782,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    borderRadius: 11,
+    borderRadius: 12,
     padding: 10,
   },
   tierCardHighlight: {
@@ -2790,7 +2790,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF7ED',
   },
   tierLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#475569',
   },
@@ -2801,7 +2801,7 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   tierSpec: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#64748B',
     lineHeight: 14,
   },

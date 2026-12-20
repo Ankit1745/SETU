@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { showAppAlert } from '../utils/appAlert';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import FontAwesome5 from '@expo/vector-icons/FontAwesome5';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { COLORS } from '../theme/colors';
 import { Language, pickLang, toCleanDisplayText } from '../i18n/translations';
@@ -201,7 +200,7 @@ function renderAiMarkdownText(raw: string | undefined | null, baseStyle: any) {
         key={lineIdx}
         style={[
           baseStyle,
-          isHeading && { fontWeight: '900', fontSize: 14.5, color: '#38BDF8', marginTop: 4, marginBottom: 2 },
+          isHeading && { fontWeight: '900', fontSize: 14, color: '#38BDF8', marginTop: 4, marginBottom: 2 },
           lineIdx < lines.length - 1 && { marginBottom: 3 },
         ]}
       >
@@ -2040,7 +2039,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     {Array.isArray(p?.customerListeningSummary) && p.customerListeningSummary.length > 0 ? (
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 6, marginBottom: 2 }}>
                         <View style={{ backgroundColor: '#064E3B', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }}>
-                          <Text style={{ color: '#A7F3D0', fontSize: 10, fontWeight: '800' }}>
+                          <Text style={{ color: '#A7F3D0', fontSize: 12, fontWeight: '800' }}>
                             👂 {isEn ? 'Heard your taste:' : 'आपकी पसंद समझी:'}
                           </Text>
                         </View>
@@ -2049,7 +2048,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                             key={cIdx}
                             style={{ backgroundColor: '#1E293B', borderWidth: 1, borderColor: '#334155', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3 }}
                           >
-                            <Text style={{ color: '#FDE68A', fontSize: 10, fontWeight: '700' }}>
+                            <Text style={{ color: '#FDE68A', fontSize: 12, fontWeight: '700' }}>
                               ✓ {chip}
                             </Text>
                           </View>
@@ -2230,7 +2229,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                             activeOpacity={0.85}
                           >
                             <SetuIcon name="sparkles" size={16} color="#111827" />
-                            <Text style={{ color: '#111827', fontSize: 12.5, fontWeight: '900' }}>
+                            <Text style={{ color: '#111827', fontSize: 12, fontWeight: '900' }}>
                               {pickLang(language, '✨ AI फोटो डिज़ाइन बनाएं', '✨ AI Photo Makeover', '✨ AI Photo Design')}
                             </Text>
                           </TouchableOpacity>
@@ -2263,7 +2262,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                             activeOpacity={0.85}
                           >
                             <SetuIcon name="video" size={16} color="#FACC15" />
-                            <Text style={{ color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' }}>
+                            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>
                               {pickLang(language, '🎬 स्टेप-बाय-स्टेप 3D वीडियो', '🎬 Step-by-Step 3D Video', '🎬 3D Video Studio')}
                             </Text>
                           </TouchableOpacity>
@@ -2515,7 +2514,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                           onPress={() => handleShareQuotationWhatsApp(p.quotation!, matchedPro)}
                           activeOpacity={0.85}
                         >
-                          <FontAwesome5 name="whatsapp" size={14} color="#FFFFFF" />
+                          <Ionicons name="logo-whatsapp" size={14} color="#FFFFFF" />
                           <Text style={styles.waShareText}>
                             {isEn ? 'Send Quotation on WhatsApp' : 'WhatsApp पर कोटेशन भेजें'}
                           </Text>
@@ -2817,8 +2816,8 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                       }}
                       activeOpacity={0.85}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 13.5, fontWeight: '900' }}>{opt.title}</Text>
-                      <Text style={{ color: '#94A3B8', fontSize: 11.5, marginTop: 3 }}>{opt.sub}</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>{opt.title}</Text>
+                      <Text style={{ color: '#94A3B8', fontSize: 12, marginTop: 3 }}>{opt.sub}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
@@ -2826,7 +2825,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
 
               {aiOnboardStep === 'FILL_DETAILS' && (
                 <View style={{ gap: 10 }}>
-                  <Text style={{ color: '#CBD5E1', fontSize: 12.5, fontWeight: '700' }}>
+                  <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '700' }}>
                     {isEn
                       ? 'Step 2: Say or type 1 sentence — AI fills everything automatically, OR edit the 4 boxes below:'
                       : 'कदम 2: बस 1 लाइन बोलें या लिखें (AI खुद भर देगा), या नीचे 4 आसान खाने भरें:'}
@@ -2843,7 +2842,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                         paddingHorizontal: 10,
                         paddingVertical: 8,
                         color: '#FFFFFF',
-                        fontSize: 12.5,
+                        fontSize: 12,
                       }}
                       placeholder={
                         isEn
@@ -2948,7 +2947,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     onPress={() => setAiOnboardConsent((v) => !v)}
                   >
                     <Ionicons name={aiOnboardConsent ? 'checkbox' : 'square-outline'} size={18} color={aiOnboardConsent ? '#10B981' : '#94A3B8'} />
-                    <Text style={{ flex: 1, color: '#CBD5E1', fontSize: 11.5 }}>
+                    <Text style={{ flex: 1, color: '#CBD5E1', fontSize: 12 }}>
                       {isEn
                         ? 'I accept SETU Partner SLA, honest pricing, and Admin KYC verification before live listing.'
                         : 'मैं SETU पार्टनर नियम, ईमानदार रेट, और एडमिन सत्यापन के बाद प्रोफाइल लाइव होने से सहमत हूँ।'}
@@ -3118,10 +3117,10 @@ ${itemsText || '• साइट विज़िट पर तय किया �
 
               {aiOnboardStep === 'DONE' && (
                 <View style={{ backgroundColor: '#064E3B', borderRadius: 12, padding: 14, gap: 6 }}>
-                  <Text style={{ color: '#A7F3D0', fontSize: 14.5, fontWeight: '900' }}>
+                  <Text style={{ color: '#A7F3D0', fontSize: 14, fontWeight: '900' }}>
                     {isEn ? '🎉 Partner Profile Submitted!' : '🎉 बधाई हो! आपकी प्रोफ़ाइल बन गई!'}
                   </Text>
-                  <Text style={{ color: '#ECFDF5', fontSize: 12.5 }}>
+                  <Text style={{ color: '#ECFDF5', fontSize: 12 }}>
                     {isEn
                       ? `SETU ID: ${aiOnboardResult?.setuId || 'Generated'} • Status: Pending Admin Approval`
                       : `आपकी SETU ID: ${aiOnboardResult?.setuId || 'जारी'} • एडमिन जांच के बाद लाइव होगी।`}
@@ -3177,7 +3176,7 @@ ${itemsText || '• साइट विज़िट पर तय किया �
                     onOpen3DVideoStudio(photo, promptHint, 'photo');
                   }}
                 >
-                  <Text style={{ color: '#FACC15', fontSize: 11, fontWeight: '800' }}>3D</Text>
+                  <Text style={{ color: '#FACC15', fontSize: 12, fontWeight: '800' }}>3D</Text>
                 </TouchableOpacity>
               )}
               <TouchableOpacity
@@ -3549,7 +3548,7 @@ const styles = StyleSheet.create({
   headerLogoBox: {
     width: 32,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 8,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: '#334155',
@@ -3569,7 +3568,7 @@ const styles = StyleSheet.create({
   },
   brandName: {
     color: '#FFFFFF',
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: '900',
     letterSpacing: 0.6,
   },
@@ -3584,7 +3583,7 @@ const styles = StyleSheet.create({
   },
   expertPillText: {
     color: '#FBBF24',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   headerSubRow: {
@@ -3606,7 +3605,7 @@ const styles = StyleSheet.create({
   },
   headerLocText: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     flexShrink: 1,
   },
@@ -3628,7 +3627,7 @@ const styles = StyleSheet.create({
   },
   headerBudgetText: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   headerBudgetTextActive: {
@@ -3659,7 +3658,7 @@ const styles = StyleSheet.create({
     borderColor: '#334155',
   },
   voiceToggleText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   iconCircleBtn: {
@@ -3680,7 +3679,7 @@ const styles = StyleSheet.create({
   },
   budgetDrawerLabel: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   budgetPillsRow: {
@@ -3701,7 +3700,7 @@ const styles = StyleSheet.create({
   },
   budgetPresetText: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   budgetPresetTextActive: {
@@ -3718,7 +3717,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 6,
     color: '#FFFFFF',
@@ -3728,11 +3727,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F59E0B',
     paddingHorizontal: 14,
     paddingVertical: 7,
-    borderRadius: 9,
+    borderRadius: 8,
   },
   budgetDoneText: {
     color: '#0F172A',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   chatScroll: {
@@ -3767,7 +3766,7 @@ const styles = StyleSheet.create({
   },
   welcomeSub: {
     color: '#94A3B8',
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 20,
     textAlign: 'center',
     maxWidth: 480,
@@ -3835,7 +3834,7 @@ const styles = StyleSheet.create({
   },
   userMsgText: {
     color: '#F8FAFC',
-    fontSize: 13.5,
+    fontSize: 14,
     lineHeight: 19,
     fontWeight: '600',
   },
@@ -3859,7 +3858,7 @@ const styles = StyleSheet.create({
   },
   miniSetuText: {
     color: '#0F172A',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
   },
   ttsBtn: {
@@ -3870,7 +3869,7 @@ const styles = StyleSheet.create({
   },
   ttsText: {
     color: '#64748B',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   assistantCard: {
@@ -3918,12 +3917,12 @@ const styles = StyleSheet.create({
   },
   quoteCtaTitle: {
     color: '#A7F3D0',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   quoteCtaSub: {
     color: '#D1FAE5',
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
   },
   inlineBudgetRow: {
@@ -3936,7 +3935,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#020617',
     borderWidth: 1,
     borderColor: '#047857',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingHorizontal: 10,
     paddingVertical: 7,
     color: '#FFFFFF',
@@ -3949,14 +3948,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#020617',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 9,
+    borderRadius: 8,
     paddingHorizontal: 9,
     paddingVertical: 8,
     maxWidth: 125,
   },
   inlineLocText: {
     color: '#FBBF24',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   getQuoteFinalBtn: {
@@ -3970,7 +3969,7 @@ const styles = StyleSheet.create({
   },
   getQuoteFinalText: {
     color: '#022C22',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   quoteCard: {
@@ -3991,7 +3990,7 @@ const styles = StyleSheet.create({
   },
   quoteMeta: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -4005,12 +4004,12 @@ const styles = StyleSheet.create({
   },
   quoteItemName: {
     color: '#E2E8F0',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   quoteItemSub: {
     color: '#94A3B8',
-    fontSize: 10.5,
+    fontSize: 12,
   },
   quoteItemPrice: {
     color: '#FFFFFF',
@@ -4047,7 +4046,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: '#16A34A',
     paddingVertical: 8,
-    borderRadius: 9,
+    borderRadius: 8,
     marginTop: 9,
   },
   waShareText: {
@@ -4069,7 +4068,7 @@ const styles = StyleSheet.create({
   upsellText: {
     flex: 1,
     color: '#FDE68A',
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16.5,
     fontWeight: '700',
   },
@@ -4078,7 +4077,7 @@ const styles = StyleSheet.create({
   },
   stripHeading: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     marginBottom: 6,
   },
@@ -4092,18 +4091,18 @@ const styles = StyleSheet.create({
   },
   matChipName: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   matChipPrice: {
     color: '#34D399',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
     marginTop: 2,
   },
   matChipStore: {
     color: '#94A3B8',
-    fontSize: 9.5,
+    fontSize: 12,
     marginTop: 2,
   },
   proMatchCard: {
@@ -4116,7 +4115,7 @@ const styles = StyleSheet.create({
   },
   matchedProBanner: {
     color: '#38BDF8',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     marginBottom: 7,
   },
@@ -4134,12 +4133,12 @@ const styles = StyleSheet.create({
   },
   proName: {
     color: '#FFFFFF',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   proMeta: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 1,
   },
   proActionsRow: {
@@ -4155,7 +4154,7 @@ const styles = StyleSheet.create({
   },
   bookNowText: {
     color: '#FFFFFF',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   seeAllProsBtn: {
@@ -4168,7 +4167,7 @@ const styles = StyleSheet.create({
   },
   seeAllProsText: {
     color: '#E2E8F0',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   quickRepliesWrap: {
@@ -4202,7 +4201,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: '#FBBF24',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   composerWrap: {
@@ -4321,7 +4320,7 @@ const styles = StyleSheet.create({
   },
   popoverHeading: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     paddingHorizontal: 6,
     paddingVertical: 4,
@@ -4337,7 +4336,7 @@ const styles = StyleSheet.create({
   popoverIconWrap: {
     width: 32,
     height: 32,
-    borderRadius: 9,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -4348,17 +4347,17 @@ const styles = StyleSheet.create({
   },
   popoverItemSub: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 1,
   },
   modeDot: {
     width: 9,
     height: 9,
-    borderRadius: 5,
+    borderRadius: 4,
   },
   modeBadgeChip: {
     color: '#94A3B8',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     backgroundColor: '#0F172A',
     paddingHorizontal: 7,
@@ -4387,7 +4386,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     ...Platform.select({
       web: {
-        outlineStyle: 'none',
+        outlineOffset: 2,
         boxShadow: 'none',
         borderWidth: 0,
       } as any,
@@ -4415,7 +4414,7 @@ const styles = StyleSheet.create({
   },
   changeMicaText: {
     color: '#FBBF24',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   sendBtnDisabled: {
@@ -4439,31 +4438,31 @@ const styles = StyleSheet.create({
   },
   projectDrawerTitle: {
     color: '#38BDF8',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '900',
   },
   projNewBtn: {
     backgroundColor: '#0284C7',
-    borderRadius: 7,
+    borderRadius: 8,
     paddingHorizontal: 9,
     paddingVertical: 4,
   },
   projNewText: {
     color: '#FFFFFF',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   projBtnSmall: {
     backgroundColor: '#1E293B',
     borderWidth: 1,
     borderColor: '#475569',
-    borderRadius: 7,
+    borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
   projBtnSmallText: {
     color: '#FDE68A',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   projRenameRow: {
@@ -4476,9 +4475,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#020617',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 7,
+    borderRadius: 8,
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     paddingHorizontal: 8,
     paddingVertical: 5,
   },
@@ -4498,14 +4497,14 @@ const styles = StyleSheet.create({
   },
   projItemText: {
     color: '#E2E8F0',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   diagCard: {
     backgroundColor: '#172554',
     borderWidth: 1,
     borderColor: '#3B82F6',
-    borderRadius: 11,
+    borderRadius: 12,
     padding: 10,
     marginTop: 8,
     gap: 4,
@@ -4533,12 +4532,12 @@ const styles = StyleSheet.create({
   },
   diagInspectText: {
     color: '#FECACA',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   diagLine: {
     color: '#F1F5F9',
-    fontSize: 11,
+    fontSize: 12,
     lineHeight: 16,
   },
   diagBold: {
@@ -4547,12 +4546,12 @@ const styles = StyleSheet.create({
   },
   diagMuted: {
     color: '#CBD5E1',
-    fontSize: 10.5,
+    fontSize: 12,
     lineHeight: 15,
   },
   diagBasis: {
     color: '#6EE7B7',
-    fontSize: 9.5,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 2,
   },
@@ -4570,21 +4569,21 @@ const styles = StyleSheet.create({
   },
   diagPhotoBtnText: {
     color: '#FDE68A',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   cancelReqBtn: {
     backgroundColor: '#7F1D1D',
     borderWidth: 1,
     borderColor: '#EF4444',
-    borderRadius: 7,
+    borderRadius: 8,
     paddingHorizontal: 9,
     paddingVertical: 4,
     marginLeft: 'auto',
   },
   cancelReqText: {
     color: '#FECACA',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   activePhotoCard: {
@@ -4619,7 +4618,7 @@ const styles = StyleSheet.create({
   },
   photoMiniBtnText: {
     color: '#E2E8F0',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   zoneProtectWrap: {
@@ -4629,7 +4628,7 @@ const styles = StyleSheet.create({
   },
   zoneMiniLabel: {
     color: '#94A3B8',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     marginRight: 2,
   },
@@ -4647,7 +4646,7 @@ const styles = StyleSheet.create({
   },
   zoneChipText: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   protChipBtn: {
@@ -4664,7 +4663,7 @@ const styles = StyleSheet.create({
   },
   protChipText: {
     color: '#CBD5E1',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   customProtRow: {
@@ -4678,9 +4677,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#020617',
     borderWidth: 1,
     borderColor: '#334155',
-    borderRadius: 7,
+    borderRadius: 8,
     color: '#FFFFFF',
-    fontSize: 10.5,
+    fontSize: 12,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },

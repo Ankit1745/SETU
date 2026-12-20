@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   },
   tagBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   title: {
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   subtitle: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   highlightLabel: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
   },
   highlightValue: {
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   checkItemText: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     fontWeight: '500',
   },
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
     color: '#166534',
   },
   milestonesSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#15803D',
     marginTop: 2,
     marginBottom: 12,
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   },
   stepText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   stepTopRow: {
@@ -304,12 +304,12 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   stepPercent: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     color: '#166534',
   },
   stepDesc: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   },
   ctaButtonText: {
     color: '#111827',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '900',
   },
 });

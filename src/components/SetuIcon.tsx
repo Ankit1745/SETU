@@ -1,6 +1,6 @@
 import React from 'react';
 import { Platform, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -183,7 +183,7 @@ const WEB_ICONS: Record<SetuIconName, React.ComponentType<any>> = {
   zap: Zap,
 };
 
-const NATIVE_FEATHER_FALLBACK: Record<SetuIconName, keyof typeof Feather.glyphMap> = {
+const NATIVE_FEATHER_FALLBACK: Record<SetuIconName, string> = {
   alert: 'alert-triangle',
   'arrow-left': 'arrow-left',
   'arrow-right': 'arrow-right',
@@ -289,5 +289,25 @@ export const SetuIcon: React.FC<SetuIconProps> = ({
     return <LucideComp size={size} color={color} strokeWidth={strokeWidth} fill={fill} />;
   }
   const featherName = NATIVE_FEATHER_FALLBACK[name] || 'circle';
-  return <Feather name={featherName} size={size} color={color} />;
+  const ionName = (
+    featherName === 'check-circle' ? 'checkmark-circle-outline' :
+    featherName === 'alert-triangle' ? 'warning-outline' :
+    featherName === 'x' ? 'close' :
+    featherName === 'search' ? 'search' :
+    featherName === 'bell' ? 'notifications-outline' :
+    featherName === 'map-pin' ? 'location-outline' :
+    featherName === 'phone' ? 'call-outline' :
+    featherName === 'user' ? 'person-outline' :
+    featherName === 'shield' ? 'shield-checkmark-outline' :
+    featherName === 'zap' ? 'flash-outline' :
+    featherName === 'clock' ? 'time-outline' :
+    featherName === 'camera' ? 'camera-outline' :
+    featherName === 'video' ? 'videocam-outline' :
+    featherName === 'mic' ? 'mic-outline' :
+    featherName === 'star' ? 'star-outline' :
+    featherName === 'home' ? 'home-outline' :
+    featherName === 'settings' ? 'settings-outline' :
+    'ellipse-outline'
+  ) as any;
+  return <Ionicons name={ionName} size={size} color={color} />;
 };

@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   headerSub: {
-    fontSize: 10,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
     borderColor: '#EAB308',
   },
   tradeTabText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
   },
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   tradeSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
     marginBottom: 8,
@@ -293,7 +293,7 @@ const styles = StyleSheet.create({
     borderColor: '#DBEAFE',
   },
   unitChipText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: '#1E293B',
   },
@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   shiftLabel: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginBottom: 2,
   },
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   tableHead: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textMuted,
     marginBottom: 6,
@@ -366,12 +366,12 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F8FAFC',
   },
   tableUnitName: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textPrimary,
   },
   tableUnitNote: {
-    fontSize: 9.5,
+    fontSize: 12,
     color: COLORS.textMuted,
     marginTop: 1,
   },
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     borderColor: '#FED7AA',
   },
   tableRateText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: '#C2410C',
   },
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
     color: '#15803D',
   },
   tipItem: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#166534',
     lineHeight: 16,
     marginTop: 3,

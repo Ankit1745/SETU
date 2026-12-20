@@ -177,12 +177,12 @@ const styles = StyleSheet.create({
   },
   typeBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   videoDate: {
     color: '#94A3B8',
-    fontSize: 10,
+    fontSize: 12,
   },
   closeBtn: {
     padding: 2,
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   timeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   metaSection: {
@@ -271,17 +271,17 @@ const styles = StyleSheet.create({
   },
   authorText: {
     color: '#93C5FD',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   setuVerifiedTag: {
     color: '#34D399',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   videoNotice: {
     color: '#64748B',
-    fontSize: 10,
+    fontSize: 12,
     lineHeight: 14,
   },
 });

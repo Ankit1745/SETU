@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   fieldLabel: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
     color: '#0F172A',
     marginBottom: 5,
@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   dropdownValueSecondary: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
     marginTop: 1,
@@ -376,12 +376,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: '#FFFFFF',
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '900',
   },
   modalSub: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
   },
   modalCloseBtn: {
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#0F172A',
   },
   optionsList: {
@@ -437,7 +437,7 @@ const styles = StyleSheet.create({
     color: '#1D4ED8',
   },
   optionSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
     marginTop: 2,
   },

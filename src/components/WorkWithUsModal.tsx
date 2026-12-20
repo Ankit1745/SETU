@@ -14,6 +14,7 @@ import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { SetuIcon } from './SetuIcon';
+import { useTheme } from '../theme/ThemeContext';
 import { pushBackHandler, removeBackHandler } from '../utils/webBackHandler';
 import {
   PartnerTierType,
@@ -40,6 +41,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
   onOpenPartnerLogin,
 }) => {
   const isEn = language === 'en';
+  const { colors, isDark } = useTheme();
   const handleOpenContractorDashboard = () => {
     if (currentUser && (currentUser.role === 'CONTRACTOR' || currentUser.role === 'ADMIN')) {
       onClose();
@@ -115,13 +117,13 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
   return (
     <Modal visible={visible} animationType={Platform.OS === 'web' ? 'none' : 'slide'} transparent={true} onRequestClose={onClose}>
       <Pressable style={overlayStyle} onPress={onClose}>
-        <Pressable style={[styles.container, containerStyle]} onPress={(e) => e.stopPropagation?.()}>
-          <View style={styles.header}>
+        <Pressable style={[styles.container, containerStyle, { backgroundColor: colors.surface }]} onPress={(e) => e.stopPropagation?.()}>
+          <View style={[styles.header, { borderBottomColor: colors.cardBorder }]}>
             <View style={{ flex: 1, paddingRight: 10 }}>
-              <Text style={styles.headerTitle}>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>
                 {pickLang(language, 'SETU पार्टनर नेटवर्क — हमारे साथ जुड़ें', 'SETU Partner Network — Work With Us', 'SETU Partner Network — Work With Us')}
               </Text>
-              <Text style={styles.headerSub}>
+              <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
                 {pickLang(
                   language,
                   'अपने व्यवसाय व कार्य-प्रणाली के अनुसार सही वर्ग चुनें — तुरंत ऑनलाइन कोटेशन सिस्टम',
@@ -130,8 +132,8 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                 )}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <SetuIcon name="x" size={20} color={COLORS.textPrimary} />
+            <TouchableOpacity accessibilityRole="button" onPress={onClose} style={styles.closeBtn}>
+              <SetuIcon name="x" size={20} color={colors.text} />
             </TouchableOpacity>
           </View>
 
@@ -156,7 +158,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
             </View>
 
             <TouchableOpacity
-              style={[styles.optionCard, { borderColor: '#BFDBFE' }]}
+              style={[styles.optionCard, { borderColor: isDark ? '#1D4ED8' : '#BFDBFE', backgroundColor: colors.surfaceAlt }]}
               activeOpacity={0.88}
               onPress={() => {
                 onClose();
@@ -190,7 +192,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.optionCard, { borderColor: '#A78BFA', backgroundColor: '#F5F3FF' }]}
+              style={[styles.optionCard, { borderColor: isDark ? '#7C3AED' : '#A78BFA', backgroundColor: isDark ? 'rgba(124,58,237,0.14)' : '#F5F3FF' }]}
               activeOpacity={0.88}
               onPress={() => {
                 onClose();
@@ -224,7 +226,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.optionCard, { borderColor: '#FED7AA' }]}
+              style={[styles.optionCard, { borderColor: isDark ? '#C2410C' : '#FED7AA', backgroundColor: colors.surfaceAlt }]}
               activeOpacity={0.88}
               onPress={() => {
                 onClose();
@@ -291,7 +293,7 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
                   <Text style={[styles.directSwitchTitle, { marginBottom: 2 }]}>
                     {pickLang(language, 'पहले से पंजीकृत पार्टनर हैं?', 'Already registered on SETU Partner?', 'Pehle se Partner account hai?')}
                   </Text>
-                  <Text style={{ fontSize: 11.5, color: '#475569', fontWeight: '600' }}>
+                  <Text style={{ fontSize: 12, color: '#475569', fontWeight: '600' }}>
                     {pickLang(language, 'सीधे कारीगर, टर्नकी एजेंसी या सप्लायर ऐप पोर्टल में लॉगिन करें।', 'Open the dedicated SETU Partner sign-in & dashboard.', 'Seedhe Partner login & dashboard kholein.')}
                   </Text>
                 </View>
@@ -319,11 +321,11 @@ export const WorkWithUsModal: React.FC<WorkWithUsModalProps> = ({
             <View style={{ backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 12, padding: 12, marginTop: 6, marginBottom: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
                 <SetuIcon name="shield-check" size={16} color="#0F766E" />
-                <Text style={{ fontSize: 12.5, fontWeight: '800', color: '#0F172A' }}>
+                <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F172A' }}>
                   {pickLang(language, 'SETU पार्टनर नियम, शुल्क व सुरक्षा गारंटी (SLA)', 'SETU Partner Terms, Fee Transparency & SLA', 'SETU Partner Terms & SLA')}
                 </Text>
               </View>
-              <Text style={{ fontSize: 11.5, color: '#334155', lineHeight: 17 }}>
+              <Text style={{ fontSize: 12, color: '#334155', lineHeight: 17 }}>
                 {pickLang(
                   language,
                   '• शुरुआती 30 दिन ₹0 प्लेटफॉर्म शुल्क — बाद में केवल तय ₹35 कैश लीड या 5% डिजिटल एस्क्रो शुल्क (कोई छिपा चार्ज नहीं)।\n• क्विक 15m लीड समय पर स्वीकार करें व तय दर पर काम करें।\n• फर्जी KYC, अधिक बिलिंग, ऑफ-प्लेटफॉर्म लेन-देन या नकली समीक्षा पर खाता तुरंत निलंबित होगा।\n• एडमिन सत्यापन के बाद ही प्रोफाइल ग्राहकों को लाइव दिखेगी।',
@@ -367,7 +369,7 @@ const styles = StyleSheet.create({
     color: COLORS.textPrimary,
   },
   headerSub: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 2,
   },
@@ -393,7 +395,7 @@ const styles = StyleSheet.create({
   },
   promoBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   promoTitle: {
@@ -403,7 +405,7 @@ const styles = StyleSheet.create({
   },
   promoDesc: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 4,
     lineHeight: 16,
   },
@@ -442,7 +444,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   badgePro: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1D4ED8',
     backgroundColor: '#DBEAFE',
@@ -451,7 +453,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeTurnkey: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
     color: '#FFFFFF',
     backgroundColor: '#6D28D9',
@@ -460,7 +462,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   badgeVendor: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     color: '#C2410C',
     backgroundColor: '#FFEDD5',
@@ -469,7 +471,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   cardDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: COLORS.textSecondary,
     marginTop: 4,
     lineHeight: 15,
@@ -479,7 +481,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   perkItem: {
-    fontSize: 10.5,
+    fontSize: 12,
     color: '#15803D',
     fontWeight: '700',
   },
@@ -490,7 +492,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#F1F5F9',
   },
   actionText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
     color: COLORS.primary,
   },
@@ -501,7 +503,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   directSwitchTitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: COLORS.textSecondary,
     marginBottom: 8,

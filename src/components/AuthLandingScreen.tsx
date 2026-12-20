@@ -935,7 +935,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 gap: 8,
               }}
             >
-              <Text style={{ fontSize: 12.5, fontWeight: '800', color: colors.text }}>
+              <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
                 🌐 {pickLang(language, 'आप किस भाषा में आसानी से चलाना चाहेंगे?', 'Which language do you prefer?', 'Aap kis bhasha me chalana chahenge?')}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -961,7 +961,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                         borderColor: selected ? '#EA580C' : colors.cardBorder,
                       }}
                     >
-                      <Text style={{ fontSize: 12.5, fontWeight: '800', color: selected ? '#FFFFFF' : colors.text }}>
+                      <Text style={{ fontSize: 12, fontWeight: '800', color: selected ? '#FFFFFF' : colors.text }}>
                         {opt.label}
                       </Text>
                     </TouchableOpacity>
@@ -995,11 +995,14 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
               <View style={[styles.roleTabsGrid, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]}>
                 {visibleRoleOptions.map((item) => {
                   const active = activeRoleTab === item.id;
+                  const isFourTabGrid = visibleRoleOptions.length === 4 && !isSplitDesktop;
                   return (
                     <TouchableOpacity
+                      accessibilityRole="button"
                       key={item.id}
                       style={[
                         styles.roleTab,
+                        isFourTabGrid ? styles.roleTabHalf : styles.roleTabRowItem,
                         !active && { backgroundColor: isDark ? '#1E293B' : '#F8FAFC' },
                         active && styles.roleTabActive,
                       ]}
@@ -1686,7 +1689,7 @@ const styles = StyleSheet.create({
   },
   brandSub: {
     color: '#64748B',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   langPill: {
@@ -1703,14 +1706,14 @@ const styles = StyleSheet.create({
   langBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 7,
+    borderRadius: 8,
   },
   langBtnActive: {
     backgroundColor: '#EA580C',
   },
   langBtnText: {
     color: '#475569',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   langBtnTextActive: {
@@ -1719,7 +1722,7 @@ const styles = StyleSheet.create({
   },
   langDivider: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
   },
   scrollContent: {
     padding: 16,
@@ -1768,19 +1771,19 @@ const styles = StyleSheet.create({
   smsIcon: {
     width: 34,
     height: 34,
-    borderRadius: 9,
+    borderRadius: 8,
     backgroundColor: '#DBEAFE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   smsTitle: {
     color: '#1D4ED8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   smsBody: {
     color: '#1E293B',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 2,
   },
@@ -1847,25 +1850,25 @@ const styles = StyleSheet.create({
   },
   trustPillarText: {
     color: '#0F172A',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   welcomeTitle: {
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: '900',
     color: '#0F172A',
     marginBottom: 4,
     textAlign: 'center',
   },
   welcomeTagline: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
     color: '#EA580C',
     marginBottom: 6,
     textAlign: 'center',
   },
   welcomeDesc: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#475569',
     textAlign: 'center',
     lineHeight: 19,
@@ -1891,16 +1894,23 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   roleTab: {
-    flexGrow: 1,
-    minWidth: '22%',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 42,
     paddingVertical: 9,
     paddingHorizontal: 8,
     borderRadius: 8,
     gap: 5,
     backgroundColor: '#F8FAFC',
+  },
+  roleTabHalf: {
+    flexBasis: '48%',
+    flexGrow: 1,
+  },
+  roleTabRowItem: {
+    flex: 1,
+    minWidth: 0,
   },
   roleTabActive: {
     backgroundColor: '#0F172A',
@@ -1933,7 +1943,7 @@ const styles = StyleSheet.create({
   },
   inputLabel: {
     color: '#334155',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     marginBottom: 6,
   },
@@ -1952,7 +1962,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     marginBottom: 8,
@@ -1992,7 +2002,7 @@ const styles = StyleSheet.create({
   },
   otpInput: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#EA580C',
     paddingVertical: 12,
@@ -2005,13 +2015,13 @@ const styles = StyleSheet.create({
   },
   nameInput: {
     backgroundColor: '#F8FAFC',
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     paddingHorizontal: 14,
     paddingVertical: 11,
     color: '#0F172A',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '600',
     marginBottom: 10,
   },
@@ -2019,7 +2029,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#F8FAFC',
-    borderRadius: 11,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     marginBottom: 10,
@@ -2030,7 +2040,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     color: '#0F172A',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '600',
   },
   eyeBtn: {
@@ -2042,7 +2052,7 @@ const styles = StyleSheet.create({
   },
   errorText: {
     color: '#DC2626',
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: -4,
     marginBottom: 10,
@@ -2059,7 +2069,7 @@ const styles = StyleSheet.create({
   checkboxBox: {
     width: 18,
     height: 18,
-    borderRadius: 5,
+    borderRadius: 4,
     borderWidth: 1.5,
     borderColor: '#94A3B8',
     backgroundColor: '#FFFFFF',
@@ -2086,7 +2096,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#ECFDF5',
     borderColor: '#A7F3D0',
     borderWidth: 1,
-    borderRadius: 9,
+    borderRadius: 8,
     padding: 9,
     marginBottom: 10,
   },
@@ -2099,7 +2109,7 @@ const styles = StyleSheet.create({
   submitBtn: {
     backgroundColor: '#EA580C',
     paddingVertical: 13,
-    borderRadius: 11,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
@@ -2126,7 +2136,7 @@ const styles = StyleSheet.create({
   },
   guestBtnText: {
     color: '#334155',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   googleBtn: {
@@ -2135,7 +2145,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     backgroundColor: '#FFFFFF',
-    borderRadius: 11,
+    borderRadius: 12,
     paddingVertical: 12,
     paddingHorizontal: 14,
     marginBottom: 12,
@@ -2159,7 +2169,7 @@ const styles = StyleSheet.create({
   },
   googleBtnText: {
     color: '#0F172A',
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
   },
   orDividerRow: {
@@ -2175,7 +2185,7 @@ const styles = StyleSheet.create({
   },
   orDividerText: {
     color: '#64748B',
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '700',
   },
   channelToggleRow: {
@@ -2229,7 +2239,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   adminEntryText: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#64748B',
     fontWeight: '600',
   },

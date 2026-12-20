@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptySub: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#64748B',
     textAlign: 'center',
     lineHeight: 19,
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
   },
   workTitle: {
     flex: 1,
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
   },
@@ -374,11 +374,11 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   statusText: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   metaLine: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#475569',
   },
   descText: {
@@ -411,15 +411,15 @@ const styles = StyleSheet.create({
   },
   fTabBtn: { flex: 1, paddingVertical: 9, alignItems: 'center' },
   fTabBtnActive: { borderBottomWidth: 3, borderBottomColor: '#2563EB', backgroundColor: '#EFF6FF' },
-  fTabText: { fontSize: 11.5, fontWeight: '700', color: '#64748B' },
+  fTabText: { fontSize: 12, fontWeight: '700', color: '#64748B' },
   fTabTextActive: { color: '#2563EB', fontWeight: '800' },
   otpPill: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignSelf: 'flex-start' },
-  otpPillText: { fontSize: 11.5, fontWeight: '800', color: '#047857' },
+  otpPillText: { fontSize: 12, fontWeight: '800', color: '#047857' },
   cardActionBar: { flexDirection: 'row', gap: 6, marginTop: 4 },
   detailActBtn: { flex: 1, backgroundColor: '#2563EB', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center' },
-  detailActText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  detailActText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   chatActBtn: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center' },
-  chatActText: { color: '#1D4ED8', fontSize: 11.5, fontWeight: '800' },
+  chatActText: { color: '#1D4ED8', fontSize: 12, fontWeight: '800' },
   repeatActBtn: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   repeatActText: { color: '#047857', fontSize: 14, fontWeight: '900' },
 });

@@ -73,6 +73,38 @@
       a {
         box-sizing: border-box;
       }
+      /* Smooth web hover, focus-visible ring & reduced-motion support */
+      [role="button"],
+      button,
+      a {
+        cursor: pointer;
+        transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, box-shadow 0.2s ease;
+      }
+      [role="button"]:focus-visible,
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible,
+      select:focus-visible {
+        outline: 2.5px solid #2563eb;
+        outline-offset: 2px;
+      }
+      @media (hover: hover) {
+        [role="button"]:hover:not([aria-disabled="true"]),
+        button:hover:not(:disabled) {
+          opacity: 0.94;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
     </style>
   </head>
 

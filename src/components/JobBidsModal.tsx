@@ -645,7 +645,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                         'Karigar & Specialist Job Guide:'
                       )}
                     </Text>
-                    <Text style={{ fontSize: 11.5, fontWeight: '600', color: isDark ? '#DDD6FE' : '#4C1D95', lineHeight: 17 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: isDark ? '#DDD6FE' : '#4C1D95', lineHeight: 17 }}>
                       {tr(
                         '1️⃣ ऊपर "🎯 मेरे कौशल से मैच" चुनें — यहाँ वही काम दिखते हैं जो आपकी स्किल व श्रेणी से जुड़ते हैं।\n2️⃣ किसी भी पोस्ट पर "आवेदन करें (Apply)" दबाकर अपनी दर व अनुभव भरें — कंपनी आपसे सीधे संपर्क करेगी।',
                         '1️⃣ Select "Matched to My Skills" to view vacancies tailored to your trade & tags.\n2️⃣ Tap Apply on any post to submit your rate and answers directly to the hiring Turnkey Company.',
@@ -681,7 +681,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                           borderColor: act ? '#0F172A' : themeColors.cardBorder,
                         }}
                       >
-                        <Text style={{ fontSize: 11.5, fontWeight: '800', color: act ? '#FFFFFF' : themeColors.text }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: act ? '#FFFFFF' : themeColors.text }}>
                           {f.label}
                         </Text>
                       </TouchableOpacity>
@@ -744,7 +744,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                   backgroundColor: isTurnkeyHiring ? '#7C3AED' : '#2563EB',
                                 }}
                               >
-                                <Text style={{ color: '#FFFFFF', fontSize: 10, fontWeight: '900' }}>
+                                <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
                                   {isTurnkeyHiring
                                     ? tr('🏢 टर्नकी हायरिंग', '🏢 Turnkey Hiring', '🏢 Turnkey Hiring')
                                     : tr('🏠 ग्राहक कार्य', '🏠 Client Contract', '🏠 Client Work')}
@@ -752,14 +752,14 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                               </View>
                               {isSkillMatch && (
                                 <View style={{ backgroundColor: isDark ? 'rgba(22,163,74,0.22)' : '#DCFCE7', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                                  <Text style={{ fontSize: 10, fontWeight: '900', color: '#15803D' }}>
+                                  <Text style={{ fontSize: 12, fontWeight: '900', color: '#15803D' }}>
                                     🎯 {tr('आपके कौशल से मैच', 'Skill Matched', 'Skill Match')}
                                   </Text>
                                 </View>
                               )}
                               {customFields.length > 0 && (
                                 <View style={{ backgroundColor: isDark ? 'rgba(59,130,246,0.2)' : '#EFF6FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
-                                  <Text style={{ fontSize: 10, fontWeight: '800', color: themeColors.trustBlue }}>
+                                  <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue }}>
                                     📝 {customFields.length} {tr('फॉर्म प्रश्न', 'Form Qs', 'Form Qs')}
                                   </Text>
                                 </View>
@@ -779,21 +779,21 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                           {Boolean(job.workVolume || job.measurements) && (
                             <View style={[styles.metricBadge, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.text }}>
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
                                 📐 {tr('कितना काम:', 'Work:', 'Kaam:')} {job.workVolume || job.measurements}
                               </Text>
                             </View>
                           )}
                           {Boolean(job.durationDays) && (
                             <View style={[styles.metricBadge, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.text }}>
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
                                 📅 {job.durationDays} {tr('दिन', 'Days', 'Din')}
                               </Text>
                             </View>
                           )}
                           {Boolean(job.workersNeeded && job.workersNeeded > 1) && (
                             <View style={[styles.metricBadge, { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder }]}>
-                              <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.text }}>
+                              <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
                                 👥 {job.workersNeeded} {tr('पद / लोग', 'Needed', 'Workers Chahiye')}
                               </Text>
                             </View>
@@ -815,7 +815,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                   borderRadius: 999,
                                 }}
                               >
-                                <Text style={{ fontSize: 10.5, fontWeight: '800', color: isDark ? '#FACC15' : '#854D0E' }}>
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: isDark ? '#FACC15' : '#854D0E' }}>
                                   ✦ {sk}
                                 </Text>
                               </View>
@@ -863,7 +863,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                 📝 {tr('आवेदन व रिक्वायरमेंट फॉर्म', 'Application & Custom Form', 'Application Form')}
                               </Text>
                               <TouchableOpacity onPress={() => setApplyingJobId(null)}>
-                                <Text style={{ fontSize: 11.5, fontWeight: '800', color: themeColors.danger }}>
+                                <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.danger }}>
                                   {tr('रद्द करें', 'Cancel', 'Cancel')}
                                 </Text>
                               </TouchableOpacity>
@@ -891,7 +891,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                             borderColor: picked ? '#2563EB' : themeColors.cardBorder,
                                           }}
                                         >
-                                          <Text style={{ fontSize: 11.5, fontWeight: '700', color: picked ? '#FFFFFF' : themeColors.text }}>
+                                          <Text style={{ fontSize: 12, fontWeight: '700', color: picked ? '#FFFFFF' : themeColors.text }}>
                                             {opt}
                                           </Text>
                                         </TouchableOpacity>
@@ -1142,7 +1142,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                           borderColor: act ? '#059669' : themeColors.cardBorder,
                         }}
                       >
-                        <Text style={{ fontSize: 11, fontWeight: '800', color: act ? '#FFFFFF' : themeColors.text }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: act ? '#FFFFFF' : themeColors.text }}>
                           {rt.label}
                         </Text>
                       </TouchableOpacity>
@@ -1196,7 +1196,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                   <Text style={{ fontSize: 13, fontWeight: '900', color: themeColors.trustBlue }}>
                     🧩 {tr('अपना रिक्वायरमेंट फॉर्म बनाएं (Custom Application Form)', 'Custom Requirement Form Builder', 'Apna Requirement Form Banayein')}
                   </Text>
-                  <Text style={{ fontSize: 11, color: themeColors.textMuted }}>
+                  <Text style={{ fontSize: 12, color: themeColors.textMuted }}>
                     {tr('जो भी जानकारी आप आवेदकों से पूछना चाहते हैं, नीचे 1-टैप से या लिखकर जोड़ें:', 'Add questions applicants must answer when applying to this post:', 'Applicants se jo sawal puchne hain yahan add karein:')}
                   </Text>
 
@@ -1221,7 +1221,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                           )
                         }
                       >
-                        <Text style={{ fontSize: 10.5, fontWeight: '800', color: themeColors.text }}>
+                        <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }}>
                           + {language === 'en' ? qt.labelEn : qt.labelHi}
                         </Text>
                       </TouchableOpacity>
@@ -1248,7 +1248,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                         setNewFieldLabel('');
                       }}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' }}>+ Add</Text>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>+ Add</Text>
                     </TouchableOpacity>
                   </View>
 
@@ -1267,14 +1267,14 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                             borderColor: themeColors.cardBorder,
                           }}
                         >
-                          <Text style={{ fontSize: 10, fontWeight: '800', color: newFieldType === ft ? '#FFFFFF' : themeColors.text }}>
+                          <Text style={{ fontSize: 12, fontWeight: '800', color: newFieldType === ft ? '#FFFFFF' : themeColors.text }}>
                             {ft === 'SELECT' ? 'Yes/No' : ft}
                           </Text>
                         </TouchableOpacity>
                       ))}
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: themeColors.text }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text }}>
                         {tr('अनिवार्य', 'Required', 'Required')}
                       </Text>
                       <Switch value={newFieldRequired} onValueChange={setNewFieldRequired} />
@@ -1296,7 +1296,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                         borderColor: themeColors.cardBorder,
                       }}
                     >
-                      <Text style={{ fontSize: 11.5, fontWeight: '700', color: themeColors.text, flex: 1 }}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.text, flex: 1 }}>
                         {idx + 1}. {f.label} ({f.fieldType === 'SELECT' ? 'Yes/No' : f.fieldType}){f.required ? ' *' : ''}
                       </Text>
                       <TouchableOpacity onPress={() => setCustomFormFields((prev) => prev.filter((x) => x.id !== f.id))}>
@@ -1323,7 +1323,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                     padding: 9,
                   }}
                 >
-                  <Text style={{ fontSize: 11.5, fontWeight: '700', color: themeColors.amber }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.amber }}>
                     🛡️ {tr('सुरक्षा नियम: आपका पोस्ट Admin Dashboard से स्वीकृत होते ही SETU Open Jobs में लाइव दिखेगा।', 'Note: Posts go live in SETU Open Jobs after quick Admin Dashboard approval.', 'Note: Admin Dashboard approval ke baad yeh SETU Open Jobs me live hoga.')}
                   </Text>
                 </View>
@@ -1380,7 +1380,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                             </Text>
                           </View>
                           <View style={[styles.statusBadge, { backgroundColor: modBg }]}>
-                            <Text style={{ fontSize: 10, fontWeight: '900', color: modColor }}>
+                            <Text style={{ fontSize: 12, fontWeight: '900', color: modColor }}>
                               {mod === 'APPROVED'
                                 ? '✓ Approved Live'
                                 : mod === 'REJECTED'
@@ -1390,7 +1390,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                           </View>
                         </View>
                         {Boolean(job.adminReviewerNotes) && (
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: modColor, marginTop: 4 }}>
+                          <Text style={{ fontSize: 12, fontWeight: '700', color: modColor, marginTop: 4 }}>
                             Admin Note: {job.adminReviewerNotes}
                           </Text>
                         )}
@@ -1429,7 +1429,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
 
                               {bid.applicantAnswers && Object.keys(bid.applicantAnswers).length > 0 && (
                                 <View style={[styles.qaBox, { backgroundColor: themeColors.surfaceAlt }]}>
-                                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: themeColors.trustBlue, marginBottom: 2 }}>
+                                  <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.trustBlue, marginBottom: 2 }}>
                                     📝 {tr('फॉर्म उत्तर:', 'Form Responses:', 'Form Answers:')}
                                   </Text>
                                   {Object.entries(bid.applicantAnswers).map(([q, ans]) => (
@@ -1470,7 +1470,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                       style={[styles.actChip, { backgroundColor: '#FEF3C7' }]}
                                       onPress={() => handleBidAction(job.id, bid.id, 'SHORTLIST')}
                                     >
-                                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#92400E' }}>
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#92400E' }}>
                                         ⭐ {bid.status === 'SHORTLISTED' ? 'Shortlisted' : tr('शॉर्टलिस्ट', 'Shortlist', 'Shortlist')}
                                       </Text>
                                     </TouchableOpacity>
@@ -1478,7 +1478,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                       style={[styles.actChip, { backgroundColor: '#DCFCE7' }]}
                                       onPress={() => handleBidAction(job.id, bid.id, 'ACCEPT')}
                                     >
-                                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#047857' }}>
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>
                                         ✅ {tr('चुनें / हायर करें', 'Hire & Lock', 'Hire Karein')}
                                       </Text>
                                     </TouchableOpacity>
@@ -1486,7 +1486,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
                                       style={[styles.actChip, { backgroundColor: '#FEE2E2' }]}
                                       onPress={() => handleBidAction(job.id, bid.id, 'REJECT')}
                                     >
-                                      <Text style={{ fontSize: 11, fontWeight: '800', color: '#B91C1C' }}>
+                                      <Text style={{ fontSize: 12, fontWeight: '800', color: '#B91C1C' }}>
                                         {tr('हटाएं', 'Decline', 'Reject')}
                                       </Text>
                                     </TouchableOpacity>
@@ -1514,7 +1514,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#FFFFFF', borderRadius: 18, maxHeight: '92%', width: '95%', overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   title: { fontSize: 16, fontWeight: '900', color: '#0F172A' },
-  subtitle: { fontSize: 11.5, color: '#64748B', marginTop: 2 },
+  subtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
   tabBtn: { flex: 1, paddingVertical: 11, paddingHorizontal: 6, alignItems: 'center' },
   tabText: { fontSize: 12, fontWeight: '700' },
@@ -1523,20 +1523,20 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8, fontSize: 13 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
-  catChipText: { fontSize: 11, fontWeight: '700' },
+  catChipText: { fontSize: 12, fontWeight: '700' },
   twoCol: { flexDirection: 'row', gap: 8 },
   photoBar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   photoBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
   photoBtnText: { fontSize: 12, fontWeight: '700', color: '#1D4ED8' },
   photoCount: { fontSize: 12, color: '#047857', fontWeight: '700' },
   submitBtn: { borderRadius: 10, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center', marginTop: 6 },
-  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13.5 },
+  submitBtnText: { color: '#FFFFFF', fontWeight: '900', fontSize: 14 },
   emptyBox: { alignItems: 'center', paddingVertical: 30, gap: 12 },
   emptyTitle: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
   jobCard: { borderWidth: 1, borderRadius: 14, padding: 12 },
   jobHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   jobTitle: { fontSize: 15, fontWeight: '800' },
-  jobMeta: { fontSize: 11.5, marginTop: 2 },
+  jobMeta: { fontSize: 12, marginTop: 2 },
   metricBadge: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   jobDesc: { fontSize: 12, marginTop: 7, lineHeight: 17 },
@@ -1546,15 +1546,15 @@ const styles = StyleSheet.create({
   bidCard: { borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 6 },
   bidTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   bidName: { fontSize: 14, fontWeight: '800' },
-  bidSub: { fontSize: 11 },
+  bidSub: { fontSize: 12 },
   bidAmt: { fontSize: 15, fontWeight: '900' },
   bidScope: { fontSize: 12, marginTop: 4 },
   qaBox: { padding: 7, borderRadius: 8, marginTop: 6, gap: 2 },
-  qaLine: { fontSize: 11 },
+  qaLine: { fontSize: 12 },
   qInputRow: { flexDirection: 'row', gap: 6 },
   qInput: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5, fontSize: 12 },
   askBtn: { backgroundColor: '#334155', paddingHorizontal: 12, borderRadius: 8, justifyContent: 'center' },
-  askBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  askBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   bidActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   actChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
 });

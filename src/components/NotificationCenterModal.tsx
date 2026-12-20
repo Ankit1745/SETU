@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   },
   headerSub: {
     color: '#94A3B8',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
   },
   toolBtnText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#2563EB',
   },
@@ -279,7 +279,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
   },
   markAllText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
   },
@@ -346,13 +346,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   notifBody: {
-    fontSize: 11.5,
+    fontSize: 12,
     color: '#475569',
     marginTop: 3,
     lineHeight: 16,
   },
   notifTime: {
-    fontSize: 10,
+    fontSize: 12,
     color: '#94A3B8',
     fontWeight: '600',
     marginTop: 5,

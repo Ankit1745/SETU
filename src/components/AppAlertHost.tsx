@@ -289,12 +289,12 @@ const styles = StyleSheet.create({
   },
   toastTitle: {
     color: '#F8FAFC',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   toastMessage: {
     color: '#CBD5E1',
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
     lineHeight: 15,
   },
@@ -360,7 +360,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#0F172A',
     paddingHorizontal: 9,
     paddingVertical: 3,
-    borderRadius: 99,
+    borderRadius: 999,
   },
   brandDot: {
     width: 6,
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   },
   brandChipText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.7,
   },
@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     paddingVertical: 11,
     paddingHorizontal: 14,
-    borderRadius: 11,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
