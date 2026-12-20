@@ -1963,7 +1963,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       </Text>
                       <TextInput
                         style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.city) && styles.inputError]}
-                        placeholder={pickLang(language, 'जैसे भोपाल', 'e.g. Bhopal', 'e.g. Bhopal')}
+                        placeholder={pickLang(language, 'जैसे इंदौर, जयपुर, भोपाल', 'e.g. Indore, Jaipur, Bhopal', 'e.g. Indore, Jaipur, Bhopal')}
                         placeholderTextColor={themeColors.textMuted}
                         value={city}
                         onChangeText={(v) => {
@@ -1979,7 +1979,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       </Text>
                       <TextInput
                         style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.locality) && styles.inputError]}
-                        placeholder={pickLang(language, 'जैसे कोलार रोड', 'e.g. Kolar Road', 'e.g. Kolar Road')}
+                        placeholder={pickLang(language, 'जैसे मुख्य बाज़ार, कॉलोनी', 'e.g. Locality, Main Road', 'e.g. Locality, Main Road')}
                         placeholderTextColor={themeColors.textMuted}
                         value={locality}
                         onChangeText={(v) => {

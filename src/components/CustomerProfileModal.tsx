@@ -285,7 +285,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={{ paddingVertical: 14 }} showsVerticalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={{ paddingVertical: 14 }} showsVerticalScrollIndicator={false}>
                 {legalModalType === 'PRIVACY' && (
                   <View style={{ gap: 10 }}>
                     <Text style={{ fontSize: 14, fontWeight: '800', color: themeColors.text }}>
@@ -371,7 +371,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                 </TouchableOpacity>
               </View>
 
-              <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} showsVerticalScrollIndicator={false}>
                 {user ? (
                   <View>
                     {/* Logged-In Profile Card */}
@@ -795,7 +795,7 @@ export const CustomerProfileModal: React.FC<CustomerProfileModalProps> = ({
                     {tr('नया टिकट भेजें', 'Submit Ticket', 'Ticket Bhejein')}
                   </Text>
                 </TouchableOpacity>
-                <ScrollView style={{ maxHeight: 220 }}>
+                <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 220 }}>
                   {isLoadingTickets ? (
                     <ActivityIndicator color={themeColors.trustBlue} />
                   ) : supportTickets.length === 0 ? (

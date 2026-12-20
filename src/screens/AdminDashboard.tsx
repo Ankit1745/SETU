@@ -79,7 +79,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
           return saved;
         }
       }
-    } catch {}
+    } catch (err) {
+      if (__DEV__) console.warn('[AdminDashboard] Failed reading active tab:', err);
+    }
     return 'OVERVIEW';
   });
   const [kycList, setKycList] = useState<KycApplication[]>([]);
@@ -145,7 +147,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
       if (typeof window !== 'undefined' && window.sessionStorage) {
         window.sessionStorage.setItem('setu_admin_active_tab', activeTab);
       }
-    } catch {}
+    } catch (err) {
+      if (__DEV__) console.warn('[AdminDashboard] Failed saving active tab:', err);
+    }
     if (activeTab !== 'OVERVIEW') {
       const hashKey =
         activeTab === 'HERO_AI'
@@ -558,7 +562,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
   const { isSplitDesktop, horizontalPadding, shellStyle } = useResponsive();
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       style={styles.container}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
@@ -685,7 +689,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
             {/* Search + One-Tap Core-9 / Show All Actions */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={[styles.adminInput, { flex: 1, minWidth: 200, marginBottom: 0 }]}
                 placeholder={pickLang(language, 'श्रेणी नाम खोजें...', 'Search category name...', 'Category search karein...')}
                 value={catSearchQuery}
@@ -1013,7 +1017,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                 {pickLang(language, 'शहर-वार मानक दर ओवरराइड (Rate Sources)', 'City Benchmark Rate Sources', 'City-Wise Rate Sources')}
               </Text>
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-                <TextInput
+                <TextInput placeholderTextColor="#94A3B8"
                   style={[styles.adminInput, { flex: 1.3 }, rateOverrideError && !overrideItem.trim() && { borderColor: '#DC2626', borderWidth: 1.5 }]}
                   value={overrideItem}
                   onChangeText={(v) => {
@@ -1022,13 +1026,13 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                   }}
                   placeholder={pickLang(language, 'आइटम (जैसे: टाइल फिटिंग)', 'Item (e.g. Tile Fitting)', 'Item (e.g. Tile Fitting)')}
                 />
-                <TextInput
+                <TextInput placeholderTextColor="#94A3B8"
                   style={[styles.adminInput, { flex: 1 }]}
                   value={overrideCity}
                   onChangeText={setOverrideCity}
                   placeholder={pickLang(language, 'शहर', 'City', 'City')}
                 />
-                <TextInput
+                <TextInput placeholderTextColor="#94A3B8"
                   style={[styles.adminInput, { width: 88 }, rateOverrideError && (!Number(overrideRate) || Number(overrideRate) <= 0) && { borderColor: '#DC2626', borderWidth: 1.5 }]}
                   keyboardType="numeric"
                   value={overrideRate}
@@ -1038,9 +1042,9 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                   }}
                   placeholder={pickLang(language, '₹ दर', 'Rate ₹', 'Rate ₹')}
                 />
-                <TextInput style={[styles.adminInput, { width: 72 }]} value={overrideUnit} onChangeText={setOverrideUnit} placeholder="Unit" />
+                <TextInput placeholderTextColor="#94A3B8" style={[styles.adminInput, { width: 72 }]} value={overrideUnit} onChangeText={setOverrideUnit} placeholder="Unit" />
               </View>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.adminInput}
                 value={overrideSource}
                 onChangeText={setOverrideSource}
@@ -1374,7 +1378,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                   </TouchableOpacity>
                 ))}
               </View>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={[styles.adminInput, broadcastError && !broadcastTitle.trim() && { borderColor: '#DC2626', borderWidth: 1.5 }]}
                 placeholder={pickLang(language, 'शीर्षक (जैसे: मानसून वाटरप्रूफिंग स्पेशल ऑफर)', 'Notification Title', 'Notification Title')}
                 value={broadcastTitle}
@@ -1383,7 +1387,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                   if (broadcastError) setBroadcastError('');
                 }}
               />
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={[styles.adminInput, { minHeight: 68, textAlignVertical: 'top' }, broadcastError && !broadcastMsg.trim() && { borderColor: '#DC2626', borderWidth: 1.5 }]}
                 placeholder={pickLang(language, 'पूरा संदेश लिखें...', 'Write notification message...', 'Message likhein...')}
                 multiline
@@ -1710,7 +1714,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                     </View>
                   </View>
 
-                  <TextInput
+                  <TextInput placeholderTextColor="#94A3B8"
                     style={[styles.adminInput, { marginTop: 8, marginBottom: 6 }]}
                     value={jobModNotesMap[j.id] ?? j.adminReviewerNotes ?? ''}
                     onChangeText={(txt) => setJobModNotesMap((p) => ({ ...p, [j.id]: txt }))}
@@ -1953,7 +1957,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
             {item.status === 'PENDING' && (
               <View style={{ gap: 6, marginTop: 8 }}>
-                <TextInput
+                <TextInput placeholderTextColor="#94A3B8"
                   style={[styles.adminInput, { marginBottom: 2 }]}
                   value={kycNotesMap[item.id] || ''}
                   onChangeText={(txt) => setKycNotesMap((p) => ({ ...p, [item.id]: txt }))}
@@ -2011,7 +2015,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
             {d.status === 'OPEN' ? (
               <View style={{ gap: 6, marginTop: 6 }}>
-                <TextInput
+                <TextInput placeholderTextColor="#94A3B8"
                   style={[styles.adminInput, { marginBottom: 2 }]}
                   value={disputeNotesMap[d.id] || ''}
                   onChangeText={(txt) => setDisputeNotesMap((p) => ({ ...p, [d.id]: txt }))}
@@ -2153,7 +2157,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
           const avatarUri = fp.avatarUrl || '';
           return (
             <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, width: '100%', maxHeight: '100%' }}>
-              <ScrollView showsVerticalScrollIndicator={false}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                     {avatarUri ? (
@@ -2249,7 +2253,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                   </View>
 
                   <View style={{ gap: 8, paddingTop: 4 }}>
-                    <TextInput
+                    <TextInput placeholderTextColor="#94A3B8"
                       style={styles.adminInput}
                       value={kycNotesMap[inspectedKyc.id] ?? inspectedKyc.reviewerNotes ?? ''}
                       onChangeText={(txt) => setKycNotesMap((p) => ({ ...p, [inspectedKyc.id]: txt }))}

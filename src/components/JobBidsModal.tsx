@@ -622,7 +622,7 @@ export const JobBidsModal: React.FC<JobBidsModalProps> = ({
             })}
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12 }}>
             {/* TAB 1: SETU OPEN JOBS BOARD */}
             {tab === 'OPEN_JOBS' && (
               <>

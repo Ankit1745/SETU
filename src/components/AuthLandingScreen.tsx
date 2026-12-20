@@ -825,7 +825,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
         </View>
       </View>
 
-      <ScrollView
+      <ScrollView keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.scrollContent,
           isSplitDesktop && styles.scrollContentDesktop,
@@ -913,7 +913,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                 </Text>
               </View>
               <View style={[styles.trustPillar, { backgroundColor: colors.surface, borderColor: colors.cardBorder }, isSplitDesktop && styles.trustPillarDesktop]}>
-                <SetuIcon name="zap" size={13} color="#EA580C" />
+                <SetuIcon name="zap" size={13} color={colors.amber} />
                 <Text style={[styles.trustPillarText, { color: colors.text }]}>
                   {pickLang(language, '15m विज़िट', '15m Visit', '15m Visit')}
                 </Text>
@@ -956,12 +956,12 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                         paddingHorizontal: 6,
                         borderRadius: 12,
                         alignItems: 'center',
-                        backgroundColor: selected ? '#EA580C' : isDark ? '#1E293B' : '#F1F5F9',
+                        backgroundColor: selected ? colors.goldCta : isDark ? '#1E293B' : '#F1F5F9',
                         borderWidth: 1,
-                        borderColor: selected ? '#EA580C' : colors.cardBorder,
+                        borderColor: selected ? colors.goldCta : colors.cardBorder,
                       }}
                     >
-                      <Text style={{ fontSize: 12, fontWeight: '800', color: selected ? '#FFFFFF' : colors.text }}>
+                      <Text style={{ fontSize: 12, fontWeight: selected ? '700' : '500', color: selected ? colors.goldCtaText : colors.text }}>
                         {opt.label}
                       </Text>
                     </TouchableOpacity>

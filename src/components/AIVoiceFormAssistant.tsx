@@ -168,7 +168,9 @@ export const AIVoiceFormAssistant: React.FC<AIVoiceFormAssistantProps> = ({
     if (isListening && recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch {}
+      } catch (err) {
+        if (__DEV__) console.warn('[AIVoiceFormAssistant] Stop failed:', err);
+      }
       setIsListening(false);
       return;
     }
@@ -332,7 +334,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    backgroundColor: '#EA580C',
+    backgroundColor: '#EAB308',
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 10,
@@ -341,9 +343,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#DC2626',
   },
   voiceBtnText: {
-    color: '#FFFFFF',
+    color: '#111827',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   typeToggleBtn: {
     flexDirection: 'row',

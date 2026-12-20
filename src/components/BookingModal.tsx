@@ -511,7 +511,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.body} showsVerticalScrollIndicator={false}>
             {/* 1. First-visible Trade-Priority Hiring Modes */}
             <Text style={styles.sectionLabel}>
               {isHindi
@@ -710,7 +710,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       <Text style={styles.reqStar}>*</Text>
                     </Text>
                     <View style={styles.inputRow}>
-                      <TextInput
+                      <TextInput placeholderTextColor="#94A3B8"
                         style={styles.textInput}
                         value={thekaUnits}
                         onChangeText={setThekaUnits}
@@ -761,7 +761,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                         </View>
                       ) : (
                         <View style={styles.inputRow}>
-                          <TextInput
+                          <TextInput placeholderTextColor="#94A3B8"
                             style={[
                               styles.textInput,
                               field.type === 'text' && { fontSize: 13, fontWeight: '600' },
@@ -831,7 +831,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 {isHindi ? '2. कार्य स्थल का पता (Site Address)' : '2. Work Site Address'}{' '}
                 <Text style={styles.reqStar}>*</Text>
               </Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.addressInput}
                 value={workAddress}
                 onChangeText={setCustomWorkAddress}
@@ -959,7 +959,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   : '4. Work Notes:'}
                 {isQuoteInquiryMode && <Text style={styles.reqStar}> * अनिवार्य</Text>}
               </Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.descInput}
                 value={description}
                 onChangeText={setDescription}
@@ -1103,7 +1103,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <View style={styles.splitRow}>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.splitLabel}>
-                        {isHindi ? '🛡️ आज केवल अग्रिम टोकन (15% Escrow):' : '🛡️ Advance Token Due Today (15%):'}
+                        {isHindi ? '🛡️ आज केवल अग्रिम टोकन (15% • अधिकतम ₹1,000 Escrow):' : '🛡️ Advance Token Today (15%, max ₹1,000):'}
                       </Text>
                       <Text style={styles.splitSub}>
                         {isHindi ? 'काम शुरू होने तक SETU सुरक्षित एस्क्रो में जमा' : 'Held safely in escrow until work commences'}

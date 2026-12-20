@@ -263,7 +263,7 @@ ${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${es
             </TouchableOpacity>
           </View>
 
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }} contentContainerStyle={{ padding: 14, gap: 12 }}>
             {tab === 'CART' ? (
               cartItems.length === 0 ? (
                 <View style={styles.emptyBox}>
@@ -294,7 +294,7 @@ ${(st.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>${es
                     style={styles.input}
                     value={deliveryAddress}
                     onChangeText={setDeliveryAddress}
-                    placeholder={currentLocation || 'भोपाल'}
+                    placeholder={currentLocation || 'Your City'}
                     placeholderTextColor="#94A3B8"
                   />
 

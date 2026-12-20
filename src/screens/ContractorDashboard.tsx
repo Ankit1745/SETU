@@ -620,7 +620,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
     : [];
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
@@ -1053,21 +1053,21 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             </View>
 
             <Text style={styles.inputLabel}>नाम <Text style={styles.reqStar}>*</Text></Text>
-            <TextInput style={styles.textInput} value={editName} onChangeText={setEditName} placeholder="आपका नाम" />
+            <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={editName} onChangeText={setEditName} placeholder="आपका नाम" />
 
             <Text style={styles.inputLabel}>विशेषज्ञता / काम का शीर्षक <Text style={styles.reqStar}>*</Text></Text>
-            <TextInput style={styles.textInput} value={editSpecialty} onChangeText={setEditSpecialty} placeholder="उदा. मॉड्यूलर किचन & वॉर्डरोब" />
+            <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={editSpecialty} onChangeText={setEditSpecialty} placeholder="उदा. मॉड्यूलर किचन & वॉर्डरोब" />
 
             <Text style={styles.inputLabel}>कार्य अनुभव (वर्ष) व परिचय (Bio):</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={[styles.textInput, { width: 80 }]}
                 value={editExperience}
                 onChangeText={setEditExperience}
                 keyboardType="numeric"
                 placeholder="वर्ष"
               />
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={[styles.textInput, { flex: 1 }]}
                 value={editBio}
                 onChangeText={setEditBio}
@@ -1084,19 +1084,19 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               </TouchableOpacity>
             </View>
             <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TextInput style={[styles.textInput, { flex: 1 }]} value={editCity} onChangeText={setEditCity} placeholder="शहर (उदा. भोपाल)" />
-              <TextInput style={[styles.textInput, { flex: 1 }]} value={editLocality} onChangeText={setEditLocality} placeholder="इलाका (उदा. अरेरा)" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.textInput, { flex: 1 }]} value={editCity} onChangeText={setEditCity} placeholder="शहर (उदा. इंदौर, जयपुर, भोपाल)" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.textInput, { flex: 1 }]} value={editLocality} onChangeText={setEditLocality} placeholder="इलाका (उदा. अरेरा)" />
             </View>
 
             <Text style={[styles.inputLabel, { marginTop: 10, color: '#065F46' }]}>
               🏦 बैंक & UPI विवरण (वैकल्पिक — डायरेक्ट पेमेंट हेतु):
             </Text>
-            <TextInput style={[styles.textInput, { marginTop: 4 }]} value={editAccHolder} onChangeText={setEditAccHolder} placeholder="खाताधारक का नाम (वैकल्पिक)" />
+            <TextInput placeholderTextColor="#94A3B8" style={[styles.textInput, { marginTop: 4 }]} value={editAccHolder} onChangeText={setEditAccHolder} placeholder="खाताधारक का नाम (वैकल्पिक)" />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-              <TextInput style={[styles.textInput, { flex: 1 }]} value={editBankAcc} onChangeText={setEditBankAcc} placeholder="बैंक खाता नंबर" keyboardType="numeric" />
-              <TextInput style={[styles.textInput, { width: 115 }]} value={editIfsc} onChangeText={setEditIfsc} placeholder="IFSC कोड" autoCapitalize="characters" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.textInput, { flex: 1 }]} value={editBankAcc} onChangeText={setEditBankAcc} placeholder="बैंक खाता नंबर" keyboardType="numeric" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.textInput, { width: 115 }]} value={editIfsc} onChangeText={setEditIfsc} placeholder="IFSC कोड" autoCapitalize="characters" />
             </View>
-            <TextInput style={[styles.textInput, { marginTop: 6 }]} value={editUpi} onChangeText={setEditUpi} placeholder="UPI ID (जैसे name@okaxis)" autoCapitalize="none" />
+            <TextInput placeholderTextColor="#94A3B8" style={[styles.textInput, { marginTop: 6 }]} value={editUpi} onChangeText={setEditUpi} placeholder="UPI ID (जैसे name@okaxis)" autoCapitalize="none" />
 
             <TouchableOpacity style={styles.publishPhotoBtn} onPress={handleSaveProfileInfo}>
               <Text style={styles.publishPhotoBtnText}>सभी बदलाव सेव करें ✓</Text>
@@ -1161,7 +1161,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'center' }}>
-          <TextInput
+          <TextInput placeholderTextColor="#94A3B8"
             style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
             value={blockedDateInput}
             onChangeText={setBlockedDateInput}
@@ -1230,7 +1230,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             </Text>
 
             <Text style={styles.inputLabel}>{tr('प्रोजेक्ट का नाम (शीर्षक):', 'Project Title:', 'Project Ka Naam:')}</Text>
-            <TextInput
+            <TextInput placeholderTextColor="#94A3B8"
               style={styles.textInput}
               placeholder={tr('उदा. लक्ज़री मॉड्यूलर किचन - सिविल लाइन्स', 'e.g. Modular Kitchen - Arera Colony', 'e.g. Modular Kitchen Work')}
               value={newPhotoTitle}
@@ -1238,7 +1238,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
             />
 
             <Text style={styles.inputLabel}>{tr('काम का विवरण (छोटा नोट):', 'Short Work Note:', 'Kaam Ka Vivran:')}</Text>
-            <TextInput
+            <TextInput placeholderTextColor="#94A3B8"
               style={styles.textInput}
               placeholder={tr('उदा. 10x8 ft का किचन, 5 दिन में पूरा किया।', 'e.g. Completed 10x8 ft kitchen in 5 days', 'e.g. 5 din me complete kiya')}
               value={newPhotoDesc}
@@ -1322,7 +1322,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
           {showAddVideoModal && (
             <View style={[styles.addPhotoFormBox, { marginTop: 8, borderColor: '#FDBA74' }]}>
               <Text style={styles.inputLabel}>{tr('वीडियो का शीर्षक:', 'Video Title:', 'Video Title:')}</Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.textInput}
                 placeholder={tr('उदा. वॉर्डरोब फिनिशिंग वॉकथ्रू', 'e.g. Wardrobe & Ceiling Walkthrough', 'e.g. Work Demo Video')}
                 value={newVideoTitle}
@@ -1473,7 +1473,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                   {field.isNumeric && field.unitHi.includes('₹') && (
                     <Text style={styles.currencySymbol}>₹</Text>
                   )}
-                  <TextInput
+                  <TextInput placeholderTextColor="#94A3B8"
                     style={[
                       styles.rateInput,
                       !field.isNumeric && { minWidth: 130, textAlign: 'left', fontSize: 12 },
@@ -1517,9 +1517,9 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
               ))}
             </ScrollView>
             <View style={{ flexDirection: 'row', gap: 6 }}>
-              <TextInput style={[styles.rateInput, { flex: 1.5, textAlign: 'left' }]} value={newMatrixService} onChangeText={setNewMatrixService} placeholder="सेवा (जैसे: पुट्टी + पेंट)" />
-              <TextInput style={[styles.rateInput, { flex: 0.8 }]} keyboardType="numeric" value={newMatrixRate} onChangeText={setNewMatrixRate} placeholder="₹ दर" />
-              <TextInput style={[styles.rateInput, { flex: 0.7 }]} keyboardType="numeric" value={newMatrixMinCharge} onChangeText={setNewMatrixMinCharge} placeholder="Min ₹" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.rateInput, { flex: 1.5, textAlign: 'left' }]} value={newMatrixService} onChangeText={setNewMatrixService} placeholder="सेवा (जैसे: पुट्टी + पेंट)" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.rateInput, { flex: 0.8 }]} keyboardType="numeric" value={newMatrixRate} onChangeText={setNewMatrixRate} placeholder="₹ दर" />
+              <TextInput placeholderTextColor="#94A3B8" style={[styles.rateInput, { flex: 0.7 }]} keyboardType="numeric" value={newMatrixMinCharge} onChangeText={setNewMatrixMinCharge} placeholder="Min ₹" />
             </View>
             {Number(newMatrixRate) > 0 && (
               <Text style={{ fontSize: 12, color: '#0369A1', fontWeight: '700', marginTop: 4 }}>
@@ -1672,14 +1672,14 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                         ) : (
                           <View style={{ marginTop: 8, gap: 6 }}>
                             <View style={{ flexDirection: 'row', gap: 6 }}>
-                              <TextInput
+                              <TextInput placeholderTextColor="#94A3B8"
                                 style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
                                 keyboardType="numeric"
                                 placeholder={tr('आपकी बोली ₹', 'Your Quote ₹', 'Aapki Boli ₹')}
                                 value={bd.amount}
                                 onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, amount: v } }))}
                               />
-                              <TextInput
+                              <TextInput placeholderTextColor="#94A3B8"
                                 style={[styles.rateInput, { width: 70 }]}
                                 keyboardType="numeric"
                                 placeholder={tr('दिन', 'Days', 'Days')}
@@ -1687,7 +1687,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                 onChangeText={(v) => setBidDrafts((p) => ({ ...p, [oj.id]: { ...bd, days: v } }))}
                               />
                             </View>
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { textAlign: 'left' }]}
                               placeholder={tr('स्कोप, टीम व वारंटी सारांश...', 'Scope, team & warranty note...', 'Scope, team aur warranty...')}
                               value={bd.scope}
@@ -1733,7 +1733,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                                           })}
                                         </View>
                                       ) : (
-                                        <TextInput
+                                        <TextInput placeholderTextColor="#94A3B8"
                                           style={[styles.rateInput, { textAlign: 'left', backgroundColor: '#FFFFFF' }]}
                                           keyboardType={fld.fieldType === 'NUMBER' ? 'numeric' : 'default'}
                                           placeholder={tr('उत्तर लिखें...', 'Enter answer...', 'Jawab likhein...')}
@@ -1838,14 +1838,14 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                       {(job.status === 'PENDING' || job.status === 'REQUESTED') && (
                         <View style={{ backgroundColor: '#F8FAFC', padding: 8, borderRadius: 8, marginTop: 6, gap: 6 }}>
                           <View style={{ flexDirection: 'row', gap: 6 }}>
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
                               keyboardType="numeric"
                               value={qi.labor}
                               onChangeText={(v) => setQuoteInputs((p) => ({ ...p, [job.id]: { ...qi, labor: v } }))}
                               placeholder="लेबर ₹"
                             />
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
                               keyboardType="numeric"
                               value={qi.mat}
@@ -1890,7 +1890,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
                       {canCompleteOtp && (
                         <View style={{ marginTop: 8, gap: 6, borderTopWidth: 1, borderTopColor: '#E2E8F0', paddingTop: 8 }}>
                           <View style={{ flexDirection: 'row', gap: 6 }}>
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
                               value={slotInputs[job.id] || ''}
                               onChangeText={(v) => setSlotInputs((p) => ({ ...p, [job.id]: v }))}
@@ -1942,20 +1942,20 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
 
                           {/* Turnkey Planned vs Actual Milestone */}
                           <View style={{ flexDirection: 'row', gap: 4 }}>
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 1.3, textAlign: 'left' }]}
                               placeholder="चरण (जैसे: फाउंडेशन)"
                               value={msDraft.title}
                               onChangeText={(v) => setMilestoneInputs((p) => ({ ...p, [job.id]: { ...msDraft, title: v } }))}
                             />
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 0.7 }]}
                               keyboardType="numeric"
                               placeholder="Plan ₹"
                               value={msDraft.planned}
                               onChangeText={(v) => setMilestoneInputs((p) => ({ ...p, [job.id]: { ...msDraft, planned: v } }))}
                             />
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 0.7 }]}
                               keyboardType="numeric"
                               placeholder="Act ₹"
@@ -1983,7 +1983,7 @@ export const ContractorDashboard: React.FC<ContractorDashboardProps> = ({
 
                           {/* 4-Digit Completion OTP Verification */}
                           <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={[styles.rateInput, { flex: 1, textAlign: 'left' }]}
                               keyboardType="numeric"
                               maxLength={4}

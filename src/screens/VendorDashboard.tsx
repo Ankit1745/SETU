@@ -480,7 +480,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
   const itemColWidth = getGridItemWidth(isDesktop ? 2 : 2, 2);
 
   return (
-    <ScrollView
+    <ScrollView keyboardShouldPersistTaps="handled"
       style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
@@ -647,7 +647,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                             <Text style={[styles.editPriceLabel, { flex: 1 }]} numberOfLines={1}>
                               {idx + 1}. {it.name} (₹/{it.unit}):
                             </Text>
-                            <TextInput
+                            <TextInput placeholderTextColor="#94A3B8"
                               style={styles.editPriceInput}
                               keyboardType="numeric"
                               value={curVal}
@@ -676,7 +676,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                       </View>
                       <View style={styles.editPriceRow}>
                         <Text style={styles.editPriceLabel}>वैकल्पिक ब्रांड नोट:</Text>
-                        <TextInput
+                        <TextInput placeholderTextColor="#94A3B8"
                           style={styles.editOfferInput}
                           value={draft.subNote}
                           onChangeText={(v) => setOfferDrafts((p) => ({ ...p, [ord.id]: { ...draft, subNote: v } }))}
@@ -714,7 +714,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                   )}
 
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                    <TextInput
+                    <TextInput placeholderTextColor="#94A3B8"
                       style={[styles.editPriceInput, { width: 120, textAlign: 'left', paddingHorizontal: 8 }]}
                       value={challanDrafts[ord.id] || ''}
                       onChangeText={(v) => setChallanDrafts((p) => ({ ...p, [ord.id]: v }))}
@@ -847,24 +847,24 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           </View>
 
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('दुकान / कंपनी का नाम:', 'Shop / Store Name:', 'Store Name:')}</Text>
-          <TextInput style={styles.textInput} value={profShopName} onChangeText={setProfShopName} placeholder={tr('उदा. श्रीराम हार्डवेयर एंड सीमेंट', 'e.g. Shriram Hardware Store', 'Store Name')} />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={profShopName} onChangeText={setProfShopName} placeholder={tr('उदा. श्रीराम हार्डवेयर एंड सीमेंट', 'e.g. Shriram Hardware Store', 'Store Name')} />
 
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('मालिक / संपर्क व्यक्ति:', 'Owner / Contact Name:', 'Owner Name:')}</Text>
-          <TextInput style={styles.textInput} value={profOwnerName} onChangeText={setProfOwnerName} placeholder={tr('उदा. राजेश गुप्ता', 'e.g. Rajesh Gupta', 'Owner Name')} />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={profOwnerName} onChangeText={setProfOwnerName} placeholder={tr('उदा. राजेश गुप्ता', 'e.g. Rajesh Gupta', 'Owner Name')} />
 
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('शहर (City):', 'City:', 'City:')}</Text>
-              <TextInput style={styles.textInput} value={profCity} onChangeText={setProfCity} placeholder={tr('उदा. भोपाल', 'e.g. Bhopal', 'City')} />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={profCity} onChangeText={setProfCity} placeholder={tr('उदा. इंदौर, जयपुर, भोपाल', 'e.g. Indore, Jaipur, Bhopal', 'City')} />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('इलाका / मोहल्ला:', 'Locality:', 'Locality:')}</Text>
-              <TextInput style={styles.textInput} value={profLocality} onChangeText={setProfLocality} placeholder={tr('उदा. कोलार रोड', 'e.g. Kolar Road', 'Locality')} />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={profLocality} onChangeText={setProfLocality} placeholder={tr('उदा. मुख्य बाज़ार, कॉलोनी', 'e.g. Locality, Main Road', 'Locality')} />
             </View>
           </View>
 
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('पिनकोड (6 अंक):', 'PIN Code (6-digit):', 'PIN Code (6-digit):')}</Text>
-          <TextInput
+          <TextInput placeholderTextColor="#94A3B8"
             style={styles.textInput}
             keyboardType="numeric"
             maxLength={6}
@@ -899,7 +899,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           </ScrollView>
 
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('स्टोर परिचय (Bio):', 'Store Description:', 'Store Bio:')}</Text>
-          <TextInput
+          <TextInput placeholderTextColor="#94A3B8"
             style={[styles.textInput, { height: 70, paddingTop: 8, textAlignVertical: 'top' }]}
             multiline
             value={profBio}
@@ -975,13 +975,13 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
         <View style={[styles.inventorySection, { marginBottom: 14, backgroundColor: themeColors.surface, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: themeColors.cardBorder }]}>
           <Text style={[styles.inventoryTitle, { color: themeColors.text }]}>⚙️ {tr('डिलीवरी, GST व बैंक / UPI सेटिंग्स', 'Delivery, GST & Bank / UPI Settings', 'Settings & Bank / UPI')}</Text>
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('दुकान खुलने का समय:', 'Store Opening Hours:', 'Store Hours:')}</Text>
-          <TextInput style={styles.textInput} value={storeHours} onChangeText={setStoreHours} placeholder="09:00 AM - 08:00 PM" />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={storeHours} onChangeText={setStoreHours} placeholder="09:00 AM - 08:00 PM" />
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('डिलीवरी दायरा (km):', 'Delivery Radius (km):', 'Delivery Radius (km):')}</Text>
-          <TextInput style={styles.textInput} keyboardType="numeric" value={storeRadius} onChangeText={setStoreRadius} placeholder="15" />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={storeRadius} onChangeText={setStoreRadius} placeholder="15" />
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('फ्री डिलीवरी न्यूनतम आर्डर (₹):', 'Free Delivery Minimum Order (₹):', 'Free Delivery Above (₹):')}</Text>
-          <TextInput style={styles.textInput} keyboardType="numeric" value={storeFreeAbove} onChangeText={setStoreFreeAbove} placeholder="3000" />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={storeFreeAbove} onChangeText={setStoreFreeAbove} placeholder="3000" />
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>GSTIN:</Text>
-          <TextInput
+          <TextInput placeholderTextColor="#94A3B8"
             style={styles.textInput}
             autoCapitalize="characters"
             value={storeGstin}
@@ -993,19 +993,19 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             🏦 {tr('बैंक खाता / UPI (पेमेंट प्राप्त करने हेतु)', 'Bank Account / UPI Payout Details', 'Bank / UPI Payout Details')}
           </Text>
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('खाताधारक का नाम:', 'Account Holder Name:', 'Account Holder:')}</Text>
-          <TextInput style={styles.textInput} value={bankHolderName} onChangeText={setBankHolderName} placeholder={tr('उदा. राजेश गुप्ता / स्टोर नाम', 'e.g. Rajesh Gupta', 'Account Holder Name')} />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={bankHolderName} onChangeText={setBankHolderName} placeholder={tr('उदा. राजेश गुप्ता / स्टोर नाम', 'e.g. Rajesh Gupta', 'Account Holder Name')} />
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.inputLabel, { color: themeColors.text }]}>{tr('बैंक अकाउंट नंबर:', 'Bank Account No.:', 'Account No.:')}</Text>
-              <TextInput style={styles.textInput} keyboardType="numeric" value={bankAccountNumber} onChangeText={setBankAccountNumber} placeholder="9–18 digits" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={bankAccountNumber} onChangeText={setBankAccountNumber} placeholder="9–18 digits" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={[styles.inputLabel, { color: themeColors.text }]}>IFSC कोड:</Text>
-              <TextInput style={styles.textInput} autoCapitalize="characters" value={bankIfsc} onChangeText={setBankIfsc} placeholder="e.g. SBIN0001234" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} autoCapitalize="characters" value={bankIfsc} onChangeText={setBankIfsc} placeholder="e.g. SBIN0001234" />
             </View>
           </View>
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>UPI ID:</Text>
-          <TextInput style={styles.textInput} autoCapitalize="none" value={bankUpi} onChangeText={setBankUpi} placeholder="e.g. storename@upi" />
+          <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} autoCapitalize="none" value={bankUpi} onChangeText={setBankUpi} placeholder="e.g. storename@upi" />
 
           <TouchableOpacity
             style={styles.saveNewBtn}
@@ -1132,7 +1132,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           })()}
 
           <Text style={styles.inputLabel}>सामान / उपकरण का नाम:</Text>
-          <TextInput
+          <TextInput placeholderTextColor="#94A3B8"
             style={styles.textInput}
             placeholder="उदा. OPC 53 ग्रेड सीमेंट (50 kg बैग)"
             value={newName}
@@ -1142,7 +1142,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.inputLabel}>ग्रेड / मॉडल / गुणवत्ता:</Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.textInput}
                 placeholder="उदा. 53 ग्रेड / मानक भारतीय ग्रेड"
                 value={newBrand}
@@ -1151,7 +1151,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.inputLabel}>इकाई (Unit):</Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.textInput}
                 placeholder="प्रति बोरी/शीट"
                 value={newUnit}
@@ -1163,7 +1163,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.inputLabel}>MRP (अंकित मूल्य — अज्ञात हो तो खाली):</Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={styles.textInput}
                 placeholder="₹ 420 (वैकल्पिक)"
                 keyboardType="numeric"
@@ -1173,7 +1173,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.inputLabel}>SETU सेलिंग प्राइस (₹):</Text>
-              <TextInput
+              <TextInput placeholderTextColor="#94A3B8"
                 style={[styles.textInput, { borderColor: COLORS.accent, borderWidth: 1.5 }]}
                 placeholder="₹ 385"
                 keyboardType="numeric"
@@ -1184,7 +1184,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           </View>
 
           <Text style={styles.inputLabel}>बल्क डिस्काउंट ऑफर (Optional):</Text>
-          <TextInput
+          <TextInput placeholderTextColor="#94A3B8"
             style={styles.textInput}
             placeholder="उदा. 50 बोरी लेने पर ₹10 प्रति बोरी की छूट"
             value={newBulk}
@@ -1194,30 +1194,30 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.inputLabel}>स्टॉक मात्रा (Stock Qty):</Text>
-              <TextInput style={styles.textInput} keyboardType="numeric" value={newStockQty} onChangeText={setNewStockQty} placeholder="50" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={newStockQty} onChangeText={setNewStockQty} placeholder="50" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.inputLabel}>न्यूनतम ऑर्डर (MOQ):</Text>
-              <TextInput style={styles.textInput} keyboardType="numeric" value={newMoq} onChangeText={setNewMoq} placeholder="1" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={newMoq} onChangeText={setNewMoq} placeholder="1" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.inputLabel}>GST %:</Text>
-              <TextInput style={styles.textInput} keyboardType="numeric" value={newGstPercent} onChangeText={setNewGstPercent} placeholder="18" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={newGstPercent} onChangeText={setNewGstPercent} placeholder="18" />
             </View>
           </View>
 
           <View style={styles.formRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.inputLabel}>SKU कोड:</Text>
-              <TextInput style={styles.textInput} value={newSku} onChangeText={setNewSku} placeholder="SKU-101" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={newSku} onChangeText={setNewSku} placeholder="SKU-101" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.inputLabel}>HSN कोड:</Text>
-              <TextInput style={styles.textInput} value={newHsn} onChangeText={setNewHsn} placeholder="2523" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} value={newHsn} onChangeText={setNewHsn} placeholder="2523" />
             </View>
             <View style={{ flex: 1, marginLeft: 8 }}>
               <Text style={styles.inputLabel}>डिलीवरी भाड़ा (₹):</Text>
-              <TextInput style={styles.textInput} keyboardType="numeric" value={newDeliveryFee} onChangeText={setNewDeliveryFee} placeholder="0" />
+              <TextInput placeholderTextColor="#94A3B8" style={styles.textInput} keyboardType="numeric" value={newDeliveryFee} onChangeText={setNewDeliveryFee} placeholder="0" />
             </View>
           </View>
 
@@ -1314,7 +1314,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                   </View>
                   <View style={styles.editPriceRow}>
                     <Text style={styles.editPriceLabel}>अंकित MRP (वैकल्पिक ₹):</Text>
-                    <TextInput
+                    <TextInput placeholderTextColor="#94A3B8"
                       style={styles.editPriceInput}
                       value={editMrp}
                       onChangeText={setEditMrp}
@@ -1324,7 +1324,7 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                   </View>
                   <View style={styles.editPriceRow}>
                     <Text style={styles.editPriceLabel}>ऑफर टैग:</Text>
-                    <TextInput
+                    <TextInput placeholderTextColor="#94A3B8"
                       style={styles.editOfferInput}
                       value={editBulkOffer}
                       onChangeText={setEditBulkOffer}
@@ -1336,15 +1336,15 @@ ${(slice.items || []).map((it: any) => `<tr><td>${escapeHtml(it.name)}</td><td>$
                     <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-end' }}>
                       <View>
                         <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700', marginBottom: 2 }}>स्टॉक Qty</Text>
-                        <TextInput style={[styles.editPriceInput, { width: 68 }]} value={editStockQty} onChangeText={setEditStockQty} keyboardType="numeric" placeholder="Qty" />
+                        <TextInput placeholderTextColor="#94A3B8" style={[styles.editPriceInput, { width: 68 }]} value={editStockQty} onChangeText={setEditStockQty} keyboardType="numeric" placeholder="Qty" />
                       </View>
                       <View>
                         <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700', marginBottom: 2 }}>MOQ</Text>
-                        <TextInput style={[styles.editPriceInput, { width: 58 }]} value={editMoq} onChangeText={setEditMoq} keyboardType="numeric" placeholder="MOQ" />
+                        <TextInput placeholderTextColor="#94A3B8" style={[styles.editPriceInput, { width: 58 }]} value={editMoq} onChangeText={setEditMoq} keyboardType="numeric" placeholder="MOQ" />
                       </View>
                       <View>
                         <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700', marginBottom: 2 }}>GST %</Text>
-                        <TextInput style={[styles.editPriceInput, { width: 62 }]} value={editGstPercent} onChangeText={setEditGstPercent} keyboardType="numeric" placeholder="GST%" />
+                        <TextInput placeholderTextColor="#94A3B8" style={[styles.editPriceInput, { width: 62 }]} value={editGstPercent} onChangeText={setEditGstPercent} keyboardType="numeric" placeholder="GST%" />
                       </View>
                     </View>
                   </View>
