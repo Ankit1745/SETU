@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
   tagBadgeText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   title: {
     fontSize: 16,
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   stepText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   stepTopRow: {
     flexDirection: 'row',
@@ -324,6 +324,6 @@ const styles = StyleSheet.create({
   ctaButtonText: {
     color: '#111827',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

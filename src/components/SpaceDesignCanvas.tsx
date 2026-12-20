@@ -853,7 +853,7 @@ const styles = StyleSheet.create({
   kindBadgeText: {
     color: '#FDE68A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   engineChip: {
     backgroundColor: 'rgba(6, 78, 59, 0.7)',
@@ -867,7 +867,7 @@ const styles = StyleSheet.create({
   engineChipText: {
     color: '#6EE7B7',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   topToggleBar: {
     flexDirection: 'row',
@@ -894,7 +894,7 @@ const styles = StyleSheet.create({
   },
   toggleTextActive: {
     color: '#0F172A',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   stageContainer: {
     width: '100%',
@@ -927,7 +927,7 @@ const styles = StyleSheet.create({
   schematicTag: {
     color: '#93C5FD',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   schematicRoom: {
     flex: 1,
@@ -977,7 +977,7 @@ const styles = StyleSheet.create({
   sliderHandleText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   sliderControlsBar: {
     flexDirection: 'row',
@@ -1000,12 +1000,12 @@ const styles = StyleSheet.create({
   sliderStepText: {
     color: '#FDE68A',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   sliderCompareInfo: {
     color: '#E2E8F0',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   loadingOverlay: {
     position: 'absolute',
@@ -1055,7 +1055,7 @@ const styles = StyleSheet.create({
   retryEditText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   captionFooterOutside: {
     backgroundColor: '#0F172A',
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
   },
   versionChipTextActive: {
     color: '#0F172A',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   bottomActionStrip: {
     flexDirection: 'row',
@@ -1167,7 +1167,7 @@ const styles = StyleSheet.create({
   downloadPrimaryText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   zoomSecondaryBtn: {
     flex: 1,
@@ -1217,7 +1217,7 @@ const styles = StyleSheet.create({
   lightboxTabText: {
     color: '#E2E8F0',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   lightboxSaveBtn: {
     flexDirection: 'row',

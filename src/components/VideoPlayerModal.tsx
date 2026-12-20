@@ -15,6 +15,7 @@ import { WorkVideo } from '../data/mockData';
 import { showAppAlert } from '../utils/appAlert';
 import { useResponsive } from '../hooks/useResponsive';
 import { pushBackHandler } from '../utils/webBackHandler';
+import { useTheme } from '../theme/ThemeContext';
 
 interface VideoPlayerModalProps {
   visible: boolean;
@@ -29,6 +30,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const { isTabletOrDesktop } = useResponsive();
+  const { colors, isDark } = useTheme();
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -66,7 +68,7 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
   return (
     <Modal visible={visible} animationType="fade" transparent={true} onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={[styles.container, isTabletOrDesktop && { maxWidth: 740, borderRadius: 20 }]}>
+        <View style={[styles.container, { backgroundColor: isDark ? colors.surface : '#0F172A' }, isTabletOrDesktop && { maxWidth: 740, borderRadius: 20 }]}>
           {/* Top Bar */}
           <View style={styles.topBar}>
             <View style={styles.badgeWrapper}>
@@ -77,10 +79,10 @@ export const VideoPlayerModal: React.FC<VideoPlayerModalProps> = ({
                   ]}
                 >
                   <Text style={[styles.typeBadgeText, video.type !== 'CUSTOMER_TESTIMONIAL' && { color: '#111827' }]}>
-                    {video.type === 'CUSTOMER_TESTIMONIAL' ? '🗣️ ग्राहक वीडियो रिव्यू' : '🎥 कार्य वॉकथ्रू'}
+                    {video.type === 'CUSTOMER_TESTIMONIAL' ? 'ग्राहक वीडियो रिव्यू' : 'कार्य वॉकथ्रू'}
                   </Text>
                 </View>
-              <Text style={styles.videoDate}>📅 {video.date}</Text>
+              <Text style={styles.videoDate}>{video.date}</Text>
             </View>
 
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -178,7 +180,7 @@ const styles = StyleSheet.create({
   typeBadgeText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   videoDate: {
     color: '#94A3B8',

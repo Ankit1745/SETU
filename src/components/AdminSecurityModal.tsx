@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
     color: '#475569',
     lineHeight: 18,
     marginBottom: 18,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   inputContainer: {
     backgroundColor: '#F8FAFC',

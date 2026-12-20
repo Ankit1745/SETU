@@ -283,10 +283,10 @@ const styles = StyleSheet.create({
   proLoc: { fontSize: 12, color: '#64748B', marginTop: 2 },
   removeChip: { padding: 2 },
   metricRow: { paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
-  metricLabel: { fontSize: 12, fontWeight: '800', color: '#64748B', textTransform: 'uppercase' },
+  metricLabel: { fontSize: 12, fontWeight: '600', color: '#64748B', textTransform: 'uppercase' },
   metricValStrong: { fontSize: 14, fontWeight: '800', color: '#EA580C', marginTop: 2 },
   metricVal: { fontSize: 12, fontWeight: '700', color: '#1E293B', marginTop: 2 },
   metricSub: { fontSize: 12, color: '#475569', marginTop: 2, lineHeight: 15 },
   bookColBtn: { backgroundColor: '#EAB308', borderRadius: 10, paddingVertical: 10, alignItems: 'center', marginTop: 10 },
-  bookColBtnText: { color: '#111827', fontWeight: '900', fontSize: 13 },
+  bookColBtnText: { color: '#111827', fontWeight: '700', fontSize: 13 },
 });

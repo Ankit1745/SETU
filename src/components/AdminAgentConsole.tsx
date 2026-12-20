@@ -1319,11 +1319,11 @@ const styles = StyleSheet.create({
   mainTabText: {
     color: '#CBD5E1',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   mainTabTextActive: {
     color: '#0F172A',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   quickChip: {
     backgroundColor: '#1E293B',
@@ -1336,7 +1336,7 @@ const styles = StyleSheet.create({
   quickChipText: {
     color: '#FDE68A',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   userBubble: {
     alignSelf: 'flex-end',

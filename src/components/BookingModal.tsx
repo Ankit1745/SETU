@@ -1402,7 +1402,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 12,
     color: COLORS.primary,
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 2,
   },
   closeBtn: {
@@ -1634,7 +1634,7 @@ const styles = StyleSheet.create({
   blinkitBadgeText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   comboSub: {
     fontSize: 12,
@@ -1722,7 +1722,7 @@ const styles = StyleSheet.create({
   },
   grandTotalLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: COLORS.textPrimary,
   },
   grandTotalValue: {
@@ -1859,7 +1859,7 @@ const styles = StyleSheet.create({
   submitBtnText: {
     color: '#111827',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   // Dual payment options styles
   paymentOptionsContainer: {
@@ -1900,7 +1900,7 @@ const styles = StyleSheet.create({
   },
   popularBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#15803D',
   },
   warrantyBadge: {
@@ -1911,7 +1911,7 @@ const styles = StyleSheet.create({
   },
   warrantyBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#3730A3',
   },
   paymentOptionDesc: {
@@ -1944,7 +1944,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#15803D',
     lineHeight: 15,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   refundPolicyBox: {
     backgroundColor: '#ECFDF5',
@@ -2015,7 +2015,7 @@ const styles = StyleSheet.create({
   },
   preConfirmGrandLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#0F172A',
   },
   preConfirmGrandVal: {
@@ -2067,7 +2067,7 @@ const styles = StyleSheet.create({
   },
   urbanBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#15803D',
   },
   visitPassSub: {
@@ -2118,7 +2118,7 @@ const styles = StyleSheet.create({
   },
   milestonePillStep: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#15803D',
   },
   milestonePillVal: {
@@ -2134,7 +2134,7 @@ const styles = StyleSheet.create({
   },
   reqStar: {
     color: '#DC2626',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   tradeModesScroll: {
     flexDirection: 'row',

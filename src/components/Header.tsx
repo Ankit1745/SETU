@@ -94,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
                 activeOpacity={0.8}
                 onPress={onLocationPress}
               >
-                <SetuIcon name="map-pin" size={12} color="#EA580C" />
+                <SetuIcon name="map-pin" size={12} color={isDark ? '#FACC15' : '#0F172A'} />
                 <Text style={[styles.locationChipText, { color: colors.text }]} numberOfLines={1}>
                   {shortCity}
                 </Text>
@@ -116,7 +116,7 @@ export const Header: React.FC<HeaderProps> = ({
               {[
                 { id: 'home' as const, icon: 'compass', label: pickLang(language, 'काम व कारीगर', 'Hire Pros', 'Hire Pros'), color: colors.textSecondary },
                 { id: 'quick' as const, icon: 'zap', label: pickLang(language, '15 मिनट विज़िट', 'Quick 15m', 'Quick 15m'), color: '#16A34A' },
-                { id: 'estimator' as const, icon: 'sparkles', label: t.navEstimator, color: '#EA580C' },
+                { id: 'estimator' as const, icon: 'sparkles', label: t.navEstimator, color: isDark ? '#FACC15' : '#B45309' },
                 { id: 'bookings' as const, icon: 'receipt', label: t.navBookings, color: colors.textSecondary },
               ].map((navItem) => {
                 const isActive = activeTab === navItem.id;
@@ -130,13 +130,13 @@ export const Header: React.FC<HeaderProps> = ({
                       isActive && {
                         backgroundColor:
                           navItem.id === 'estimator'
-                            ? '#EA580C'
+                            ? colors.goldCta
                             : navItem.id === 'quick'
                             ? '#16A34A'
                             : isDark
                             ? '#1E293B'
                             : '#0F172A',
-                        transform: [{ scale: 1.03 }],
+                        transform: [{ scale: 1.02 }],
                       },
                     ]}
                     onPress={() => onTabPress(navItem.id)}
@@ -145,13 +145,25 @@ export const Header: React.FC<HeaderProps> = ({
                     <SetuIcon
                       name={navItem.icon as any}
                       size={14}
-                      color={isActive ? '#FFFFFF' : navItem.color}
+                      color={
+                        isActive
+                          ? navItem.id === 'estimator'
+                            ? colors.goldCtaText
+                            : '#FFFFFF'
+                          : navItem.color
+                      }
                       animated={navItem.id === 'estimator' ? 'sparkle' : undefined}
                     />
                     <Text
                       style={[
                         styles.desktopNavText,
-                        { color: isActive ? '#FFFFFF' : colors.textSecondary },
+                        {
+                          color: isActive
+                            ? navItem.id === 'estimator'
+                              ? colors.goldCtaText
+                              : '#FFFFFF'
+                            : colors.textSecondary,
+                        },
                         isActive && styles.desktopNavTextActive,
                       ]}
                     >
@@ -190,17 +202,17 @@ export const Header: React.FC<HeaderProps> = ({
                       onPress={() => onSelectLanguage(opt.id)}
                       activeOpacity={0.85}
                       style={{
-                        paddingHorizontal: isTightMobile ? 5 : 7,
-                        paddingVertical: isTightMobile ? 3 : 4,
+                        paddingHorizontal: isTightMobile ? 6 : 8,
+                        paddingVertical: 4,
                         borderRadius: 8,
-                        backgroundColor: active ? '#EA580C' : 'transparent',
+                        backgroundColor: active ? colors.goldCta : 'transparent',
                       }}
                     >
                       <Text
                         style={{
                           fontSize: isTightMobile ? 10 : 11,
-                          fontWeight: '800',
-                          color: active ? '#FFFFFF' : colors.textSecondary,
+                          fontWeight: active ? '700' : '500',
+                          color: active ? colors.goldCtaText : colors.textSecondary,
                         }}
                       >
                         {opt.label}
@@ -256,7 +268,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <SetuIcon
                   name="bell"
                   size={15}
-                  color={unreadNotifications > 0 ? '#EA580C' : colors.textSecondary}
+                  color={unreadNotifications > 0 ? colors.danger : colors.textSecondary}
                 />
                 {unreadNotifications > 0 && (
                   <View style={styles.notifBadgeCount}>
@@ -274,14 +286,14 @@ export const Header: React.FC<HeaderProps> = ({
                 style={[
                   styles.partnerSoftBtn,
                   {
-                    borderColor: '#EA580C',
-                    backgroundColor: isDark ? 'rgba(234,88,12,0.16)' : '#FFF7ED',
+                    borderColor: isDark ? 'rgba(250,204,21,0.4)' : '#CBD5E1',
+                    backgroundColor: isDark ? 'rgba(250,204,21,0.08)' : '#FFFFFF',
                   },
                 ]}
                 onPress={onOpenWorkWithUs}
                 activeOpacity={0.85}
               >
-                <Text style={styles.partnerSoftBtnText}>
+                <Text style={[styles.partnerSoftBtnText, { color: isDark ? '#FACC15' : '#0F172A' }]}>
                   {pickLang(language, 'पार्टनर पोर्टल', 'Partner Portal', 'Partner Portal')}
                 </Text>
               </TouchableOpacity>
@@ -315,12 +327,16 @@ export const Header: React.FC<HeaderProps> = ({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <TouchableOpacity
                   accessibilityRole="button"
-                  style={[styles.loginPillBtn, isTightMobile && { paddingHorizontal: 9, paddingVertical: 6, gap: 4 }]}
+                  style={[
+                    styles.loginPillBtn,
+                    { backgroundColor: colors.goldCta },
+                    isTightMobile && { paddingHorizontal: 10, paddingVertical: 6, gap: 4 },
+                  ]}
                   onPress={onOpenProfile}
                   activeOpacity={0.85}
                 >
-                  <SetuIcon name="log-in" size={13} color="#FFFFFF" />
-                  <Text style={styles.loginPillText}>
+                  <SetuIcon name="log-in" size={13} color={colors.goldCtaText} />
+                  <Text style={[styles.loginPillText, { color: colors.goldCtaText }]}>
                     {pickLang(language, 'लॉगिन', 'Login', 'Login')}
                   </Text>
                 </TouchableOpacity>
@@ -476,43 +492,43 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#EA580C',
+    backgroundColor: '#0F172A',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarMiniText: {
-    color: '#FFFFFF',
+    color: '#FACC15',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   userMiniName: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     maxWidth: 90,
   },
   loginPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#2563EB',
+    gap: 6,
+    backgroundColor: '#EAB308',
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     borderRadius: 10,
   },
   loginPillText: {
-    color: '#FFFFFF',
+    color: '#111827',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   partnerSoftBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
   },
   partnerSoftBtnText: {
-    color: '#EA580C',
+    color: '#0F172A',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 });

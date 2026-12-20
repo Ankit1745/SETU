@@ -1333,7 +1333,7 @@ const styles = StyleSheet.create({
   },
   videoTypeTagText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   videoDateText: {
     fontSize: 12,
@@ -1542,7 +1542,7 @@ const styles = StyleSheet.create({
   scoreText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   scoreSub: {
     color: '#FFFFFF',
@@ -1666,7 +1666,7 @@ const styles = StyleSheet.create({
   bookButtonText: {
     color: '#111827',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   addReviewActionBtn: {
     flexDirection: 'row',
@@ -1712,7 +1712,7 @@ const styles = StyleSheet.create({
   addReviewSub: {
     fontSize: 12,
     color: COLORS.primary,
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 1,
   },
   ratingPromptText: {

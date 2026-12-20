@@ -846,7 +846,7 @@ const styles = StyleSheet.create({
   },
   logoBadgeText: {
     color: '#FACC15',
-    fontWeight: '900',
+    fontWeight: '600',
     fontSize: 13,
   },
   headerTitle: {
@@ -891,7 +891,7 @@ const styles = StyleSheet.create({
   avatarLetter: {
     color: '#FFFFFF',
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   userName: {
     fontSize: 15,
@@ -1034,6 +1034,6 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

@@ -234,7 +234,7 @@ const styles = StyleSheet.create({
   headerSub: {
     color: '#94A3B8',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 1,
   },
   closeBtn: {
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   notifTime: {
     fontSize: 12,
     color: '#94A3B8',
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 5,
   },
 });

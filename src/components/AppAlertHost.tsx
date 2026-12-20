@@ -10,6 +10,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { SetuIcon, SetuIconName } from './SetuIcon';
+import { useTheme } from '../theme/ThemeContext';
 import {
   AlertButton,
   AlertTone,
@@ -66,6 +67,7 @@ const TONE_THEME: Record<
 };
 
 export const AppAlertHost: React.FC = () => {
+  const { colors, isDark } = useTheme();
   const [alertQueue, setAlertQueue] = useState<AppAlertPayload[]>([]);
   const [activeToast, setActiveToast] = useState<AppToastPayload | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -117,19 +119,20 @@ export const AppAlertHost: React.FC = () => {
           }
         }}
       >
-        <Pressable style={styles.dialogCard} onPress={() => {}}>
+        <Pressable style={[styles.dialogCard, { backgroundColor: colors.surface, borderColor: colors.cardBorder }]} onPress={() => {}}>
           <View style={styles.dialogHeaderRow}>
             <View style={styles.brandChip}>
               <View style={styles.brandDot} />
               <Text style={styles.brandChipText}>SETU</Text>
             </View>
             <TouchableOpacity
+              accessibilityRole="button"
               onPress={() =>
                 dismissCurrentAlert(currentAlert.buttons.find((b) => b.style === 'cancel') || currentAlert.buttons[0])
               }
-              style={styles.closeIconBtn}
+              style={[styles.closeIconBtn, { backgroundColor: colors.surfaceAlt }]}
             >
-              <SetuIcon name="x" size={16} color="#64748B" />
+              <SetuIcon name="x" size={16} color={colors.textMuted} />
             </TouchableOpacity>
           </View>
 
@@ -137,14 +140,14 @@ export const AppAlertHost: React.FC = () => {
             <View style={[styles.heroIconWrap, { backgroundColor: toneStyle.bg, borderColor: toneStyle.border }]}>
               <SetuIcon name={toneStyle.icon} size={26} color={toneStyle.color} />
             </View>
-            <Text style={styles.dialogTitle}>{currentAlert.title}</Text>
+            <Text style={[styles.dialogTitle, { color: colors.text }]}>{currentAlert.title}</Text>
             {currentAlert.message ? (
               <ScrollView
                 style={styles.messageScrollWrap}
                 contentContainerStyle={{ paddingBottom: 4 }}
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.dialogMessage}>{currentAlert.message}</Text>
+                <Text style={[styles.dialogMessage, { color: colors.textSecondary }]}>{currentAlert.message}</Text>
               </ScrollView>
             ) : null}
           </View>
@@ -161,6 +164,7 @@ export const AppAlertHost: React.FC = () => {
               const isSingle = currentAlert.buttons.length === 1;
               return (
                 <TouchableOpacity
+                  accessibilityRole="button"
                   key={`${idx}_${btn.text || 'ok'}`}
                   activeOpacity={0.86}
                   onPress={() => dismissCurrentAlert(btn)}
@@ -168,16 +172,18 @@ export const AppAlertHost: React.FC = () => {
                     styles.actionBtn,
                     !isSingle && currentAlert.buttons.length <= 2 && { flex: 1 },
                     isCancel
-                      ? styles.cancelBtn
+                      ? [styles.cancelBtn, { backgroundColor: colors.surfaceAlt, borderColor: colors.cardBorder }]
                       : isDestructive
                       ? styles.destructiveBtn
-                      : [styles.primaryBtn, { backgroundColor: currentAlert.tone === 'error' ? '#DC2626' : '#0F172A' }],
+                      : [styles.primaryBtn, { backgroundColor: currentAlert.tone === 'error' ? '#DC2626' : isDark ? '#FACC15' : '#0F172A' }],
                   ]}
                 >
                   <Text
                     style={[
                       styles.actionBtnText,
-                      isCancel ? styles.cancelBtnText : styles.primaryBtnText,
+                      isCancel
+                        ? [styles.cancelBtnText, { color: colors.text }]
+                        : [styles.primaryBtnText, currentAlert.tone !== 'error' && isDark && { color: '#0F172A' }],
                     ]}
                   >
                     {btn.text || (isCancel ? 'Cancel' : 'OK')}
@@ -366,12 +372,12 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#EA580C',
+    backgroundColor: '#EAB308',
   },
   brandChipText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
     letterSpacing: 0.7,
   },
   closeIconBtn: {

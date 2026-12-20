@@ -2227,7 +2227,7 @@ const styles = StyleSheet.create({
   headerSub: {
     fontSize: 12,
     color: '#64748B',
-    fontWeight: '600',
+    fontWeight: '400',
   },
   headerRight: {
     flexDirection: 'row',
@@ -2428,7 +2428,7 @@ const styles = StyleSheet.create({
   },
   numChipText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#334155',
   },
   goalRow: {
@@ -2531,7 +2531,7 @@ const styles = StyleSheet.create({
   hudBarSub: {
     color: '#475569',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   hudBarCostBox: {
     flexShrink: 0,
@@ -2599,7 +2599,7 @@ const styles = StyleSheet.create({
   hudSub: {
     color: '#CBD5E1',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   overlayCostCard: {
     flexShrink: 0,
@@ -2614,7 +2614,7 @@ const styles = StyleSheet.create({
   costLabel: {
     color: '#FDBA74',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   costValue: {
     color: '#FFFFFF',
@@ -2688,7 +2688,7 @@ const styles = StyleSheet.create({
   },
   stepPillText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#334155',
   },
   stepDetailBox: {
@@ -2718,7 +2718,7 @@ const styles = StyleSheet.create({
   },
   speakStepText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#EA580C',
   },
   stepDetailDesc: {
@@ -2791,7 +2791,7 @@ const styles = StyleSheet.create({
   },
   tierLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#475569',
   },
   tierPrice: {

@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   provisionalBadgeText: {
     color: '#BFDBFE',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   metaText: {
     color: '#CBD5E1',
@@ -641,7 +641,7 @@ const styles = StyleSheet.create({
   budgetBadgeText: {
     color: '#6EE7B7',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   budgetBadgeWarnText: {
     color: '#FDE68A',
@@ -670,7 +670,7 @@ const styles = StyleSheet.create({
   chooseTabLabel: {
     color: '#CBD5E1',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     marginBottom: 6,
   },
   tabsRow: {
@@ -705,7 +705,7 @@ const styles = StyleSheet.create({
   recPillText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   modeTabIcon: {
     fontSize: 15,
@@ -825,7 +825,7 @@ const styles = StyleSheet.create({
   qtyStepText: {
     color: '#FDE68A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   qtyValText: {
     color: '#FFFFFF',
@@ -872,7 +872,7 @@ const styles = StyleSheet.create({
   totalLabel: {
     color: '#A7F3D0',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   totalAmount: {
     color: '#34D399',
@@ -913,7 +913,7 @@ const styles = StyleSheet.create({
   tradeoffApplyText: {
     color: '#022C22',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   tradeoffCancelBtn: {
     backgroundColor: '#1E293B',
@@ -944,7 +944,7 @@ const styles = StyleSheet.create({
   primaryActionText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   secondaryGridRow: {
     flexDirection: 'row',
@@ -964,7 +964,7 @@ const styles = StyleSheet.create({
   pdfBtnText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   saveQuoteBtn: {
     flex: 0.9,

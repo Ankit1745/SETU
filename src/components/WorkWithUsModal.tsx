@@ -396,7 +396,7 @@ const styles = StyleSheet.create({
   promoBadgeText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   promoTitle: {
     color: '#FFFFFF',

@@ -405,7 +405,7 @@ const styles = StyleSheet.create({
   },
   statusNote: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     color: '#059669',
   },
 });

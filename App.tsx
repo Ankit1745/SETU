@@ -2005,6 +2005,6 @@ const styles = StyleSheet.create({
   partnerRoleTagText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 });

@@ -72,17 +72,37 @@ export const ContractorCard: React.FC<ContractorCardProps> = ({
               style={[
                 styles.heroImg,
                 {
-                  backgroundColor: '#1E293B',
+                  backgroundColor: isDark ? '#172033' : '#EEF2F7',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: 4,
-                  paddingBottom: 24,
+                  gap: 8,
+                  paddingBottom: 20,
+                  ...(Platform.OS === 'web'
+                    ? ({
+                        backgroundImage: isDark
+                          ? 'linear-gradient(135deg, #0F172A 0%, #1E293B 60%, #273244 100%)'
+                          : 'linear-gradient(135deg, #F8FAFC 0%, #EEF2F7 55%, #FEF9C3 100%)',
+                      } as any)
+                    : null),
                 },
               ]}
             >
-              <Ionicons name="construct-outline" size={28} color="#94A3B8" />
-              <Text style={{ color: '#CBD5E1', fontSize: 12, fontWeight: '700' }}>
-                {tr('कार्य फोटो अभी अपलोड नहीं', 'Work photo not uploaded yet', 'Kaam ki photo abhi nahi hai')}
+              <View
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  backgroundColor: isDark ? 'rgba(250,204,21,0.14)' : '#FFFFFF',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(250,204,21,0.28)' : 'rgba(15,23,42,0.08)',
+                }}
+              >
+                <Ionicons name="construct-outline" size={22} color={isDark ? '#FACC15' : '#0F172A'} />
+              </View>
+              <Text style={{ color: isDark ? '#CBD5E1' : '#475569', fontSize: 12, fontWeight: '500' }}>
+                {tr('सेटअप पोर्टफोलियो फोटो जल्द ही', 'Portfolio photos coming soon', 'Work photos jald hi')}
               </Text>
             </View>
           )}
@@ -664,7 +684,7 @@ const styles = StyleSheet.create({
   },
   techniqueBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#1D4ED8',
   },
   fairRateTag: {
@@ -677,7 +697,7 @@ const styles = StyleSheet.create({
   },
   fairRateTagText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#16A34A',
   },
   techniqueMethodBox: {
@@ -690,7 +710,7 @@ const styles = StyleSheet.create({
   },
   techniqueMethodLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#64748B',
     marginBottom: 2,
   },
@@ -720,7 +740,7 @@ const styles = StyleSheet.create({
   },
   standardFormulaText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#B45309',
     marginBottom: 4,
   },
@@ -739,7 +759,7 @@ const styles = StyleSheet.create({
   },
   warrantyPillText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#047857',
   },
   materialComboNotice: {
@@ -817,7 +837,7 @@ const styles = StyleSheet.create({
   },
   bookActionText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#111827',
   },
   ownRateContainer: {
@@ -914,6 +934,6 @@ const styles = StyleSheet.create({
   avatarFallbackText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
   },
 });

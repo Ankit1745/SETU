@@ -302,13 +302,13 @@ const styles = StyleSheet.create({
   },
   fieldLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#0F172A',
     marginBottom: 5,
   },
   reqStar: {
     color: '#DC2626',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   dropdownBox: {
     flexDirection: 'row',
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   },
   dropdownValueSecondary: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
     color: '#64748B',
     marginTop: 1,
   },

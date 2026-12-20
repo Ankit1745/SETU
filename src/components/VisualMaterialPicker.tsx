@@ -461,7 +461,7 @@ const styles = StyleSheet.create({
   },
   tierFilterTextActive: {
     color: '#0F172A',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   groupBlock: {
     marginBottom: 12,
@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   },
   tierText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   selectedCheck: {
     position: 'absolute',
@@ -552,7 +552,7 @@ const styles = StyleSheet.create({
   popularBadgeText: {
     color: '#FDE68A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   skuText: {
     color: '#64748B',
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   itemUnit: {
     color: '#94A3B8',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   deltaText: {
     fontSize: 12,
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
   confirmApplyHint: {
     color: '#FDE68A',
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
     backgroundColor: 'rgba(245, 158, 11, 0.14)',
     paddingHorizontal: 8,
     paddingVertical: 5,
@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
   generateRealText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
   },
   quoteReadyBtn: {
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   quoteReadyText: {
     color: '#A7F3D0',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     textAlign: 'center',
   },
 });

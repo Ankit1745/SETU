@@ -908,15 +908,13 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 </View>
               </View>
 
-              {/* 3D Layered Quick-Preview Visual Card (City Mandi Benchmark + Live Pro Count + 3D Studio Shortcut) */}
+              {/* Minimal Hero Action Row (Flat whitespace + hairline divider, zero box-ception) */}
               <View
                 style={{
-                  backgroundColor: themeColors.surfaceAlt,
-                  borderColor: themeColors.cardBorder,
-                  borderWidth: 1,
-                  borderRadius: 14,
-                  padding: 10,
-                  marginTop: 10,
+                  borderTopWidth: 1,
+                  borderTopColor: themeColors.cardBorder,
+                  paddingTop: 12,
+                  marginTop: 12,
                   flexDirection: 'row',
                   flexWrap: 'wrap',
                   alignItems: 'center',
@@ -926,7 +924,7 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
                   <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: themeColors.verified }} />
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: themeColors.text }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '500', color: themeColors.textSecondary }} numberOfLines={1}>
                     {contractors.length > 0
                       ? `${contractors.length}+ ${tr('सत्यापित कारीगर', 'Verified Pros', 'Verified Pros')}`
                       : tr('नए कारीगर जुड़ रहे हैं', 'Verified Pros Joining', 'Pros Jud Rahe Hain')}{' '}
@@ -944,41 +942,50 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 5,
+                    gap: 6,
                     backgroundColor: themeColors.goldCta,
-                    paddingHorizontal: 11,
-                    paddingVertical: 6,
-                    borderRadius: 8,
-                    borderBottomWidth: 2,
-                    borderBottomColor: '#CA8A04',
+                    paddingHorizontal: 14,
+                    paddingVertical: 8,
+                    borderRadius: 10,
                   }}
                 >
-                  <SetuIcon name="sparkles" size={13} color={themeColors.goldCtaText} animated="sparkle" />
-                  <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.goldCtaText }}>
+                  <SetuIcon name="sparkles" size={14} color={themeColors.goldCtaText} animated="sparkle" />
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: themeColors.goldCtaText }}>
                     {tr('SETU AI खोलें', 'Open SETU AI', 'SETU AI Kholein')}
                   </Text>
                 </TouchableOpacity>
               </View>
 
               {isTabletOrDesktop && (
-                <View style={[styles.heroMetricsStrip, { backgroundColor: themeColors.surfaceAlt, borderColor: themeColors.cardBorder }]}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderTopWidth: 1,
+                    borderTopColor: themeColors.cardBorder,
+                    paddingTop: 12,
+                    marginTop: 4,
+                    gap: 8,
+                  }}
+                >
                   <View style={styles.heroMetricItem}>
                     <SetuIcon name="shield-check" size={14} color={themeColors.verified} />
-                    <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
+                    <Text style={[styles.heroMetricText, { color: themeColors.textSecondary, fontWeight: '500' }]}>
                       {tr('आधार सत्यापित', 'Aadhaar Verified', 'Aadhaar Verified')}
                     </Text>
                   </View>
                   <View style={[styles.heroMetricDivider, { backgroundColor: themeColors.cardBorder }]} />
                   <View style={styles.heroMetricItem}>
                     <SetuIcon name="video" size={14} color={themeColors.amber} />
-                    <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
+                    <Text style={[styles.heroMetricText, { color: themeColors.textSecondary, fontWeight: '500' }]}>
                       {tr('फोटो / लाइव 3D', 'Photo & Live 3D', 'Photo & Live 3D')}
                     </Text>
                   </View>
                   <View style={[styles.heroMetricDivider, { backgroundColor: themeColors.cardBorder }]} />
                   <View style={styles.heroMetricItem}>
                     <SetuIcon name="lock" size={13} color={themeColors.trustBlue} />
-                    <Text style={[styles.heroMetricText, { color: themeColors.text }]}>
+                    <Text style={[styles.heroMetricText, { color: themeColors.textSecondary, fontWeight: '500' }]}>
                       {tr('सुरक्षित बुकिंग', 'Safe Booking', 'Safe Booking')}
                     </Text>
                   </View>
@@ -1412,11 +1419,11 @@ export const CustomerHome: React.FC<CustomerHomeProps> = ({
                 )}
               </Text>
             </View>
-            <View style={{ backgroundColor: '#EA580C', paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '900' }}>
+            <View style={{ backgroundColor: themeColors.goldCta, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Text style={{ color: themeColors.goldCtaText, fontSize: 12, fontWeight: '700' }}>
                 {tr('खोलें', 'Explore', 'Explore')}
               </Text>
-              <SetuIcon name="arrow-right" size={13} color="#FFFFFF" />
+              <SetuIcon name="arrow-right" size={13} color={themeColors.goldCtaText} />
             </View>
           </TouchableOpacity>
           )}
@@ -2920,7 +2927,7 @@ const styles = StyleSheet.create({
   heroSpotlightSub: {
     fontSize: 12,
     color: '#94A3B8',
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 2,
     lineHeight: 14,
   },
@@ -3150,7 +3157,7 @@ const styles = StyleSheet.create({
   aiAssistBtnSub: {
     fontSize: 12,
     color: '#6366F1',
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 1,
   },
   searchBar: {
@@ -3214,7 +3221,7 @@ const styles = StyleSheet.create({
   liveCallPillText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '600',
     letterSpacing: 0.5,
   },
   aiFreeTag: {
@@ -3228,7 +3235,7 @@ const styles = StyleSheet.create({
   aiFreeTagText: {
     color: '#10B981',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   aiHeroBody: {
     flexDirection: 'row',
@@ -3248,7 +3255,7 @@ const styles = StyleSheet.create({
   aiHeroSubtitle: {
     color: '#94A3B8',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 4,
     lineHeight: 14,
   },
@@ -3299,7 +3306,7 @@ const styles = StyleSheet.create({
   ai3dStudioPillText: {
     color: '#C4B5FD',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   // 🤖 AI TRENDING SECTION & CLEAN MODE TABS
   aiTrendingSection: {
@@ -3341,7 +3348,7 @@ const styles = StyleSheet.create({
   },
   askAiPillText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#4F46E5',
   },
   aiChipsScroll: {
@@ -3407,7 +3414,7 @@ const styles = StyleSheet.create({
   },
   cleanModeTabText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#475569',
   },
   cleanModeTabTextActive: {
@@ -3505,7 +3512,7 @@ const styles = StyleSheet.create({
   surveyTagText: {
     color: COLORS.primary,
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   rateSurveySub: {
     fontSize: 12,
@@ -3741,44 +3748,6 @@ const styles = StyleSheet.create({
   mainScrollContent: {
     paddingBottom: 120,
   },
-  floatingAIFab: {
-    position: 'absolute',
-    bottom: 20,
-    right: 14,
-    paddingHorizontal: 13,
-    height: 40,
-    borderRadius: 20,
-    flexDirection: 'row',
-    gap: 5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#0F172A',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 8,
-    zIndex: 99,
-    borderWidth: 1.5,
-    borderColor: '#F59E0B',
-  },
-  floatingFabLabel: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.7,
-  },
-  floatingFabBadgePulse: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    backgroundColor: '#22C55E',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
   // Post a Job Strip
   postJobBannerStrip: {
     paddingHorizontal: 12,
@@ -3817,7 +3786,7 @@ const styles = StyleSheet.create({
   },
   postJobFreeTagText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#15803D',
   },
   postJobSub: {
@@ -3849,7 +3818,7 @@ const styles = StyleSheet.create({
   marketIndexSub: {
     fontSize: 12,
     color: '#64748B',
-    fontWeight: '600',
+    fontWeight: '400',
   },
   marketIndexScroll: {
     paddingHorizontal: 12,
@@ -3916,7 +3885,7 @@ const styles = StyleSheet.create({
   marketPriceUnit: {
     fontSize: 12,
     color: '#B45309',
-    fontWeight: '600',
+    fontWeight: '400',
   },
   marketSourceText: {
     fontSize: 12,
@@ -4020,7 +3989,7 @@ const styles = StyleSheet.create({
   budgetUnit: {
     fontSize: 12,
     color: '#64748B',
-    fontWeight: '600',
+    fontWeight: '400',
   },
   postNoticeBox: {
     flexDirection: 'row',

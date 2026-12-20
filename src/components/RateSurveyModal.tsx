@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   },
   tradeTabTextActive: {
     color: '#111827',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   body: {
     flex: 1,
@@ -270,7 +270,7 @@ const styles = StyleSheet.create({
   },
   tradeName: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
   },
   tradeSub: {

@@ -2351,7 +2351,7 @@ const styles = StyleSheet.create({
   adminBadgeText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   adminDesc: {
     color: '#94A3B8',
@@ -2412,7 +2412,7 @@ const styles = StyleSheet.create({
   refreshPillText: {
     color: '#111827',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   sectionTitle: {
     fontSize: 13,
@@ -2557,7 +2557,7 @@ const styles = StyleSheet.create({
   resolvedBadgeText: {
     color: '#15803D',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   adminTabsRow: {
     flexDirection: 'row',
@@ -2582,11 +2582,11 @@ const styles = StyleSheet.create({
   adminTabText: {
     color: '#E2E8F0',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   adminTabTextActive: {
     color: '#0F172A',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   apiStatusCard: {
     flexDirection: 'row',
@@ -2649,7 +2649,7 @@ const styles = StyleSheet.create({
   },
   targetChipText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#334155',
   },
   adminInput: {

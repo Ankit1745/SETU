@@ -3584,7 +3584,7 @@ const styles = StyleSheet.create({
   expertPillText: {
     color: '#FBBF24',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   headerSubRow: {
     flexDirection: 'row',
@@ -3705,7 +3705,7 @@ const styles = StyleSheet.create({
   },
   budgetPresetTextActive: {
     color: '#A7F3D0',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   customBudgetRow: {
     flexDirection: 'row',
@@ -3732,7 +3732,7 @@ const styles = StyleSheet.create({
   budgetDoneText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   chatScroll: {
     flex: 1,
@@ -3785,7 +3785,7 @@ const styles = StyleSheet.create({
   welcomeVoiceBtnText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   starterStack: {
     width: '100%',
@@ -3859,7 +3859,7 @@ const styles = StyleSheet.create({
   miniSetuText: {
     color: '#0F172A',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   ttsBtn: {
     flexDirection: 'row',
@@ -3970,7 +3970,7 @@ const styles = StyleSheet.create({
   getQuoteFinalText: {
     color: '#022C22',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   quoteCard: {
     backgroundColor: '#1E293B',
@@ -3991,7 +3991,7 @@ const styles = StyleSheet.create({
   quoteMeta: {
     color: '#94A3B8',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 2,
   },
   quoteItemRow: {
@@ -4032,7 +4032,7 @@ const styles = StyleSheet.create({
   quoteGrandLabel: {
     color: '#F59E0B',
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   quoteGrandVal: {
     color: '#F59E0B',
@@ -4052,7 +4052,7 @@ const styles = StyleSheet.create({
   waShareText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   upsellBox: {
     flexDirection: 'row',
@@ -4134,7 +4134,7 @@ const styles = StyleSheet.create({
   proName: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   proMeta: {
     color: '#94A3B8',
@@ -4155,7 +4155,7 @@ const styles = StyleSheet.create({
   bookNowText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   seeAllProsBtn: {
     backgroundColor: '#0F172A',
@@ -4415,7 +4415,7 @@ const styles = StyleSheet.create({
   changeMicaText: {
     color: '#FBBF24',
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   sendBtnDisabled: {
     backgroundColor: '#475569',
@@ -4629,7 +4629,7 @@ const styles = StyleSheet.create({
   zoneMiniLabel: {
     color: '#94A3B8',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     marginRight: 2,
   },
   zoneChipBtn: {

@@ -3157,7 +3157,7 @@ const styles = StyleSheet.create({
   headerSub: {
     fontSize: 12,
     color: COLORS.primary,
-    fontWeight: '700',
+    fontWeight: '500',
     marginTop: 2,
   },
   closeBtn: {
@@ -3454,11 +3454,11 @@ const styles = StyleSheet.create({
   nextBtnText: {
     color: '#111827',
     fontSize: 14,
-    fontWeight: '900',
+    fontWeight: '700',
   },
   reqStar: {
     color: '#DC2626',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   researchTipBanner: {
     flexDirection: 'row',
@@ -3527,7 +3527,7 @@ const styles = StyleSheet.create({
   },
   rateUnitPill: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#1E40AF',
     backgroundColor: '#DBEAFE',
     paddingHorizontal: 6,
@@ -3614,7 +3614,7 @@ const styles = StyleSheet.create({
   },
   archetypeBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#0369A1',
     textTransform: 'uppercase',
   },
@@ -3664,7 +3664,7 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   sampleRowLabel: {
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#0F172A',
   },
   archetypeStep3Card: {
@@ -3732,7 +3732,7 @@ const styles = StyleSheet.create({
   },
   stepperBadge: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   sectionCard: {
     borderRadius: 14,
@@ -3753,6 +3753,6 @@ const styles = StyleSheet.create({
   },
   collapsiblePillText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
   },
 });

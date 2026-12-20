@@ -505,7 +505,7 @@ const styles = StyleSheet.create({
   },
   confirmLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#2563EB',
   },
   detectedText: {
@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
   },
   dealsHeading: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#16A34A',
   },
   dealCard: {
@@ -613,7 +613,7 @@ const styles = StyleSheet.create({
   },
   acceptDealBtnText: {
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#111827',
   },
   switchQuotesBtn: {

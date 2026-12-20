@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   bubble: { maxWidth: '84%', padding: 10, borderRadius: 12 },
   bubbleMine: { alignSelf: 'flex-end', backgroundColor: '#EAB308', borderBottomRightRadius: 3 },
   bubblePeer: { alignSelf: 'flex-start', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', borderBottomLeftRadius: 3 },
-  senderMeta: { fontSize: 12, fontWeight: '700', marginBottom: 3 },
+  senderMeta: { fontSize: 12, fontWeight: '500', marginBottom: 3 },
   msgText: { fontSize: 13, lineHeight: 18 },
   attImg: { width: 160, height: 110, borderRadius: 8, marginTop: 6, backgroundColor: '#CBD5E1' },
   attPreviewRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 6, backgroundColor: '#FEF3C7' },

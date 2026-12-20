@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   termsText: { fontSize: 12, color: '#475569' },
   otpBox: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#10B981', borderRadius: 12, padding: 12, alignItems: 'center' },
   otpTitle: { fontSize: 12, fontWeight: '800', color: '#065F46' },
-  otpCode: { fontSize: 26, fontWeight: '900', letterSpacing: 6, color: '#047857', marginVertical: 4 },
+  otpCode: { fontSize: 26, fontWeight: '700', letterSpacing: 6, color: '#047857', marginVertical: 4 },
   otpHint: { fontSize: 12, color: '#065F46', textAlign: 'center' },
   actionCard: { backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#93C5FD', borderRadius: 12, padding: 12, gap: 6 },
   bodyText: { fontSize: 13, color: '#1E293B', fontWeight: '700' },

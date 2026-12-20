@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
   gpsSub: {
     color: '#374151',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   popularHeader: {
     fontSize: 12,

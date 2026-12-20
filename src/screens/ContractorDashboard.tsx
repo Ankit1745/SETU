@@ -2510,12 +2510,12 @@ const styles = StyleSheet.create({
   },
   directBookingBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '600',
     color: '#4F46E5',
   },
   reqStar: {
     color: '#DC2626',
-    fontWeight: '900',
+    fontWeight: '700',
   },
   tradeResearchBanner: {
     flexDirection: 'row',

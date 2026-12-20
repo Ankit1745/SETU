@@ -1690,7 +1690,7 @@ const styles = StyleSheet.create({
   brandSub: {
     color: '#64748B',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
   },
   langPill: {
     flexDirection: 'row',
@@ -1784,7 +1784,7 @@ const styles = StyleSheet.create({
   smsBody: {
     color: '#1E293B',
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '400',
     marginTop: 2,
   },
   welcomeCard: {
@@ -2008,7 +2008,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     textAlign: 'center',
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: 8,
     marginBottom: 10,
@@ -2165,7 +2165,7 @@ const styles = StyleSheet.create({
   googleBadgeText: {
     color: '#2563EB',
     fontSize: 13,
-    fontWeight: '900',
+    fontWeight: '600',
   },
   googleBtnText: {
     color: '#0F172A',
