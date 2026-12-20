@@ -165,10 +165,10 @@ const COMPANY_INDUSTRIES = [
     id: 'it_digital',
     labelHi: 'IT, CCTV व स्मार्ट ऑटोमेशन',
     labelEn: 'IT, CCTV & Smart Systems',
-    canonicalTradeId: 'electrician',
+    canonicalTradeId: 'it_digital',
     subs: [
-      { id: 'ind_cctv_access', labelHi: 'CCTV नेटवर्क, बायोमेट्रिक व स्मार्ट लॉक', labelEn: 'CCTV, Biometric & Access Control', canonicalTradeId: 'electrician' },
-      { id: 'ind_smart_home', labelHi: 'होम ऑटोमेशन व ऑफिस नेटवर्किंग', labelEn: 'Smart Automation & LAN Cabling', canonicalTradeId: 'electrician' },
+      { id: 'ind_cctv_access', labelHi: 'CCTV नेटवर्क, बायोमेट्रिक व स्मार्ट लॉक', labelEn: 'CCTV, Biometric & Access Control', canonicalTradeId: 'it_digital' },
+      { id: 'ind_smart_home', labelHi: 'होम ऑटोमेशन व ऑफिस नेटवर्किंग', labelEn: 'Smart Automation & LAN Cabling', canonicalTradeId: 'it_digital' },
     ],
   },
   {
@@ -235,7 +235,24 @@ const SELLER_SCALES = [
   },
 ];
 
-function getEntityKycRuleForContractor(legalEntityType = 'INDIVIDUAL') {
+function getEntityKycRuleForContractor(legalEntityType = 'INDIVIDUAL', roleMode = 'TAKER') {
+  // Pure Hirer (GIVER) posts work & hires pros without payout withdrawals — skip forced GSTIN/CIN/Bank friction
+  if (roleMode === 'GIVER') {
+    switch (legalEntityType) {
+      case 'PVT_LTD':
+      case 'PUBLIC_LTD':
+      case 'OPC':
+      case 'LLP':
+      case 'NGO_TRUST_SOCIETY_SEC8':
+      case 'GOVT_PSU':
+        return { aadhaar: 'OPTIONAL', pan: 'MANDATORY', gstin: 'OPTIONAL', regNo: 'OPTIONAL', bank: 'OPTIONAL' };
+      case 'SOLE_PROPRIETORSHIP':
+      case 'PARTNERSHIP':
+      case 'INDIVIDUAL':
+      default:
+        return { aadhaar: 'MANDATORY', pan: 'OPTIONAL', gstin: 'OPTIONAL', regNo: 'OPTIONAL', bank: 'OPTIONAL' };
+    }
+  }
   switch (legalEntityType) {
     case 'PVT_LTD':
     case 'PUBLIC_LTD':
@@ -275,7 +292,7 @@ function validatePartnerKycFields(payload = {}) {
     tier === 'SUPPLIER'
       ? getSellerScaleMeta(payload.sellerScale || 'UNREGISTERED').rules
       : tier === 'TURNKEY_CONTRACTOR'
-      ? getEntityKycRuleForContractor(payload.legalEntityType || 'INDIVIDUAL')
+      ? getEntityKycRuleForContractor(payload.legalEntityType || 'INDIVIDUAL', payload.roleMode || 'TAKER')
       : { aadhaar: 'MANDATORY', pan: 'OPTIONAL', gstin: 'OPTIONAL', regNo: 'NA', bank: 'OPTIONAL' };
 
   if (rules.aadhaar === 'MANDATORY') {
@@ -302,10 +319,10 @@ function validatePartnerKycFields(payload = {}) {
     if (!cleanGstin) {
       errors.gstin = '15-अंकीय वैध GSTIN दर्ज करना अनिवार्य है।';
     } else if (!validateGstin(cleanGstin)) {
-      errors.gstin = 'अमान्य GSTIN प्रारूप (15 अक्षर/अंक, उदा. 23AABCU9603R1ZM)।';
+      errors.gstin = 'अमान्य GSTIN प्रारूप (15 अक्षर/अंक, उदा. 27AABCU9603R1ZM)।';
     }
   } else if (cleanGstin && !validateGstin(cleanGstin)) {
-    errors.gstin = 'दिया गया GSTIN अमान्य है (उदा. 23AABCU9603R1ZM)।';
+    errors.gstin = 'दिया गया GSTIN अमान्य है (उदा. 27AABCU9603R1ZM)।';
   }
 
   if (rules.regNo === 'MANDATORY' && !cleanRegNo) {

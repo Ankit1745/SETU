@@ -2628,6 +2628,7 @@ app.post('/api/partners/register', optionalAuth, aiRateLimiter('partner_register
         partnerTier,
         role: targetRole,
         legalEntityType,
+        roleMode: partnerData.roleMode || partnerData.contractorRoleMode,
         sellerScale,
         aadhaarNumber: partnerData.aadhaarNumber,
         panNumber: partnerData.panNumber,

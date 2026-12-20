@@ -168,7 +168,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
   onClose,
   onRegistrationComplete,
 }) => {
-  const { colors: themeColors } = useTheme();
+  const { colors: themeColors, isDark } = useTheme();
   const {
     visibleKarigarCategories,
     visibleTurnkeyCategories,
@@ -421,6 +421,33 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
       setQuickServiceEnabled(false);
     }
   }, [applySelectedSubcategory, applySelectedTurnkey, selectedMainCatId, selectedSubCatId, selectedTurnkeyId, selectedTurnkeyMainId, visibleKarigarCategories, visibleTurnkeyCategories]);
+
+  const handleUserTierSwitch = useCallback((nextTier: PartnerTierType) => {
+    if (nextTier === partnerTier) return;
+    const hasProgress =
+      currentStep > 1 ||
+      selectedExtraServices.length > 0 ||
+      storeName.trim().length > 0 ||
+      customSkillText.trim().length > 0 ||
+      workBioText.trim().length > 0;
+    if (!hasProgress) {
+      switchPartnerTier(nextTier, true);
+      return;
+    }
+    showAppAlert(
+      pickLang(language, 'श्रेणी बदलें?', 'Switch Partner Type?', 'Partner Type Badlein?'),
+      pickLang(
+        language,
+        'पार्टनर वर्ग बदलने से आप Step 1 पर वापस जाएंगे और अतिरिक्त सेवा चयन रीसेट होगा। क्या आप जारी रखना चाहते हैं?',
+        'Switching partner type will take you back to Step 1 and reset extra services. Continue?',
+        'Partner type badalne se Step 1 khulega aur extra services reset hongi. Aage badhein?'
+      ),
+      [
+        { text: pickLang(language, 'नहीं, रुकें', 'Keep Current', 'Nahi'), style: 'cancel' },
+        { text: pickLang(language, 'हाँ, बदलें', 'Switch Type', 'Haan, Badlein'), onPress: () => switchPartnerTier(nextTier, true) },
+      ]
+    );
+  }, [partnerTier, currentStep, selectedExtraServices.length, storeName, customSkillText, workBioText, language, switchPartnerTier]);
 
   const switchPartnerTierRef = useRef(switchPartnerTier);
   useEffect(() => {
@@ -901,8 +928,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               errs[field.key] = pickLang(
                 language,
                 `"${field.labelHi.replace(' *', '')}" भरना अनिवार्य है।`,
-                `"${field.labelHi.replace(' *', '')}" is required.`,
-                `"${field.labelHi.replace(' *', '')}" bharna zaroori hai.`
+                `"${((field as any).labelEn || field.labelHi).replace(' *', '')}" is required.`,
+                `"${((field as any).labelEn || field.labelHi).replace(' *', '')}" bharna zaroori hai.`
               );
               continue;
             }
@@ -938,14 +965,24 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
           }
         }
       } else {
-        const radiusNum = Number(deliveryRadiusKm);
-        if (!Number.isFinite(radiusNum) || radiusNum <= 0) {
+        const radiusNum = deliveryRadiusKm.trim() === '' ? NaN : Number(deliveryRadiusKm);
+        if (!Number.isFinite(radiusNum) || radiusNum < 0) {
           errs.deliveryRadiusKm = pickLang(
             language,
-            'कृपया डिलीवरी दायरा (Km > 0) दर्ज करें।',
-            'Enter a valid delivery radius in km.',
-            'Delivery radius (km > 0) daalein.'
+            'कृपया मान्य डिलीवरी दायरा दर्ज करें (पिकअप-ओनली के लिए 0)।',
+            'Enter a valid radius in km (0 for Pickup Only).',
+            'Valid km daalein (Pickup Only ke liye 0).'
           );
+        }
+        const moqVal = supplierDefaultMoq.trim() === '' ? 1 : Number(supplierDefaultMoq);
+        if (!Number.isFinite(moqVal) || moqVal < 1) {
+          errs.supplierDefaultMoq = pickLang(
+            language,
+            'MOQ कम से कम 1 होना चाहिए।',
+            'MOQ must be at least 1.',
+            'MOQ kam se kam 1 hona chahiye.'
+          );
+          moreStep2Err = true;
         }
       }
 
@@ -970,13 +1007,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
         partnerTier === 'SUPPLIER'
           ? getSellerScaleMeta(sellerScale).rules
           : partnerTier === 'TURNKEY_CONTRACTOR'
-          ? getEntityKycRuleForContractor(legalEntityType)
+          ? getEntityKycRuleForContractor(legalEntityType, roleMode)
           : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
 
       const finalCheck = validatePartnerKycFields({
         partnerTier,
         role: partnerType,
         legalEntityType,
+        roleMode,
         sellerScale,
         aadhaarNumber,
         panNumber,
@@ -1270,7 +1308,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
                 partnerTier === 'SKILLED_WORKER' && { backgroundColor: themeColors.goldCta, borderColor: themeColors.goldCta },
               ]}
-              onPress={() => switchPartnerTier('SKILLED_WORKER', true)}
+              onPress={() => handleUserTierSwitch('SKILLED_WORKER')}
             >
               <Ionicons
                 name="hammer-outline"
@@ -1298,7 +1336,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   borderColor: '#6D28D9',
                 },
               ]}
-              onPress={() => switchPartnerTier('TURNKEY_CONTRACTOR', true)}
+              onPress={() => handleUserTierSwitch('TURNKEY_CONTRACTOR')}
             >
               <Ionicons
                 name="business-outline"
@@ -1325,7 +1363,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                   borderColor: '#0F766E',
                 },
               ]}
-              onPress={() => switchPartnerTier('SUPPLIER', true)}
+              onPress={() => handleUserTierSwitch('SUPPLIER')}
             >
               <MaterialIcons
                 name="storefront"
@@ -1463,6 +1501,34 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               </View>
             ) : (
             <>
+            {Object.values(fieldErrors).filter(Boolean).length > 0 && (
+              <View
+                style={{
+                  backgroundColor: isDark ? 'rgba(220,38,38,0.16)' : '#FEF2F2',
+                  borderColor: isDark ? 'rgba(248,113,113,0.4)' : '#FECACA',
+                  borderWidth: 1,
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 12,
+                  gap: 4,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#FCA5A5' : '#991B1B' }}>
+                  {pickLang(
+                    language,
+                    `कृपया ${Object.values(fieldErrors).filter(Boolean).length} फ़ील्ड सही करें:`,
+                    `Please fix ${Object.values(fieldErrors).filter(Boolean).length} field(s):`,
+                    `Please ${Object.values(fieldErrors).filter(Boolean).length} field(s) sahi karein:`
+                  )}
+                </Text>
+                {Object.values(fieldErrors).filter(Boolean).slice(0, 3).map((msg, i) => (
+                  <Text key={i} style={{ fontSize: 12, color: isDark ? '#FECACA' : '#B91C1C' }}>
+                    • {msg}
+                  </Text>
+                ))}
+              </View>
+            )}
+
             {/* ================= STEP 1: ULTRA-SIMPLE TRADE, NAME & CITY ================= */}
             {currentStep === 1 && (
               <View style={{ gap: 12 }}>
@@ -1571,14 +1637,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               }}
                             >
                               <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#FFFFFF' : themeColors.text }}>
-                                {pickLang(language, ent.labelHi, ent.id.replace(/_/g, ' '), ent.id.replace(/_/g, ' '))}
+                                {pickLang(language, ent.labelHi, ent.labelEn, ent.labelHinglish || ent.labelEn)}
                               </Text>
                             </TouchableOpacity>
                           );
                         })}
                       </View>
                       {(() => {
-                        const previewRule = getEntityKycRuleForContractor(legalEntityType);
+                        const previewRule = getEntityKycRuleForContractor(legalEntityType, roleMode);
                         const reqs = [
                           previewRule.aadhaar === 'MANDATORY' ? pickLang(language, 'आधार', 'Aadhaar', 'Aadhaar') : '',
                           previewRule.pan === 'MANDATORY' ? 'PAN' : '',
@@ -1617,7 +1683,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               }}
                             >
                               <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
-                                {pickLang(language, sc.labelHi, sc.id.replace(/_/g, ' '), sc.id.replace(/_/g, ' '))}
+                                {pickLang(language, sc.labelHi, sc.labelEn, sc.labelHinglish || sc.labelEn)}
                               </Text>
                             </TouchableOpacity>
                           );
@@ -2340,7 +2406,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               const activeOpt = currentVal || ef.options[0];
                               return (
                                 <View key={ef.key}>
-                                  <Text style={[styles.label, { color: themeColors.text }]}>{ef.labelHi}:</Text>
+                                  <Text style={[styles.label, { color: themeColors.text }]}>{pickLang(language, ef.labelHi, (ef as any).labelEn || ef.labelHi, (ef as any).labelEn || ef.labelHi)}:</Text>
                                   <View style={styles.chipWrapRow}>
                                     {ef.options.map((opt) => {
                                       const active = activeOpt === opt;
@@ -2421,7 +2487,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       {pickLang(language, 'डिलीवरी दायरा (km)', 'Max Delivery Radius (km)', 'Delivery Range (km)')}<Text style={styles.reqStar}> *</Text>
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                      {['5', '10', '25', '50'].map((kmVal) => {
+                      {['0', '5', '10', '25', '50'].map((kmVal) => {
                         const active = deliveryRadiusKm.trim() === kmVal;
                         return (
                           <TouchableOpacity
@@ -2440,7 +2506,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             }}
                           >
                             <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
-                              {kmVal} km
+                              {kmVal === '0' ? pickLang(language, '0 km (पिकअप)', '0 km (Pickup)', '0 km (Pickup)') : `${kmVal} km`}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -2464,11 +2530,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                       {([
-                        { id: 'RETAILER', label: pickLang(language, '🏪 रिटेलर', '🏪 Retailer', '🏪 Retailer') },
-                        { id: 'WHOLESALER', label: pickLang(language, '🏭 थोक', '🏭 Wholesaler', '🏭 Wholesaler') },
-                        { id: 'DISTRIBUTOR', label: pickLang(language, '🚚 डिस्ट्रीब्यूटर', '🚚 Distributor', '🚚 Distributor') },
-                        { id: 'MANUFACTURER', label: pickLang(language, '⚙️ निर्माता', '⚙️ Manufacturer', '⚙️ Manufacturer') },
-                        { id: 'RENTAL', label: pickLang(language, '🪜 रेंटल', '🪜 Rental', '🪜 Rental') },
+                        { id: 'RETAILER', label: pickLang(language, 'रिटेलर', 'Retailer', 'Retailer') },
+                        { id: 'WHOLESALER', label: pickLang(language, 'थोक', 'Wholesaler', 'Wholesaler') },
+                        { id: 'DISTRIBUTOR', label: pickLang(language, 'डिस्ट्रीब्यूटर', 'Distributor', 'Distributor') },
+                        { id: 'MANUFACTURER', label: pickLang(language, 'निर्माता', 'Manufacturer', 'Manufacturer') },
+                        { id: 'RENTAL', label: pickLang(language, 'रेंटल', 'Rental', 'Rental') },
                       ] as const).map((bt) => {
                         const active = supplierBusinessType === bt.id;
                         return (
@@ -2513,7 +2579,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                           placeholderTextColor={themeColors.textMuted}
                           keyboardType="numeric"
                           value={minFreeDeliveryAmount}
-                          onChangeText={setMinFreeDeliveryAmount}
+                          onChangeText={(v) => setMinFreeDeliveryAmount(v.replace(/\D/g, ''))}
                         />
                         <View style={styles.row}>
                           <View style={{ flex: 1, minWidth: 0 }}>
@@ -2534,10 +2600,14 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                               keyboardType="numeric"
                               value={supplierDefaultMoq}
-                              onChangeText={setSupplierDefaultMoq}
+                              onChangeText={(v) => {
+                                setSupplierDefaultMoq(v.replace(/\D/g, ''));
+                                if (fieldErrors.supplierDefaultMoq) setFieldErrors((p) => ({ ...p, supplierDefaultMoq: '' }));
+                              }}
                               placeholder="1"
                               placeholderTextColor={themeColors.textMuted}
                             />
+                            {fieldErrors.supplierDefaultMoq ? <Text style={styles.inlineErrorText}>{fieldErrors.supplierDefaultMoq}</Text> : null}
                           </View>
                         </View>
                       </View>
@@ -2671,7 +2741,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 partnerTier === 'SUPPLIER'
                   ? getSellerScaleMeta(sellerScale).rules
                   : partnerTier === 'TURNKEY_CONTRACTOR'
-                  ? getEntityKycRuleForContractor(legalEntityType)
+                  ? getEntityKycRuleForContractor(legalEntityType, roleMode)
                   : { aadhaar: 'MANDATORY' as const, pan: 'OPTIONAL' as const, gstin: 'OPTIONAL' as const, regNo: 'NA' as const, bank: 'OPTIONAL' as const };
               const isBankMandatory = kycRules.bank === 'MANDATORY';
 
@@ -2752,7 +2822,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                         </Text>
                         <TextInput
                           style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.gstin) && styles.inputError]}
-                          placeholder="23AABCU9603R1ZM"
+                          placeholder="27AABCU9603R1ZM"
                           placeholderTextColor={themeColors.textMuted}
                           autoCapitalize="characters"
                           maxLength={15}
@@ -2770,7 +2840,13 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                       <>
                         <Text style={[styles.label, { color: themeColors.text }]}>
                           {partnerTier === 'SUPPLIER'
-                            ? getSellerScaleMeta(sellerScale).rules.regLabelHi || 'CIN / LLPIN / Registration No.'
+                            ? language === 'hi'
+                              ? getSellerScaleMeta(sellerScale).rules.regLabelHi || 'CIN / LLPIN / Registration No.'
+                              : sellerScale === 'NGO_TRUST_SOCIETY'
+                              ? 'Trust Deed / 12A-80G / Reg No.'
+                              : sellerScale === 'PROPRIETORSHIP_PARTNERSHIP'
+                              ? 'Udyam / Shop Act Reg No. (Optional)'
+                              : 'CIN / LLPIN Number'
                             : pickLang(language, 'CIN / संस्था पंजीयन नं.', 'CIN / Registration No.', 'CIN / Reg No.')}
                           <Text style={styles.reqStar}> *</Text>
                         </Text>
@@ -2855,7 +2931,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             </Text>
                             <TextInput
                               style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.gstin) && styles.inputError]}
-                              placeholder="23AABCU9603R1ZM"
+                              placeholder="27AABCU9603R1ZM"
                               placeholderTextColor={themeColors.textMuted}
                               autoCapitalize="characters"
                               maxLength={15}
@@ -2876,7 +2952,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             </Text>
                             <TextInput
                               style={[styles.input, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }, Boolean(fieldErrors.registrationNumber) && styles.inputError]}
-                              placeholder="UDYAM-MP-01-0001234"
+                              placeholder="UDYAM-XX-00-0000000"
                               placeholderTextColor={themeColors.textMuted}
                               autoCapitalize="characters"
                               value={registrationNumber}
@@ -3037,8 +3113,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     <Text style={[styles.declarationText, { color: themeColors.text }]}>
                       {pickLang(
                         language,
-                        'मैं सत्यता व स्वच्छ आचरण की पुष्टि करता हूँ और SETU पार्टनर नियम (प्रथम 30 दिन ₹0 शुल्क, बाद में ₹35/5% एस्क्रो व एंटी-फ्रॉड) से सहमत हूँ।',
-                        'I confirm honest conduct / genuine details and agree to SETU Partner SLA, Fee Policy (₹0 first 30 days, ₹35/5% after), and Anti-Fraud Terms.',
+                        'मैं सत्यता व स्वच्छ आचरण की पुष्टि करता हूँ और SETU पार्टनर नियम (प्रथम 30 दिन ₹0 शुल्क, बाद में फ्लैट ₹35 / 1% (अधिकतम ₹35) प्लेटफ़ॉर्म फीस व एंटी-फ्रॉड) से सहमत हूँ।',
+                        'I confirm honest conduct / genuine details and agree to SETU Partner SLA, Fee Policy (₹0 first 30 days, 1% capped at ₹35 after), and Anti-Fraud Terms.',
                         'Main apni sahi jankari ki pushti karta hoon aur SETU Partner SLA, Fee Policy (30 din ₹0) aur Anti-Fraud niyamo se sahmat hoon.'
                       )}
                       <Text style={styles.reqStar}> *</Text>

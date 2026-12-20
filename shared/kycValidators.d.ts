@@ -77,7 +77,7 @@ export function validateCinOrLlpin(raw?: string): boolean;
 export function validateIfsc(raw?: string): boolean;
 export function validateUpi(raw?: string): boolean;
 export function validateBankAccount(raw?: string): boolean;
-export function getEntityKycRuleForContractor(legalEntityType?: string): KycRuleSet;
+export function getEntityKycRuleForContractor(legalEntityType?: string, roleMode?: string): KycRuleSet;
 export function getSellerScaleMeta(scaleId?: string): {
   id: SellerScaleType;
   labelHi: string;
