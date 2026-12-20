@@ -13,6 +13,7 @@ import {
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { COLORS } from '../theme/colors';
+import { useTheme } from '../theme/ThemeContext';
 import { ApiService } from '../services/api';
 import { Language, pickLang } from '../i18n/translations';
 import { showAppAlert, showAppToast } from '../utils/appAlert';
@@ -58,6 +59,7 @@ interface DisputeCase {
 }
 
 export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = 'hi' }) => {
+  const { colors: themeColors, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<AdminTab>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -563,7 +565,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled"
-      style={styles.container}
+      style={[styles.container, { backgroundColor: themeColors.bg }]}
       contentContainerStyle={{ padding: horizontalPadding, paddingBottom: 48 }}
       showsVerticalScrollIndicator={false}
     >
@@ -630,7 +632,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             <View style={styles.sectionHeaderRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionTitle}>
-                  🗂️ {pickLang(language, 'पार्टनर व होमपेज कैटेगरी कंट्रोल (Show / Hide)', 'Partner & Service Category Control', 'Category Visibility Control')}
+                  {pickLang(language, 'पार्टनर व होमपेज कैटेगरी कंट्रोल (Show / Hide)', 'Partner & Service Category Control', 'Category Visibility Control')}
                 </Text>
                 <Text style={styles.sectionSub}>
                   {pickLang(
@@ -1201,7 +1203,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             </View>
 
             {systemControlError ? (
-              <View style={{ backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 }}>
+              <View style={{ backgroundColor: isDark ? 'rgba(220,38,38,0.16)' : '#FEF2F2', borderColor: isDark ? 'rgba(248,113,113,0.4)' : '#FECACA', borderWidth: 1, borderRadius: 10, padding: 10, marginTop: 8 }}>
                 <Text style={{ color: '#B91C1C', fontSize: 12, fontWeight: '700' }}>{systemControlError}</Text>
               </View>
             ) : null}
@@ -1485,7 +1487,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
         {/* TAB 1: EXISTING FINANCIAL OVERVIEW, KYC DESK, DISPUTES & AI LEARNING */}
         {activeTab === 'OVERVIEW' && (
           <>
-            <View style={{ backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0', borderRadius: 12, padding: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+            <View style={{ backgroundColor: isDark ? 'rgba(22,163,74,0.16)' : '#ECFDF5', borderWidth: 1, borderColor: isDark ? 'rgba(74,222,128,0.35)' : '#A7F3D0', borderRadius: 12, padding: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
               <View style={{ flex: 1, minWidth: 220 }}>
                 <Text style={{ fontSize: 12, fontWeight: '800', color: '#065F46' }}>
                   {pickLang(
@@ -1650,22 +1652,22 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 5 }}>
                         {!!j.workVolume && (
-                          <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+                          <View style={{ backgroundColor: themeColors.surfaceAlt, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
                             <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>📐 {j.workVolume}</Text>
                           </View>
                         )}
                         {!!j.durationDays && (
-                          <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+                          <View style={{ backgroundColor: themeColors.surfaceAlt, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
                             <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>⏳ {j.durationDays} Days</Text>
                           </View>
                         )}
                         {!!j.workersNeeded && (
-                          <View style={{ backgroundColor: '#F1F5F9', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+                          <View style={{ backgroundColor: themeColors.surfaceAlt, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
                             <Text style={{ fontSize: 12, fontWeight: '700', color: '#0F172A' }}>👥 {j.workersNeeded} Workers</Text>
                           </View>
                         )}
                         {(j.rateDisplay || j.budget) && (
-                          <View style={{ backgroundColor: '#ECFDF5', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
+                          <View style={{ backgroundColor: isDark ? 'rgba(22,163,74,0.18)' : '#ECFDF5', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 }}>
                             <Text style={{ fontSize: 12, fontWeight: '800', color: '#047857' }}>
                               💰 {j.rateDisplay || `₹${Number(j.budget).toLocaleString('en-IN')}`} ({j.rateType || 'FIXED'})
                             </Text>
@@ -1814,19 +1816,19 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
         <View style={{ flexDirection: 'row', gap: 6, marginBottom: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {([
             { id: 'ALL', label: pickLang(language, 'सभी पार्टनर', 'ALL ROLES', 'ALL') },
-            { id: 'KARIGAR', label: pickLang(language, '🛠️ कारीगर', '🛠️ KARIGAR', '🛠️ KARIGAR') },
-            { id: 'AGENCY', label: pickLang(language, '🏢 एजेंसी / कंपनी', '🏢 AGENCY', '🏢 AGENCY') },
-            { id: 'SUPPLIER', label: pickLang(language, '🏪 सप्लायर', '🏪 SUPPLIER', '🏪 SUPPLIER') },
+            { id: 'KARIGAR', label: pickLang(language, 'कारीगर', 'KARIGAR', 'KARIGAR') },
+            { id: 'AGENCY', label: pickLang(language, 'एजेंसी / कंपनी', 'AGENCY', 'AGENCY') },
+            { id: 'SUPPLIER', label: pickLang(language, 'सप्लायर', 'SUPPLIER', 'SUPPLIER') },
           ] as const).map((rf) => (
             <TouchableOpacity
               key={rf.id}
               style={[
                 styles.targetChip,
-                kycRoleFilter === rf.id && { backgroundColor: '#EA580C', borderColor: '#EA580C' },
+                kycRoleFilter === rf.id && { backgroundColor: themeColors.goldCta, borderColor: themeColors.goldCta },
               ]}
               onPress={() => setKycRoleFilter(rf.id)}
             >
-              <Text style={[styles.targetChipText, kycRoleFilter === rf.id && { color: '#FFFFFF' }]}>{rf.label}</Text>
+              <Text style={[styles.targetChipText, kycRoleFilter === rf.id && { color: themeColors.goldCtaText }]}>{rf.label}</Text>
             </TouchableOpacity>
           ))}
           <TouchableOpacity
@@ -1837,7 +1839,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
             }}
           >
             <Text style={{ fontSize: 12, fontWeight: '800', color: '#FACC15' }}>
-              🗂️ {pickLang(language, 'कैटेगरी सेट करें', 'Manage Categories', 'Manage Categories')}
+              {pickLang(language, 'कैटेगरी सेट करें', 'Manage Categories', 'Manage Categories')}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1887,7 +1889,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                 {multiServices.length > 0 && (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
                     {multiServices.slice(0, 4).map((srv, idx) => (
-                      <View key={idx} style={{ backgroundColor: '#EFF6FF', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
+                      <View key={idx} style={{ backgroundColor: isDark ? 'rgba(59,130,246,0.18)' : '#EFF6FF', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 }}>
                         <Text style={{ fontSize: 12, fontWeight: '700', color: '#1D4ED8' }}>{srv}</Text>
                       </View>
                     ))}
@@ -2156,44 +2158,44 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
           const portfolio: any[] = Array.isArray(fp.portfolioPhotos) ? fp.portfolioPhotos : [];
           const avatarUri = fp.avatarUrl || '';
           return (
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, width: '100%', maxHeight: '100%' }}>
+            <View style={{ backgroundColor: themeColors.surface, borderRadius: 18, padding: 18, width: '100%', maxHeight: '100%', borderWidth: 1, borderColor: themeColors.cardBorder }}>
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: themeColors.cardBorder }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                     {avatarUri ? (
                       <Image source={{ uri: avatarUri }} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#E2E8F0' }} />
                     ) : (
-                      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '900' }}>{(inspectedKyc.name || 'S').slice(0, 1).toUpperCase()}</Text>
+                      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#0F172A', alignItems: 'center', justifyContent: 'center' }}>
+                        <Text style={{ color: '#FACC15', fontSize: 18, fontWeight: '800' }}>{(inspectedKyc.name || 'S').slice(0, 1).toUpperCase()}</Text>
                       </View>
                     )}
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 16, fontWeight: '900', color: '#0F172A' }}>{inspectedKyc.name}</Text>
-                      <Text style={{ fontSize: 12, color: '#475569', fontWeight: '700' }}>
+                      <Text style={{ fontSize: 16, fontWeight: '800', color: themeColors.text }}>{inspectedKyc.name}</Text>
+                      <Text style={{ fontSize: 12, color: themeColors.textMuted, fontWeight: '600' }}>
                         {inspectedKyc.partnerTier || inspectedKyc.role} {inspectedKyc.setuId ? `• ${inspectedKyc.setuId}` : ''}
                       </Text>
                       <Text style={{ fontSize: 12, color: '#059669', fontWeight: '800' }}>Status: {inspectedKyc.status}</Text>
                     </View>
                   </View>
-                  <TouchableOpacity onPress={() => setInspectedKyc(null)} style={{ padding: 6 }}>
-                    <MaterialIcons name="close" size={24} color="#0F172A" />
+                  <TouchableOpacity accessibilityRole="button" onPress={() => setInspectedKyc(null)} style={{ padding: 6 }}>
+                    <MaterialIcons name="close" size={24} color={themeColors.text} />
                   </TouchableOpacity>
                 </View>
 
                 <View style={{ gap: 10 }}>
-                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#0F172A', marginBottom: 2 }}>1. संपर्क व स्थान (Contact & Location)</Text>
-                    <Text style={{ fontSize: 12, color: '#334155' }}>मोबाइल: {inspectedKyc.phone} {fp.email ? `• ${fp.email}` : ''}</Text>
-                    <Text style={{ fontSize: 12, color: '#334155' }}>शहर / इलाका / PIN: {[fp.locality, fp.city, fp.pinCode].filter(Boolean).join(', ') || 'दर्ज नहीं'}</Text>
-                    <Text style={{ fontSize: 12, color: '#334155' }}>क्विक सर्विस (15m SOS): {fp.quickServiceEnabled ? 'हाँ (Enabled)' : 'नहीं'}</Text>
+                  <View style={{ backgroundColor: themeColors.surfaceAlt, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: themeColors.cardBorder, gap: 4 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text, marginBottom: 2 }}>1. संपर्क व स्थान (Contact & Location)</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>मोबाइल: {inspectedKyc.phone} {fp.email ? `• ${fp.email}` : ''}</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>शहर / इलाका / PIN: {[fp.locality, fp.city, fp.pinCode].filter(Boolean).join(', ') || 'दर्ज नहीं'}</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>क्विक सर्विस (15m SOS): {fp.quickServiceEnabled ? 'हाँ (Enabled)' : 'नहीं'}</Text>
                     {fp.experienceYears !== undefined && (
-                      <Text style={{ fontSize: 12, color: '#334155' }}>अनुभव: {fp.experienceYears} वर्ष • टीम: {fp.teamSize || 1}</Text>
+                      <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>अनुभव: {fp.experienceYears} वर्ष • टीम: {fp.teamSize || 1}</Text>
                     )}
                   </View>
 
-                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 6 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#0F172A' }}>2. चुनी गई सेवाएं व दरें (Services & Rates)</Text>
-                    <Text style={{ fontSize: 12, color: '#334155', fontWeight: '700' }}>{inspectedKyc.tradeOrShop}</Text>
+                  <View style={{ backgroundColor: themeColors.surfaceAlt, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: themeColors.cardBorder, gap: 6 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>2. चुनी गई सेवाएं व दरें (Services & Rates)</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary, fontWeight: '700' }}>{inspectedKyc.tradeOrShop}</Text>
                     {(servicesArr.length > 0 || subCatsArr.length > 0) && (
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                         {[...servicesArr, ...subCatsArr].map((s, idx) => (
@@ -2203,11 +2205,11 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                         ))}
                       </View>
                     )}
-                    <Text style={{ fontSize: 12, color: '#334155' }}>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>
                       दिहाड़ी: {fp.dailyWageRate ? `₹${fp.dailyWageRate}` : '—'} • हेल्पर: {fp.helperRate ? `₹${fp.helperRate}` : '—'} • ठेका: {fp.contractUnitRate ? `₹${fp.contractUnitRate} (${fp.unitLabel || ''})` : '—'}
                     </Text>
                     {fp.minProjectBudget > 0 && (
-                      <Text style={{ fontSize: 12, color: '#334155' }}>न्यूनतम प्रोजेक्ट बजट: ₹{Number(fp.minProjectBudget).toLocaleString('en-IN')}</Text>
+                      <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>न्यूनतम प्रोजेक्ट बजट: ₹{Number(fp.minProjectBudget).toLocaleString('en-IN')}</Text>
                     )}
                     {rateCards.map((rc, idx) => (
                       <Text key={idx} style={{ fontSize: 12, color: '#475569' }}>• {rc.title}: {rc.rate}</Text>
@@ -2215,15 +2217,15 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
                     {Boolean(fp.bio) && <Text style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>बायो: {fp.bio}</Text>}
                   </View>
 
-                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 4 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#0F172A' }}>3. बैंक, भुगतान व GST (KYC & Payout)</Text>
-                    <Text style={{ fontSize: 12, color: '#334155' }}>दस्तावेज़: {inspectedKyc.docNumber} {fp.panNumber ? `• PAN: ${fp.panNumber}` : ''} {fp.gstin ? `• GST: ${fp.gstin}` : ''}</Text>
-                    <Text style={{ fontSize: 12, color: '#334155' }}>खाताधारक: {fp.accountHolderName || '—'} • बैंक खाता: {fp.bankAccount || '—'}</Text>
-                    <Text style={{ fontSize: 12, color: '#334155' }}>IFSC: {fp.ifscCode || '—'} • UPI: {fp.upiId || '—'}</Text>
+                  <View style={{ backgroundColor: themeColors.surfaceAlt, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: themeColors.cardBorder, gap: 4 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>3. बैंक, भुगतान व GST (KYC & Payout)</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>दस्तावेज़: {inspectedKyc.docNumber} {fp.panNumber ? `• PAN: ${fp.panNumber}` : ''} {fp.gstin ? `• GST: ${fp.gstin}` : ''}</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>खाताधारक: {fp.accountHolderName || '—'} • बैंक खाता: {fp.bankAccount || '—'}</Text>
+                    <Text style={{ fontSize: 12, color: themeColors.textSecondary }}>IFSC: {fp.ifscCode || '—'} • UPI: {fp.upiId || '—'}</Text>
                   </View>
 
-                  <View style={{ backgroundColor: '#F8FAFC', borderRadius: 12, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', gap: 8 }}>
-                    <Text style={{ fontSize: 12, fontWeight: '900', color: '#0F172A' }}>4. अपलोड KYC दस्तावेज़ व काम की तस्वीरें</Text>
+                  <View style={{ backgroundColor: themeColors.surfaceAlt, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: themeColors.cardBorder, gap: 8 }}>
+                    <Text style={{ fontSize: 12, fontWeight: '900', color: themeColors.text }}>4. अपलोड KYC दस्तावेज़ व काम की तस्वीरें</Text>
                     {inspectedDocLoading ? (
                       <ActivityIndicator size="small" color={COLORS.primary} />
                     ) : inspectedDocDataUrl ? (
@@ -2254,7 +2256,7 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
 
                   <View style={{ gap: 8, paddingTop: 4 }}>
                     <TextInput placeholderTextColor="#94A3B8"
-                      style={styles.adminInput}
+                      style={[styles.adminInput, { backgroundColor: themeColors.inputBg, borderColor: themeColors.inputBorder, color: themeColors.text }]}
                       value={kycNotesMap[inspectedKyc.id] ?? inspectedKyc.reviewerNotes ?? ''}
                       onChangeText={(txt) => setKycNotesMap((p) => ({ ...p, [inspectedKyc.id]: txt }))}
                       placeholder="एडमिन टिप्पणी / अस्वीकृति का स्पष्ट कारण लिखें..."
@@ -2295,15 +2297,15 @@ export const AdminDashboard: React.FC<{ language?: Language }> = ({ language = '
         onClose={() => setKycDocViewer(null)}
         maxWidth={560}
       >
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, width: '100%' }}>
+        <View style={{ backgroundColor: themeColors.surface, borderRadius: 16, padding: 16, width: '100%', borderWidth: 1, borderColor: themeColors.cardBorder }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <Text style={{ fontSize: 15, fontWeight: '800', color: '#0F172A' }}>🔒 {kycDocViewer?.title}</Text>
-            <TouchableOpacity onPress={() => setKycDocViewer(null)}>
-              <MaterialIcons name="close" size={22} color="#0F172A" />
+            <Text style={{ fontSize: 15, fontWeight: '700', color: themeColors.text }}>{kycDocViewer?.title}</Text>
+            <TouchableOpacity accessibilityRole="button" onPress={() => setKycDocViewer(null)}>
+              <MaterialIcons name="close" size={22} color={themeColors.text} />
             </TouchableOpacity>
           </View>
           {kycDocViewer?.url ? (
-            <Image source={{ uri: kycDocViewer.url }} style={{ width: '100%', height: 340, borderRadius: 10, backgroundColor: '#F1F5F9' }} resizeMode="contain" />
+            <Image source={{ uri: kycDocViewer.url }} style={{ width: '100%', height: 340, borderRadius: 10, backgroundColor: themeColors.surfaceAlt }} resizeMode="contain" />
           ) : null}
         </View>
       </PortalDialogBackdrop>

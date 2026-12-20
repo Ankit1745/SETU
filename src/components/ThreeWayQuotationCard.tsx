@@ -94,7 +94,7 @@ export const ThreeWayQuotationCard: React.FC<ThreeWayQuotationCardProps> = ({
 
   if (!quotation || !quotation.includeQuotation) return null;
 
-  const cleanLoc = (quotation.locality || 'भोपाल').split('•')[0].trim();
+  const cleanLoc = (quotation.locality || 'India').split('•')[0].trim();
   const detQuote = quotation.deterministicQuote;
   const isProvisionalQuote = Boolean(detQuote?.isProvisional ?? true);
   const quoteRev = quotation.quoteRevision || detQuote?.revision || 1;

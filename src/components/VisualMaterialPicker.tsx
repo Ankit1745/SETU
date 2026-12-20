@@ -79,7 +79,7 @@ function resolveSwatchMeta(item: ShowroomProduct, locality: string) {
     grade: item.grade || (gradeMatch ? gradeMatch[1].toUpperCase() : 'ISI ग्रेड'),
     packSize: item.packSize || item.unit || 'यूनिट',
     stockStatus: item.stockStatus || 'स्टॉक उपलब्ध',
-    location: item.location || locality.split('•')[0].trim() || 'भोपाल',
+    location: item.location || locality.split('•')[0].trim() || 'India',
     deliveryInfo: item.deliveryInfo || 'लोकल डिलीवरी 2–4h (भाड़ा अनुसार)',
     warranty: item.warranty || (item.tier === 'luxury' ? '5–10 वर्ष वारंटी' : item.tier === 'standard' ? '3 वर्ष वारंटी' : '1 वर्ष मानक'),
   };
@@ -90,7 +90,7 @@ export const VisualMaterialPicker: React.FC<VisualMaterialPickerProps> = ({
   customGroups = null,
   livePlatformMaterials = [],
   tradeCategory,
-  locality = 'भोपाल',
+  locality = 'India',
   initialSelected = [],
   popularMaterialIds = [],
   budget = null,

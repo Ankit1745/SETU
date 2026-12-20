@@ -1321,8 +1321,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 styles.typeBtn,
                 { backgroundColor: themeColors.surface, borderColor: themeColors.cardBorder },
                 partnerTier === 'SUPPLIER' && {
-                  backgroundColor: '#EA580C',
-                  borderColor: '#EA580C',
+                  backgroundColor: '#0F766E',
+                  borderColor: '#0F766E',
                 },
               ]}
               onPress={() => switchPartnerTier('SUPPLIER', true)}
@@ -1330,12 +1330,12 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
               <MaterialIcons
                 name="storefront"
                 size={14}
-                color={partnerTier === 'SUPPLIER' ? '#FFFFFF' : '#EA580C'}
+                color={partnerTier === 'SUPPLIER' ? '#FFFFFF' : '#0F766E'}
               />
               <Text
                 style={[
                   styles.typeBtnText,
-                  { color: partnerTier === 'SUPPLIER' ? '#FFFFFF' : '#EA580C' },
+                  { color: partnerTier === 'SUPPLIER' ? '#FFFFFF' : '#0F766E' },
                 ]}
                 numberOfLines={1}
               >
@@ -1357,7 +1357,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                 partnerTier === 'TURNKEY_CONTRACTOR'
                   ? '#6D28D9'
                   : partnerTier === 'SUPPLIER'
-                  ? '#EA580C'
+                  ? '#0F766E'
                   : themeColors.goldCta;
               const activeTextColor = partnerTier === 'SKILLED_WORKER' ? '#111827' : '#FFFFFF';
               return (
@@ -1433,11 +1433,11 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                     'Aapki application SETU Admin verification ke liye receive ho gayi hai.'
                   )}
                 </Text>
-                <View style={{ backgroundColor: themeColors.surfaceAlt, borderWidth: 1.5, borderColor: '#EA580C', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 14, width: '100%', alignItems: 'center', gap: 4 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#EA580C' }}>
+                <View style={{ backgroundColor: themeColors.surfaceAlt, borderWidth: 1.5, borderColor: '#0F766E', borderRadius: 14, paddingHorizontal: 20, paddingVertical: 14, width: '100%', alignItems: 'center', gap: 4 }}>
+                  <Text style={{ fontSize: 12, fontWeight: '800', color: '#0F766E' }}>
                     {pickLang(language, 'आवेदन संदर्भ संख्या (Application Reference ID)', 'Application Reference ID', 'Application Reference ID')}
                   </Text>
-                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#EA580C', letterSpacing: 0.6 }}>
+                  <Text style={{ fontSize: 18, fontWeight: '900', color: '#0F766E', letterSpacing: 0.6 }}>
                     {submittedSuccessInfo.applicationRefId}
                   </Text>
                 </View>
@@ -1612,8 +1612,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                                 paddingVertical: 6,
                                 borderRadius: 8,
                                 borderWidth: 1,
-                                borderColor: active ? '#EA580C' : themeColors.cardBorder,
-                                backgroundColor: active ? '#EA580C' : themeColors.surface,
+                                borderColor: active ? '#0F766E' : themeColors.cardBorder,
+                                backgroundColor: active ? '#0F766E' : themeColors.surface,
                               }}
                             >
                               <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
@@ -1795,7 +1795,7 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                             value={quickServiceEnabled}
                             onValueChange={setQuickServiceEnabled}
                             trackColor={{ false: '#CBD5E1', true: '#FDBA74' }}
-                            thumbColor={quickServiceEnabled ? '#EA580C' : '#94A3B8'}
+                            thumbColor={quickServiceEnabled ? '#0F766E' : '#94A3B8'}
                           />
                         </View>
                       )}
@@ -2435,8 +2435,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               paddingVertical: 8,
                               borderRadius: 999,
                               borderWidth: 1,
-                              borderColor: active ? '#EA580C' : themeColors.cardBorder,
-                              backgroundColor: active ? '#EA580C' : themeColors.surface,
+                              borderColor: active ? '#0F766E' : themeColors.cardBorder,
+                              backgroundColor: active ? '#0F766E' : themeColors.surface,
                             }}
                           >
                             <Text style={{ fontSize: 12, fontWeight: '800', color: active ? '#FFFFFF' : themeColors.text }}>
@@ -2479,8 +2479,8 @@ export const PartnerRegistrationModal: React.FC<PartnerRegistrationModalProps> =
                               paddingVertical: 7,
                               borderRadius: 10,
                               borderWidth: 1,
-                              borderColor: active ? '#EA580C' : themeColors.cardBorder,
-                              backgroundColor: active ? '#EA580C' : themeColors.surface,
+                              borderColor: active ? '#0F766E' : themeColors.cardBorder,
+                              backgroundColor: active ? '#0F766E' : themeColors.surface,
                             }}
                             onPress={() => setSupplierBusinessType(bt.id)}
                           >
